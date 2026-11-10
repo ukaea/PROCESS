@@ -72,6 +72,7 @@ from process.core.io.plot.summary.plasma.physics import (
     plot_physics_info,
     plot_plasma_composition_bar,
     plot_plasma_current_comparison,
+    plot_plasma_mass_composition_bar,
     plot_plasma_outboard_toroidal_ripple_map,
     plot_radiation_power_contributions,
 )
@@ -299,6 +300,10 @@ def main_plot(
     plot_plasma_composition_bar(
         _add_page("plasma_composition").add_subplot(121), m_file, scan
     )
+    plot_plasma_mass_composition_bar(
+        pages["plasma_composition"].add_subplot(122), m_file, scan
+    )
+    pages["plasma_composition"].subplots_adjust(wspace=0.5)
 
     if (
         BootstrapCurrentFractionModel(m_file.get("i_bootstrap_current"))
