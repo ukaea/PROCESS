@@ -45,7 +45,8 @@ configurations.
 `psi_axis` is the signed axis flux in Wb/radian; the boundary flux is zero.
 The signed field input is the *vacuum* toroidal field at `rmajor`, not the
 physical field on the magnetic axis. They set the physical pressure and field
-scales; plasma current and safety factor are not inputs. `psi_norm` is zero on
+scales. Alternatively, `GuazzottoEquilibrium.from_q0(...)` computes the signed
+axis flux from a specified positive on-axis safety factor. `psi_norm` is zero on
 axis and one at the boundary, as in the Solov'ev class. By contrast, `psi_bar`
 is one on axis and zero at the boundary, and its coordinates and derivatives
 use the paper's variables:
@@ -57,5 +58,21 @@ $$
 
 The radial series is evaluated inside its convergence disk. Evaluation outside it,
 or too close to its edge for the retained series to converge, raises an error.
-The paper's post-processing quantities such as safety-factor profiles and
-volume-averaged beta are not calculated by this class.
+`equilibrium.analyse()` evaluates the safety-factor profile, axis and volume-averaged
+beta, plasma current, internal inductance, q95 and kink safety factor. Its
+volume integrals use a grid inside the 0.1% interior flux surface, and q is
+evaluated through the 99% surface. The separatrix safety factor is not plotted:
+it diverges at an X-point.
+
+Some published benchmarks do not match this implementation exactly. For example,
+the paper's elongated-D limiter case gives q95 = 3.84, while the implementation
+gives about 3.44; grid refinement does not eliminate the difference.
+
+The summary PDF includes a separate Guazzotto–Freidberg page with flux contours,
+pressure and pressure gradient, current density, magnetic field, safety factor,
+and toroidal field function. It uses the selected scan's `q0` and approximates
+the paper's `nu` by PROCESS's thermal poloidal beta. X-point coordinates come
+from `kappa` and `triang`; for single-null plasmas, the smooth upper boundary
+is approximated using `kappa95` and `triang95`. The model's derived current
+and beta need not match PROCESS values. The page reports an explanation instead
+of an equilibrium if inputs are missing or violate the model's constraints.

@@ -19,6 +19,7 @@ from scipy.interpolate import interp1d
 
 from process.core import constants
 from process.core.io.mfile import MFile, MFileErrorClass
+from process.core.io.plot.guazzotto_equilibrium import plot_guazzotto_equilibrium
 from process.data_structure.build_variables import TFCSRadialConfiguration
 from process.data_structure.impurity_radiation_variables import N_IMPURITIES
 from process.data_structure.numerics import FiguresOfMerit, PROCESSRunMode
@@ -16776,6 +16777,8 @@ def main_plot(
     ax25 = _add_page("analytic_equilibrium").add_subplot(222, aspect="equal")
     ax25.set_position([0.6, 0.55, 0.45, 0.45])
     plot_analytic_equilibrium(ax25, m_file, scan, pages["analytic_equilibrium"])
+
+    plot_guazzotto_equilibrium(_add_page("guazzotto_equilibrium"), m_file, scan)
 
     # Plot poloidal cross-section
     poloidal_cross_section(
