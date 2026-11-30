@@ -1134,7 +1134,6 @@ class Physics(Model):
         - Calculates the effective charge.
         - Defines the Coulomb logarithm for ion-electron and electron-electron
           collisions.
-        - Calculates the fraction of alpha energy to ions and electrons.
         - Calculates the average atomic masses of injected fuel species and neutral
           beams.
         - Calculates the density weighted mass and mass weighted plasma effective
@@ -1318,31 +1317,6 @@ class Physics(Model):
                 ).squeeze()
                 ** 2
             )
-
-        # ======================================================================
-
-        # Fraction of alpha energy to ions and electrons
-        # From Max Fenstermacher
-        # (used with electron and ion power balance equations only)
-        # No consideration of pden_non_alpha_charged_mw here...
-
-        # f_temp_plasma_electron_density_vol_avg now calculated in plasma_profiles,
-        # after the very first call of plasma_composition; use old parabolic profile
-        # estimate in this case.
-        if self.data.physics.first_call == 1:
-            pc = (
-                (1.0 + self.data.physics.alphan)
-                * (1.0 + self.data.physics.alphat)
-                / (1.0 + self.data.physics.alphan + self.data.physics.alphat)
-            )
-            self.data.physics.first_call = 0
-        else:
-            pc = self.data.physics.f_temp_plasma_electron_density_vol_avg
-
-        self.data.physics.f_alpha_electron = 0.88155 * np.exp(
-            -self.data.physics.temp_plasma_electron_vol_avg_kev * pc / 67.4036
-        )
-        self.data.physics.f_alpha_ion = 1.0 - self.data.physics.f_alpha_electron
 
         # ======================================================================
 

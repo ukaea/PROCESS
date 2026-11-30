@@ -609,10 +609,6 @@ class PhysicsData:
 
     itart_r: float = 0.0
 
-    # Var in subroutine plasma_composition which requires re-initialisation on
-    # each new run:
-    first_call: int = 1
-
     m_beam_amu: float = 0.0
     """beam ion mass (amu)"""
 

@@ -94,6 +94,13 @@ class PlasmaProfile(Model):
             self.pedestal_parameterisation()
             self.calculate_profile_factors()
 
+        # Fenstermacher alpha-energy split for the electron and ion power balances.
+        # Both profile choices have now calculated the density-weighted temperature.
+        self.data.physics.f_alpha_electron = 0.88155 * np.exp(
+            -self.data.physics.temp_plasma_electron_density_weighted_kev / 67.4036
+        )
+        self.data.physics.f_alpha_ion = 1.0 - self.data.physics.f_alpha_electron
+
     def parabolic_parameterisation(self):
         """Parameterise plasma profiles in the case where i_plasma_pedestal == 0.
 
