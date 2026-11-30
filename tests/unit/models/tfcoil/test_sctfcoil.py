@@ -115,10 +115,7 @@ def test_croco_superconductor_critical_currents(croco_sctfcoil, model):
 def test_croco_limits_forward_operating_strand_current(croco_sctfcoil, monkeypatch):
     coil = croco_sctfcoil.data.tfcoil
     strand = croco_sctfcoil.data.superconducting_tfcoil
-    coil.c_tf_total = 6.0
-    coil.j_tf_wp = 1.0
-    coil.n_tf_coils = 1
-    coil.n_tf_coil_turns = 1
+    coil.a_tf_turn = 6.0
     coil.c_tf_turn = 0.2
     coil.b_tf_inboard_peak_with_ripple = 10.0
     coil.temp_tf_operating = 20.0
