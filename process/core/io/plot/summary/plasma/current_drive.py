@@ -204,8 +204,6 @@ def plot_current_drive_info(axis: Axes, mfile: MFile, scan: int):
 
 def plot_ebw_ecrh_coupling_graph(axis: Axes, mfile: MFile, scan: int):
     """Plot EBW and ECRH coupling efficiency graph"""
-    ebw = ElectronBernstein(plasma_profile=0)
-    ecrg = ElectronCyclotron(plasma_profile=0)
     b_on_axis = mfile.get("b_plasma_toroidal_on_axis", scan=scan)
     bs = np.linspace(0.0, b_on_axis + 2.0, 500)
     # Use a color map for harmonics
@@ -218,7 +216,7 @@ def plot_ebw_ecrh_coupling_graph(axis: Axes, mfile: MFile, scan: int):
         eta_ecrh_vals_omode = []
         eta_ecrh_vals_xmode = []
         for b in bs:
-            eta_ebw = ebw.electron_bernstein_freethy(
+            eta_ebw = ElectronBernstein.electron_bernstein_freethy(
                 te=mfile.get("temp_plasma_electron_vol_avg_kev", scan=scan),
                 rmajor=mfile.get("rmajor", scan=scan),
                 dene20=mfile.get("nd_plasma_electrons_vol_avg", scan=scan) / 1e20,
@@ -226,7 +224,7 @@ def plot_ebw_ecrh_coupling_graph(axis: Axes, mfile: MFile, scan: int):
                 n_ecrh_harmonic=n_harmonic,
                 xi_ebw=mfile.get("xi_ebw", scan=scan),
             )
-            eta_ecrh_omode = ecrg.electron_cyclotron_freethy(
+            eta_ecrh_omode = ElectronCyclotron.electron_cyclotron_freethy(
                 te=mfile.get("temp_plasma_electron_vol_avg_kev", scan=scan),
                 zeff=mfile.get("n_charge_plasma_effective_vol_avg", scan=scan),
                 rmajor=mfile.get("rmajor", scan=scan),
@@ -237,7 +235,7 @@ def plot_ebw_ecrh_coupling_graph(axis: Axes, mfile: MFile, scan: int):
                 n_ecrh_harmonic=n_harmonic,
                 i_ecrh_wave_mode=0,  # O-mode
             )
-            eta_ecrh_xmode = ecrg.electron_cyclotron_freethy(
+            eta_ecrh_xmode = ElectronCyclotron.electron_cyclotron_freethy(
                 te=mfile.get("temp_plasma_electron_vol_avg_kev", scan=scan),
                 zeff=mfile.get("n_charge_plasma_effective_vol_avg", scan=scan),
                 rmajor=mfile.get("rmajor", scan=scan),
