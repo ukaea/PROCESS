@@ -16,6 +16,7 @@ icc = 24 *
 icc = 30 * 
 icc = 46 * 
 icc = 56 * 
+icc = 81 *
 
 *---------------Iteration Variables----------------*
 
@@ -235,7 +236,7 @@ beta_poloidal_eps_max = 10.0 * maximum (eps*beta_poloidal) (`constraint equation
 f_nd_plasma_pedestal_greenwald = 0.10000000000330746 * Greenwald fraction of the pedestal density
 f_nd_plasma_separatrix_greenwald = 0.001000000000729119 * Greenwald fraction of the separatrix density
 hfact    = 2.9999999997149764 * H factor on energy confinement times; radiation corrected (`iteration variable 10`);
-i_bootstrap_current = 3 * switch for bootstrap current scaling
+i_bootstrap_current = 4 * switch for bootstrap current scaling
 i_beta_component = 0 * switch for beta limit scaling (`constraint equation 24`)
 i_plasma_current = 9 * switch for plasma current scaling to use
 i_diamagnetic_current = 2 * switch for diamagnetic current scaling
