@@ -570,10 +570,6 @@ class PlasmaConfinementTime(Model):
                     )
 
                 # ====================================================================
-                # Scaling removed
-                case ConfinementTimeModel.TITAN_REMOVED:
-                    raise ProcessValueError("Scaling removed")
-                # ====================================================================
 
                 # ELM-free: ITERH-97P
                 case ConfinementTimeModel.ITER_H97P:
