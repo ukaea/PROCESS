@@ -8,6 +8,7 @@ from typing import TYPE_CHECKING, Literal
 import matplotlib as mpl
 import matplotlib.pyplot as plt
 import numpy as np
+from matplotlib.ticker import FuncFormatter
 
 from process.core.io.plot.summary.common import box_style, setup_axis
 from process.core.io.plot.summary.constants import PLASMA_COLOUR
@@ -300,7 +301,7 @@ def plot_density_limit_comparison(axis: Axes, mfile: MFile, scan: int):
     axis.set_yscale("log")
     axis.set_title("Density Limit Comparison")
     axis.set_ylabel(r"Density Limit [$10^{20}$ m$^{-3}$]")
-    axis.yaxis.set_major_formatter(plt.FuncFormatter(lambda x, _: f"{x * 1e-20:.1f}"))
+    axis.yaxis.set_major_formatter(FuncFormatter(lambda x, _: f"{x * 1e-20:.1f}"))
     axis.set_xlim(0.5, 1.5)
     axis.set_xticks([])
     axis.set_xticklabels([])
@@ -482,7 +483,7 @@ def plot_plasma_current_comparison(axis: Axes, mfile: MFile, scan: int):
 
     axis.set_title("Plasma Current ($I_p$) Comparison")
     axis.set_ylabel(r"Plasma Current [MA]")
-    axis.yaxis.set_major_formatter(plt.FuncFormatter(lambda x, _: f"{x * 1e-6:.1f}"))
+    axis.yaxis.set_major_formatter(FuncFormatter(lambda x, _: f"{x * 1e-6:.1f}"))
     axis.set_xlim(0.5, 1.5)
     axis.set_xticks([])
     axis.set_xticklabels([])
