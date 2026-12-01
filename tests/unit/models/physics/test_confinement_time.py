@@ -6,11 +6,7 @@ from process.models.physics.confinement_time import PlasmaConfinementTime
 @pytest.mark.parametrize(
     ("func", "args", "expected"),
     [
-        (
-            PlasmaConfinementTime.neo_alcator_confinement_time,
-            (1.0, 1.0, 1.0, 1.0),
-            0.07,
-        ),
+        (PlasmaConfinementTime.neo_alcator_confinement_time, (1.0, 1.0, 1.0, 1.0), 0.07),
         (PlasmaConfinementTime.mirnov_confinement_time, (1.0, 1.0, 1.0), 0.2),
         (
             PlasmaConfinementTime.merezhkin_muhkovatov_confinement_time,
@@ -242,11 +238,7 @@ from process.models.physics.confinement_time import PlasmaConfinementTime
             (1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0),
             0.09877603755850378,
         ),
-        (
-            PlasmaConfinementTime.ncst_confinement_time,
-            (1.0, 1.0, 1.0, 1.0),
-            0.11,
-        ),
+        (PlasmaConfinementTime.ncst_confinement_time, (1.0, 1.0, 1.0, 1.0), 0.11),
         (
             PlasmaConfinementTime.paz_soldan_nt_confinement_time,
             (1.0, 1.0, 1.0, 1.0),
@@ -266,7 +258,7 @@ def test_confinement_time(func, args, expected):
             PlasmaConfinementTime.calculate_double_and_triple_product,
             (7.5e19, 12.569, 3.402116961408892),
             (2.5515877210566689e20, 3.2070906065961275e21),
-        ),
+        )
     ],
 )
 def test_calculate_double_and_triple_product(func, args, expected):

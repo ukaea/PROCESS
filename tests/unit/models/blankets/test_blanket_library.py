@@ -392,7 +392,7 @@ class ComponentHalfHeightParam(NamedTuple):
             n_divertors=1,
             dz_divertor=0.62000000000000011,
             expected_half_height=5.9532752487304119,
-        ),
+        )
     ],
 )
 def test_calculate_blkt_half_height(componenthalfheightparam, blanket_library):
@@ -472,7 +472,7 @@ class ApplyCoverageFactorsParam(NamedTuple):
             expected_vol_blkt_outboard=866.70391336775992,
             expected_volblkt=1182.5433772195902,
             expected_vol_vv=1016.2876250857248,
-        ),
+        )
     ],
 )
 def test_apply_coverage_factors(applycoveragefactorsparam, monkeypatch, blanket_library):
@@ -594,7 +594,7 @@ class DshapedInboardBlktSegmentParam(NamedTuple):
             dz_blkt_half=8.25,
             n_blkt_inboard_modules_poloidal=7,
             expected_len_blkt_inboard_segment_poloidal=2.3571428571428572,
-        ),
+        )
     ],
 )
 def test_calculate_dshaped_inboard_blkt_segment_poloidal(
@@ -633,7 +633,7 @@ class DshapedOutboardBlktSegmentParam(NamedTuple):
             n_divertors=2,
             f_ster_div_single=0.115,
             expected_len_blkt_outboard_segment_poloidal=2.0597205347177807,
-        ),
+        )
     ],
 )
 def test_calculate_dshaped_outboard_blkt_segment_poloidal(
@@ -679,7 +679,7 @@ class EllipticalInboardBlktSegmentParam(NamedTuple):
             n_divertors=1,
             f_ster_div_single=0.115,
             expected_len_blkt_inboard_segment_poloidal=1.6252823720672551,
-        ),
+        )
     ],
 )
 def test_calculate_elliptical_inboard_blkt_segment_poloidal(
@@ -726,7 +726,7 @@ class EllipticalOutboardBlktSegmentParam(NamedTuple):
             n_divertors=1,
             f_ster_div_single=0.115,
             expected_len_blkt_outboard_segment_poloidal=1.7853902013340495,
-        ),
+        )
     ],
 )
 def test_calculate_elliptical_outboard_blkt_segment_poloidal(
@@ -810,12 +810,10 @@ class LiquidBreederPropertiesParam(NamedTuple):
             expected_dynamic_viscosity_liq=0.0017477589255667965,
             expected_electrical_conductivity_liq=861800.80431007256,
             expected_hartmann_liq=np.array(
-                np.array((20319.245984309102, 9067.8426109080938), order="F"),
-                order="F",
+                np.array((20319.245984309102, 9067.8426109080938), order="F"), order="F"
             ).transpose(),
             expected_b_mag_blkt=np.array(
-                np.array((9.1505016722408019, 4.0835820895522392), order="F"),
-                order="F",
+                np.array((9.1505016722408019, 4.0835820895522392), order="F"), order="F"
             ).transpose(),
         ),
         LiquidBreederPropertiesParam(
@@ -847,12 +845,10 @@ class LiquidBreederPropertiesParam(NamedTuple):
             expected_dynamic_viscosity_liq=0.00037298826343426359,
             expected_electrical_conductivity_liq=596562356750.5,
             expected_hartmann_liq=np.array(
-                np.array((36595294.326740541, 16331332.841336451), order="F"),
-                order="F",
+                np.array((36595294.326740541, 16331332.841336451), order="F"), order="F"
             ).transpose(),
             expected_b_mag_blkt=np.array(
-                np.array((9.1505016722408019, 4.0835820895522392), order="F"),
-                order="F",
+                np.array((9.1505016722408019, 4.0835820895522392), order="F"), order="F"
             ).transpose(),
         ),
     ],
@@ -882,19 +878,13 @@ def test_liquid_breeder_properties(
         liquidbreederpropertiesparam.outlet_temp_liq,
     )
     monkeypatch.setattr(
-        blanket_library.data.fwbs,
-        "a_bz_liq",
-        liquidbreederpropertiesparam.a_bz_liq,
+        blanket_library.data.fwbs, "a_bz_liq", liquidbreederpropertiesparam.a_bz_liq
     )
     monkeypatch.setattr(
-        blanket_library.data.fwbs,
-        "b_bz_liq",
-        liquidbreederpropertiesparam.b_bz_liq,
+        blanket_library.data.fwbs, "b_bz_liq", liquidbreederpropertiesparam.b_bz_liq
     )
     monkeypatch.setattr(
-        blanket_library.data.fwbs,
-        "den_liq",
-        liquidbreederpropertiesparam.den_liq,
+        blanket_library.data.fwbs, "den_liq", liquidbreederpropertiesparam.den_liq
     )
     monkeypatch.setattr(
         blanket_library.data.fwbs,
@@ -927,9 +917,7 @@ def test_liquid_breeder_properties(
         liquidbreederpropertiesparam.hartmann_liq,
     )
     monkeypatch.setattr(
-        blanket_library.data.fwbs,
-        "b_mag_blkt",
-        liquidbreederpropertiesparam.b_mag_blkt,
+        blanket_library.data.fwbs, "b_mag_blkt", liquidbreederpropertiesparam.b_mag_blkt
     )
     monkeypatch.setattr(
         blanket_library.data.build,
@@ -1013,8 +1001,7 @@ class LiquidBreederPressureDropMhdParam(NamedTuple):
             a_bz_liq=0.22481469639955909,
             b_bz_liq=0.11625000000000001,
             b_mag_blkt=np.array(
-                np.array((8.3930173480023953, 3.8678755427951117), order="F"),
-                order="F",
+                np.array((8.3930173480023953, 3.8678755427951117), order="F"), order="F"
             ).transpose(),
             bz_channel_conduct_liq=833000,
             th_wall_secondary=0.012500000000000001,
@@ -1032,8 +1019,7 @@ class LiquidBreederPressureDropMhdParam(NamedTuple):
             a_bz_liq=0.22481469639955909,
             b_bz_liq=0.11625000000000001,
             b_mag_blkt=np.array(
-                np.array((8.3930173480023953, 3.8678755427951117), order="F"),
-                order="F",
+                np.array((8.3930173480023953, 3.8678755427951117), order="F"), order="F"
             ).transpose(),
             bz_channel_conduct_liq=833000,
             th_wall_secondary=0.012500000000000001,
@@ -1051,8 +1037,7 @@ class LiquidBreederPressureDropMhdParam(NamedTuple):
             a_bz_liq=0.22481469639955909,
             b_bz_liq=0.11625000000000001,
             b_mag_blkt=np.array(
-                np.array((8.3930173480023953, 3.8678755427951117), order="F"),
-                order="F",
+                np.array((8.3930173480023953, 3.8678755427951117), order="F"), order="F"
             ).transpose(),
             bz_channel_conduct_liq=833000,
             th_wall_secondary=0.012500000000000001,
@@ -1070,8 +1055,7 @@ class LiquidBreederPressureDropMhdParam(NamedTuple):
             a_bz_liq=0.22481469639955909,
             b_bz_liq=0.11625000000000001,
             b_mag_blkt=np.array(
-                np.array((8.3930173480023953, 3.8678755427951117), order="F"),
-                order="F",
+                np.array((8.3930173480023953, 3.8678755427951117), order="F"), order="F"
             ).transpose(),
             bz_channel_conduct_liq=833000,
             th_wall_secondary=0.012500000000000001,
@@ -1106,14 +1090,10 @@ def test_liquid_breeder_pressure_drop_mhd(
         liquidbreederpressuredropmhdparam.i_blkt_liquid_breeder_channel_type,
     )
     monkeypatch.setattr(
-        blanket_library.data.fwbs,
-        "a_bz_liq",
-        liquidbreederpressuredropmhdparam.a_bz_liq,
+        blanket_library.data.fwbs, "a_bz_liq", liquidbreederpressuredropmhdparam.a_bz_liq
     )
     monkeypatch.setattr(
-        blanket_library.data.fwbs,
-        "b_bz_liq",
-        liquidbreederpressuredropmhdparam.b_bz_liq,
+        blanket_library.data.fwbs, "b_bz_liq", liquidbreederpressuredropmhdparam.b_bz_liq
     )
     monkeypatch.setattr(
         blanket_library.data.fwbs,
@@ -1178,7 +1158,7 @@ class CalculateDshapedBlktAreasParam(NamedTuple):
             expected_a_blkt_inboard_surface=196.97785938008002,
             expected_a_blkt_outboard_surface=852.24160940262459,
             expected_a_blkt_total_surface=1049.2194687827046,
-        ),
+        )
     ],
 )
 def test_calculate_dshaped_blkt_areas(calculatedshapedblktareasparam, blanket_library):
@@ -1191,20 +1171,18 @@ def test_calculate_dshaped_blkt_areas(calculatedshapedblktareasparam, blanket_li
     :param calculatedshapedblktareasparam: the data used in this test.
     :type calculatedshapedblktareasparam: CalculateDshapedBlktAreasParam
     """
-    (
-        a_blkt_inboard_surface,
-        a_blkt_outboard_surface,
-        a_blkt_total_surface,
-    ) = blanket_library.calculate_dshaped_blkt_areas(
-        r_shld_inboard_inner=calculatedshapedblktareasparam.r_shld_inboard_inner,
-        dr_shld_inboard=calculatedshapedblktareasparam.dr_shld_inboard,
-        dr_blkt_inboard=calculatedshapedblktareasparam.dr_blkt_inboard,
-        dr_fw_inboard=calculatedshapedblktareasparam.dr_fw_inboard,
-        dr_fw_plasma_gap_inboard=calculatedshapedblktareasparam.dr_fw_plasma_gap_inboard,
-        rminor=calculatedshapedblktareasparam.rminor,
-        dr_fw_plasma_gap_outboard=calculatedshapedblktareasparam.dr_fw_plasma_gap_outboard,
-        dr_fw_outboard=calculatedshapedblktareasparam.dr_fw_outboard,
-        dz_blkt_half=calculatedshapedblktareasparam.dz_blkt_half,
+    (a_blkt_inboard_surface, a_blkt_outboard_surface, a_blkt_total_surface) = (
+        blanket_library.calculate_dshaped_blkt_areas(
+            r_shld_inboard_inner=calculatedshapedblktareasparam.r_shld_inboard_inner,
+            dr_shld_inboard=calculatedshapedblktareasparam.dr_shld_inboard,
+            dr_blkt_inboard=calculatedshapedblktareasparam.dr_blkt_inboard,
+            dr_fw_inboard=calculatedshapedblktareasparam.dr_fw_inboard,
+            dr_fw_plasma_gap_inboard=calculatedshapedblktareasparam.dr_fw_plasma_gap_inboard,
+            rminor=calculatedshapedblktareasparam.rminor,
+            dr_fw_plasma_gap_outboard=calculatedshapedblktareasparam.dr_fw_plasma_gap_outboard,
+            dr_fw_outboard=calculatedshapedblktareasparam.dr_fw_outboard,
+            dz_blkt_half=calculatedshapedblktareasparam.dz_blkt_half,
+        )
     )
 
     assert a_blkt_inboard_surface == pytest.approx(
@@ -1253,7 +1231,7 @@ class CalculateDshapedBlktVolumesParam(NamedTuple):
             expected_vol_blkt_inboard=150.94724381968237,
             expected_vol_blkt_outboard=869.2500537130913,
             expected_vol_blkt_total=1020.1972975327737,
-        ),
+        )
     ],
 )
 def test_calculate_dshaped_blkt_volumes(
@@ -1268,22 +1246,20 @@ def test_calculate_dshaped_blkt_volumes(
     :param calculatedshapedblktvolumesparam: the data used in this test.
     :type calculatedshapedblktvolumesparam: CalculateDshapedBlktVolumesParam
     """
-    (
-        vol_blkt_inboard,
-        vol_blkt_outboard,
-        vol_blkt_total,
-    ) = blanket_library.calculate_dshaped_blkt_volumes(
-        r_shld_inboard_inner=calculatedshapedblktvolumesparam.r_shld_inboard_inner,
-        dr_shld_inboard=calculatedshapedblktvolumesparam.dr_shld_inboard,
-        dr_blkt_inboard=calculatedshapedblktvolumesparam.dr_blkt_inboard,
-        dr_fw_inboard=calculatedshapedblktvolumesparam.dr_fw_inboard,
-        dr_fw_plasma_gap_inboard=calculatedshapedblktvolumesparam.dr_fw_plasma_gap_inboard,
-        rminor=calculatedshapedblktvolumesparam.rminor,
-        dr_fw_plasma_gap_outboard=calculatedshapedblktvolumesparam.dr_fw_plasma_gap_outboard,
-        dr_fw_outboard=calculatedshapedblktvolumesparam.dr_fw_outboard,
-        dz_blkt_half=calculatedshapedblktvolumesparam.dz_blkt_half,
-        dr_blkt_outboard=calculatedshapedblktvolumesparam.dr_blkt_outboard,
-        dz_blkt_upper=calculatedshapedblktvolumesparam.dz_blkt_upper,
+    (vol_blkt_inboard, vol_blkt_outboard, vol_blkt_total) = (
+        blanket_library.calculate_dshaped_blkt_volumes(
+            r_shld_inboard_inner=calculatedshapedblktvolumesparam.r_shld_inboard_inner,
+            dr_shld_inboard=calculatedshapedblktvolumesparam.dr_shld_inboard,
+            dr_blkt_inboard=calculatedshapedblktvolumesparam.dr_blkt_inboard,
+            dr_fw_inboard=calculatedshapedblktvolumesparam.dr_fw_inboard,
+            dr_fw_plasma_gap_inboard=calculatedshapedblktvolumesparam.dr_fw_plasma_gap_inboard,
+            rminor=calculatedshapedblktvolumesparam.rminor,
+            dr_fw_plasma_gap_outboard=calculatedshapedblktvolumesparam.dr_fw_plasma_gap_outboard,
+            dr_fw_outboard=calculatedshapedblktvolumesparam.dr_fw_outboard,
+            dz_blkt_half=calculatedshapedblktvolumesparam.dz_blkt_half,
+            dr_blkt_outboard=calculatedshapedblktvolumesparam.dr_blkt_outboard,
+            dz_blkt_upper=calculatedshapedblktvolumesparam.dz_blkt_upper,
+        )
     )
 
     assert vol_blkt_inboard == pytest.approx(
@@ -1330,7 +1306,7 @@ class CalculateEllipticalBlktAreasParam(NamedTuple):
             expected_a_blkt_inboard_surface=664.9687712975541,
             expected_a_blkt_outboard_surface=1101.3666396424403,
             expected_a_blkt_total_surface=1766.3354109399943,
-        ),
+        )
     ],
 )
 def test_calculate_elliptical_blkt_areas(
@@ -1345,21 +1321,19 @@ def test_calculate_elliptical_blkt_areas(
     :param calculateellipticalblktareasparam: the data used in this test.
     :type calculateellipticalblktareasparam: CalculateEllipticalBlktAreasParam
     """
-    (
-        a_blkt_inboard_surface,
-        a_blkt_outboard_surface,
-        a_blkt_total_surface,
-    ) = blanket_library.calculate_elliptical_blkt_areas(
-        rmajor=calculateellipticalblktareasparam.rmajor,
-        rminor=calculateellipticalblktareasparam.rminor,
-        triang=calculateellipticalblktareasparam.triang,
-        r_shld_inboard_inner=calculateellipticalblktareasparam.r_shld_inboard_inner,
-        dr_shld_inboard=calculateellipticalblktareasparam.dr_shld_inboard,
-        dr_blkt_inboard=calculateellipticalblktareasparam.dr_blkt_inboard,
-        r_shld_outboard_outer=calculateellipticalblktareasparam.r_shld_outboard_outer,
-        dr_shld_outboard=calculateellipticalblktareasparam.dr_shld_outboard,
-        dr_blkt_outboard=calculateellipticalblktareasparam.dr_blkt_outboard,
-        dz_blkt_half=calculateellipticalblktareasparam.dz_blkt_half,
+    (a_blkt_inboard_surface, a_blkt_outboard_surface, a_blkt_total_surface) = (
+        blanket_library.calculate_elliptical_blkt_areas(
+            rmajor=calculateellipticalblktareasparam.rmajor,
+            rminor=calculateellipticalblktareasparam.rminor,
+            triang=calculateellipticalblktareasparam.triang,
+            r_shld_inboard_inner=calculateellipticalblktareasparam.r_shld_inboard_inner,
+            dr_shld_inboard=calculateellipticalblktareasparam.dr_shld_inboard,
+            dr_blkt_inboard=calculateellipticalblktareasparam.dr_blkt_inboard,
+            r_shld_outboard_outer=calculateellipticalblktareasparam.r_shld_outboard_outer,
+            dr_shld_outboard=calculateellipticalblktareasparam.dr_shld_outboard,
+            dr_blkt_outboard=calculateellipticalblktareasparam.dr_blkt_outboard,
+            dz_blkt_half=calculateellipticalblktareasparam.dz_blkt_half,
+        )
     )
 
     assert a_blkt_inboard_surface == pytest.approx(
@@ -1408,7 +1382,7 @@ class CalculateEllipticalBlktVolumesParam(NamedTuple):
             expected_vol_blkt_inboard=315.83946385183026,
             expected_vol_blkt_outboard=1020.3677420460117,
             expected_vol_blkt_total=1336.207205897842,
-        ),
+        )
     ],
 )
 def test_calculate_elliptical_blkt_volumes(
@@ -1423,22 +1397,20 @@ def test_calculate_elliptical_blkt_volumes(
     :param calculateellipticalblktvolumesparam: the data used in this test.
     :type calculateellipticalblktvolumesparam: CalculateEllipticalBlktVolumesParam
     """
-    (
-        vol_blkt_inboard,
-        vol_blkt_outboard,
-        vol_blkt_total,
-    ) = blanket_library.calculate_elliptical_blkt_volumes(
-        rmajor=calculateellipticalblktvolumesparam.rmajor,
-        rminor=calculateellipticalblktvolumesparam.rminor,
-        triang=calculateellipticalblktvolumesparam.triang,
-        r_shld_inboard_inner=calculateellipticalblktvolumesparam.r_shld_inboard_inner,
-        dr_shld_inboard=calculateellipticalblktvolumesparam.dr_shld_inboard,
-        dr_blkt_inboard=calculateellipticalblktvolumesparam.dr_blkt_inboard,
-        r_shld_outboard_outer=calculateellipticalblktvolumesparam.r_shld_outboard_outer,
-        dr_shld_outboard=calculateellipticalblktvolumesparam.dr_shld_outboard,
-        dr_blkt_outboard=calculateellipticalblktvolumesparam.dr_blkt_outboard,
-        dz_blkt_half=calculateellipticalblktvolumesparam.dz_blkt_half,
-        dz_blkt_upper=calculateellipticalblktvolumesparam.dz_blkt_upper,
+    (vol_blkt_inboard, vol_blkt_outboard, vol_blkt_total) = (
+        blanket_library.calculate_elliptical_blkt_volumes(
+            rmajor=calculateellipticalblktvolumesparam.rmajor,
+            rminor=calculateellipticalblktvolumesparam.rminor,
+            triang=calculateellipticalblktvolumesparam.triang,
+            r_shld_inboard_inner=calculateellipticalblktvolumesparam.r_shld_inboard_inner,
+            dr_shld_inboard=calculateellipticalblktvolumesparam.dr_shld_inboard,
+            dr_blkt_inboard=calculateellipticalblktvolumesparam.dr_blkt_inboard,
+            r_shld_outboard_outer=calculateellipticalblktvolumesparam.r_shld_outboard_outer,
+            dr_shld_outboard=calculateellipticalblktvolumesparam.dr_shld_outboard,
+            dr_blkt_outboard=calculateellipticalblktvolumesparam.dr_blkt_outboard,
+            dz_blkt_half=calculateellipticalblktvolumesparam.dz_blkt_half,
+            dz_blkt_upper=calculateellipticalblktvolumesparam.dz_blkt_upper,
+        )
     )
 
     assert vol_blkt_inboard == pytest.approx(

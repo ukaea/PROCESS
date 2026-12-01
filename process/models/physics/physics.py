@@ -39,9 +39,7 @@ from process.models.pulse import PulseTimings
 if TYPE_CHECKING:
     from process.data_structure.physics_variables import PhysicsData
     from process.models.physics.bootstrap_current import PlasmaBootstrapCurrent
-    from process.models.physics.confinement_time import (
-        PlasmaConfinementTime,
-    )
+    from process.models.physics.confinement_time import PlasmaConfinementTime
     from process.models.physics.density_limit import PlasmaDensityLimit
     from process.models.physics.exhaust import PlasmaExhaust
     from process.models.physics.fusion_reactions import BeamReactions, PlasmaReactions
@@ -353,8 +351,7 @@ class Physics(Model):
                 self.data.physics.alphaj = self.data.physics.alphaj_wesson
             case _:
                 raise ProcessValueError(
-                    "Illegal value of i_alphaj",
-                    i_alphaj=self.data.physics.i_alphaj,
+                    "Illegal value of i_alphaj", i_alphaj=self.data.physics.i_alphaj
                 )
 
         # ==================================================
@@ -1906,13 +1903,7 @@ class Physics(Model):
             self.data.physics.p_plasma_ohmic_mw,
             "OP ",
         )
-        po.ovarre(
-            self.outfile,
-            "TOTAL (MW)",
-            "(p_plasma_in)",
-            p_plasma_in,
-            "OP ",
-        )
+        po.ovarre(self.outfile, "TOTAL (MW)", "(p_plasma_in)", p_plasma_in, "OP ")
         po.oblnkl(self.outfile)
         po.ocmmnt(self.outfile, "OUT")
         po.ovarre(
@@ -1943,13 +1934,7 @@ class Physics(Model):
             self.data.physics.p_plasma_rad_mw,
             "OP ",
         )
-        po.ovarre(
-            self.outfile,
-            "TOTAL (MW)",
-            "(p_plasma_out)",
-            p_plasma_out,
-            "OP ",
-        )
+        po.ovarre(self.outfile, "TOTAL (MW)", "(p_plasma_out)", p_plasma_out, "OP ")
         po.ovarre(
             self.outfile,
             "Plasma power imbalance (MW)",
@@ -2021,13 +2006,7 @@ class Physics(Model):
             self.data.heat_transport.p_div_coolant_pump_mw,
             "OP ",
         )
-        po.ovarre(
-            self.outfile,
-            "TOTAL (MW)",
-            "(p_reactor_in)",
-            p_reactor_in,
-            "OP ",
-        )
+        po.ovarre(self.outfile, "TOTAL (MW)", "(p_reactor_in)", p_reactor_in, "OP ")
         po.oblnkl(self.outfile)
         po.ocmmnt(self.outfile, "OUT")
         po.ovarre(
@@ -2072,13 +2051,7 @@ class Physics(Model):
             self.data.fwbs.p_fw_hcd_rad_total_mw,
             "OP ",
         )
-        po.ovarre(
-            self.outfile,
-            "TOTAL (MW)",
-            "(p_reactor_out)",
-            p_reactor_out,
-            "OP ",
-        )
+        po.ovarre(self.outfile, "TOTAL (MW)", "(p_reactor_out)", p_reactor_out, "OP ")
         po.ovarre(
             self.outfile,
             "Reactor power imbalance (MW)",
@@ -2178,11 +2151,7 @@ class Physics(Model):
             "OP ",
         )
         po.ovarre(
-            self.outfile,
-            "TOTAL (MW)",
-            "(p_electric_demand)",
-            p_electric_demand,
-            "OP ",
+            self.outfile, "TOTAL (MW)", "(p_electric_demand)", p_electric_demand, "OP "
         )
         po.oblnkl(self.outfile)
         po.ovarre(
@@ -2221,11 +2190,7 @@ class Physics(Model):
             "OP ",
         )
         po.ovarre(
-            self.outfile,
-            "TOTAL (MW)",
-            "(p_nuclear_total_mw)",
-            p_plant_in_mw,
-            "OP ",
+            self.outfile, "TOTAL (MW)", "(p_nuclear_total_mw)", p_plant_in_mw, "OP "
         )
         po.oblnkl(self.outfile)
         po.ocmmnt(self.outfile, "OUT")
@@ -2250,13 +2215,7 @@ class Physics(Model):
             self.data.heat_transport.p_plant_secondary_heat_mw,
             "OP ",
         )
-        po.ovarre(
-            self.outfile,
-            "TOTAL (MW)",
-            "(p_plant_out_mw)",
-            p_plant_out_mw,
-            "OP ",
-        )
+        po.ovarre(self.outfile, "TOTAL (MW)", "(p_plant_out_mw)", p_plant_out_mw, "OP ")
         po.ovarre(
             self.outfile,
             "Power plant overall imbalance (MW)",
@@ -2348,11 +2307,7 @@ class Physics(Model):
             "OP ",
         )
         po.ovarre(
-            self.outfile,
-            "Burn-up fraction",
-            "(burnup)",
-            self.data.physics.burnup,
-            "OP ",
+            self.outfile, "Burn-up fraction", "(burnup)", self.data.physics.burnup, "OP "
         )
 
         if 78 in self.data.numerics.icc:
@@ -3756,9 +3711,7 @@ class PlasmaBeta(Model):
     @staticmethod
     @nb.njit(cache=True)
     def calculate_beta_norm_max_stambaugh(
-        f_c_plasma_bootstrap: float,
-        kappa: float,
-        aspect: float,
+        f_c_plasma_bootstrap: float, kappa: float, aspect: float
     ) -> float:
         """Calculate the Stambaugh normalized beta upper limit.
 
@@ -4934,8 +4887,7 @@ class DetailedPhysics(Model):
 
         self.data.physics.vel_plasma_alpha_birth = (
             self.calculate_relativistic_particle_speed(
-                e_kinetic=constants.DT_ALPHA_ENERGY,
-                mass=constants.ALPHA_MASS,
+                e_kinetic=constants.DT_ALPHA_ENERGY, mass=constants.ALPHA_MASS
             )
         )
 
@@ -5094,8 +5046,7 @@ class DetailedPhysics(Model):
                         charge1=1,
                         charge2=1,
                         m_reduced=self.calculate_reduced_mass(
-                            mass1=constants.ELECTRON_MASS,
-                            mass2=constants.ELECTRON_MASS,
+                            mass1=constants.ELECTRON_MASS, mass2=constants.ELECTRON_MASS
                         ),
                         vel_relative=self.calculate_average_relative_velocity(
                             velocity_1=self.data.physics.vel_plasma_electron_vol_avg,
@@ -5104,8 +5055,7 @@ class DetailedPhysics(Model):
                     ),
                     self.calculate_debroglie_wavelength(
                         mass=self.calculate_reduced_mass(
-                            mass1=constants.ELECTRON_MASS,
-                            mass2=constants.ELECTRON_MASS,
+                            mass1=constants.ELECTRON_MASS, mass2=constants.ELECTRON_MASS
                         ),
                         velocity=self.calculate_average_relative_velocity(
                             velocity_1=self.data.physics.vel_plasma_electron_vol_avg,
@@ -5124,8 +5074,7 @@ class DetailedPhysics(Model):
                         charge1=1,
                         charge2=1,
                         m_reduced=self.calculate_reduced_mass(
-                            mass1=constants.ELECTRON_MASS,
-                            mass2=constants.ELECTRON_MASS,
+                            mass1=constants.ELECTRON_MASS, mass2=constants.ELECTRON_MASS
                         ),
                         vel_relative=self.calculate_average_relative_velocity(
                             velocity_1=self.data.physics.vel_plasma_electron_profile[i],
@@ -5134,8 +5083,7 @@ class DetailedPhysics(Model):
                     ),
                     self.calculate_debroglie_wavelength(
                         mass=self.calculate_reduced_mass(
-                            mass1=constants.ELECTRON_MASS,
-                            mass2=constants.ELECTRON_MASS,
+                            mass1=constants.ELECTRON_MASS, mass2=constants.ELECTRON_MASS
                         ),
                         velocity=self.calculate_average_relative_velocity(
                             velocity_1=self.data.physics.vel_plasma_electron_profile[i],
@@ -5155,8 +5103,7 @@ class DetailedPhysics(Model):
                         charge1=1,
                         charge2=1,
                         m_reduced=self.calculate_reduced_mass(
-                            mass1=constants.ELECTRON_MASS,
-                            mass2=constants.DEUTERON_MASS,
+                            mass1=constants.ELECTRON_MASS, mass2=constants.DEUTERON_MASS
                         ),
                         vel_relative=self.calculate_average_relative_velocity(
                             velocity_1=self.data.physics.vel_plasma_electron_vol_avg,
@@ -5165,8 +5112,7 @@ class DetailedPhysics(Model):
                     ),
                     self.calculate_debroglie_wavelength(
                         mass=self.calculate_reduced_mass(
-                            mass1=constants.ELECTRON_MASS,
-                            mass2=constants.DEUTERON_MASS,
+                            mass1=constants.ELECTRON_MASS, mass2=constants.DEUTERON_MASS
                         ),
                         velocity=self.calculate_average_relative_velocity(
                             velocity_1=self.data.physics.vel_plasma_electron_vol_avg,
@@ -5185,8 +5131,7 @@ class DetailedPhysics(Model):
                         charge1=1,
                         charge2=1,
                         m_reduced=self.calculate_reduced_mass(
-                            mass1=constants.DEUTERON_MASS,
-                            mass2=constants.ELECTRON_MASS,
+                            mass1=constants.DEUTERON_MASS, mass2=constants.ELECTRON_MASS
                         ),
                         vel_relative=self.calculate_average_relative_velocity(
                             velocity_1=self.data.physics.vel_plasma_deuteron_profile[i],
@@ -5195,8 +5140,7 @@ class DetailedPhysics(Model):
                     ),
                     self.calculate_debroglie_wavelength(
                         mass=self.calculate_reduced_mass(
-                            mass1=constants.DEUTERON_MASS,
-                            mass2=constants.ELECTRON_MASS,
+                            mass1=constants.DEUTERON_MASS, mass2=constants.ELECTRON_MASS
                         ),
                         velocity=self.calculate_average_relative_velocity(
                             velocity_1=self.data.physics.vel_plasma_deuteron_profile[i],
@@ -5216,8 +5160,7 @@ class DetailedPhysics(Model):
                         charge1=1,
                         charge2=1,
                         m_reduced=self.calculate_reduced_mass(
-                            mass1=constants.ELECTRON_MASS,
-                            mass2=constants.TRITON_MASS,
+                            mass1=constants.ELECTRON_MASS, mass2=constants.TRITON_MASS
                         ),
                         vel_relative=self.calculate_average_relative_velocity(
                             velocity_1=self.data.physics.vel_plasma_electron_vol_avg,
@@ -5226,8 +5169,7 @@ class DetailedPhysics(Model):
                     ),
                     self.calculate_debroglie_wavelength(
                         mass=self.calculate_reduced_mass(
-                            mass1=constants.ELECTRON_MASS,
-                            mass2=constants.TRITON_MASS,
+                            mass1=constants.ELECTRON_MASS, mass2=constants.TRITON_MASS
                         ),
                         velocity=self.calculate_average_relative_velocity(
                             velocity_1=self.data.physics.vel_plasma_electron_vol_avg,
@@ -5246,8 +5188,7 @@ class DetailedPhysics(Model):
                         charge1=1,
                         charge2=1,
                         m_reduced=self.calculate_reduced_mass(
-                            mass1=constants.TRITON_MASS,
-                            mass2=constants.ELECTRON_MASS,
+                            mass1=constants.TRITON_MASS, mass2=constants.ELECTRON_MASS
                         ),
                         vel_relative=self.calculate_average_relative_velocity(
                             velocity_1=self.data.physics.vel_plasma_triton_profile[i],
@@ -5256,8 +5197,7 @@ class DetailedPhysics(Model):
                     ),
                     self.calculate_debroglie_wavelength(
                         mass=self.calculate_reduced_mass(
-                            mass1=constants.TRITON_MASS,
-                            mass2=constants.ELECTRON_MASS,
+                            mass1=constants.TRITON_MASS, mass2=constants.ELECTRON_MASS
                         ),
                         velocity=self.calculate_average_relative_velocity(
                             velocity_1=self.data.physics.vel_plasma_triton_profile[i],
@@ -5277,8 +5217,7 @@ class DetailedPhysics(Model):
                         charge1=1,
                         charge2=1,
                         m_reduced=self.calculate_reduced_mass(
-                            mass1=constants.DEUTERON_MASS,
-                            mass2=constants.TRITON_MASS,
+                            mass1=constants.DEUTERON_MASS, mass2=constants.TRITON_MASS
                         ),
                         vel_relative=self.calculate_average_relative_velocity(
                             velocity_1=self.data.physics.vel_plasma_deuteron_vol_avg,
@@ -5287,8 +5226,7 @@ class DetailedPhysics(Model):
                     ),
                     self.calculate_debroglie_wavelength(
                         mass=self.calculate_reduced_mass(
-                            mass1=constants.DEUTERON_MASS,
-                            mass2=constants.TRITON_MASS,
+                            mass1=constants.DEUTERON_MASS, mass2=constants.TRITON_MASS
                         ),
                         velocity=self.calculate_average_relative_velocity(
                             velocity_1=self.data.physics.vel_plasma_deuteron_vol_avg,
@@ -5307,8 +5245,7 @@ class DetailedPhysics(Model):
                         charge1=1,
                         charge2=1,
                         m_reduced=self.calculate_reduced_mass(
-                            mass1=constants.TRITON_MASS,
-                            mass2=constants.DEUTERON_MASS,
+                            mass1=constants.TRITON_MASS, mass2=constants.DEUTERON_MASS
                         ),
                         vel_relative=self.calculate_average_relative_velocity(
                             velocity_1=self.data.physics.vel_plasma_triton_profile[i],
@@ -5317,8 +5254,7 @@ class DetailedPhysics(Model):
                     ),
                     self.calculate_debroglie_wavelength(
                         mass=self.calculate_reduced_mass(
-                            mass1=constants.TRITON_MASS,
-                            mass2=constants.DEUTERON_MASS,
+                            mass1=constants.TRITON_MASS, mass2=constants.DEUTERON_MASS
                         ),
                         velocity=self.calculate_average_relative_velocity(
                             velocity_1=self.data.physics.vel_plasma_triton_profile[i],
@@ -5337,8 +5273,7 @@ class DetailedPhysics(Model):
                     charge1=1,
                     charge2=1,
                     m_reduced=self.calculate_reduced_mass(
-                        mass1=constants.ELECTRON_MASS,
-                        mass2=constants.ALPHA_MASS,
+                        mass1=constants.ELECTRON_MASS, mass2=constants.ALPHA_MASS
                     ),
                     vel_relative=self.calculate_average_relative_velocity(
                         velocity_1=self.data.physics.vel_plasma_electron_vol_avg,
@@ -5347,8 +5282,7 @@ class DetailedPhysics(Model):
                 ),
                 self.calculate_debroglie_wavelength(
                     mass=self.calculate_reduced_mass(
-                        mass1=constants.ELECTRON_MASS,
-                        mass2=constants.ALPHA_MASS,
+                        mass1=constants.ELECTRON_MASS, mass2=constants.ALPHA_MASS
                     ),
                     velocity=self.calculate_average_relative_velocity(
                         velocity_1=self.data.physics.vel_plasma_electron_vol_avg,
@@ -5366,8 +5300,7 @@ class DetailedPhysics(Model):
                         charge1=1,
                         charge2=2,
                         m_reduced=self.calculate_reduced_mass(
-                            mass1=constants.ELECTRON_MASS,
-                            mass2=constants.ALPHA_MASS,
+                            mass1=constants.ELECTRON_MASS, mass2=constants.ALPHA_MASS
                         ),
                         vel_relative=self.calculate_average_relative_velocity(
                             velocity_1=self.data.physics.vel_plasma_electron_profile[i],
@@ -5378,8 +5311,7 @@ class DetailedPhysics(Model):
                     ),
                     self.calculate_debroglie_wavelength(
                         mass=self.calculate_reduced_mass(
-                            mass1=constants.ELECTRON_MASS,
-                            mass2=constants.ALPHA_MASS,
+                            mass1=constants.ELECTRON_MASS, mass2=constants.ALPHA_MASS
                         ),
                         velocity=self.calculate_average_relative_velocity(
                             velocity_1=self.data.physics.vel_plasma_electron_profile[i],
@@ -5836,8 +5768,7 @@ class DetailedPhysics(Model):
     @staticmethod
     @nb.njit(cache=True)
     def calculate_larmor_radius(
-        vel_perp: float | np.ndarray,
-        freq_larmor: float,
+        vel_perp: float | np.ndarray, freq_larmor: float
     ) -> float | np.ndarray:
         """Calculate the Larmor radius for a particle species.
 

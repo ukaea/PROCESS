@@ -144,14 +144,7 @@ def tfcoil_geometry_d_shape(
     a2 = a1 + dr_tf_inboard
     b2 = b1 + dr_tf_inboard
     verts1 = ellips_fill_vertices(
-        a1=a1,
-        a2=a2,
-        b1=b1,
-        b2=b2,
-        x0=x0,
-        y0=y0,
-        ang1=rtangle,
-        ang2=rtangle2,
+        a1=a1, a2=a2, b1=b1, b2=b2, x0=x0, y0=y0, ang1=rtangle, ang2=rtangle2
     )
     # Outboard upper arc
     x0 = x2
@@ -161,14 +154,7 @@ def tfcoil_geometry_d_shape(
     a2 = a1 + dr_tf_inboard
     b2 = b1 + dr_tf_inboard
     verts2 = ellips_fill_vertices(
-        a1=a1,
-        a2=a2,
-        b1=b1,
-        b2=b2,
-        x0=x0,
-        y0=y0,
-        ang1=0,
-        ang2=rtangle,
+        a1=a1, a2=a2, b1=b1, b2=b2, x0=x0, y0=y0, ang1=0, ang2=rtangle
     )
     # Inboard lower arc
     x0 = x4
@@ -178,14 +164,7 @@ def tfcoil_geometry_d_shape(
     a2 = a1 + dr_tf_inboard
     b2 = b1 + dr_tf_inboard
     verts3 = ellips_fill_vertices(
-        a1=a1,
-        a2=a2,
-        b1=b1,
-        b2=b2,
-        x0=x0,
-        y0=y0,
-        ang1=-rtangle,
-        ang2=-1 * rtangle2,
+        a1=a1, a2=a2, b1=b1, b2=b2, x0=x0, y0=y0, ang1=-rtangle, ang2=-1 * rtangle2
     )
     # Outboard lower arc
     x0 = x4
@@ -195,14 +174,7 @@ def tfcoil_geometry_d_shape(
     a2 = a1 + dr_tf_inboard
     b2 = b1 + dr_tf_inboard
     verts4 = ellips_fill_vertices(
-        a1=a1,
-        a2=a2,
-        b1=b1,
-        b2=b2,
-        x0=x0,
-        y0=y0,
-        ang1=0,
-        ang2=-rtangle,
+        a1=a1, a2=a2, b1=b1, b2=b2, x0=x0, y0=y0, ang1=0, ang2=-rtangle
     )
     # Vertical leg
     return_rects.append(

@@ -795,9 +795,7 @@ class TFCoil(Model):
 
     @staticmethod
     def tf_stored_magnetic_energy(
-        ind_tf_coil: float,
-        c_tf_total: float,
-        n_tf_coils: int,
+        ind_tf_coil: float, c_tf_total: float, n_tf_coils: int
     ) -> tuple[float, float, float]:
         """Calculates the stored magnetic energy in a single TF coil.
 
@@ -1751,10 +1749,7 @@ class TFCoil(Model):
                 self.data.tfcoil.vel_cp_coolant_midplane,
             )
             po.ovarre(
-                self.outfile,
-                "Outlet coolant flow speed (m/s)",
-                "(vcool_max)",
-                vcool_max,
+                self.outfile, "Outlet coolant flow speed (m/s)", "(vcool_max)", vcool_max
             )
             po.ovarre(
                 self.outfile,
@@ -2670,9 +2665,7 @@ class TFCoil(Model):
         # transverse (radial/toroidal) direction. Used in the stress
         # models [Pa]
 
-        poisson_trans = np.zeros(
-            (n_tf_layer,),
-        )
+        poisson_trans = np.zeros((n_tf_layer,))
         # Poisson's ratios (one per layer) of the TF coil between the
         # two transverse directions (radial and toroidal). Used in the
         # stress models.
@@ -2979,18 +2972,17 @@ class TFCoil(Model):
             poisson_member_array[0] = poisson_steel
             l_member_array[0] = dia_tf_turn_coolant_channel
             # Conductor and co-wound copper
-            (
-                eyoung_member_array[1],
-                l_member_array[1],
-                poisson_member_array[1],
-            ) = eyoung_series(
-                np.double(eyoung_cond_trans),
-                (t_cable_eyng - dia_tf_turn_coolant_channel)
-                * (1.0e0 - f_a_tf_turn_cable_copper),
-                np.double(poisson_cond_trans),
-                np.double(eyoung_copper),
-                (t_cable_eyng - dia_tf_turn_coolant_channel) * f_a_tf_turn_cable_copper,
-                np.double(poisson_copper),
+            (eyoung_member_array[1], l_member_array[1], poisson_member_array[1]) = (
+                eyoung_series(
+                    np.double(eyoung_cond_trans),
+                    (t_cable_eyng - dia_tf_turn_coolant_channel)
+                    * (1.0e0 - f_a_tf_turn_cable_copper),
+                    np.double(poisson_cond_trans),
+                    np.double(eyoung_copper),
+                    (t_cable_eyng - dia_tf_turn_coolant_channel)
+                    * f_a_tf_turn_cable_copper,
+                    np.double(poisson_copper),
+                )
             )
             # Steel conduit
             eyoung_member_array[2] = eyoung_steel
@@ -3002,16 +2994,10 @@ class TFCoil(Model):
             l_member_array[3] = 2 * t_ins_eff
 
             # Compute the composited (smeared) properties
-            (
-                eyoung_wp_trans,
-                a_working,
-                poisson_wp_trans,
-                eyoung_wp_stiffest_leg,
-            ) = eyoung_t_nested_squares(
-                4,
-                eyoung_member_array,
-                l_member_array,
-                poisson_member_array,
+            (eyoung_wp_trans, a_working, poisson_wp_trans, eyoung_wp_stiffest_leg) = (
+                eyoung_t_nested_squares(
+                    4, eyoung_member_array, l_member_array, poisson_member_array
+                )
             )
 
             # Lateral casing correction (series-composition)
@@ -3056,10 +3042,7 @@ class TFCoil(Model):
             )
             # Compute the composite / smeared properties:
             (eyoung_wp_axial, a_working, poisson_wp_axial) = eyoung_parallel_array(
-                5,
-                eyoung_member_array,
-                l_member_array,
-                poisson_member_array,
+                5, eyoung_member_array, l_member_array, poisson_member_array
             )
 
             # Average WP Young's modulus in the vertical direction, now including the
@@ -3855,16 +3838,7 @@ def eyoung_parallel(
 
 @numba.njit(cache=True, error_model="numpy")
 def extended_plane_strain(
-    nu_t,
-    nu_zt,
-    ey_t,
-    ey_z,
-    rad,
-    d_curr,
-    v_force,
-    nlayers,
-    n_radial_array,
-    i_tf_bucking,
+    nu_t, nu_zt, ey_t, ey_z, rad, d_curr, v_force, nlayers, n_radial_array, i_tf_bucking
 ):
     """
     There is a writeup of the derivation of this model on the gitlab server.
@@ -3971,77 +3945,34 @@ def extended_plane_strain(
     # Force density integral that adds to Lame parameter B
 
     # Layer transfer matrices
-    m_int = np.zeros(
-        (
-            5,
-            5,
-            nlayers,
-        ),
-    )
+    m_int = np.zeros((5, 5, nlayers))
     # Matrix that transforms the Lame parmeter vector from the
     # outer radius to the inner radius of each layer
-    m_ext = np.zeros(
-        (
-            5,
-            5,
-            nlayers,
-        ),
-    )
+    m_ext = np.zeros((5, 5, nlayers))
     # Matrix that transforms the Lame parmeter vector from the
     # inner radius of one layer to the outer radius of the
     # next inner.
-    m_tot = np.zeros(
-        (
-            5,
-            5,
-            nlayers,
-        ),
-    )
+    m_tot = np.zeros((5, 5, nlayers))
     # Matrix that transforms the Lame parmeter vector from the
     # outer radius of the outer layer to the inner radius of
     # each.
 
     # Axial force inner product
-    v_force_row = np.zeros(
-        (
-            1,
-            5,
-        ),
-    )
+    v_force_row = np.zeros((1, 5))
     # Row vector (matrix multiplication is inner product) to
     # obtain the axial force from the force-carrying layers
-    v_force_row_slip = np.zeros(
-        (
-            1,
-            5,
-        ),
-    )
+    v_force_row_slip = np.zeros((1, 5))
     # Row vector (matrix multiplication is inner product) to
     # obtain the axial force inner slip layers (no net force)
-    rad_row_helper = np.zeros(
-        (
-            1,
-            5,
-        ),
-    )
+    rad_row_helper = np.zeros((1, 5))
     # A helper variable to store [radius, 1, 0, 0, 0] in row
 
     # Boundary condition matrix
-    m_bc = np.zeros(
-        (
-            4,
-            5,
-        ),
-    )
+    m_bc = np.zeros((4, 5))
     # Boundary condition matrix. Multiply this with the
     # outermost solution vector, (A,B,eps_z,1.0,eps_z_slip),
     # to obtain a zero vector.
-    m_toinv = np.zeros(
-        (
-            4,
-            4,
-        ),
-    )
+    m_toinv = np.zeros((4, 4))
     # Matrix to invert to get the solution
     RHS_vec = np.zeros((4,))
     # Right-hand-side vector to divide m_toinv
@@ -4302,10 +4233,7 @@ def extended_plane_strain(
     # slip layers eps_z and eps_z_slip.
     # Section 10 in the writeup
     # ***
-    m_toinv[:, :3] = m_bc[
-        :,
-        :3,
-    ]
+    m_toinv[:, :3] = m_bc[:, :3]
     m_toinv[:, 3] = m_bc[:, 4]
     RHS_vec[:] = -m_bc[:, 3]
 
@@ -4404,10 +4332,7 @@ def plane_stress(nu, rad, ey, j, nlayers, n_radial_array):
     area = np.zeros((nlayers,))
     # Layer area
 
-    aa = np.zeros((
-        2 * nlayers,
-        2 * nlayers,
-    ))
+    aa = np.zeros((2 * nlayers, 2 * nlayers))
     # Matrix encoding the integration constant cc coeficients
 
     bb = np.zeros((2 * nlayers,))
@@ -4702,17 +4627,15 @@ def eyoung_t_nested_squares(n, eyoung_j_in, l_in, poisson_j_perp_in):
         # Serial-composite the new layer of this member into the previous legs
         # changed from range(ii-1) because range(0) == []
         for jj in range(ii):
-            (
-                eyoung_j_working[jj],
-                l_working[jj],
-                poisson_j_perp_working[jj],
-            ) = eyoung_series(
-                eyoung_j_working[ii],
-                l_in[ii],
-                poisson_j_perp_working[ii],
-                eyoung_j_working[jj],
-                l_working[jj],
-                poisson_j_perp_working[jj],
+            (eyoung_j_working[jj], l_working[jj], poisson_j_perp_working[jj]) = (
+                eyoung_series(
+                    eyoung_j_working[ii],
+                    l_in[ii],
+                    poisson_j_perp_working[ii],
+                    eyoung_j_working[jj],
+                    l_working[jj],
+                    poisson_j_perp_working[jj],
+                )
             )
 
     # Find stiffest leg

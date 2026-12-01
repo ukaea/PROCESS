@@ -34,10 +34,7 @@ from process.models.engineering.materials import (
     calculate_von_mises_stress,
 )
 from process.models.pulse import PulseTimings
-from process.models.superconductors import (
-    SuperconductorMaterial,
-    SuperconductorModel,
-)
+from process.models.superconductors import SuperconductorMaterial, SuperconductorModel
 from process.models.tfcoil.base import TFCoilShapeModel
 
 if TYPE_CHECKING:
@@ -116,14 +113,7 @@ class PFCoil(Model):
         pcls0 = np.zeros(N_PF_GROUPS_MAX, dtype=int)
         ncls0 = np.zeros(N_PF_GROUPS_MAX + 2, dtype=int)
 
-        rcls0, zcls0 = np.zeros(
-            (
-                2,
-                N_PF_GROUPS_MAX,
-                N_PF_COILS_IN_GROUP_MAX,
-            ),
-            order="F",
-        )
+        rcls0, zcls0 = np.zeros((2, N_PF_GROUPS_MAX, N_PF_COILS_IN_GROUP_MAX), order="F")
         brin, bzin, rpts, zpts = np.zeros((4, N_PF_FIELD_CONSTRAINT_POINTS_MAX))
         bfix, bvec = np.zeros((2, lrow1))
         gmat, _, _ = np.zeros((3, lrow1, lcol1), order="F")
@@ -308,17 +298,16 @@ class PFCoil(Model):
 
                 case PFLocationTypes.OUTSIDE_TF:
                     # PF coil is radially outside the TF coil
-                    (
-                        r_pf_coil_middle_group_array,
-                        z_pf_coil_middle_group_array,
-                    ) = self.place_pf_outside_tf(
-                        n_pf_coils_in_group=self.data.pf_coil.n_pf_coils_in_group,
-                        n_pf_group=group,
-                        rminor=self.data.physics.rminor,
-                        zref=self.data.pf_coil.zref,
-                        i_tf_shape=self.data.tfcoil.i_tf_shape,
-                        i_r_pf_outside_tf_placement=self.data.pf_coil.i_r_pf_outside_tf_placement,
-                        r_pf_outside_tf_midplane=self.data.pf_coil.r_pf_outside_tf_midplane,
+                    (r_pf_coil_middle_group_array, z_pf_coil_middle_group_array) = (
+                        self.place_pf_outside_tf(
+                            n_pf_coils_in_group=self.data.pf_coil.n_pf_coils_in_group,
+                            n_pf_group=group,
+                            rminor=self.data.physics.rminor,
+                            zref=self.data.pf_coil.zref,
+                            i_tf_shape=self.data.tfcoil.i_tf_shape,
+                            i_r_pf_outside_tf_placement=self.data.pf_coil.i_r_pf_outside_tf_placement,
+                            r_pf_outside_tf_midplane=self.data.pf_coil.r_pf_outside_tf_midplane,
+                        )
                     )
 
                     for coil in range(self.data.pf_coil.n_pf_coils_in_group[group]):
@@ -330,16 +319,15 @@ class PFCoil(Model):
                         )
 
                 case PFLocationTypes.GENERALLY_PLACED:
-                    (
-                        r_pf_coil_middle_group_array,
-                        z_pf_coil_middle_group_array,
-                    ) = self.place_pf_generally(
-                        n_pf_coils_in_group=self.data.pf_coil.n_pf_coils_in_group,
-                        n_pf_group=group,
-                        rminor=self.data.physics.rminor,
-                        rmajor=self.data.physics.rmajor,
-                        zref=self.data.pf_coil.zref,
-                        rref=self.data.pf_coil.rref,
+                    (r_pf_coil_middle_group_array, z_pf_coil_middle_group_array) = (
+                        self.place_pf_generally(
+                            n_pf_coils_in_group=self.data.pf_coil.n_pf_coils_in_group,
+                            n_pf_group=group,
+                            rminor=self.data.physics.rminor,
+                            rmajor=self.data.physics.rmajor,
+                            zref=self.data.pf_coil.zref,
+                            rref=self.data.pf_coil.rref,
+                        )
                     )
 
                     for coil in range(self.data.pf_coil.n_pf_coils_in_group[group]):
@@ -1388,10 +1376,7 @@ class PFCoil(Model):
                         "is inf. Kludging to 1e10."
                     )
                     r_pf_coil_middle_group_array[n_pf_group, coil] = 1e10
-        return (
-            r_pf_coil_middle_group_array,
-            z_pf_coil_middle_group_array,
-        )
+        return (r_pf_coil_middle_group_array, z_pf_coil_middle_group_array)
 
     def place_pf_generally(
         self,
@@ -1446,10 +1431,7 @@ class PFCoil(Model):
             r_pf_coil_middle_group_array[n_pf_group, coil] = (
                 rminor * rref[n_pf_group] + rmajor
             )
-        return (
-            r_pf_coil_middle_group_array,
-            z_pf_coil_middle_group_array,
-        )
+        return (r_pf_coil_middle_group_array, z_pf_coil_middle_group_array)
 
     def efc(
         self,
@@ -1918,21 +1900,17 @@ class PFCoil(Model):
                     xohpl += xc[ii]
 
             pf_d.ind_pf_cs_plasma_mutual[
-                pf_d.n_pf_cs_plasma_circuits - 1,
-                pf_d.n_cs_pf_coils - 1,
+                pf_d.n_pf_cs_plasma_circuits - 1, pf_d.n_cs_pf_coils - 1
             ] = xohpl / (nplas * noh) * pf_d.n_pf_coil_turns[pf_d.n_cs_pf_coils - 1]
             pf_d.ind_pf_cs_plasma_mutual[
-                pf_d.n_cs_pf_coils - 1,
-                pf_d.n_pf_cs_plasma_circuits - 1,
+                pf_d.n_cs_pf_coils - 1, pf_d.n_pf_cs_plasma_circuits - 1
             ] = pf_d.ind_pf_cs_plasma_mutual[
-                pf_d.n_pf_cs_plasma_circuits - 1,
-                pf_d.n_cs_pf_coils - 1,
+                pf_d.n_pf_cs_plasma_circuits - 1, pf_d.n_cs_pf_coils - 1
             ]
 
         # Plasma self inductance
         pf_d.ind_pf_cs_plasma_mutual[
-            pf_d.n_pf_cs_plasma_circuits - 1,
-            pf_d.n_pf_cs_plasma_circuits - 1,
+            pf_d.n_pf_cs_plasma_circuits - 1, pf_d.n_pf_cs_plasma_circuits - 1
         ] = self.data.physics.ind_plasma
 
         # PF coil / plasma mutual inductances
@@ -1975,10 +1953,7 @@ class PFCoil(Model):
             pf_d.ind_pf_cs_plasma_mutual[
                 pf_d.n_cs_pf_coils - 1, pf_d.n_cs_pf_coils - 1
             ] = self.selfinductance(
-                a,
-                b,
-                c,
-                pf_d.n_pf_coil_turns[pf_d.n_cs_pf_coils - 1],
+                a, b, c, pf_d.n_pf_coil_turns[pf_d.n_cs_pf_coils - 1]
             )
 
             # Central Solenoid / PF coil mutual inductances
@@ -2425,10 +2400,7 @@ class PFCoil(Model):
             )
 
             op.ovarre(
-                self.outfile,
-                "Copper fraction in conductor",
-                "(fcupfsu)",
-                pf_d.fcupfsu,
+                self.outfile, "Copper fraction in conductor", "(fcupfsu)", pf_d.fcupfsu
             )
 
             op.osubhd(self.outfile, "PF Coil Case Stress :")
@@ -2664,10 +2636,7 @@ class PFCoil(Model):
         # Central Solenoid, if present
         if CSUseModel(self.data.build.i_cs_use) != CSUseModel.NO_CENTRAL_SOLENOID:
             cs_index = pf_d.n_cs_pf_coils - 1
-            cs_peak_j = max(
-                abs(pf_d.j_cs_pulse_start),
-                abs(pf_d.j_cs_flat_top_end),
-            )
+            cs_peak_j = max(abs(pf_d.j_cs_pulse_start), abs(pf_d.j_cs_flat_top_end))
             if pf_d.i_pf_conductor == PFConductorModel.SUPERCONDUCTING:
                 # Issue #328
                 rows.append([
@@ -2706,12 +2675,7 @@ class PFCoil(Model):
         op.oblnkl(self.outfile)
         op.write(
             self.outfile,
-            tabulate(
-                rows,
-                headers=headers,
-                tablefmt="plain",
-                disable_numparse=True,
-            ),
+            tabulate(rows, headers=headers, tablefmt="plain", disable_numparse=True),
         )
 
         op.oblnkl(self.outfile)
@@ -2720,11 +2684,7 @@ class PFCoil(Model):
 
         op.osubhd(self.outfile, "PF coil current scaling information :")
         op.ovarre(
-            self.outfile,
-            "Sum of squares of residuals ",
-            "(ssq0)",
-            pf_d.ssq0,
-            "OP ",
+            self.outfile, "Sum of squares of residuals ", "(ssq0)", pf_d.ssq0, "OP "
         )
         op.ovarre(self.outfile, "Smoothing parameter ", "(alfapf)", pf_d.alfapf)
 
@@ -2762,12 +2722,7 @@ class PFCoil(Model):
         op.oblnkl(self.outfile)
         op.write(
             self.outfile,
-            tabulate(
-                rows,
-                headers=headers,
-                tablefmt="plain",
-                disable_numparse=True,
-            ),
+            tabulate(rows, headers=headers, tablefmt="plain", disable_numparse=True),
         )
         op.oblnkl(self.outfile)
         op.ovarre(
@@ -2810,12 +2765,7 @@ class PFCoil(Model):
         op.oblnkl(self.outfile)
         op.write(
             self.outfile,
-            tabulate(
-                rows,
-                headers=headers,
-                tablefmt="plain",
-                disable_numparse=True,
-            ),
+            tabulate(rows, headers=headers, tablefmt="plain", disable_numparse=True),
         )
         op.oblnkl(self.outfile)
 
@@ -2843,10 +2793,7 @@ class PFCoil(Model):
         op.write(
             self.outfile,
             tabulate(
-                [rows],
-                headers=headers[1:],
-                tablefmt="plain",
-                disable_numparse=True,
+                [rows], headers=headers[1:], tablefmt="plain", disable_numparse=True
             ),
         )
 
@@ -2884,12 +2831,7 @@ class PFCoil(Model):
         op.oblnkl(self.outfile)
         op.write(
             self.outfile,
-            tabulate(
-                rows,
-                headers=headers,
-                tablefmt="plain",
-                disable_numparse=True,
-            ),
+            tabulate(rows, headers=headers, tablefmt="plain", disable_numparse=True),
         )
 
         op.oblnkl(self.outfile)
@@ -2923,12 +2865,7 @@ class PFCoil(Model):
         op.oblnkl(self.outfile)
         op.write(
             self.outfile,
-            tabulate(
-                rows,
-                headers=headers,
-                tablefmt="plain",
-                disable_numparse=True,
-            ),
+            tabulate(rows, headers=headers, tablefmt="plain", disable_numparse=True),
         )
 
         op.oblnkl(self.outfile)
@@ -2961,12 +2898,7 @@ class PFCoil(Model):
         op.oblnkl(self.outfile)
         op.write(
             self.outfile,
-            tabulate(
-                rows,
-                headers=headers,
-                tablefmt="plain",
-                disable_numparse=True,
-            ),
+            tabulate(rows, headers=headers, tablefmt="plain", disable_numparse=True),
         )
 
         op.oblnkl(self.outfile)
@@ -3671,15 +3603,14 @@ class CSCoil(Model):
             # Calculation of CS fatigue
             # this is only valid for pulsed reactor design
             if self.data.physics.f_c_plasma_inductive > 0.0e-4:
-                (
-                    self.data.cs_fatigue.n_cycle,
-                    self.data.cs_fatigue.t_crack_radial,
-                ) = self.cs_fatigue.ncycle(
-                    self.data.pf_coil.stress_hoop_cs_inner,
-                    self.data.cs_fatigue.residual_sig_hoop,
-                    self.data.cs_fatigue.t_crack_vertical,
-                    self.data.cs_fatigue.dz_cs_turn_conduit,
-                    self.data.cs_fatigue.dr_cs_turn_conduit,
+                (self.data.cs_fatigue.n_cycle, self.data.cs_fatigue.t_crack_radial) = (
+                    self.cs_fatigue.ncycle(
+                        self.data.pf_coil.stress_hoop_cs_inner,
+                        self.data.cs_fatigue.residual_sig_hoop,
+                        self.data.cs_fatigue.t_crack_vertical,
+                        self.data.cs_fatigue.dz_cs_turn_conduit,
+                        self.data.cs_fatigue.dr_cs_turn_conduit,
+                    )
                 )
 
             # Now steel area fraction is iteration variable and constraint
@@ -3888,10 +3819,7 @@ class CSCoil(Model):
 
     @staticmethod
     def calculate_cs_bore_magnetic_field(
-        j_cs: float,
-        r_cs_inner: float,
-        r_cs_outer: float,
-        dz_cs_half: float,
+        j_cs: float, r_cs_inner: float, r_cs_outer: float, dz_cs_half: float
     ) -> float:
         """Calculates the magnetic field at the centre of the bore of a solenoid of
         circular winding and rectangular cross-section.
@@ -3931,11 +3859,7 @@ class CSCoil(Model):
         )
 
     def calculate_cs_self_peak_magnetic_field(
-        self,
-        j_cs: float,
-        r_cs_inner: float,
-        r_cs_outer: float,
-        dz_cs_half: float,
+        self, j_cs: float, r_cs_inner: float, r_cs_outer: float, dz_cs_half: float
     ) -> float:
         """Calculates the maximum field of a solenoid of circular winding and
         rectangular cross-section.
@@ -4290,10 +4214,7 @@ class CSCoil(Model):
 
     @staticmethod
     def calculate_cs_self_peak_midplane_axial_stress(
-        r_cs_outer: float,
-        dz_cs_half: float,
-        c_cs_peak: float,
-        a_cs_toroidal: float,
+        r_cs_outer: float, dz_cs_half: float, c_cs_peak: float, a_cs_toroidal: float
     ) -> tuple[float, float]:
         """Calculate axial stress and axial force for the central solenoid.
 
@@ -4460,9 +4381,7 @@ class CSCoil(Model):
 
         return s_axial, forc_z_cs_self
 
-    def calculate_cs_self_midplane_axial_stress_time_profile(
-        self,
-    ) -> None:
+    def calculate_cs_self_midplane_axial_stress_time_profile(self) -> None:
         """
         Calculate profile for axial stress and axial force for the central solenoid.
         """

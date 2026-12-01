@@ -532,9 +532,7 @@ def constraint_equation_7(constraint_registration, data):
         raise ProcessValueError("Do not use constraint equation 7 if i_plasma_ignited=1")
 
     return eq(
-        data.physics.nd_beam_ions_out,
-        data.physics.nd_beam_ions,
-        constraint_registration,
+        data.physics.nd_beam_ions_out, data.physics.nd_beam_ions, constraint_registration
     )
 
 
@@ -573,11 +571,7 @@ def constraint_equation_11(constraint_registration, data):
     rbld: sum of thicknesses to the major radius (m)
     rmajor: plasma major radius (m)
     """
-    return eq(
-        data.build.rbld,
-        data.physics.rmajor,
-        constraint_registration,
-    )
+    return eq(data.build.rbld, data.physics.rmajor, constraint_registration)
 
 
 @ConstraintManager.register_constraint(12, "Vs", ">=")
@@ -736,11 +730,7 @@ def constraint_equation_21(constraint_registration, data):
     rminor: plasma minor radius (m)
     rminor_min: minimum minor radius (m)
     """
-    return geq(
-        data.physics.rminor,
-        data.build.rminor_min,
-        constraint_registration,
-    )
+    return geq(data.physics.rminor, data.build.rminor_min, constraint_registration)
 
 
 @ConstraintManager.register_constraint(22, "MW", ">=")
@@ -840,11 +830,7 @@ def constraint_equation_24(constraint_registration, data):
     if data.stellarator.istell != StellaratorModel.DISABLED:
         value = data.physics.beta_total_vol_avg
 
-    return leq(
-        value,
-        data.physics.beta_vol_avg_max,
-        constraint_registration,
-    )
+    return leq(value, data.physics.beta_vol_avg_max, constraint_registration)
 
 
 @ConstraintManager.register_constraint(25, "T", "<=")
@@ -966,9 +952,7 @@ def constraint_equation_31(constraint_registration, data):
         Constrained stress in TF coil case (Pa)
     """
     return leq(
-        data.tfcoil.sig_tf_case,
-        data.tfcoil.sig_tf_case_max,
-        constraint_registration,
+        data.tfcoil.sig_tf_case, data.tfcoil.sig_tf_case_max, constraint_registration
     )
 
 
@@ -981,11 +965,7 @@ def constraint_equation_32(constraint_registration, data):
     sig_tf_wp:
         Constrained stress in TF conductor conduit (Pa)
     """
-    return leq(
-        data.tfcoil.sig_tf_wp,
-        data.tfcoil.sig_tf_wp_max,
-        constraint_registration,
-    )
+    return leq(data.tfcoil.sig_tf_wp, data.tfcoil.sig_tf_wp_max, constraint_registration)
 
 
 @ConstraintManager.register_constraint(33, "A/m²", "<=", scale=1e-6)
@@ -1049,9 +1029,7 @@ def constraint_equation_35(constraint_registration, data):
             "the quench hotspot model assumes Nb3Sn."
         )
     return leq(
-        data.tfcoil.j_tf_wp,
-        data.tfcoil.j_tf_wp_quench_heat_max,
-        constraint_registration,
+        data.tfcoil.j_tf_wp, data.tfcoil.j_tf_wp_quench_heat_max, constraint_registration
     )
 
 
@@ -1066,9 +1044,7 @@ def constraint_equation_36(constraint_registration, data):
         superconducting strand critical current density (A/m²)
     """
     return leq(
-        data.tfcoil.j_tf_wp,
-        data.tfcoil.j_tf_wp_temp_margin_min,
-        constraint_registration,
+        data.tfcoil.j_tf_wp, data.tfcoil.j_tf_wp_temp_margin_min, constraint_registration
     )
 
 
@@ -1106,11 +1082,7 @@ def constraint_equation_39(constraint_registration, data):
             "if i_pulsed_plant=0"
         )
 
-    return leq(
-        data.fwbs.temp_fw_peak,
-        data.fwbs.temp_fw_max,
-        constraint_registration,
-    )
+    return leq(data.fwbs.temp_fw_peak, data.fwbs.temp_fw_max, constraint_registration)
 
 
 @ConstraintManager.register_constraint(40, "MW", ">=")
@@ -1247,11 +1219,7 @@ def constraint_manager_45(constraint_registration, data):
     if data.physics.itart == 0:
         raise ProcessValueError("Do not use constraint 45 if itart=0")
 
-    return geq(
-        data.physics.q95,
-        data.physics.q95_min,
-        constraint_registration,
-    )
+    return geq(data.physics.q95, data.physics.q95_min, constraint_registration)
 
 
 @ConstraintManager.register_constraint(46, "", "<=")
@@ -1300,11 +1268,7 @@ def constraint_equation_48(constraint_registration, data):
 @ConstraintManager.register_constraint(50, "Hz", "<=")
 def constraint_equation_50(constraint_registration, data):
     """IFE option: Equation for repetition rate upper limit"""
-    return leq(
-        data.ife.reprat,
-        data.ife.rrmax,
-        constraint_registration,
-    )
+    return leq(data.ife.reprat, data.ife.rrmax, constraint_registration)
 
 
 @ConstraintManager.register_constraint(51, "Vs", "=")
@@ -1340,11 +1304,7 @@ def constraint_equation_52(constraint_registration, data):
             "Constraint 52 is only supported when running the IFE model"
         )
 
-    return geq(
-        data.fwbs.tbr,
-        data.constraints.tbrmin,
-        constraint_registration,
-    )
+    return geq(data.fwbs.tbr, data.constraints.tbrmin, constraint_registration)
 
 
 @ConstraintManager.register_constraint(53, "neutron/m²", "<=")
@@ -1368,11 +1328,7 @@ def constraint_equation_54(constraint_registration, data):
     ptfnucmax: maximum nuclear heating in TF coil (MW/m³)
     ptfnucpm3: nuclear heating in the TF coil (MW/m³) (blktmodel>0)
     """
-    return leq(
-        data.fwbs.ptfnucpm3,
-        data.constraints.ptfnucmax,
-        constraint_registration,
-    )
+    return leq(data.fwbs.ptfnucpm3, data.constraints.ptfnucmax, constraint_registration)
 
 
 @ConstraintManager.register_constraint(56, "MW/m", "<=")
@@ -1463,9 +1419,7 @@ def constraint_equation_63(constraint_registration, data):
     number of high vacuum pumps (real number), each with the throughput
     """
     return leq(
-        data.vacuum.n_iter_vacuum_pumps,
-        data.tfcoil.n_tf_coils,
-        constraint_registration,
+        data.vacuum.n_iter_vacuum_pumps, data.tfcoil.n_tf_coils, constraint_registration
     )
 
 
@@ -1600,10 +1554,7 @@ def constraint_equation_72(constraint_registration, data):
         and data.build.i_tf_inside_cs == TFCSRadialConfiguration.TF_OUTSIDE_CS
     ):
         return leq(
-            max(
-                data.pf_coil.stress_shear_cs_peak,
-                data.tfcoil.sig_tf_cs_bucked,
-            ),
+            max(data.pf_coil.stress_shear_cs_peak, data.tfcoil.sig_tf_cs_bucked),
             data.pf_coil.stress_cs_steel_max,
             constraint_registration,
         )
@@ -1711,11 +1662,7 @@ def constraint_equation_77(constraint_registration, data):
     c_tf_turn_max : allowable TF coil current per turn [A/turn]
     c_tf_turn : TF coil current per turn [A/turn]
     """
-    return leq(
-        data.tfcoil.c_tf_turn,
-        data.tfcoil.c_tf_turn_max,
-        constraint_registration,
-    )
+    return leq(data.tfcoil.c_tf_turn, data.tfcoil.c_tf_turn_max, constraint_registration)
 
 
 @ConstraintManager.register_constraint(78, "", ">=")
@@ -1725,11 +1672,7 @@ def constraint_equation_78(constraint_registration, data):
     fzmin : input : minimum impurity fraction from Reinke model
     fzactual : input : actual impurity fraction
     """
-    return geq(
-        data.reinke.fzactual,
-        data.reinke.fzmin,
-        constraint_registration,
-    )
+    return geq(data.reinke.fzactual, data.reinke.fzmin, constraint_registration)
 
 
 @ConstraintManager.register_constraint(79, "A/turn", "<=")
@@ -1747,10 +1690,7 @@ def constraint_equation_79(constraint_registration, data):
     "b_cs_peak_flat_top_end/b_cs_peak_pulse_start |  peak CS field [T]".)
     """
     return leq(
-        max(
-            data.pf_coil.b_cs_peak_flat_top_end,
-            data.pf_coil.b_cs_peak_pulse_start,
-        ),
+        max(data.pf_coil.b_cs_peak_flat_top_end, data.pf_coil.b_cs_peak_pulse_start),
         data.pf_coil.b_cs_limit_max,
         constraint_registration,
     )
@@ -1929,9 +1869,7 @@ def constraint_equation_89(constraint_registration, data):
     copperaoh_m2_max: maximum coil current / copper area [A/m²]
     """
     return leq(
-        data.rebco.copperaoh_m2,
-        data.rebco.copperaoh_m2_max,
-        constraint_registration,
+        data.rebco.copperaoh_m2, data.rebco.copperaoh_m2_max, constraint_registration
     )
 
 
@@ -1946,9 +1884,7 @@ def constraint_equation_90(constraint_registration, data):
         data.cs_fatigue.n_cycle_min = data.costs.bktcycles
 
     return geq(
-        data.cs_fatigue.n_cycle,
-        data.cs_fatigue.n_cycle_min,
-        constraint_registration,
+        data.cs_fatigue.n_cycle, data.cs_fatigue.n_cycle_min, constraint_registration
     )
 
 
@@ -1974,11 +1910,7 @@ def constraint_equation_91(constraint_registration, data):
     else:
         value = data.stellarator.powerht_constraint
 
-    return geq(
-        value,
-        data.stellarator.powerscaling_constraint,
-        constraint_registration,
-    )
+    return geq(value, data.stellarator.powerscaling_constraint, constraint_registration)
 
 
 @ConstraintManager.register_constraint(92, "", "=")
@@ -2177,11 +2109,7 @@ def constraints_output(data: DataStructure, solver_name: str):
                     f"(ineq_symbol_con{nums.icc[i]:03d})",
                     f"'{constraint.symbol}'",
                 ),
-                (
-                    "units",
-                    f"(ineq_units_con{nums.icc[i]:03d})",
-                    f"'{constraint.units}'",
-                ),
+                ("units", f"(ineq_units_con{nums.icc[i]:03d})", f"'{constraint.units}'"),
                 (
                     "physical bound",
                     f"(ineq_bound_con{nums.icc[i]:03d})",

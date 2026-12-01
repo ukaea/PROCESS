@@ -374,13 +374,7 @@ def get_parameters(data, use_string_values=True):
     # dict of all parameters set in input file, grouped by module
     # Include n_equality_constraints to allow eq and ineq constraints to be defined in
     # produced IN.DAT
-    exclusions = [
-        "n_iteration_variables",
-        "icc",
-        "ixc",
-        "boundu",
-        "boundl",
-    ]
+    exclusions = ["n_iteration_variables", "icc", "ixc", "boundu", "boundl"]
     # Parameters to exclude
 
     # Change module keys from DICT_MODULE: replace spaces with underscores and
@@ -922,10 +916,7 @@ class InDat:
     """
 
     def __init__(
-        self,
-        filename: str,
-        start_line: int = 0,
-        update_obsolete: bool = False,
+        self, filename: str, start_line: int = 0, update_obsolete: bool = False
     ):
         """Initialise class
 

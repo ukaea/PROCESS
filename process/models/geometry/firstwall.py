@@ -74,19 +74,16 @@ def first_wall_geometry_single_null(
     # Lower first wall
     divgap = cumulative_lower["dz_divertor"]
     top_point = divgap + dz_blkt_upper
-    (
-        rs_lower_outboard,
-        zs_lower_outboard,
-        rs_lower_inboard,
-        zs_lower_inboard,
-    ) = first_wall_geometry_lower(
-        triang=triang,
-        c_blnkith=c_blnkith,
-        c_fwoth=c_fwoth,
-        dr_fw_inboard=dr_fw_inboard,
-        dr_fw_outboard=dr_fw_outboard,
-        tfwvt=tfwvt,
-        top_point=top_point,
+    (rs_lower_outboard, zs_lower_outboard, rs_lower_inboard, zs_lower_inboard) = (
+        first_wall_geometry_lower(
+            triang=triang,
+            c_blnkith=c_blnkith,
+            c_fwoth=c_fwoth,
+            dr_fw_inboard=dr_fw_inboard,
+            dr_fw_outboard=dr_fw_outboard,
+            tfwvt=tfwvt,
+            top_point=top_point,
+        )
     )
 
     rs = np.concatenate([
@@ -144,13 +141,7 @@ def first_wall_geometry_lower(
     """
     # Lower first wall
     rs1, rs2, rs3, rs4, zs1, zs2, zs3, zs4 = dhgap_vertices(
-        c_blnkith,
-        c_fwoth,
-        dr_fw_inboard,
-        dr_fw_outboard,
-        top_point,
-        -tfwvt,
-        triang,
+        c_blnkith, c_fwoth, dr_fw_inboard, dr_fw_outboard, top_point, -tfwvt, triang
     )
     # outboard radial and vertical coordinates
     rs_lower_outboard = np.concatenate([rs1, rs2[::-1]])
@@ -204,36 +195,30 @@ def first_wall_geometry_double_null(
     # Lower first wall
     divgap = cumulative_lower["dz_divertor"]
     top_point = divgap + dz_blkt_upper
-    (
-        rs_lower_outboard,
-        zs_lower_outboard,
-        rs_lower_inboard,
-        zs_lower_inboard,
-    ) = first_wall_geometry_lower(
-        triang=triang,
-        c_blnkith=c_blnkith,
-        c_fwoth=c_fwoth,
-        dr_fw_inboard=dr_fw_inboard,
-        dr_fw_outboard=dr_fw_outboard,
-        tfwvt=tfwvt,
-        top_point=top_point,
+    (rs_lower_outboard, zs_lower_outboard, rs_lower_inboard, zs_lower_inboard) = (
+        first_wall_geometry_lower(
+            triang=triang,
+            c_blnkith=c_blnkith,
+            c_fwoth=c_fwoth,
+            dr_fw_inboard=dr_fw_inboard,
+            dr_fw_outboard=dr_fw_outboard,
+            tfwvt=tfwvt,
+            top_point=top_point,
+        )
     )
 
     # Upper first wall
     top_point *= -1
-    (
-        rs_upper_outboard,
-        zs_upper_outboard,
-        rs_upper_inboard,
-        zs_upper_inboard,
-    ) = first_wall_geometry_lower(
-        triang=triang,
-        c_blnkith=c_blnkith,
-        c_fwoth=c_fwoth,
-        dr_fw_inboard=dr_fw_inboard,
-        dr_fw_outboard=dr_fw_outboard,
-        tfwvt=tfwvt,
-        top_point=top_point,
+    (rs_upper_outboard, zs_upper_outboard, rs_upper_inboard, zs_upper_inboard) = (
+        first_wall_geometry_lower(
+            triang=triang,
+            c_blnkith=c_blnkith,
+            c_fwoth=c_fwoth,
+            dr_fw_inboard=dr_fw_inboard,
+            dr_fw_outboard=dr_fw_outboard,
+            tfwvt=tfwvt,
+            top_point=top_point,
+        )
     )
 
     rs_1 = np.concatenate([rs_upper_outboard, rs_lower_outboard[::-1]])

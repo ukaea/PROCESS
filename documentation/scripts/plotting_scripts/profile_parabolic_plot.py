@@ -43,7 +43,4 @@ alpha.js_on_change("value", callback)
 
 # Save the plot as HTML
 output_file("profile_parabolic_plot.html", title="Parabolic Profile")
-save(
-    row(plot, column(n0, alpha)),
-    filename="profile_parabolic_plot.html",
-)
+save(row(plot, column(n0, alpha)), filename="profile_parabolic_plot.html")

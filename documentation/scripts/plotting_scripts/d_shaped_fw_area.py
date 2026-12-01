@@ -38,13 +38,7 @@ R = r0.value + a.value * np.cos(
 )
 Z = kappa.value * a.value * np.sin(x + square_value * np.sin(2 * x))
 
-source = ColumnDataSource(
-    data={
-        "x": R,
-        "y": Z,
-        "linspace": x,
-    }
-)
+source = ColumnDataSource(data={"x": R, "y": Z, "linspace": x})
 
 plot = figure(
     x_range=(0, 10),
@@ -290,10 +284,4 @@ slider_col2 = column(
 sliders_row = row(slider_col1, slider_col2, spacing=20)
 
 # Save the plot as HTML
-save(
-    column(
-        plot,
-        sliders_row,
-    ),
-    filename="./d_shaped_fw.html",
-)
+save(column(plot, sliders_row), filename="./d_shaped_fw.html")

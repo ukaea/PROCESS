@@ -71,10 +71,7 @@ def calculate_tresca_stress(
         maximum of |stress_x - stress_y|, |stress_y - stress_z|, |stress_x - stress_z|.
     """
     return np.maximum(
-        np.maximum(
-            np.abs(stress_x - stress_y),
-            np.abs(stress_y - stress_z),
-        ),
+        np.maximum(np.abs(stress_x - stress_y), np.abs(stress_y - stress_z)),
         np.abs(stress_x - stress_z),
     )
 

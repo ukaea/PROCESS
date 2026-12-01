@@ -6,9 +6,7 @@ from typing import TYPE_CHECKING
 
 import numpy as np
 
-from process.data_structure.impurity_radiation_variables import (
-    IonSpecies,
-)
+from process.data_structure.impurity_radiation_variables import IonSpecies
 
 if TYPE_CHECKING:
     from matplotlib.axes import Axes
@@ -359,11 +357,7 @@ def plot_electron_frequency_profile(axis: Axes, mfile_data: MFile, scan: int) ->
     y = np.array(freq_plasma_electron_profile) / 1e9
     # original curve
     axis.plot(
-        x,
-        y,
-        color="blue",
-        linestyle="-",
-        label=r"$\omega_{p,e}$ | Plasma Frequency",
+        x, y, color="blue", linestyle="-", label=r"$\omega_{p,e}$ | Plasma Frequency"
     )
     # mirrored across the y-axis (drawn at negative rho)
     axis.plot(-x, y, color="blue", linestyle="-", label="_nolegend_")

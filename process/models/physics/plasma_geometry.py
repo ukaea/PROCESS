@@ -1011,12 +1011,7 @@ class PlasmaGeom(Model):
         # Volume
         vol_plasma = 2.0e0 * np.pi * r0 * (1 - 0.25 * triang * eps) * a_plasma_poloidal
 
-        return (
-            len_plasma_poloidal,
-            a_plasma_surface,
-            a_plasma_poloidal,
-            vol_plasma,
-        )
+        return (len_plasma_poloidal, a_plasma_surface, a_plasma_poloidal, vol_plasma)
 
     @staticmethod
     def calculate_iter_physics_basis_elongation(

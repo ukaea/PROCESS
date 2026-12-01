@@ -138,12 +138,7 @@ def plot_div_lower_outboard_eich_target_profile(axis: Axes, mfile: MFile, scan: 
 def plot_sol_power_flux_profiles(axis: Axes, mfile: MFile, scan: int, colour_scheme):
     """Plot separatrix power split fractions as a bar chart."""
     plot_plasma(axis=axis, mfile=mfile, scan=scan, colour_scheme=colour_scheme)
-    rmajor, rminor, kappa = mfile.get_variables(
-        "rmajor",
-        "rminor",
-        "kappa",
-        scan=scan,
-    )
+    rmajor, rminor, kappa = mfile.get_variables("rmajor", "rminor", "kappa", scan=scan)
     len_sol_outboard_power_decay = mfile.get("len_sol_outboard_power_decay", scan=scan)
     a_plasma_outboard_sol_parallel = mfile.get(
         "a_plasma_outboard_sol_parallel", scan=scan
@@ -294,9 +289,7 @@ def plot_brunner_divertor_power_split_comparison_stackplot(
     colors = plt.cm.plasma(np.linspace(0.15, 0.85, 4))
 
     dr_sep_values = np.linspace(
-        -5 * len_plasma_sol_outboard_pd,
-        5 * len_plasma_sol_outboard_pd,
-        200,
+        -5 * len_plasma_sol_outboard_pd, 5 * len_plasma_sol_outboard_pd, 200
     )
     f_p_inboard_lower = np.zeros_like(dr_sep_values)
     f_p_inboard_upper = np.zeros_like(dr_sep_values)

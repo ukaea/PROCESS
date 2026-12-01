@@ -461,18 +461,9 @@ class Stellarator(Model):
 
         # Use older model to calculate neutron fluence since it
         # is not calculated in the CCFE blanket model
-        (
-            _,
-            _,
-            _,
-            self.data.fwbs.flu_tf_neutron_fast_peak,
-            _,
-            _,
-            _,
-            _,
-            _,
-            _,
-        ) = self.sc_tf_coil_nuclear_heating_iter90()
+        (_, _, _, self.data.fwbs.flu_tf_neutron_fast_peak, _, _, _, _, _, _) = (
+            self.sc_tf_coil_nuclear_heating_iter90()
+        )
 
         # blktlife calculation left entirely to availability
         # Cannot find calculation for vvhemax in CCFE blanket
@@ -803,9 +794,7 @@ class Stellarator(Model):
                     if self.data.fwbs.irefprop:
                         self.data.fwbs.temp_blkt_coolant_out = (
                             FluidProperties.of(
-                                "Water",
-                                pressure=self.data.fwbs.coolp,
-                                vapor_quality=0,
+                                "Water", pressure=self.data.fwbs.coolp, vapor_quality=0
                             )
                             - 20
                         )
@@ -1541,13 +1530,11 @@ class Stellarator(Model):
 
                 if self.data.fwbs.breedmat == 1:
                     po.ocmmnt(
-                        self.outfile,
-                        "Breeder material: Lithium orthosilicate (Li4Si04)",
+                        self.outfile, "Breeder material: Lithium orthosilicate (Li4Si04)"
                     )
                 elif self.data.fwbs.breedmat == 2:
                     po.ocmmnt(
-                        self.outfile,
-                        "Breeder material: Lithium methatitanate (Li2TiO3)",
+                        self.outfile, "Breeder material: Lithium methatitanate (Li2TiO3)"
                     )
                 elif self.data.fwbs.breedmat == 3:
                     po.ocmmnt(
@@ -1655,10 +1642,7 @@ class Stellarator(Model):
                 self.data.fwbs.vol_vv,
             )
             po.ovarre(
-                self.outfile,
-                "Vacuum vessel mass (kg)",
-                "(m_vv)",
-                self.data.fwbs.m_vv,
+                self.outfile, "Vacuum vessel mass (kg)", "(m_vv)", self.data.fwbs.m_vv
             )
             po.ovarre(
                 self.outfile,

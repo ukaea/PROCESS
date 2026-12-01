@@ -246,29 +246,17 @@ def test_nuclear_heating_magnets(nuclearheatingmagnetsparam, monkeypatch, ccfe_h
         "f_a_fw_coolant_outboard",
     ]:
         monkeypatch.setattr(
-            ccfe_hcpb.data.fwbs,
-            field,
-            getattr(nuclearheatingmagnetsparam, field),
+            ccfe_hcpb.data.fwbs, field, getattr(nuclearheatingmagnetsparam, field)
         )
 
-    for field in [
-        "p_fusion_total_mw",
-        "itart",
-    ]:
+    for field in ["p_fusion_total_mw", "itart"]:
         monkeypatch.setattr(
-            ccfe_hcpb.data.physics,
-            field,
-            getattr(nuclearheatingmagnetsparam, field),
+            ccfe_hcpb.data.physics, field, getattr(nuclearheatingmagnetsparam, field)
         )
 
-    for field in [
-        "m_tf_coils_total",
-        "m_tf_return_legs_total",
-    ]:
+    for field in ["m_tf_coils_total", "m_tf_return_legs_total"]:
         monkeypatch.setattr(
-            ccfe_hcpb.data.tfcoil,
-            field,
-            getattr(nuclearheatingmagnetsparam, field),
+            ccfe_hcpb.data.tfcoil, field, getattr(nuclearheatingmagnetsparam, field)
         )
 
     for field in [
@@ -282,9 +270,7 @@ def test_nuclear_heating_magnets(nuclearheatingmagnetsparam, monkeypatch, ccfe_h
         "tfc_nuc_heating",
     ]:
         monkeypatch.setattr(
-            ccfe_hcpb.data.ccfe_hcpb,
-            field,
-            getattr(nuclearheatingmagnetsparam, field),
+            ccfe_hcpb.data.ccfe_hcpb, field, getattr(nuclearheatingmagnetsparam, field)
         )
 
     ccfe_hcpb.nuclear_heating_magnets(False)
@@ -739,10 +725,7 @@ def test_powerflow_calc(powerflowcalcparam, monkeypatch, ccfe_hcpb):
     :param monkeypatch: pytest fixture used to mock module/class variables
     :type monkeypatch: _pytest.monkeypatch.monkeypatch
     """
-    for field in [
-        "a_fw_outboard",
-        "a_fw_total",
-    ]:
+    for field in ["a_fw_outboard", "a_fw_total"]:
         monkeypatch.setattr(
             ccfe_hcpb.data.first_wall, field, getattr(powerflowcalcparam, field)
         )
@@ -786,16 +769,10 @@ def test_powerflow_calc(powerflowcalcparam, monkeypatch, ccfe_hcpb):
         "f_p_div_coolant_pump_total_heat",
     ]:
         monkeypatch.setattr(
-            ccfe_hcpb.data.heat_transport,
-            field,
-            getattr(powerflowcalcparam, field),
+            ccfe_hcpb.data.heat_transport, field, getattr(powerflowcalcparam, field)
         )
 
-    for field in [
-        "p_plasma_rad_mw",
-        "p_fw_alpha_mw",
-        "p_plasma_separatrix_mw",
-    ]:
+    for field in ["p_plasma_rad_mw", "p_fw_alpha_mw", "p_plasma_separatrix_mw"]:
         monkeypatch.setattr(
             ccfe_hcpb.data.physics, field, getattr(powerflowcalcparam, field)
         )
@@ -860,7 +837,7 @@ class StCpAngleFractionParam(NamedTuple):
             r_cp_mid=0.20483000000000001,
             rmajor=1.7000000000000002,
             expected_f_geom_cp=0.08375588625302606,
-        ),
+        )
     ],
 )
 def test_st_cp_angle_fraction(stcpanglefractionparam, ccfe_hcpb):
@@ -1164,7 +1141,7 @@ class ComponentMassesParam(NamedTuple):
             expected_fblss_ccfe=0.097049999999999997,
             expected_f_vol_blkt_li4sio4=0.375,
             expected_f_vol_blkt_tibe12=0.375,
-        ),
+        )
     ],
 )
 def test_component_masses(componentmassesparam, monkeypatch, ccfe_hcpb):
@@ -1190,32 +1167,19 @@ def test_component_masses(componentmassesparam, monkeypatch, ccfe_hcpb):
         "n_divertors",
     ]:
         monkeypatch.setattr(
-            ccfe_hcpb.data.divertor,
-            field,
-            getattr(componentmassesparam, field),
+            ccfe_hcpb.data.divertor, field, getattr(componentmassesparam, field)
         )
 
-    for field in [
-        "rminor",
-        "rmajor",
-        "a_plasma_surface",
-    ]:
+    for field in ["rminor", "rmajor", "a_plasma_surface"]:
         monkeypatch.setattr(
             ccfe_hcpb.data.physics, field, getattr(componentmassesparam, field)
         )
 
-    for field in [
-        "a_fw_inboard",
-        "a_fw_outboard",
-        "a_fw_total",
-    ]:
+    for field in ["a_fw_inboard", "a_fw_outboard", "a_fw_total"]:
         monkeypatch.setattr(
             ccfe_hcpb.data.first_wall, field, getattr(componentmassesparam, field)
         )
-    for field in [
-        "dr_fw_inboard",
-        "dr_fw_outboard",
-    ]:
+    for field in ["dr_fw_inboard", "dr_fw_outboard"]:
         monkeypatch.setattr(
             ccfe_hcpb.data.build, field, getattr(componentmassesparam, field)
         )

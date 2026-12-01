@@ -18,8 +18,7 @@ from process.core.io.plot.summary import plot_summary
 
 
 @click.group(
-    cls=LazyGroup,
-    lazy_subcommands={"costs": "process.core.io.plot.costs.cli.costs"},
+    cls=LazyGroup, lazy_subcommands={"costs": "process.core.io.plot.costs.cli.costs"}
 )
 @help_opt
 def plot():
@@ -76,16 +75,10 @@ def sankey(mfile, format_):
     help="Output directory for plots, defaults to current working directory.",
 )
 @click.option(
-    "-out",
-    "--term-output",
-    is_flag=True,
-    help="Option to show scans values on terminal",
+    "-out", "--term-output", is_flag=True, help="Option to show scans values on terminal"
 )
 @click.option(
-    "-sf",
-    "--save-format",
-    default="pdf",
-    help="Output format (default='pdf') ",
+    "-sf", "--save-format", default="pdf", help="Output format (default='pdf') "
 )
 @click.option(
     "-afs",
@@ -271,10 +264,7 @@ Plot selection string :
 """,
 )
 @click.option(
-    "-sf",
-    "--save-format",
-    default="pdf",
-    help="output format (default='pdf') ",
+    "-sf", "--save-format", default="pdf", help="output format (default='pdf') "
 )
 @click.option(
     "-as",

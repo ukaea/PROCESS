@@ -220,15 +220,9 @@ class DataStructure:
             process_output.ocmmnt(outfile, f"Directory : {Path.cwd()}")
 
             fileprefix = self.globals.fileprefix
-            process_output.ocmmnt(
-                outfile,
-                f"Input : {fileprefix}",
-            )
+            process_output.ocmmnt(outfile, f"Input : {fileprefix}")
             runtitle = self.globals.runtitle
-            process_output.ocmmnt(
-                outfile,
-                f"Run title : {runtitle}",
-            )
+            process_output.ocmmnt(outfile, f"Run title : {runtitle}")
 
             process_output.ocmmnt(
                 outfile,
@@ -257,10 +251,7 @@ class DataStructure:
             )
             # If optimising, write objective function and convergence parameter
             if self.numerics.i_process_run_mode == PROCESSRunMode.OPTIMISATION:
-                process_output.ocmmnt(
-                    outfile,
-                    f"Max iterations : {self.globals.maxcal}",
-                )
+                process_output.ocmmnt(outfile, f"Max iterations : {self.globals.maxcal}")
 
                 if self.numerics.i_figure_merit > 0:
                     figure_merit_string = "  -- minimise "
@@ -279,8 +270,7 @@ class DataStructure:
                     f"{figure_merit_string}{fom_string}",
                 )
                 process_output.ocmmnt(
-                    outfile,
-                    f"Convergence parameter : {self.numerics.epsvmc}",
+                    outfile, f"Convergence parameter : {self.numerics.epsvmc}"
                 )
 
             process_output.oblnkl(outfile)
@@ -339,9 +329,7 @@ class DataStructure:
             if variable_name == "bounds":
                 continue
             variables = self.set_on_datastructure(
-                variable_name=variable_name,
-                info=info,
-                variables=variables,
+                variable_name=variable_name, info=info, variables=variables
             )
 
         return variables
@@ -379,20 +367,12 @@ class DataStructure:
             variable_value = list(variable_value.split(","))
         if len(np.shape(variable_value)) > 0 or "," in variable_value:
             clean_variable_value = [
-                validate_variable(
-                    variable_name,
-                    v,
-                    i,
-                    variable_config,
-                )
+                validate_variable(variable_name, v, i, variable_config)
                 for i, v in enumerate(variable_value, start=1)
             ]
         else:
             clean_variable_value = validate_variable(
-                variable_name,
-                variable_value,
-                None,
-                variable_config,
+                variable_name, variable_value, None, variable_config
             )
 
         # perform any additional actions before setting values on the data structure
@@ -400,10 +380,7 @@ class DataStructure:
             # intentionally passing the variable name as in the input file,
             # not the module target name.
             variable_config.additional_actions(
-                variable_name,
-                clean_variable_value,
-                variable_config,
-                self,
+                variable_name, clean_variable_value, variable_config, self
             )
 
         # check if the target name in the module is different to the variable name
@@ -414,10 +391,7 @@ class DataStructure:
             if isinstance(clean_variable_value, list):
                 for idx, value in enumerate(clean_variable_value, start=1):
                     set_array_variable(
-                        variable_name_in_module,
-                        value,
-                        idx,
-                        variable_config,
+                        variable_name_in_module, value, idx, variable_config
                     )
             else:
                 set_scalar_variable(
@@ -435,10 +409,7 @@ class DataStructure:
 
 
 def validate_variable(
-    name: str,
-    value: str,
-    array_index: int | None,
-    config: InputVariable,
+    name: str, value: str, array_index: int | None, config: InputVariable
 ) -> ValidInputTypes:
     """Validate an input.
 

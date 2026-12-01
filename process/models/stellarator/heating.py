@@ -66,11 +66,9 @@ def st_heat(stellarator, f_output: bool, data: DataStructure):
         ) / data.current_drive.eta_hcd_primary_injector_wall_plug
 
     elif data.stellarator.isthtr == 3:
-        (
-            _effnbss,
-            f_p_beam_injected_ions,
-            data.current_drive.f_p_beam_shine_through,
-        ) = stellarator.current_drive.culnbi()
+        (_effnbss, f_p_beam_injected_ions, data.current_drive.f_p_beam_shine_through) = (
+            stellarator.current_drive.culnbi()
+        )
         data.current_drive.p_hcd_beam_injected_total_mw = (
             data.current_drive.p_hcd_primary_extra_heat_mw
             * (1 - data.current_drive.f_p_beam_orbit_loss)

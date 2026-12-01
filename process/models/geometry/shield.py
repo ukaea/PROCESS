@@ -50,18 +50,15 @@ def shield_geometry_single_null(
     rs_upper_inboard, zs_upper_inboard = dh_vertices(radx_near, rminx_near, triang, kapx)
 
     # Lower shield
-    (
-        rs_lower_outboard,
-        zs_lower_outboard,
-        rs_lower_inboard,
-        zs_lower_inboard,
-    ) = shield_geometry_lower(
-        cumulative_lower=cumulative_lower,
-        radx_far=radx_far,
-        radx_near=radx_near,
-        rminx_far=rminx_far,
-        rminx_near=rminx_near,
-        triang=triang,
+    (rs_lower_outboard, zs_lower_outboard, rs_lower_inboard, zs_lower_inboard) = (
+        shield_geometry_lower(
+            cumulative_lower=cumulative_lower,
+            radx_far=radx_far,
+            radx_near=radx_near,
+            rminx_far=rminx_far,
+            rminx_near=rminx_near,
+            triang=triang,
+        )
     )
 
     rs = np.concatenate([
@@ -76,10 +73,7 @@ def shield_geometry_single_null(
         zs_upper_outboard,
         zs_upper_inboard[::-1],
     ])
-    return ArbitraryGeometry(
-        rs=rs,
-        zs=zs,
-    )
+    return ArbitraryGeometry(rs=rs, zs=zs)
 
 
 def shield_geometry_lower(
@@ -161,18 +155,15 @@ def shield_geometry_double_null(
         dataclass returning radial and vertical coordinates
     """
     # Lower shield
-    (
-        rs_lower_outboard,
-        zs_lower_outboard,
-        rs_lower_inboard,
-        zs_lower_inboard,
-    ) = shield_geometry_lower(
-        cumulative_lower=cumulative_lower,
-        radx_far=radx_far,
-        radx_near=radx_near,
-        rminx_far=rminx_far,
-        rminx_near=rminx_near,
-        triang=triang,
+    (rs_lower_outboard, zs_lower_outboard, rs_lower_inboard, zs_lower_inboard) = (
+        shield_geometry_lower(
+            cumulative_lower=cumulative_lower,
+            radx_far=radx_far,
+            radx_near=radx_near,
+            rminx_far=rminx_far,
+            rminx_near=rminx_near,
+            triang=triang,
+        )
     )
 
     rs_lower = np.concatenate([rs_lower_outboard, rs_lower_inboard[::-1]])

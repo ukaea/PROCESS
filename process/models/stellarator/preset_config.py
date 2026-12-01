@@ -259,8 +259,4 @@ def load_stellarator_config(istell: int, config_file: Path | None, data: DataStr
         name_on_data_structure = f"stella_config_{variable_name.lower()}"
 
         if hasattr(data.stellarator_config, name_on_data_structure):
-            setattr(
-                data.stellarator_config,
-                name_on_data_structure,
-                variable_value,
-            )
+            setattr(data.stellarator_config, name_on_data_structure, variable_value)

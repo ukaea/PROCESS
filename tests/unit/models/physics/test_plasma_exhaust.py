@@ -1,8 +1,6 @@
 import pytest
 
-from process.models.physics.exhaust import (
-    calculate_brunner_divertor_power_splits,
-)
+from process.models.physics.exhaust import calculate_brunner_divertor_power_splits
 
 
 def test_calculate_brunner_divertor_power_splits_at_zero_separatrix_separation():

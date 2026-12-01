@@ -320,9 +320,7 @@ def test_current_drive_primary_electron_bernstein(current_drive):
         "rmajor",
         "temp_plasma_electron_vol_avg_kev",
     ),
-    [
-        (0.05, 1e20, 1.0, 1.0),
-    ],
+    [(0.05, 1e20, 1.0, 1.0)],
 )
 def test_calculate_dimensionless_current_drive_efficiency_simple(
     eta_cd_hcd,

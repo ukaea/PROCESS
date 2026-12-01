@@ -291,11 +291,7 @@ GAUSS_LEG_NODES, GAUSS_LEG_WEIGHTS = np.polynomial.legendre.leggauss(75)
 
 
 def _quench_integrand_at_temperature(
-    temperature: float,
-    field: float,
-    rrr: float,
-    fluence: float,
-    pressure: float = 6e5,
+    temperature: float, field: float, rrr: float, fluence: float, pressure: float = 6e5
 ) -> tuple[float, float, float]:
     """Calculates the per-unit-temperature integrands for quench protection.
 
@@ -340,11 +336,7 @@ def _quench_integrand_at_temperature(
 
 
 def _quench_integrals(
-    t_he_peak: float,
-    temp_quench_max: float,
-    field: float,
-    rrr: float,
-    fluence: float,
+    t_he_peak: float, temp_quench_max: float, field: float, rrr: float, fluence: float
 ) -> tuple[float, float, float]:
     """Calculates the material property integrals for quench protection.
 

@@ -158,8 +158,7 @@ class Vacuum(Model):
             f'"{self.data.vacuum.i_vacuum_pumping}"',
         )
         process_output.ocmmnt(
-            self.outfile,
-            "Simple steady-state model with comparison to ITER cryopumps",
+            self.outfile, "Simple steady-state model with comparison to ITER cryopumps"
         )
         process_output.ovarre(
             self.outfile,
@@ -362,17 +361,15 @@ class Vacuum(Model):
         #  pres_div_chamber_burn = pressure in divertor chamber during burn (Pa)
         source = pfus * 1.47e-09
         fhe = source / (frate * 4.985e5)
-        s.extend(
+        s.extend((
+            (source / self.data.vacuum.pres_div_chamber_burn / fhe),
+            #  Removal of dt on steady state basis
+            #  s(4) = net speed (D-T) required to remove dt at fuelling rate (m^3/s)
             (
-                (source / self.data.vacuum.pres_div_chamber_burn / fhe),
-                #  Removal of dt on steady state basis
-                #  s(4) = net speed (D-T) required to remove dt at fuelling rate (m^3/s)
-                (
-                    (frate * 4.985e5 - source)
-                    / (self.data.vacuum.pres_div_chamber_burn * (1.0e0 - fhe))
-                ),
+                (frate * 4.985e5 - source)
+                / (self.data.vacuum.pres_div_chamber_burn * (1.0e0 - fhe))
             ),
-        )
+        ))
 
         #  Calculate conductance of a single duct
         imax = 1
@@ -585,11 +582,7 @@ class Vacuum(Model):
             self.outfile, "Required N2 pump speed (m3/s)", "(s(1))", s[0], "OP "
         )
         process_output.ovarre(
-            self.outfile,
-            "N2 pump speed provided (m3/s)",
-            "(snet(1))",
-            snet[0],
-            "OP ",
+            self.outfile, "N2 pump speed provided (m3/s)", "(snet(1))", snet[0], "OP "
         )
 
         process_output.osubhd(self.outfile, "Pumpdown between Burns :")
@@ -621,20 +614,13 @@ class Vacuum(Model):
             self.data.times.t_plant_pulse_coil_precharge,
         )
         process_output.ovarre(
-            self.outfile,
-            "Allowable pumping time between burns (s)",
-            "(tpump)",
-            tpump,
+            self.outfile, "Allowable pumping time between burns (s)", "(tpump)", tpump
         )
         process_output.ovarre(
             self.outfile, "Required D-T pump speed (m3/s)", "(s(2))", s[1], "OP "
         )
         process_output.ovarre(
-            self.outfile,
-            "D-T pump speed provided (m3/s)",
-            "(snet(2))",
-            snet[1],
-            "OP ",
+            self.outfile, "D-T pump speed provided (m3/s)", "(snet(2))", snet[1], "OP "
         )
 
         process_output.osubhd(self.outfile, "Helium Ash Removal :")
@@ -645,11 +631,7 @@ class Vacuum(Model):
             self.data.vacuum.pres_div_chamber_burn,
         )
         process_output.ovarre(
-            self.outfile,
-            "Helium gas fraction in divertor chamber",
-            "(fhe)",
-            fhe,
-            "OP ",
+            self.outfile, "Helium gas fraction in divertor chamber", "(fhe)", fhe, "OP "
         )
         process_output.ovarre(
             self.outfile, "Required helium pump speed (m3/s)", "(s(3))", s[2], "OP "
@@ -670,11 +652,7 @@ class Vacuum(Model):
             self.outfile, "Required D-T pump speed (m3/s)", "(s(4))", s[3], "OP "
         )
         process_output.ovarre(
-            self.outfile,
-            "D-T pump speed provided (m3/s)",
-            "(snet(4))",
-            snet[3],
-            "OP ",
+            self.outfile, "D-T pump speed provided (m3/s)", "(snet(4))", snet[3], "OP "
         )
 
         if nflag == 1:
@@ -743,8 +721,7 @@ class Vacuum(Model):
         process_output.ovarre(self.outfile, "Number of pumps", "(pumpn)", pumpn, "OP ")
         process_output.oblnkl(self.outfile)
         process_output.ocmmnt(
-            self.outfile,
-            f"The vacuum system uses {i_fw_blkt_shared_coolant} pumps.",
+            self.outfile, f"The vacuum system uses {i_fw_blkt_shared_coolant} pumps."
         )
 
 
@@ -905,11 +882,7 @@ class VacuumVessel(Model):
         r_1 = r_shld_inboard_inner
         r_2 = r_shld_outboard_outer - r_1
 
-        (
-            vol_vv_inboard,
-            vol_vv_outboard,
-            vol_vv,
-        ) = dshellvol(
+        (vol_vv_inboard, vol_vv_outboard, vol_vv) = dshellvol(
             rmajor=r_1,
             rminor=r_2,
             zminor=dz_vv_half,
@@ -967,11 +940,7 @@ class VacuumVessel(Model):
         r_2 = r_1 - r_shld_inboard_inner
         r_3 = r_shld_outboard_outer - r_1
 
-        (
-            vol_vv_inboard,
-            vol_vv_outboard,
-            vol_vv,
-        ) = eshellvol(
+        (vol_vv_inboard, vol_vv_outboard, vol_vv) = eshellvol(
             r_1,
             r_2,
             r_3,

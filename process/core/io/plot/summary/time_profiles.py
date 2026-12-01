@@ -159,10 +159,7 @@ def plot_system_power_profiles_over_time(axis: Axes, mfile: MFile, scan: int):
     for label, powers in power_profiles.items():
         style = line_styles.get(label, "-")
         axis.plot(
-            pulse_timings.total_pulse_cumulative,
-            powers,
-            label=label,
-            linestyle=style,
+            pulse_timings.total_pulse_cumulative, powers, label=label, linestyle=style
         )
 
     # Move the x-axis to 0 on the y-axis
@@ -173,10 +170,7 @@ def plot_system_power_profiles_over_time(axis: Axes, mfile: MFile, scan: int):
     secax = axis.secondary_xaxis("bottom")
     # Label phase starts only (exclude final end-of-dwell point).
     secax.set_xticks(pulse_timings.total_pulse_cumulative[:-1])
-    secax.set_xticklabels(
-        pulse_timings.POINT_LABELS,
-        rotation=60,
-    )
+    secax.set_xticklabels(pulse_timings.POINT_LABELS, rotation=60)
     secax.tick_params(axis="x", which="major")
 
     # Add axis labels
@@ -205,15 +199,7 @@ def plot_system_power_profiles_over_time(axis: Axes, mfile: MFile, scan: int):
         f" {mfile.get('e_plant_net_electric_pulse_kwh', scan=scan):,.4f} kWh\n"
     )
 
-    add_panel(
-        axis,
-        0.075,
-        0.225,
-        0.34,
-        0.09,
-        textstr_energy,
-        box_style("grey"),
-    )
+    add_panel(axis, 0.075, 0.225, 0.34, 0.09, textstr_energy, box_style("grey"))
 
     # Add energy produced info
 
@@ -242,12 +228,4 @@ def plot_system_power_profiles_over_time(axis: Axes, mfile: MFile, scan: int):
         f" ({secs_to_hms(mfile.get('t_plant_pulse_total', scan=scan))})\n"
     )
 
-    add_panel(
-        axis,
-        0.585,
-        0.225,
-        0.34,
-        0.175,
-        textstr_times,
-        box_style("grey"),
-    )
+    add_panel(axis, 0.585, 0.225, 0.34, 0.175, textstr_times, box_style("grey"))

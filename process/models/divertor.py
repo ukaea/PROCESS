@@ -408,9 +408,7 @@ class Divertor(Model):
 
     @staticmethod
     def incident_radiation_power(
-        p_plasma_rad_mw: float,
-        f_ster_div_single: float,
-        n_divertors: int,
+        p_plasma_rad_mw: float, f_ster_div_single: float, n_divertors: int
     ) -> float:
         """Calculates the total incident radiation power on the divertor box.
 
@@ -432,9 +430,7 @@ class Divertor(Model):
 
     @staticmethod
     def incident_neutron_power(
-        p_plasma_neutron_mw: float,
-        f_ster_div_single: float,
-        n_divertors: int,
+        p_plasma_neutron_mw: float, f_ster_div_single: float, n_divertors: int
     ) -> float:
         """Calculates the total incident neutron power on the divertor box.
 

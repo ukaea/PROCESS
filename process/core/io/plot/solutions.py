@@ -272,9 +272,7 @@ def _separate_norm_solution(
 
 
 def _filter_opt_params(
-    results: pd.DataFrame,
-    opt_param_value_pattern: str,
-    filter_in: bool = True,
+    results: pd.DataFrame, opt_param_value_pattern: str, filter_in: bool = True
 ) -> pd.DataFrame:
     """Filter optimsation parameters in or out of results.
 
@@ -302,9 +300,7 @@ def _filter_opt_params(
 
 
 def _normalise_diffs(
-    results_df: pd.DataFrame,
-    opt_param_value_pattern: str,
-    normalising_tag: str,
+    results_df: pd.DataFrame, opt_param_value_pattern: str, normalising_tag: str
 ) -> pd.DataFrame:
     """Normalise differences of multiple solutions with a normalising solution.
 
@@ -661,9 +657,7 @@ def _plot_solutions(
 
 
 def _rms_errors(
-    results_df: pd.DataFrame,
-    opt_param_value_pattern: str,
-    normalising_tag: str,
+    results_df: pd.DataFrame, opt_param_value_pattern: str, normalising_tag: str
 ) -> pd.DataFrame:
     """Calculate RMS errors between different solutions.
 
@@ -728,14 +722,7 @@ def _plot_solutions_constraints(df: pd.DataFrame, title: str) -> mpl.figure.Figu
     df = df.rename(mapper=CONSTRAINT_NUMS, axis="columns")
     df_melt = df.melt(id_vars=TAG)
     fig, ax = plt.subplots()
-    sns.stripplot(
-        data=df_melt,
-        x="value",
-        y="variable",
-        hue=TAG,
-        jitter=True,
-        ax=ax,
-    )
+    sns.stripplot(data=df_melt, x="value", y="variable", hue=TAG, jitter=True, ax=ax)
 
     ax.set_xlabel("Constraint value")
     ax.set_ylabel("Constraint")

@@ -356,10 +356,7 @@ def write(  # noqa: PLR0917
         dx_tf_turn_general,
     )
     po.ovarre(
-        stellarator.outfile,
-        "Current per turn (A)",
-        "(c_tf_turn)",
-        data.tfcoil.c_tf_turn,
+        stellarator.outfile, "Current per turn (A)", "(c_tf_turn)", data.tfcoil.c_tf_turn
     )
     po.ovarre(
         stellarator.outfile,

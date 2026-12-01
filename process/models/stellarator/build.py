@@ -225,10 +225,7 @@ def output(stellarator, data):
         "(dr_tf_inboard)",
     )
     po.ovarre(
-        stellarator.outfile,
-        "Coil inboard leg (m)",
-        "(deltf)",
-        data.build.dr_tf_inboard,
+        stellarator.outfile, "Coil inboard leg (m)", "(deltf)", data.build.dr_tf_inboard
     )
 
     radius += data.build.dr_shld_vv_gap_inboard

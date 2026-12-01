@@ -5,9 +5,7 @@ import logging
 import numpy as np
 
 from process.core import constants
-from process.core import (
-    process_output as po,
-)
+from process.core import process_output as po
 from process.core.coolprop_interface import FluidProperties
 from process.core.exceptions import ProcessValueError
 from process.models.blankets.blanket_library import InboardBlanket, OutboardBlanket
@@ -15,10 +13,7 @@ from process.models.engineering.ivc_functions import (
     calculate_pipe_bend_radius,
     pumping_powers_as_fractions,
 )
-from process.models.engineering.pumping import (
-    CoolantType,
-    pipe_hydraulic_diameter,
-)
+from process.models.engineering.pumping import CoolantType, pipe_hydraulic_diameter
 from process.models.power import PumpingPowerModelTypes
 from process.models.tfcoil.base import TFConductorModel
 
@@ -608,9 +603,7 @@ class CCFE_HCPB(OutboardBlanket, InboardBlanket):
 
     @staticmethod
     def nuclear_heating_fw(
-        m_fw_total: float,
-        fw_armour_u_nuc_heating: float,
-        p_fusion_total_mw: float,
+        m_fw_total: float, fw_armour_u_nuc_heating: float, p_fusion_total_mw: float
     ) -> float:
         """Calculate the nuclear heating in the first wall (FW) for the CCFE HCPB model.
 
@@ -1463,11 +1456,7 @@ class CCFE_HCPB(OutboardBlanket, InboardBlanket):
             self.outfile, "Shield Mass (kg)", "(whtshld)", self.data.fwbs.whtshld, "OP "
         )
         po.ovarre(
-            self.outfile,
-            "Vacuum vessel mass (kg)",
-            "(m_vv)",
-            self.data.fwbs.m_vv,
-            "OP ",
+            self.outfile, "Vacuum vessel mass (kg)", "(m_vv)", self.data.fwbs.m_vv, "OP "
         )
 
         #  Nuclear heating section

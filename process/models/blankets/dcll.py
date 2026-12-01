@@ -1,18 +1,14 @@
 """Module containing Dual Coolant Lead Lithium (DCLL) routines"""
 
 from process.core import constants
-from process.core import (
-    process_output as po,
-)
+from process.core import process_output as po
 from process.data_structure.build_variables import InboardBlanketConfiguration
 from process.models.blankets.blanket_library import InboardBlanket, OutboardBlanket
 from process.models.engineering.ivc_functions import (
     calculate_pipe_bend_radius,
     pumping_powers_as_fractions,
 )
-from process.models.engineering.pumping import (
-    pipe_hydraulic_diameter,
-)
+from process.models.engineering.pumping import pipe_hydraulic_diameter
 from process.models.power import PumpingPowerModelTypes
 
 

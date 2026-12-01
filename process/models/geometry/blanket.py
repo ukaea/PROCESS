@@ -72,19 +72,16 @@ def blanket_geometry_single_null(
     # Lower blanket
     divgap = cumulative_lower["dz_divertor"]
 
-    (
-        rs_lower_outboard,
-        zs_lower_outboard,
-        rs_lower_inboard,
-        zs_lower_inboard,
-    ) = blanket_geometry_lower(
-        triang=triang,
-        dz_blkt_upper=dz_blkt_upper,
-        c_shldith=c_shldith,
-        c_blnkoth=c_blnkoth,
-        dr_blkt_inboard=dr_blkt_inboard,
-        dr_blkt_outboard=dr_blkt_outboard,
-        divgap=divgap,
+    (rs_lower_outboard, zs_lower_outboard, rs_lower_inboard, zs_lower_inboard) = (
+        blanket_geometry_lower(
+            triang=triang,
+            dz_blkt_upper=dz_blkt_upper,
+            c_shldith=c_shldith,
+            c_blnkoth=c_blnkoth,
+            dr_blkt_inboard=dr_blkt_inboard,
+            dr_blkt_outboard=dr_blkt_outboard,
+            divgap=divgap,
+        )
     )
 
     rs = np.concatenate([
@@ -199,37 +196,31 @@ def blanket_geometry_double_null(
     # Lower blanket
     divgap = cumulative_lower["dz_divertor"]
 
-    (
-        rs_lower_outboard,
-        zs_lower_outboard,
-        rs_lower_inboard,
-        zs_lower_inboard,
-    ) = blanket_geometry_lower(
-        triang=triang,
-        dz_blkt_upper=dz_blkt_upper,
-        c_shldith=c_shldith,
-        c_blnkoth=c_blnkoth,
-        dr_blkt_inboard=dr_blkt_inboard,
-        dr_blkt_outboard=dr_blkt_outboard,
-        divgap=divgap,
+    (rs_lower_outboard, zs_lower_outboard, rs_lower_inboard, zs_lower_inboard) = (
+        blanket_geometry_lower(
+            triang=triang,
+            dz_blkt_upper=dz_blkt_upper,
+            c_shldith=c_shldith,
+            c_blnkoth=c_blnkoth,
+            dr_blkt_inboard=dr_blkt_inboard,
+            dr_blkt_outboard=dr_blkt_outboard,
+            divgap=divgap,
+        )
     )
 
     # Upper blanket
     divgap *= -1
 
-    (
-        rs_upper_outboard,
-        zs_upper_outboard,
-        rs_upper_inboard,
-        zs_upper_inboard,
-    ) = blanket_geometry_lower(
-        triang=triang,
-        dz_blkt_upper=dz_blkt_upper,
-        c_shldith=c_shldith,
-        c_blnkoth=c_blnkoth,
-        dr_blkt_inboard=dr_blkt_inboard,
-        dr_blkt_outboard=dr_blkt_outboard,
-        divgap=divgap,
+    (rs_upper_outboard, zs_upper_outboard, rs_upper_inboard, zs_upper_inboard) = (
+        blanket_geometry_lower(
+            triang=triang,
+            dz_blkt_upper=dz_blkt_upper,
+            c_shldith=c_shldith,
+            c_blnkoth=c_blnkoth,
+            dr_blkt_inboard=dr_blkt_inboard,
+            dr_blkt_outboard=dr_blkt_outboard,
+            divgap=divgap,
+        )
     )
     rs_1 = np.concatenate([rs_upper_outboard, rs_lower_outboard[::-1]])
     rs_2 = np.concatenate([rs_upper_inboard, rs_lower_inboard[::-1]])

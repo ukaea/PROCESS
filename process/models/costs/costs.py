@@ -197,16 +197,10 @@ class Costs(Model):
             self.data.costs.c211,
         )
         po.ovarre(
-            self.outfile,
-            "Reactor building cost (M$)",
-            "(c212)",
-            self.data.costs.c212,
+            self.outfile, "Reactor building cost (M$)", "(c212)", self.data.costs.c212
         )
         po.ovarre(
-            self.outfile,
-            "Turbine building cost (M$)",
-            "(c213)",
-            self.data.costs.c213,
+            self.outfile, "Turbine building cost (M$)", "(c213)", self.data.costs.c213
         )
         po.ovarre(
             self.outfile,
@@ -216,10 +210,7 @@ class Costs(Model):
         )
         po.ovarre(self.outfile, "Warm shop cost (M$)", "(c2142)", self.data.costs.c2142)
         po.ovarre(
-            self.outfile,
-            "Tritium building cost (M$)",
-            "(c215)",
-            self.data.costs.c215,
+            self.outfile, "Tritium building cost (M$)", "(c215)", self.data.costs.c215
         )
         po.ovarre(
             self.outfile,
@@ -253,10 +244,7 @@ class Costs(Model):
         )
         po.oblnkl(self.outfile)
         po.ovarre(
-            self.outfile,
-            "Total account 21 cost (M$)",
-            "(c21)",
-            self.data.costs.c21,
+            self.outfile, "Total account 21 cost (M$)", "(c21)", self.data.costs.c21
         )
 
         po.oshead(self.outfile, "Reactor Systems")
@@ -338,16 +326,10 @@ class Costs(Model):
             )
 
         po.ovarre(
-            self.outfile,
-            "Blanket total cost (M$)",
-            "(c2212)",
-            self.data.costs.c2212,
+            self.outfile, "Blanket total cost (M$)", "(c2212)", self.data.costs.c2212
         )
         po.ovarre(
-            self.outfile,
-            "Bulk shield cost (M$)",
-            "(c22131)",
-            self.data.costs.c22131,
+            self.outfile, "Bulk shield cost (M$)", "(c22131)", self.data.costs.c22131
         )
         po.ovarre(
             self.outfile,
@@ -356,10 +338,7 @@ class Costs(Model):
             self.data.costs.c22132,
         )
         po.ovarre(
-            self.outfile,
-            "Total shield cost (M$)",
-            "(c2213)",
-            self.data.costs.c2213,
+            self.outfile, "Total shield cost (M$)", "(c2213)", self.data.costs.c2213
         )
         po.ovarre(
             self.outfile,
@@ -370,10 +349,7 @@ class Costs(Model):
         po.ovarre(self.outfile, "Divertor cost (M$)", "(c2215)", self.data.costs.c2215)
         po.oblnkl(self.outfile)
         po.ovarre(
-            self.outfile,
-            "Total account 221 cost (M$)",
-            "(c221)",
-            self.data.costs.c221,
+            self.outfile, "Total account 221 cost (M$)", "(c221)", self.data.costs.c221
         )
 
         if self.data.ife.ife != 1:
@@ -502,10 +478,7 @@ class Costs(Model):
             )
         else:
             po.ovarre(
-                self.outfile,
-                "ECH system cost (M$)",
-                "(c2231)",
-                self.data.costs.c2231,
+                self.outfile, "ECH system cost (M$)", "(c2231)", self.data.costs.c2231
             )
             po.ovarre(
                 self.outfile,
@@ -522,50 +495,29 @@ class Costs(Model):
 
         po.oblnkl(self.outfile)
         po.ovarre(
-            self.outfile,
-            "Total account 223 cost (M$)",
-            "(c223)",
-            self.data.costs.c223,
+            self.outfile, "Total account 223 cost (M$)", "(c223)", self.data.costs.c223
         )
 
         po.oshead(self.outfile, "Vacuum Systems")
         po.ovarre(
-            self.outfile,
-            "High vacuum pumps cost (M$)",
-            "(c2241)",
-            self.data.costs.c2241,
+            self.outfile, "High vacuum pumps cost (M$)", "(c2241)", self.data.costs.c2241
         )
         po.ovarre(
-            self.outfile,
-            "Backing pumps cost (M$)",
-            "(c2242)",
-            self.data.costs.c2242,
+            self.outfile, "Backing pumps cost (M$)", "(c2242)", self.data.costs.c2242
         )
         po.ovarre(
-            self.outfile,
-            "Vacuum duct cost (M$)",
-            "(c2243)",
-            self.data.costs.c2243,
+            self.outfile, "Vacuum duct cost (M$)", "(c2243)", self.data.costs.c2243
         )
         po.ovarre(self.outfile, "Valves cost (M$)", "(c2244)", self.data.costs.c2244)
         po.ovarre(
-            self.outfile,
-            "Duct shielding cost (M$)",
-            "(c2245)",
-            self.data.costs.c2245,
+            self.outfile, "Duct shielding cost (M$)", "(c2245)", self.data.costs.c2245
         )
         po.ovarre(
-            self.outfile,
-            "Instrumentation cost (M$)",
-            "(c2246)",
-            self.data.costs.c2246,
+            self.outfile, "Instrumentation cost (M$)", "(c2246)", self.data.costs.c2246
         )
         po.oblnkl(self.outfile)
         po.ovarre(
-            self.outfile,
-            "Total account 224 cost (M$)",
-            "(c224)",
-            self.data.costs.c224,
+            self.outfile, "Total account 224 cost (M$)", "(c224)", self.data.costs.c224
         )
 
         if self.data.ife.ife != 1:
@@ -688,10 +640,7 @@ class Costs(Model):
             self.data.costs.c2261,
         )
         po.ovarre(
-            self.outfile,
-            "Pumps, piping cost (M$)",
-            "(cppa)",
-            self.data.costs.cppa,
+            self.outfile, "Pumps, piping cost (M$)", "(cppa)", self.data.costs.cppa
         )
         po.ovarre(
             self.outfile,
@@ -707,18 +656,12 @@ class Costs(Model):
         )
         po.oblnkl(self.outfile)
         po.ovarre(
-            self.outfile,
-            "Total account 226 cost (M$)",
-            "(c226)",
-            self.data.costs.c226,
+            self.outfile, "Total account 226 cost (M$)", "(c226)", self.data.costs.c226
         )
 
         po.oshead(self.outfile, "Fuel Handling System")
         po.ovarre(
-            self.outfile,
-            "Fuelling system cost (M$)",
-            "(c2271)",
-            self.data.costs.c2271,
+            self.outfile, "Fuelling system cost (M$)", "(c2271)", self.data.costs.c2271
         )
         po.ovarre(
             self.outfile,
@@ -740,10 +683,7 @@ class Costs(Model):
         )
         po.oblnkl(self.outfile)
         po.ovarre(
-            self.outfile,
-            "Total account 227 cost (M$)",
-            "(c227)",
-            self.data.costs.c227,
+            self.outfile, "Total account 227 cost (M$)", "(c227)", self.data.costs.c227
         )
 
         po.oshead(self.outfile, "Instrumentation and Control")
@@ -764,10 +704,7 @@ class Costs(Model):
 
         po.oshead(self.outfile, "Total Account 22 Cost")
         po.ovarre(
-            self.outfile,
-            "Total account 22 cost (M$)",
-            "(c22)",
-            self.data.costs.c22,
+            self.outfile, "Total account 22 cost (M$)", "(c22)", self.data.costs.c22
         )
 
         po.oshead(self.outfile, "Turbine Plant Equipment")
@@ -806,10 +743,7 @@ class Costs(Model):
         )
         po.oblnkl(self.outfile)
         po.ovarre(
-            self.outfile,
-            "Total account 24 cost (M$)",
-            "(c24)",
-            self.data.costs.c24,
+            self.outfile, "Total account 24 cost (M$)", "(c24)", self.data.costs.c24
         )
 
         po.oshead(self.outfile, "Miscellaneous Plant Equipment")
@@ -822,10 +756,7 @@ class Costs(Model):
 
         po.oshead(self.outfile, "Heat Rejection System")
         po.ovarre(
-            self.outfile,
-            "Heat rejection system cost (M$)",
-            "(c26)",
-            self.data.costs.c26,
+            self.outfile, "Heat rejection system cost (M$)", "(c26)", self.data.costs.c26
         )
 
         po.oshead(self.outfile, "Plant Direct Cost")
@@ -846,18 +777,12 @@ class Costs(Model):
 
         po.oshead(self.outfile, "Total Contingency")
         po.ovarre(
-            self.outfile,
-            "Total contingency (M$)",
-            "(ccont)",
-            self.data.costs.ccont,
+            self.outfile, "Total contingency (M$)", "(ccont)", self.data.costs.ccont
         )
 
         po.oshead(self.outfile, "Constructed Cost")
         po.ovarre(
-            self.outfile,
-            "Constructed cost (M$)",
-            "(concost)",
-            self.data.costs.concost,
+            self.outfile, "Constructed cost (M$)", "(concost)", self.data.costs.concost
         )
 
         if self.data.costs.ireactor == 1:

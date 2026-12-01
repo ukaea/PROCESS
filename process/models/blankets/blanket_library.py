@@ -296,11 +296,9 @@ class BlanketLibrary(Model):
             + dr_fw_outboard
         )
 
-        (
-            a_blkt_inboard_surface,
-            a_blkt_outboard_surface,
-            a_blkt_total_surface,
-        ) = dshellarea(rmajor=r1, rminor=r2, zminor=dz_blkt_half)
+        (a_blkt_inboard_surface, a_blkt_outboard_surface, a_blkt_total_surface) = (
+            dshellarea(rmajor=r1, rminor=r2, zminor=dz_blkt_half)
+        )
 
         return a_blkt_inboard_surface, a_blkt_outboard_surface, a_blkt_total_surface
 
@@ -367,11 +365,7 @@ class BlanketLibrary(Model):
             + dr_fw_outboard
         )
 
-        (
-            vol_blkt_inboard,
-            vol_blkt_outboard,
-            vol_blkt_total,
-        ) = dshellvol(
+        (vol_blkt_inboard, vol_blkt_outboard, vol_blkt_total) = dshellvol(
             rmajor=r1,
             rminor=r2,
             zminor=dz_blkt_half,
@@ -445,11 +439,9 @@ class BlanketLibrary(Model):
 
         # Calculate surface area, assuming 100% coverage
 
-        (
-            a_blkt_inboard_surface,
-            a_blkt_outboard_surface,
-            a_blkt_total_surface,
-        ) = eshellarea(r1, r2, r3, dz_blkt_half)
+        (a_blkt_inboard_surface, a_blkt_outboard_surface, a_blkt_total_surface) = (
+            eshellarea(r1, r2, r3, dz_blkt_half)
+        )
 
         return a_blkt_inboard_surface, a_blkt_outboard_surface, a_blkt_total_surface
 
@@ -518,11 +510,7 @@ class BlanketLibrary(Model):
 
         # Calculate surface area, assuming 100% coverage
 
-        (
-            vol_blkt_inboard,
-            vol_blkt_outboard,
-            vol_blkt_total,
-        ) = eshellvol(
+        (vol_blkt_inboard, vol_blkt_outboard, vol_blkt_total) = eshellvol(
             rshell=r1,
             rmini=r2,
             rmino=r3,
@@ -2087,8 +2075,7 @@ class BlanketLibrary(Model):
                     self.outfile, "Dynamic viscosity : Max T = 880 K, Min T = 508 K"
                 )
                 po.ocmmnt(
-                    self.outfile,
-                    "Electrical conductivity: Max T = 800 K, Min T = 600 K",
+                    self.outfile, "Electrical conductivity: Max T = 800 K, Min T = 600 K"
                 )
 
         if not output:
@@ -3752,9 +3739,7 @@ class InboardBlanket(BlanketLibrary):
 
     @staticmethod
     def calculate_blkt_inboard_poloidal_plasma_angle(
-        rminor: float,
-        dz_blkt_half: float,
-        dr_fw_plasma_gap_inboard: float,
+        rminor: float, dz_blkt_half: float, dr_fw_plasma_gap_inboard: float
     ) -> float:
         """Calculate the poloidal angle subtended by the inboard blanket
         at the plasma mid-plane.

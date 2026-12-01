@@ -30,9 +30,7 @@ from process.models.pfcoil import (
     rsid,
     superconpf,
 )
-from process.models.superconductors import (
-    SuperconductorModel,
-)
+from process.models.superconductors import SuperconductorModel
 
 
 @pytest.fixture
@@ -1189,32 +1187,30 @@ def test_waveform(monkeypatch, pfcoil):
         0.0,
         0.0,
     ])
-    waves_exp = np.array(
-        [
-            [0.0, 0.00457346, 0.00457346, 0.00457346, 1.0, 0.0],
-            [0.0, -0.14559845, -0.14559845, -0.14559845, 1.0, 0.0],
-            [0.0, 1.0, 1.0, 1.0, -0.07156774, 0.0],
-            [0.0, 1.0, 1.0, 1.0, -0.07156774, 0.0],
-            [0.0, 1.0, 1.0, 1.0, -0.07676189, 0.0],
-            [0.0, 1.0, 1.0, 1.0, -0.07676189, 0.0],
-            [0.0, 1.0, 1.0, 1.0, -0.93176, 0.0],
-            [1.0, 1.0, 1.0, 1.0, 1.0, 1.0],
-            [0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
-            [0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
-            [0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
-            [0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
-            [0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
-            [0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
-            [0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
-            [0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
-            [0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
-            [0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
-            [0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
-            [0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
-            [0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
-            [0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
-        ],
-    )
+    waves_exp = np.array([
+        [0.0, 0.00457346, 0.00457346, 0.00457346, 1.0, 0.0],
+        [0.0, -0.14559845, -0.14559845, -0.14559845, 1.0, 0.0],
+        [0.0, 1.0, 1.0, 1.0, -0.07156774, 0.0],
+        [0.0, 1.0, 1.0, 1.0, -0.07156774, 0.0],
+        [0.0, 1.0, 1.0, 1.0, -0.07676189, 0.0],
+        [0.0, 1.0, 1.0, 1.0, -0.07676189, 0.0],
+        [0.0, 1.0, 1.0, 1.0, -0.93176, 0.0],
+        [1.0, 1.0, 1.0, 1.0, 1.0, 1.0],
+        [0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
+        [0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
+        [0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
+        [0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
+        [0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
+        [0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
+        [0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
+        [0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
+        [0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
+        [0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
+        [0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
+        [0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
+        [0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
+        [0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
+    ])
 
     pfcoil.waveform()
 
@@ -1301,126 +1297,21 @@ def test_vsec(pfcoil, monkeypatch):
                     [-4.30000000e04],
                     [0.0],
                 ],
-                [
-                    [0.0],
-                    [0.0],
-                    [1.77213070e07],
-                    [1.77213070e07],
-                    [1.77213070e07],
-                    [0.0],
-                ],
-                [
-                    [0.0],
-                    [0.0],
-                    [0.0],
-                    [0.0],
-                    [0.0],
-                    [0.0],
-                ],
-                [
-                    [0.0],
-                    [0.0],
-                    [0.0],
-                    [0.0],
-                    [0.0],
-                    [0.0],
-                ],
-                [
-                    [0.0],
-                    [0.0],
-                    [0.0],
-                    [0.0],
-                    [0.0],
-                    [0.0],
-                ],
-                [
-                    [0.0],
-                    [0.0],
-                    [0.0],
-                    [0.0],
-                    [0.0],
-                    [0.0],
-                ],
-                [
-                    [0.0],
-                    [0.0],
-                    [0.0],
-                    [0.0],
-                    [0.0],
-                    [0.0],
-                ],
-                [
-                    [0.0],
-                    [0.0],
-                    [0.0],
-                    [0.0],
-                    [0.0],
-                    [0.0],
-                ],
-                [
-                    [0.0],
-                    [0.0],
-                    [0.0],
-                    [0.0],
-                    [0.0],
-                    [0.0],
-                ],
-                [
-                    [0.0],
-                    [0.0],
-                    [0.0],
-                    [0.0],
-                    [0.0],
-                    [0.0],
-                ],
-                [
-                    [0.0],
-                    [0.0],
-                    [0.0],
-                    [0.0],
-                    [0.0],
-                    [0.0],
-                ],
-                [
-                    [0.0],
-                    [0.0],
-                    [0.0],
-                    [0.0],
-                    [0.0],
-                    [0.0],
-                ],
-                [
-                    [0.0],
-                    [0.0],
-                    [0.0],
-                    [0.0],
-                    [0.0],
-                    [0.0],
-                ],
-                [
-                    [0.0],
-                    [0.0],
-                    [0.0],
-                    [0.0],
-                    [0.0],
-                    [0.0],
-                ],
-                [
-                    [0.0],
-                    [0.0],
-                    [0.0],
-                    [0.0],
-                    [0.0],
-                    [0.0],
-                ],
-                [
-                    [0.0],
-                    [0.0],
-                    [0.0],
-                    [0.0],
-                    [0.0],
-                    [0.0],
-                ],
+                [[0.0], [0.0], [1.77213070e07], [1.77213070e07], [1.77213070e07], [0.0]],
+                [[0.0], [0.0], [0.0], [0.0], [0.0], [0.0]],
+                [[0.0], [0.0], [0.0], [0.0], [0.0], [0.0]],
+                [[0.0], [0.0], [0.0], [0.0], [0.0], [0.0]],
+                [[0.0], [0.0], [0.0], [0.0], [0.0], [0.0]],
+                [[0.0], [0.0], [0.0], [0.0], [0.0], [0.0]],
+                [[0.0], [0.0], [0.0], [0.0], [0.0], [0.0]],
+                [[0.0], [0.0], [0.0], [0.0], [0.0], [0.0]],
+                [[0.0], [0.0], [0.0], [0.0], [0.0], [0.0]],
+                [[0.0], [0.0], [0.0], [0.0], [0.0], [0.0]],
+                [[0.0], [0.0], [0.0], [0.0], [0.0], [0.0]],
+                [[0.0], [0.0], [0.0], [0.0], [0.0], [0.0]],
+                [[0.0], [0.0], [0.0], [0.0], [0.0], [0.0]],
+                [[0.0], [0.0], [0.0], [0.0], [0.0], [0.0]],
+                [[0.0], [0.0], [0.0], [0.0], [0.0], [0.0]],
             ],
             order="F",
         ).squeeze(),
@@ -2290,9 +2181,7 @@ def test_calculate_cs_turn_geometry_eu_demo_basic(cs_coil):
 
 @pytest.mark.parametrize(
     ("a_cs_turn", "f_dr_dz_cs_turn", "radius_cs_turn_corners", "f_a_cs_turn_steel"),
-    [
-        (0.01, 1.5, 0.0, 0.2),
-    ],
+    [(0.01, 1.5, 0.0, 0.2)],
 )
 def test_calculate_cs_turn_geometry_eu_demo_zero_corner(
     cs_coil, a_cs_turn, f_dr_dz_cs_turn, radius_cs_turn_corners, f_a_cs_turn_steel
@@ -2308,9 +2197,7 @@ def test_calculate_cs_turn_geometry_eu_demo_zero_corner(
 
 @pytest.mark.parametrize(
     ("a_cs_turn", "f_dr_dz_cs_turn", "radius_cs_turn_corners", "f_a_cs_turn_steel"),
-    [
-        (0.05, 10.0, 0.005, 0.05),
-    ],
+    [(0.05, 10.0, 0.005, 0.05)],
 )
 def test_calculate_cs_turn_geometry_eu_demo_high_aspect(
     cs_coil, a_cs_turn, f_dr_dz_cs_turn, radius_cs_turn_corners, f_a_cs_turn_steel
@@ -2325,9 +2212,7 @@ def test_calculate_cs_turn_geometry_eu_demo_high_aspect(
 
 @pytest.mark.parametrize(
     ("a_cs_turn", "f_dr_dz_cs_turn", "radius_cs_turn_corners", "f_a_cs_turn_steel"),
-    [
-        (0.03, 2.5, 0.002, 0.15),
-    ],
+    [(0.03, 2.5, 0.002, 0.15)],
 )
 def test_calculate_cs_turn_geometry_eu_demo_output_consistency(
     cs_coil, a_cs_turn, f_dr_dz_cs_turn, radius_cs_turn_corners, f_a_cs_turn_steel
@@ -2554,13 +2439,7 @@ class PFCoilParam(NamedTuple):
             t_plant_pulse_plasma_current_ramp_down=1.82538e2,
             t_plant_pulse_fusion_ramp=1.0e1,
             exp_b_plasma_vertical_required=-0.65121393,
-            exp_z_pf_coil_middle=np.array([
-                4.86,
-                -4.86,
-                7.2075,
-                -7.2075,
-                *np.zeros(18),
-            ]),
+            exp_z_pf_coil_middle=np.array([4.86, -4.86, 7.2075, -7.2075, *np.zeros(18)]),
         )
     ],
 )
@@ -2645,13 +2524,7 @@ def test_pfcoil(monkeypatch, pfcoil, pfcoilparam):
     ]:
         monkeypatch.setattr(pfcoil.data.physics, field, getattr(pfcoilparam, field))
 
-    for field in [
-        "temp_tf_operating",
-        "fhts",
-        "tcritsc",
-        "str_pf_con_res",
-        "bcritsc",
-    ]:
+    for field in ["temp_tf_operating", "fhts", "tcritsc", "str_pf_con_res", "bcritsc"]:
         monkeypatch.setattr(pfcoil.data.tfcoil, field, getattr(pfcoilparam, field))
 
     for field in [
@@ -2791,11 +2664,7 @@ def test_ohcalc(monkeypatch, reinitialise_error_module, cs_coil, ohcalcparam):
     :param ohcalcparam: the data used to mock and assert in this test.
     :type ohcalcparam: ohcalcparam
     """
-    for field in [
-        "z_tf_inside_half",
-        "dr_cs",
-        "dr_cs_bore",
-    ]:
+    for field in ["z_tf_inside_half", "dr_cs", "dr_cs_bore"]:
         monkeypatch.setattr(cs_coil.data.build, field, getattr(ohcalcparam, field))
 
     monkeypatch.setattr(cs_coil.data.fwbs, "den_steel", ohcalcparam.den_steel)
@@ -3826,7 +3695,7 @@ class SuperconPFParam(NamedTuple):
             dr_tf_hts_tape=4.0e-3,
             dx_tf_hts_tape_rebco=1.0e-6,
             dx_tf_hts_tape_total=6.5e-5,
-        ),
+        )
     ],
 )
 def test_superconpf(superconpfparam):

@@ -299,18 +299,11 @@ def main_plot(
         BootstrapCurrentFractionModel(m_file.get("i_bootstrap_current"))
         == BootstrapCurrentFractionModel.SAUTER
     ):
-        plot_sauter_bootstrap_summary(
-            fig=_add_page("sauter"),
-            mfile=m_file,
-            scan=scan,
-        )
+        plot_sauter_bootstrap_summary(fig=_add_page("sauter"), mfile=m_file, scan=scan)
 
     ax_line_brem = _add_page("rad_contour").add_subplot(325)
     plot_line_brem_loss_function_profile(
-        axis=ax_line_brem,
-        mfile=m_file,
-        scan=scan,
-        impp=imp,
+        axis=ax_line_brem, mfile=m_file, scan=scan, impp=imp
     )
 
     ax_zeff = pages["rad_contour"].add_subplot(321, sharex=ax_line_brem)
@@ -348,9 +341,7 @@ def main_plot(
     )
 
     plot_radiation_power_contributions(
-        pages["line_brem_power"].add_subplot(224),
-        m_file,
-        scan,
+        pages["line_brem_power"].add_subplot(224), m_file, scan
     )
     plot_fusion_rate_density_profiles(
         _add_page("fusion_rate_density").add_subplot(122), m_file, scan
@@ -393,9 +384,7 @@ def main_plot(
 
     if i_shape == PlasmaShapeModelType.SAUTER:
         plot_plasma_poloidal_pressure_contours(
-            pages["pressure_profile"].add_subplot(121, aspect="equal"),
-            m_file,
-            scan,
+            pages["pressure_profile"].add_subplot(121, aspect="equal"), m_file, scan
         )
     else:
         ax = pages["pressure_profile"].add_subplot(131, aspect="equal")
@@ -553,20 +542,12 @@ def main_plot(
     ax_full_toroidal = _add_page("full_machine_toroidal").add_subplot(
         111, aspect="equal"
     )
-    toroidal_cross_section(
-        ax_full_toroidal,
-        m_file,
-        scan,
-        demo_ranges,
-        colour_scheme,
-    )
+    toroidal_cross_section(ax_full_toroidal, m_file, scan, demo_ranges, colour_scheme)
     ax_full_toroidal.set_ylim(
-        -ax_full_toroidal.get_ylim()[1],
-        ax_full_toroidal.get_ylim()[1],
+        -ax_full_toroidal.get_ylim()[1], ax_full_toroidal.get_ylim()[1]
     )
     ax_full_toroidal.set_xlim(
-        -ax_full_toroidal.get_xlim()[1],
-        ax_full_toroidal.get_xlim()[1],
+        -ax_full_toroidal.get_xlim()[1], ax_full_toroidal.get_xlim()[1]
     )
 
     ax18 = _add_page().add_subplot(211)
@@ -586,12 +567,7 @@ def main_plot(
     if m_file.get("i_tf_sup", scan=scan) == TFConductorModel.SUPERCONDUCTING:
         # TF coil with WP
         ax19 = _add_page("tf_wp").add_subplot(221, aspect="equal")
-        ax19.set_position([
-            0.025,
-            0.45,
-            0.5,
-            0.5,
-        ])  # Half height, a bit wider, top left
+        ax19.set_position([0.025, 0.45, 0.5, 0.5])  # Half height, a bit wider, top left
         plot_superconducting_tf_wp(ax19, m_file, scan)
 
         _add_page("cable")
@@ -712,10 +688,7 @@ def main_plot(
         plot_resistive_tf_wp(ax19, m_file, scan, pages["tf_wp"])
         plot_resistive_tf_info(ax19, m_file, scan)
     plot_tf_coil_structure(
-        _add_page().add_subplot(111, aspect="equal"),
-        m_file,
-        scan,
-        colour_scheme,
+        _add_page().add_subplot(111, aspect="equal"), m_file, scan, colour_scheme
     )
 
     plot_plasma_outboard_toroidal_ripple_map(_add_page(), m_file, scan)
@@ -734,14 +707,10 @@ def main_plot(
     plot_pf_cs_plasma_mutual_inductance(_add_page().add_subplot(111), m_file, scan)
 
     plot_cs_coil_structure(
-        _add_page("cs_structure").add_subplot(121, aspect="equal"),
-        m_file,
-        scan,
+        _add_page("cs_structure").add_subplot(121, aspect="equal"), m_file, scan
     )
     plot_cs_turn_structure(
-        pages["cs_structure"].add_subplot(326, aspect="equal"),
-        m_file,
-        scan,
+        pages["cs_structure"].add_subplot(326, aspect="equal"), m_file, scan
     )
 
     plot_cs_stress_time_profile(
@@ -794,16 +763,9 @@ def main_plot(
     )
 
     ax_331 = pages["cs_stress"].add_subplot(331)
-    plot_cs_vertical_stress_profile(
-        axis=ax_331,
-        mfile=m_file,
-        scan=scan,
-    )
+    plot_cs_vertical_stress_profile(axis=ax_331, mfile=m_file, scan=scan)
     plot_vertical_stress_contour_profile(
-        axis=ax_334,
-        mfile=m_file,
-        scan=scan,
-        colorbar_axis=cbar_ax_334,
+        axis=ax_334, mfile=m_file, scan=scan, colorbar_axis=cbar_ax_334
     )
 
     ax_335 = pages["cs_stress"].add_subplot(335, sharex=ax_332, sharey=ax_334)
@@ -840,10 +802,7 @@ def main_plot(
         ax_338_position.height,
     ])
     plot_cs_tresca_2d_contour(
-        axis=ax_338,
-        mfile=m_file,
-        scan=scan,
-        colorbar_axis=cbar_ax_338,
+        axis=ax_338, mfile=m_file, scan=scan, colorbar_axis=cbar_ax_338
     )
 
     ax_339 = pages["cs_stress"].add_subplot(339, sharex=ax_332, sharey=ax_338)
@@ -856,16 +815,11 @@ def main_plot(
     ])
 
     plot_cs_von_mises_2d_contour(
-        axis=ax_339,
-        mfile=m_file,
-        scan=scan,
-        colorbar_axis=cbar_ax_339,
+        axis=ax_339, mfile=m_file, scan=scan, colorbar_axis=cbar_ax_339
     )
 
     plot_first_wall_top_down_cross_section(
-        _add_page("fw_td_cross_section").add_subplot(221, aspect="equal"),
-        m_file,
-        scan,
+        _add_page("fw_td_cross_section").add_subplot(221, aspect="equal"), m_file, scan
     )
     plot_first_wall_poloidal_cross_section(
         pages["fw_td_cross_section"].add_subplot(122), m_file, scan
@@ -961,12 +915,7 @@ def create_thickness_builds(m_file, scan: int):
         cumulative_lower[item] = subtotal
 
     return RadialBuild(
-        upper,
-        lower,
-        radial,
-        cumulative_upper,
-        cumulative_lower,
-        cumulative_radial,
+        upper, lower, radial, cumulative_upper, cumulative_lower, cumulative_radial
     )
 
 
@@ -983,13 +932,7 @@ def plot_summary(
     def add_page_footer(fig: Figure, page_number: int, total_pages: int, run_label: str):
         footer_text = f"{run_label}"
         fig.text(
-            0.01,
-            0.01,
-            footer_text,
-            fontsize=7,
-            ha="left",
-            va="bottom",
-            color="dimgray",
+            0.01, 0.01, footer_text, fontsize=7, ha="left", va="bottom", color="dimgray"
         )
         fig.text(
             0.99,
@@ -1010,10 +953,7 @@ def plot_summary(
         f" {mfile_obj.get('branch_name', scan=-1)}  "
     )
     pages_of_plots = main_plot(
-        mfile_obj,
-        scan=scan or -1,
-        demo_ranges=demo_ranges,
-        colour_scheme=colour,
+        mfile_obj, scan=scan or -1, demo_ranges=demo_ranges, colour_scheme=colour
     )
 
     if output_format == "pdf":

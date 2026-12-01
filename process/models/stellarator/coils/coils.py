@@ -59,11 +59,9 @@ def jcrit_from_material(
         if b_max > bc20m:
             j_crit_sc = 1.0e-9  # Set to a small nonzero value
         else:
-            (
-                j_crit_sc,
-                _bcrit,
-                _tcrit,
-            ) = superconductors.itersc(t_helium, b_max, strain, bc20m, tc0m)
+            (j_crit_sc, _bcrit, _tcrit) = superconductors.itersc(
+                t_helium, b_max, strain, bc20m, tc0m
+            )
 
         j_crit_cable = j_crit_cable_from_fraction(j_crit_sc, f_tf_conductor_copper, f_he)
 
@@ -98,11 +96,7 @@ def jcrit_from_material(
             j_crit_sc = 1.0e-9  # Set to a small nonzero value
         else:
             j_crit_sc, _tcrit = superconductors.jcrit_nbti(
-                t_helium,
-                b_max,
-                c0,
-                bc20m,
-                tc0m,
+                t_helium, b_max, c0, bc20m, tc0m
             )
             # I dont need tcrit here so dont use it.
 
@@ -127,11 +121,7 @@ def jcrit_from_material(
         #  superconductor - not the whole strand, which contains copper
 
         j_crit_sc, _bcrit, _tcrit = superconductors.western_superconducting_nb3sn(
-            t_helium,
-            b_max,
-            strain,
-            bc20m,
-            tc0m,
+            t_helium, b_max, strain, bc20m, tc0m
         )
         j_crit_cable = j_crit_cable_from_fraction(j_crit_sc, f_tf_conductor_copper, f_he)
 
@@ -282,12 +272,7 @@ def intersect(x1, y1, x2, y2, xin):
 
 
 def bmax_from_awp(
-    wp_width_radial,
-    current,
-    n_tf_coils,
-    r_coil_major,
-    r_coil_minor,
-    data: DataStructure,
+    wp_width_radial, current, n_tf_coils, r_coil_major, r_coil_minor, data: DataStructure
 ):
     """Returns a fitted function for bmax for stellarators
 

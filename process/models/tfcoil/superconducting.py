@@ -2454,14 +2454,13 @@ class CICCSuperconductingTFCoil(SuperconductingTFCoil):
             )
         )
 
-        (
-            d_sc_tf.len_tf_coil_superconductor,
-            d_sc_tf.len_tf_superconductor_total,
-        ) = self.calculate_cable_in_conduit_superconductor_length(
-            n_tf_coils=self.data.tfcoil.n_tf_coils,
-            n_tf_coil_turns=self.data.tfcoil.n_tf_coil_turns,
-            len_tf_coil=self.tf_coil_mass_lengths()[1],
-            n_tf_turn_superconducting_cables=d_sc_tf.n_tf_turn_superconducting_cables,
+        (d_sc_tf.len_tf_coil_superconductor, d_sc_tf.len_tf_superconductor_total) = (
+            self.calculate_cable_in_conduit_superconductor_length(
+                n_tf_coils=self.data.tfcoil.n_tf_coils,
+                n_tf_coil_turns=self.data.tfcoil.n_tf_coil_turns,
+                len_tf_coil=self.tf_coil_mass_lengths()[1],
+                n_tf_turn_superconducting_cables=d_sc_tf.n_tf_turn_superconducting_cables,
+            )
         )
 
     def _run_cicc_inboard_areas(self, d_sc_tf):
@@ -2761,10 +2760,7 @@ class CICCSuperconductingTFCoil(SuperconductingTFCoil):
                     else superconductors.itersc
                 )
                 j_superconductor_critical, _, _ = critical_surface(
-                    **conditions,
-                    strain=strain,
-                    b_c20max=bc20m,
-                    temp_c0max=tc0m,
+                    **conditions, strain=strain, b_c20max=bc20m, temp_c0max=tc0m
                 )
 
             case SuperconductorModel.BI2212:
@@ -2776,9 +2772,7 @@ class CICCSuperconductingTFCoil(SuperconductingTFCoil):
                 j_strand = j_tf_wp * a_tf_turn / cable_area
 
                 j_cables_critical, _ = superconductors.bi2212(
-                    **conditions,
-                    jstrand=j_strand,
-                    f_strain=f_strain_scale,
+                    **conditions, jstrand=j_strand, f_strain=f_strain_scale
                 )
                 j_superconductor_critical = j_cables_critical / non_copper_fraction
 
@@ -2787,10 +2781,7 @@ class CICCSuperconductingTFCoil(SuperconductingTFCoil):
                 tc0m = model.temp_crit_zero_field_strain
 
                 j_superconductor_critical, _ = superconductors.jcrit_nbti(
-                    **conditions,
-                    c0=1.0e10,
-                    b_c20max=bc20m,
-                    temp_c0max=tc0m,
+                    **conditions, c0=1.0e10, b_c20max=bc20m, temp_c0max=tc0m
                 )
 
             case SuperconductorModel.DURHAM_NBTI:
@@ -2798,10 +2789,7 @@ class CICCSuperconductingTFCoil(SuperconductingTFCoil):
                 tc0m = model.temp_crit_zero_field_strain
 
                 j_superconductor_critical, _, _ = superconductors.gl_nbti(
-                    **conditions,
-                    strain=strain,
-                    b_c20max=bc20m,
-                    t_c0=tc0m,
+                    **conditions, strain=strain, b_c20max=bc20m, t_c0=tc0m
                 )
 
             case _:
@@ -2850,8 +2838,7 @@ class CICCSuperconductingTFCoil(SuperconductingTFCoil):
 
     @staticmethod
     def calculate_cable_in_conduit_strand_count(
-        a_cable_space: float,
-        dia_superconductor_strand: float,
+        a_cable_space: float, dia_superconductor_strand: float
     ) -> int:
         """Calculates the maximum number of superconducting strands that can fit into
         a cable-in-conduit conductor, based on the available cable space, strand
@@ -3472,8 +3459,7 @@ class CICCSuperconductingTFCoil(SuperconductingTFCoil):
             po.ocmmnt(self.outfile, "  Conductor stiffness is user-input")
         elif self.data.tfcoil.i_tf_cond_eyoung_axial == 2:
             po.ocmmnt(
-                self.outfile,
-                "  Conductor stiffness is set by material-specific default",
+                self.outfile, "  Conductor stiffness is set by material-specific default"
             )
 
         po.ovarre(
@@ -4684,14 +4670,13 @@ class STEPSuperconductingTFCoil(SuperconductingTFCoil):
             )
         )
 
-        (
-            d_sc_tf.len_tf_coil_superconductor,
-            d_sc_tf.len_tf_superconductor_total,
-        ) = self.calculate_tf_step_superconductor_length(
-            n_tf_coils=self.data.tfcoil.n_tf_coils,
-            n_tf_coil_turns=self.data.tfcoil.n_tf_coil_turns,
-            len_tf_coil=self.tf_coil_mass_lengths()[1],
-            n_tf_turn_superconducting_strands=d_sc_tf.n_tf_turn_superconducting_strands,
+        (d_sc_tf.len_tf_coil_superconductor, d_sc_tf.len_tf_superconductor_total) = (
+            self.calculate_tf_step_superconductor_length(
+                n_tf_coils=self.data.tfcoil.n_tf_coils,
+                n_tf_coil_turns=self.data.tfcoil.n_tf_coil_turns,
+                len_tf_coil=self.tf_coil_mass_lengths()[1],
+                n_tf_turn_superconducting_strands=d_sc_tf.n_tf_turn_superconducting_strands,
+            )
         )
 
     def _run_step_inboard_areas(self, d_sc_tf):
@@ -5286,8 +5271,7 @@ class STEPSuperconductingTFCoil(SuperconductingTFCoil):
 
     @staticmethod
     def calculate_stacked_tape_strand_count(
-        dx_tape_stack: float,
-        dx_hts_tape: float,
+        dx_tape_stack: float, dx_hts_tape: float
     ) -> int:
         """
         Calculate how many HTS tapes can be placed in a vertical stacked tape conductor.

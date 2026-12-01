@@ -339,13 +339,7 @@ def plot_confinement_time_comparison(axis: Axes, mfile: MFile, scan: int, u_seed
         transform=axis.transAxes,
         fontsize=9,
     )
-    axis.text(
-        0.75,
-        -0.05,
-        r"$H \ factor = 1.0$",
-        transform=axis.transAxes,
-        fontsize=9,
-    )
+    axis.text(0.75, -0.05, r"$H \ factor = 1.0$", transform=axis.transAxes, fontsize=9)
 
     axis.set_title("Confinement time ($\\tau_{\\text{E}}$) Comparison")
     axis.set_ylabel("Confinement time, $\\tau_{\\text{E}}$ [s]")

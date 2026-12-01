@@ -1170,10 +1170,7 @@ class PlasmaConfinementTime(Model):
 
         tauelaw = ConfinementTimeModel(self.data.physics.i_confinement_time).full_name
 
-        po.ocmmnt(
-            self.outfile,
-            f"Confinement scaling law: {tauelaw}",
-        )
+        po.ocmmnt(self.outfile, f"Confinement scaling law: {tauelaw}")
 
         po.ovarre(
             self.outfile,
@@ -1370,10 +1367,7 @@ class PlasmaConfinementTime(Model):
             f"{'':>2}{'Scaling law':<27}{'Electron confinement time [s]':<32}"
             f"Equivalent H-factor for",
         )
-        po.ocmmnt(
-            self.outfile,
-            f"{'':>38}{'for H = 1':<23}same confinement time",
-        )
+        po.ocmmnt(self.outfile, f"{'':>38}{'for H = 1':<23}same confinement time")
         po.oblnkl(self.outfile)
 
         # List of key values for stellarator scalings

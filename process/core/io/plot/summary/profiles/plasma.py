@@ -14,9 +14,7 @@ from process.core.io.plot.summary.profiles.misc import (
     interp1d_profile,
     profiles_with_pedestal,
 )
-from process.data_structure.impurity_radiation_variables import (
-    IonSpecies,
-)
+from process.data_structure.impurity_radiation_variables import IonSpecies
 from process.models.physics.profiles import (
     PlasmaProfileShapeType,
     calculate_profile_shell_contributions,
@@ -185,11 +183,7 @@ def plot_n_profiles(prof, demo_ranges: bool, mfile: MFile, scan: int):
         linewidth=1.5,
     )
     ax_main.plot(
-        rho,
-        density_profiles_plotting[5],
-        label=r"$n_{e}$",
-        color="blue",
-        linewidth=1.5,
+        rho, density_profiles_plotting[5], label=r"$n_{e}$", color="blue", linewidth=1.5
     )
 
     for species in IonSpecies:
@@ -393,16 +387,7 @@ def plot_jprofile(prof, mfile: MFile, scan: int):
     ))
 
     props_j = {"boxstyle": "round", "facecolor": "wheat", "alpha": 0.5}
-    add_panel(
-        prof,
-        0.65,
-        1.60,
-        0.43,
-        0.32,
-        textstr_j,
-        props_j,
-        transform=prof.transAxes,
-    )
+    add_panel(prof, 0.65, 1.60, 0.43, 0.32, textstr_j, props_j, transform=prof.transAxes)
 
     prof.text(
         0.35,
@@ -560,11 +545,7 @@ def plot_t_profiles(prof, demo_ranges: bool, mfile: MFile, scan: int):
         ),
     ))
 
-    props_temperature = {
-        "boxstyle": "round",
-        "facecolor": "wheat",
-        "alpha": 0.5,
-    }
+    props_temperature = {"boxstyle": "round", "facecolor": "wheat", "alpha": 0.5}
     add_panel(
         prof,
         -0.1,
@@ -638,16 +619,7 @@ def plot_qprofile(prof, demo_ranges: bool, mfile: MFile, scan: int):
     ))
 
     props_q = {"boxstyle": "round", "facecolor": "wheat", "alpha": 0.5}
-    add_panel(
-        prof,
-        0.00,
-        1.40,
-        0.75,
-        0.15,
-        textstr_q,
-        props_q,
-        transform=prof.transAxes,
-    )
+    add_panel(prof, 0.00, 1.40, 0.75, 0.15, textstr_q, props_q, transform=prof.transAxes)
 
 
 def plot_fusion_rate_density_profiles(axis: Axes, mfile: MFile, scan: int):
@@ -741,12 +713,7 @@ def plot_fusion_rate_density_profiles(axis: Axes, mfile: MFile, scan: int):
     average_position = profile_positions[
         np.nanargmin(np.abs(profile_rates - average_rate))
     ]
-    axis.axvline(
-        average_position,
-        color="black",
-        linestyle="--",
-        linewidth=0.9,
-    )
+    axis.axvline(average_position, color="black", linestyle="--", linewidth=0.9)
 
     # Plot fusion power (solid lines, right axis) with axis color and different
     # linestyles
@@ -1017,10 +984,7 @@ def plot_fusion_rate_profiles(
         )
 
     axis.axhline(
-        y=fusrat_total,
-        color="tab:brown",
-        linestyle=":",
-        label="Total Fusion Rate",
+        y=fusrat_total, color="tab:brown", linestyle=":", label="Total Fusion Rate"
     )
 
     half_total_rate = fusrat_total / 2
@@ -1247,9 +1211,7 @@ def plot_plasma_poloidal_pressure_contours(axis: Axes, mfile: MFile, scan: int):
     pres_plasma_profile = [
         e + i
         for e, i in zip(
-            pres_plasma_electron_profile_kpa,
-            pres_plasma_profile_ion_kpa,
-            strict=False,
+            pres_plasma_electron_profile_kpa, pres_plasma_profile_ion_kpa, strict=False
         )
     ]
 
@@ -1270,11 +1232,7 @@ def plot_plasma_poloidal_pressure_contours(axis: Axes, mfile: MFile, scan: int):
     rminor = mfile.get("rminor", scan=scan)
 
     axis.figure.colorbar(
-        c,
-        ax=axis,
-        label="Pressure [kPa]",
-        location="left",
-        anchor=(-0.25, 0.5),
+        c, ax=axis, label="Pressure [kPa]", location="left", anchor=(-0.25, 0.5)
     )
 
     axis.set_aspect("equal")
@@ -1385,8 +1343,7 @@ def plot_plasma_effective_charge_profile(axis: Axes, mfile: MFile, scan: int):
     ]
 
     axis.plot(
-        np.linspace(0, 1, n_plasma_profile_elements),
-        n_charge_plasma_effective_profile,
+        np.linspace(0, 1, n_plasma_profile_elements), n_charge_plasma_effective_profile
     )
 
     axis.hlines(
@@ -1485,11 +1442,7 @@ def plot_plasma_thermal_energy_profiles(axis, m_file: MFile, scan: int):
         alpha=0.7,
         label="$W_{\\text{total, peak}}$",
     )
-    axis.axhline(
-        total_thermal_energy_max,
-        color="tab:red",
-        alpha=0.7,
-    )
+    axis.axhline(total_thermal_energy_max, color="tab:red", alpha=0.7)
 
     density_axis = axis.twinx()
     density_axis.plot(
@@ -1518,15 +1471,9 @@ def plot_plasma_thermal_energy_profiles(axis, m_file: MFile, scan: int):
     axis.minorticks_on()
     axis.set_xlabel(r"$\rho \quad [r/a]$")
     axis.set_xlim(left=0.0, right=1.0)
-    axis.set_ylabel(
-        "Thermal Energy [MJ]",
-        color="tab:blue",
-    )
+    axis.set_ylabel("Thermal Energy [MJ]", color="tab:blue")
     axis.tick_params(axis="y", colors="tab:blue")
-    density_axis.set_ylabel(
-        "Thermal Energy Density [MJ/m$^3$]",
-        color="tab:orange",
-    )
+    density_axis.set_ylabel("Thermal Energy Density [MJ/m$^3$]", color="tab:orange")
     density_axis.tick_params(axis="y", colors="tab:orange")
     handles, labels = axis.get_legend_handles_labels()
     density_handles, density_labels = density_axis.get_legend_handles_labels()
@@ -1601,11 +1548,7 @@ def plot_cumulative_plasma_thermal_energy_profiles(axis, m_file: MFile, scan: in
         color="tab:green",
         linestyle=":",
     )
-    axis.axvline(
-        x=half_thermal_energy_position,
-        color="tab:green",
-        linestyle=":",
-    )
+    axis.axvline(x=half_thermal_energy_position, color="tab:green", linestyle=":")
 
     axis.legend()
     axis.set_title("Thermal Energy Profiles and Cumulative Distribution")
@@ -1613,6 +1556,4 @@ def plot_cumulative_plasma_thermal_energy_profiles(axis, m_file: MFile, scan: in
     axis.minorticks_on()
     axis.tick_params(axis="x", labelbottom=False)
     axis.set_xlim(left=0.0, right=1.0)
-    axis.set_ylabel(
-        "Cumulative Thermal Energy [MJ]",
-    )
+    axis.set_ylabel("Cumulative Thermal Energy [MJ]")

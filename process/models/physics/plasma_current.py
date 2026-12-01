@@ -49,10 +49,7 @@ class PlasmaCurrent(Model):
             full_model_name = PlasmaCurrentModel(
                 self.data.physics.i_plasma_current
             ).full_name
-            po.ocmmnt(
-                self.outfile,
-                f"Plasma current model selected: {full_model_name} ",
-            )
+            po.ocmmnt(self.outfile, f"Plasma current model selected: {full_model_name} ")
 
             po.ovarre(
                 self.outfile,
@@ -943,9 +940,7 @@ class PlasmaCurrent(Model):
 
     @staticmethod
     def calculate_current_coefficient_sauter(
-        eps: float,
-        kappa: float,
-        triang: float,
+        eps: float, kappa: float, triang: float
     ) -> float:
         """
         Routine to calculate the f_q coefficient for the Sauter model used for scaling

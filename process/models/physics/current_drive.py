@@ -7,9 +7,7 @@ from types import DynamicClassAttribute
 import numpy as np
 
 from process.core import constants
-from process.core import (
-    process_output as po,
-)
+from process.core import process_output as po
 from process.core.exceptions import ProcessError, ProcessValueError
 from process.core.model import Model
 from process.data_structure.physics_variables import PlasmaIgnitionModel
@@ -46,11 +44,7 @@ class CurrentDriveMethodType(IntEnum):
 class CurrentDriveModel(IntEnum):
     """Heating and current drive models for use in current drive calculations"""
 
-    NO_CURRENT_DRIVE = (
-        0,
-        CurrentDriveMethodType.NONE,
-        "No Current Drive",
-    )
+    NO_CURRENT_DRIVE = (0, CurrentDriveMethodType.NONE, "No Current Drive")
 
     FENSTERMACHER_LOWER_HYBRID = (
         1,
@@ -67,31 +61,15 @@ class CurrentDriveModel(IntEnum):
         CurrentDriveMethodType.ELECTRON_CYCLOTRON,
         "Fenstermacher Electron Cyclotron",
     )
-    EHST_LOWER_HYBRID = (
-        4,
-        CurrentDriveMethodType.LOWER_HYBRID,
-        "EHST Lower Hybrid",
-    )
-    ITER_NEUTRAL_BEAM = (
-        5,
-        CurrentDriveMethodType.NEUTRAL_BEAM,
-        "ITER Neutral Beam",
-    )
-    CULHAM_LOWER_HYBRID = (
-        6,
-        CurrentDriveMethodType.LOWER_HYBRID,
-        "Culham Lower Hybrid",
-    )
+    EHST_LOWER_HYBRID = (4, CurrentDriveMethodType.LOWER_HYBRID, "EHST Lower Hybrid")
+    ITER_NEUTRAL_BEAM = (5, CurrentDriveMethodType.NEUTRAL_BEAM, "ITER Neutral Beam")
+    CULHAM_LOWER_HYBRID = (6, CurrentDriveMethodType.LOWER_HYBRID, "Culham Lower Hybrid")
     CULHAM_ELECTRON_CYCLOTRON = (
         7,
         CurrentDriveMethodType.ELECTRON_CYCLOTRON,
         "Culham Electron Cyclotron",
     )
-    CULHAM_NEUTRAL_BEAM = (
-        8,
-        CurrentDriveMethodType.NEUTRAL_BEAM,
-        "Culham Neutral Beam",
-    )
+    CULHAM_NEUTRAL_BEAM = (8, CurrentDriveMethodType.NEUTRAL_BEAM, "Culham Neutral Beam")
     USER_INPUT_ELECTRON_CYCLOTRON = (
         10,
         CurrentDriveMethodType.ELECTRON_CYCLOTRON,
@@ -631,35 +609,18 @@ class NeutralBeam(Model):
         [1] Janev, Boley and Post, Nuclear Fusion 29 (1989) 2125
         """
         a = np.array([
-            [
-                [4.4, -2.49e-2],
-                [7.46e-2, 2.27e-3],
-                [3.16e-3, -2.78e-5],
-            ],
-            [
-                [2.3e-1, -1.15e-2],
-                [-2.55e-3, -6.2e-4],
-                [1.32e-3, 3.38e-5],
-            ],
+            [[4.4, -2.49e-2], [7.46e-2, 2.27e-3], [3.16e-3, -2.78e-5]],
+            [[2.3e-1, -1.15e-2], [-2.55e-3, -6.2e-4], [1.32e-3, 3.38e-5]],
         ])
 
         b = np.array([
             [
                 [[-2.36, -1.49, -1.41, -1.03], [0.185, -0.0154, -4.08e-4, 0.106]],
-                [
-                    [-0.25, -0.119, -0.108, -0.0558],
-                    [-0.0381, -0.015, -0.0138, -3.72e-3],
-                ],
+                [[-0.25, -0.119, -0.108, -0.0558], [-0.0381, -0.015, -0.0138, -3.72e-3]],
             ],
             [
-                [
-                    [0.849, 0.518, 0.477, 0.322],
-                    [-0.0478, 7.18e-3, 1.57e-3, -0.0375],
-                ],
-                [
-                    [0.0677, 0.0292, 0.0259, 0.0124],
-                    [0.0105, 3.66e-3, 3.33e-3, 8.61e-4],
-                ],
+                [[0.849, 0.518, 0.477, 0.322], [-0.0478, 7.18e-3, 1.57e-3, -0.0375]],
+                [[0.0677, 0.0292, 0.0259, 0.0124], [0.0105, 3.66e-3, 3.33e-3, 8.61e-4]],
             ],
             [
                 [
@@ -2351,9 +2312,7 @@ class CurrentDrive(Model):
 
     @staticmethod
     def calculate_normalised_current_drive_efficiency(
-        eta_cd_hcd: float,
-        nd_plasma_electrons_vol_avg: float,
-        rmajor: float,
+        eta_cd_hcd: float, nd_plasma_electrons_vol_avg: float, rmajor: float
     ) -> float:
         """Calculate the normalised current drive efficiency, η_cd_norm.
 

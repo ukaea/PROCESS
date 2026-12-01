@@ -1321,15 +1321,11 @@ def beam_fusion(
     )
 
     sigv_beam_deuterium = beam_reaction_rate_coefficient(
-        constants.M_DEUTERON_AMU,
-        beam_state.deuterium_critical_energy_speed,
-        e_beam_kev,
+        constants.M_DEUTERON_AMU, beam_state.deuterium_critical_energy_speed, e_beam_kev
     )
 
     sigv_beam_tritium = beam_reaction_rate_coefficient(
-        constants.M_TRITON_AMU,
-        beam_state.tritium_critical_energy_speed,
-        e_beam_kev,
+        constants.M_TRITON_AMU, beam_state.tritium_critical_energy_speed, e_beam_kev
     )
 
     reaction_rate_beam_deuterium_dt = beam_target_reaction_rate(
@@ -1338,9 +1334,7 @@ def beam_fusion(
         sigv_beam_deuterium,
         vol_plasma,
     )
-    p_alpha_beam_deuterium_dt_mw = alpha_power_beam(
-        reaction_rate_beam_deuterium_dt,
-    )
+    p_alpha_beam_deuterium_dt_mw = alpha_power_beam(reaction_rate_beam_deuterium_dt)
 
     reaction_rate_beam_tritium_dt = beam_target_reaction_rate(
         beam_state.tritium_beam_density,
@@ -1348,9 +1342,7 @@ def beam_fusion(
         sigv_beam_tritium,
         vol_plasma,
     )
-    p_alpha_beam_tritium_dt_mw = alpha_power_beam(
-        reaction_rate_beam_tritium_dt,
-    )
+    p_alpha_beam_tritium_dt_mw = alpha_power_beam(reaction_rate_beam_tritium_dt)
 
     # Neutral beam alpha power
     p_beam_alpha_mw = beamfus0 * (
@@ -1642,10 +1634,7 @@ def fast_ion_pressure_integral(e_beam_kev: float, critical_energy: float) -> flo
 
 
 def beam_target_reaction_rate(
-    nd_beam_ion: float,
-    nd_target_ion: float,
-    sigv_beam: float,
-    vol_plasma: float,
+    nd_beam_ion: float, nd_target_ion: float, sigv_beam: float, vol_plasma: float
 ) -> float:
     """Calculate the total beam-target fusion reaction rate.
 
@@ -1682,9 +1671,7 @@ def beam_target_reaction_rate(
     return nd_beam_ion * nd_target_ion * sigv_beam * vol_plasma
 
 
-def alpha_power_beam(
-    beam_target_reaction_rate: float,
-) -> float:
+def alpha_power_beam(beam_target_reaction_rate: float) -> float:
     """Calculate alpha power from beam-target fusion.
 
     This function converts the total beam-target fusion reaction rate into

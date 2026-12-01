@@ -277,8 +277,7 @@ class Power(Model):
             poloidalenergy[idx_time_interval + 1] - poloidalenergy[idx_time_interval]
         )
         e_loss_pf_store_j = self._pf_loss_storage_j(
-            e_pf_delta_j=e_pf_delta_j,
-            f_p_pf_energy_store_loss=f_p_pf_energy_store_loss,
+            e_pf_delta_j=e_pf_delta_j, f_p_pf_energy_store_loss=f_p_pf_energy_store_loss
         )
 
         e_loss_pf_psu_j = self._pf_loss_power_supply_j(
@@ -2218,11 +2217,7 @@ class Power(Model):
             self.data.tfcoil.len_tf_bus,
         )
         po.ovarre(
-            self.outfile,
-            "Bus mass (kg)",
-            "(m_tf_bus)",
-            self.data.tfcoil.m_tf_bus,
-            "OP ",
+            self.outfile, "Bus mass (kg)", "(m_tf_bus)", self.data.tfcoil.m_tf_bus, "OP "
         )
         # po.ovarre(outfile,'Maximum impedance (ohm)','(ztot)',ztot)
         po.ovarre(
@@ -2498,11 +2493,7 @@ class Power(Model):
             )
             po.ovarre(self.outfile, "TF coil charge time (hours)", "(tchghr)", tchghr)
             po.ovarre(
-                self.outfile,
-                "Total inductance of TF coils (H)",
-                "(ltfth)",
-                ltfth,
-                "OP ",
+                self.outfile, "Total inductance of TF coils (H)", "(ltfth)", ltfth, "OP "
             )
             po.ovarre(
                 self.outfile,
@@ -2817,9 +2808,7 @@ class Power(Model):
             p_fusion_total_profile_mw,
         )
 
-    def output_power_profiles_over_time(
-        self,
-    ):
+    def output_power_profiles_over_time(self):
         """Outputs the time-dependent power profiles to the output file"""
         for i, val in enumerate(self.data.power.p_plant_electric_base_total_profile_mw):
             po.ovarre(

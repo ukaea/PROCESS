@@ -262,8 +262,7 @@ class PlasmaBootstrapCurrent(Model):
             ) from None
 
     def get_bootstrap_current_fraction_value(
-        self,
-        model: BootstrapCurrentFractionModel,
+        self, model: BootstrapCurrentFractionModel
     ) -> float:
         """Get the plasma current bootstrap fraction (f_BS) for the specified model.
 
@@ -584,9 +583,7 @@ class PlasmaBootstrapCurrent(Model):
 
         return (q / q95) * (al1 * (a1 + (pratio * (a1 + alphai * a2))) + al2 * a2)
 
-    def bootstrap_fraction_sauter(
-        self,
-    ) -> SauterBootstrapCurrentParams:
+    def bootstrap_fraction_sauter(self) -> SauterBootstrapCurrentParams:
         """Get the bootstrap current fraction using Sauter et al scaling.
 
         Returns
@@ -1428,8 +1425,7 @@ class PlasmaBootstrapCurrent(Model):
             po.ocmmnt(self.outfile, "  Pfirsch-Schluter current fraction not calculated")
         elif self.data.physics.i_pfirsch_schluter_current == 1:
             po.ocmmnt(
-                self.outfile,
-                "  (SCENE Pfirsch-Schluter current fraction scaling used)",
+                self.outfile, "  (SCENE Pfirsch-Schluter current fraction scaling used)"
             )
 
         po.ovarre(
@@ -2022,8 +2018,7 @@ class SauterBootstrapCurrent(Model):
 
         # L₃₁, Eq.14a
         return self._calculate_f_31_factor(
-            n_charge_plasma_effective=charge_profile,
-            x=f31_teff,
+            n_charge_plasma_effective=charge_profile, x=f31_teff
         )
 
     def _calculate_l32_coefficient(
@@ -2401,8 +2396,7 @@ class SauterBootstrapCurrent(Model):
 
     @staticmethod
     def _calculate_f_32_ei_factor(
-        n_charge_plasma_effective: float | np.ndarray,
-        y: float | np.ndarray,
+        n_charge_plasma_effective: float | np.ndarray, y: float | np.ndarray
     ) -> float | np.ndarray:
         """Calculate the F₃₂ₑᵢ(Y) factor, the electron-ion friction correction factor
         for the electron temperature-gradient bootstrap coefficient L₃₂.

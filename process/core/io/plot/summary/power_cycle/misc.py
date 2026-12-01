@@ -409,12 +409,7 @@ def plot_main_power_flow(axis: Axes, mfile: MFile, scan: int, fig: Figure):
         xy=(0.06, 0.45),
         xytext=(0.06, 0.38),
         xycoords=fig.transFigure,
-        arrowprops={
-            "arrowstyle": "->",
-            "color": "black",
-            "linewidth": 1.5,
-            "zorder": 5,
-        },
+        arrowprops={"arrowstyle": "->", "color": "black", "linewidth": 1.5, "zorder": 5},
     )
 
     # Draw arrow from HCD secondary electric box to HCD power supply box
@@ -423,12 +418,7 @@ def plot_main_power_flow(axis: Axes, mfile: MFile, scan: int, fig: Figure):
         xy=(0.12, 0.45),
         xytext=(0.12, 0.38),
         xycoords=fig.transFigure,
-        arrowprops={
-            "arrowstyle": "->",
-            "color": "black",
-            "linewidth": 1.5,
-            "zorder": 5,
-        },
+        arrowprops={"arrowstyle": "->", "color": "black", "linewidth": 1.5, "zorder": 5},
     )
 
     # Plot HCD secondary losses box
@@ -542,13 +532,7 @@ def plot_main_power_flow(axis: Axes, mfile: MFile, scan: int, fig: Figure):
     )
 
     # Generator labels
-    axis.text(
-        0.79,
-        0.16,
-        "Generator",
-        **text_layout(fig),
-        zorder=20,
-    )
+    axis.text(0.79, 0.16, "Generator", **text_layout(fig), zorder=20)
 
     # Connector from turbine to generator
     axis.annotate(
@@ -1637,11 +1621,7 @@ def plot_power_info(axis: Axes, mfile: MFile, scan: int):
             "Electron density at pedestal",
             "m$^{-3}$",
         )
-        ped_pos = (
-            "radius_plasma_pedestal_density_norm",
-            "r/a at density pedestal",
-            "",
-        )
+        ped_pos = ("radius_plasma_pedestal_density_norm", "r/a at density pedestal", "")
     else:
         ped_height = ("", "No pedestal model used", "")
         ped_pos = ("", "", "")

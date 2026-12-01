@@ -11,9 +11,7 @@ DATA_STRUCTURES = {f.name: type_hints[f.name]() for f in fields(DataStructure())
 
 
 @pytest.mark.parametrize(
-    "data_structure_class",
-    DATA_STRUCTURES.values(),
-    ids=DATA_STRUCTURES.keys(),
+    "data_structure_class", DATA_STRUCTURES.values(), ids=DATA_STRUCTURES.keys()
 )
 def test_arbitrary_assigns_disallowed(data_structure_class):
     """A test that checks arbitrary data cannot be assigned to a data structure.

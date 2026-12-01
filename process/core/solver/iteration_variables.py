@@ -49,12 +49,7 @@ ITERATION_VARIABLES = {
     6: IterationVariable("nd_plasma_electrons_vol_avg", "physics", 2.0e19, 1.0e21),
     7: IterationVariable("f_nd_beam_electron", "physics", 1.0e-6, 1.0),
     10: IterationVariable("hfact", "physics", 0.1, 3.0),
-    11: IterationVariable(
-        "p_hcd_primary_extra_heat_mw",
-        "current_drive",
-        1.0e-3,
-        1.0e3,
-    ),
+    11: IterationVariable("p_hcd_primary_extra_heat_mw", "current_drive", 1.0e-3, 1.0e3),
     12: IterationVariable("j_tf_coil_full_area", "tfcoil", 1.0e5, 1.50e8),
     13: IterationVariable("dr_tf_inboard", "build", 0.1, 5.0),
     16: IterationVariable("dr_cs", "build", 0.01, 10.00),
@@ -76,12 +71,7 @@ ITERATION_VARIABLES = {
     59: IterationVariable("f_a_tf_turn_cable_copper", "tfcoil", 0.001, 1.0),
     60: IterationVariable("c_tf_turn", "tfcoil", 0.001, 4.0e4),
     61: IterationVariable("dr_shld_vv_gap_inboard", "build", 0.001, 10.00),
-    65: IterationVariable(
-        "t_plant_pulse_plasma_current_ramp_up",
-        "times",
-        0.1,
-        1.0e3,
-    ),
+    65: IterationVariable("t_plant_pulse_plasma_current_ramp_up", "times", 0.1, 1.0e3),
     69: IterationVariable("radius_cp_coolant_channel", "tfcoil", 0.001, 0.010),
     70: IterationVariable("vel_cp_coolant_midplane", "tfcoil", 1.0, 1.0e2),
     73: IterationVariable("dr_fw_plasma_gap_inboard", "build", 0.001, 10.00),
@@ -200,33 +190,19 @@ ITERATION_VARIABLES = {
         array_index=13,
     ),
     138: IterationVariable(
-        "dx_tf_hts_tape_rebco",
-        "superconducting_tfcoil",
-        0.01e-6,
-        100.0e-6,
+        "dx_tf_hts_tape_rebco", "superconducting_tfcoil", 0.01e-6, 100.0e-6
     ),
     139: IterationVariable(
-        "dx_tf_hts_tape_copper",
-        "superconducting_tfcoil",
-        1.0e-6,
-        1.0e-3,
+        "dx_tf_hts_tape_copper", "superconducting_tfcoil", 1.0e-6, 1.0e-3
     ),
     140: IterationVariable("dr_tf_wp_with_insulation", "tfcoil", 0.001, 2.0),
-    142: IterationVariable(
-        "nd_plasma_separatrix_electron",
-        "physics",
-        1.0e17,
-        1.0e20,
-    ),
+    142: IterationVariable("nd_plasma_separatrix_electron", "physics", 1.0e17, 1.0e20),
     145: IterationVariable("f_nd_plasma_pedestal_greenwald", "physics", 0.1, 1.5),
     152: IterationVariable("f_nd_plasma_separatrix_greenwald", "physics", 0.001, 0.9),
     155: IterationVariable("pfusife", "ife", 5.0e2, 3.0e3),
     156: IterationVariable("rrin", "ife", 1.0, 1.0e1),
     158: IterationVariable(
-        "dx_tf_croco_strand_copper",
-        "superconducting_tfcoil",
-        1.0e-3,
-        1.0e-1,
+        "dx_tf_croco_strand_copper", "superconducting_tfcoil", 1.0e-3, 1.0e-1
     ),
     162: IterationVariable("r_cp_top", "build", 0.0010, 10.0),
     169: IterationVariable("te0_ecrh_achievable", "stellarator", 1.0, 1.0e3),
@@ -238,12 +214,7 @@ ITERATION_VARIABLES = {
     175: IterationVariable("kappa", "physics", 0.00, 10.00),
     176: IterationVariable("f_st_coil_aspect", "stellarator", 0.70, 1.30),
     177: IterationVariable("f_a_tf_turn_cable_space_extra_void", "tfcoil", 0.01, 1.0),
-    178: IterationVariable(
-        "molflow_plasma_fuelling",
-        "physics",
-        1.0e18,
-        1.0e23,
-    ),
+    178: IterationVariable("molflow_plasma_fuelling", "physics", 1.0e18, 1.0e23),
 }
 
 
@@ -302,9 +273,7 @@ def load_iteration_variables(data):
         )
 
         iteration_variable_value = getattr(
-            module,
-            iteration_variable.target_name or iteration_variable.name,
-            ...,
+            module, iteration_variable.target_name or iteration_variable.name, ...
         )
 
         # If iteration variable is missing
@@ -324,17 +293,11 @@ def load_iteration_variables(data):
             ]
 
         data.numerics.xcm[i] = iteration_variable_value
-        data.numerics.name_xc[i] = (
-            data.numerics.name_xc[i],
-            iteration_variable.name,
-        )
+        data.numerics.name_xc[i] = (data.numerics.name_xc[i], iteration_variable.name)
 
         # warn of the iteration variable is also a scan variable because this will cause
         # the optimiser and scan to overwrite the same variable and conflict
-        if iteration_variable.name in {
-            data.globals.vlabel,
-            data.globals.vlabel_2,
-        }:
+        if iteration_variable.name in {data.globals.vlabel, data.globals.vlabel_2}:
             logger.critical(
                 (
                     "The sweep variable is also an iteration variable and will be "
@@ -385,15 +348,12 @@ def set_scaled_iteration_variable(xc, nn: int, data: DataStructure):
 
         if iteration_variable.array_index is None:
             setattr(
-                module,
-                iteration_variable.target_name or iteration_variable.name,
-                ratio,
+                module, iteration_variable.target_name or iteration_variable.name, ratio
             )
 
         else:
             current_array = getattr(
-                module,
-                iteration_variable.target_name or iteration_variable.name,
+                module, iteration_variable.target_name or iteration_variable.name
             )
             new_array = deepcopy(current_array)
             new_array[iteration_variable.array_index] = ratio

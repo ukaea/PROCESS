@@ -232,11 +232,7 @@ class Build(Model):
             )
             if sn
             else (
-                (
-                    "Divertor structure",
-                    self.data.divertor.dz_divertor,
-                    "(dz_divertor)",
-                ),
+                ("Divertor structure", self.data.divertor.dz_divertor, "(dz_divertor)"),
             )
         )
 
@@ -308,11 +304,7 @@ class Build(Model):
                 "(dz_vv_upper)",
                 bld.dz_vv_upper,
             ),
-            (
-                "Top radiation shield thickness (m)",
-                "(dz_shld_upper)",
-                bld.dz_shld_upper,
-            ),
+            ("Top radiation shield thickness (m)", "(dz_shld_upper)", bld.dz_shld_upper),
             *top,
             (
                 "Top scrape-off vertical thickness (m)",
@@ -829,11 +821,7 @@ class Build(Model):
                 ("Upper inner plate top, vertical (m)", "(-zplti)", -plti.z),
                 ("Upper inner plate bottom, radial (m)", "(rplbi)", plbi.r),
                 ("Upper inner plate bottom, vertical (m)", "(-zplbi)", -plbi.z),
-                (
-                    "Upper outer strike point, radial (m)",
-                    "(rspo)",
-                    self.data.build.rspo,
-                ),
+                ("Upper outer strike point, radial (m)", "(rspo)", self.data.build.rspo),
                 ("Upper outer strike point, vertical (m)", "(-zspo)", -zspo),
                 ("Upper outer plate top, radial (m)", "(rplto)", plto.r),
                 ("Upper outer plate top, vertical (m)", "(-zplto)", -plto.z),
@@ -845,11 +833,7 @@ class Build(Model):
                 ("Lower inner plate top, vertical (m)", "(zplti)", plti.z),
                 ("Lower inner plate bottom, radial (m)", "(rplbi)", plbi.r),
                 ("Lower inner plate bottom, vertical (m)", "(zplbi)", plbi.z),
-                (
-                    "Lower outer strike point, radial (m)",
-                    "(rspo)",
-                    self.data.build.rspo,
-                ),
+                ("Lower outer strike point, radial (m)", "(rspo)", self.data.build.rspo),
                 ("Lower outer strike point, vertical (m)", "(zspo)", zspo),
                 ("Lower outer plate top, radial (m)", "(rplto)", plto.r),
                 ("Lower outer plate top, vertical (m)", "(zplto)", plto.z),
@@ -1277,25 +1261,23 @@ class Build(Model):
             bld.r_tf_inboard_mid - 0.5e0 * bld.dr_tf_inboard
         )
 
-        (
-            self.data.tfcoil.ripple_b_tf_plasma_edge,
-            r_tf_outboard_midl,
-            bld.ripflag,
-        ) = self.plasma_outboard_edge_toroidal_ripple(
-            ripple_b_tf_plasma_edge_max=self.data.tfcoil.ripple_b_tf_plasma_edge_max,
-            r_tf_outboard_mid=bld.r_tf_outboard_mid,
-            n_tf_coils=self.data.tfcoil.n_tf_coils,
-            rmajor=self.data.physics.rmajor,
-            rminor=self.data.physics.rminor,
-            r_tf_wp_inboard_inner=self.data.superconducting_tfcoil.r_tf_wp_inboard_inner,
-            r_tf_wp_inboard_centre=self.data.superconducting_tfcoil.r_tf_wp_inboard_centre,
-            r_tf_wp_inboard_outer=self.data.superconducting_tfcoil.r_tf_wp_inboard_outer,
-            dx_tf_wp_primary_toroidal=self.data.tfcoil.dx_tf_wp_primary_toroidal,
-            i_tf_shape=self.data.tfcoil.i_tf_shape,
-            i_tf_sup=self.data.tfcoil.i_tf_sup,
-            dx_tf_wp_insulation=self.data.tfcoil.dx_tf_wp_insulation,
-            dx_tf_wp_insertion_gap=self.data.tfcoil.dx_tf_wp_insertion_gap,
-            i_tf_wp_geom=self.data.tfcoil.i_tf_wp_geom,
+        (self.data.tfcoil.ripple_b_tf_plasma_edge, r_tf_outboard_midl, bld.ripflag) = (
+            self.plasma_outboard_edge_toroidal_ripple(
+                ripple_b_tf_plasma_edge_max=self.data.tfcoil.ripple_b_tf_plasma_edge_max,
+                r_tf_outboard_mid=bld.r_tf_outboard_mid,
+                n_tf_coils=self.data.tfcoil.n_tf_coils,
+                rmajor=self.data.physics.rmajor,
+                rminor=self.data.physics.rminor,
+                r_tf_wp_inboard_inner=self.data.superconducting_tfcoil.r_tf_wp_inboard_inner,
+                r_tf_wp_inboard_centre=self.data.superconducting_tfcoil.r_tf_wp_inboard_centre,
+                r_tf_wp_inboard_outer=self.data.superconducting_tfcoil.r_tf_wp_inboard_outer,
+                dx_tf_wp_primary_toroidal=self.data.tfcoil.dx_tf_wp_primary_toroidal,
+                i_tf_shape=self.data.tfcoil.i_tf_shape,
+                i_tf_sup=self.data.tfcoil.i_tf_sup,
+                dx_tf_wp_insulation=self.data.tfcoil.dx_tf_wp_insulation,
+                dx_tf_wp_insertion_gap=self.data.tfcoil.dx_tf_wp_insertion_gap,
+                i_tf_wp_geom=self.data.tfcoil.i_tf_wp_geom,
+            )
         )
 
         #  If the self.data.tfcoil.ripple is too large then move the outboard TF coil leg
@@ -1342,8 +1324,7 @@ class Build(Model):
 
     def _ripple_flag_validation(self):
         po.ocmmnt(
-            self.outfile,
-            "(Ripple result may not be accurate, as the fit was outside",
+            self.outfile, "(Ripple result may not be accurate, as the fit was outside"
         )
         po.ocmmnt(self.outfile, " its range of applicability.)")
         po.oblnkl(self.outfile)
@@ -1434,11 +1415,7 @@ class Build(Model):
 
         if bld.i_tf_inside_cs == TFCSRadialConfiguration.TF_INSIDE_CS:
             radial_build_data.extend((
-                [
-                    "TF coil inboard leg (in dr_bore)",
-                    "dr_tf_inboard",
-                    bld.dr_tf_inboard,
-                ],
+                ["TF coil inboard leg (in dr_bore)", "dr_tf_inboard", bld.dr_tf_inboard],
                 [
                     "CS precompresion to TF coil radial gap",
                     "dr_cs_tf_gap",
@@ -1457,19 +1434,11 @@ class Build(Model):
                     "dr_cs_tf_gap",
                     bld.dr_cs_tf_gap,
                 ],
-                [
-                    "TF coil inboard leg",
-                    "dr_tf_inboard",
-                    bld.dr_tf_inboard,
-                ],
+                ["TF coil inboard leg", "dr_tf_inboard", bld.dr_tf_inboard],
             ))
 
         radial_build_data.extend((
-            [
-                "TF coil inboard leg insulation gap",
-                "dr_tf_shld_gap",
-                bld.dr_tf_shld_gap,
-            ],
+            ["TF coil inboard leg insulation gap", "dr_tf_shld_gap", bld.dr_tf_shld_gap],
             [
                 "Thermal shield, inboard",
                 "dr_shld_thermal_inboard",
@@ -1502,11 +1471,7 @@ class Build(Model):
             ["Gap", "dr_shld_blkt_gap", bld.dr_shld_blkt_gap],
             ["Outer radiation shield", "dr_shld_outboard", bld.dr_shld_outboard],
             ["Outboard vacuum vessel", "dr_vv_outboard", bld.dr_vv_outboard],
-            [
-                "Vessel to TF gap",
-                "dr_shld_vv_gap_outboard",
-                bld.dr_shld_vv_gap_outboard,
-            ],
+            ["Vessel to TF gap", "dr_shld_vv_gap_outboard", bld.dr_shld_vv_gap_outboard],
             [
                 "Outboard thermal shield",
                 "dr_shld_thermal_outboard",

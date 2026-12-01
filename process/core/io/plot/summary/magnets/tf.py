@@ -138,20 +138,9 @@ def _plot_tf_case(axis, inner_radius, outer_radius, half_angle, case_type):
         raise NotImplementedError("i_tf_case_geom must be 0 or 1")
     for radius in (inner_radius, outer_radius) if circular else (inner_radius,):
         axis.add_patch(
-            Circle(
-                (0, 0),
-                radius,
-                facecolor="none",
-                edgecolor="black",
-                linestyle="--",
-            )
+            Circle((0, 0), radius, facecolor="none", edgecolor="black", linestyle="--")
         )
-    curves = _curves(
-        inner_radius,
-        outer_radius,
-        half_angle,
-        straight=not circular,
-    )
+    curves = _curves(inner_radius, outer_radius, half_angle, straight=not circular)
     _outline(axis, curves)
     _fill_curves(axis, curves, "grey", alpha=0.25, fill_outer=circular)
     axis.fill_between(curves[0], curves[1], color="white", alpha=1.0)
@@ -172,11 +161,7 @@ def TF_outboard(axis: Axes, item, n_tf_coils, r3, r4, w, facecolor):
     ]
     vertices.append(vertices[0])
     axis.add_patch(
-        patches.PathPatch(
-            mplPath(vertices, closed=True),
-            facecolor=facecolor,
-            lw=0,
-        )
+        patches.PathPatch(mplPath(vertices, closed=True), facecolor=facecolor, lw=0)
     )
 
 
@@ -222,17 +207,11 @@ def plot_tf_coils(
     ):
         if shape == TFCoilShapeModel.PICTURE_FRAME:
             rects = tfcoil_geometry_rectangular_shape(
-                **geometry,
-                dr_tf_outboard=outboard,
-                offset_in=offset,
+                **geometry, dr_tf_outboard=outboard, offset_in=offset
             )
         else:
             rects, vertices = tfcoil_geometry_d_shape(
-                **geometry,
-                x3=x3,
-                rtangle=rtangle,
-                rtangle2=rtangle2,
-                offset_in=offset,
+                **geometry, x3=x3, rtangle=rtangle, rtangle2=rtangle2, offset_in=offset
             )
             for vertex in vertices:
                 path = mplPath([(x_scale * x, y) for x, y in vertex], closed=True)
@@ -495,11 +474,7 @@ def plot_resistive_tf_wp(axis: Axes, mfile: MFile, scan: int, fig):
     half_angle = get("rad_tf_coil_inboard_toroidal_half")
     case_type = get("i_tf_case_geom")
     _plot_tf_case(
-        axis,
-        get("r_tf_inboard_in"),
-        get("r_tf_inboard_out"),
-        half_angle,
-        case_type,
+        axis, get("r_tf_inboard_in"), get("r_tf_inboard_out"), half_angle, case_type
     )
     insulation_curves = _curves(inner, outer, half_angle, points=500)
     _outline(axis, insulation_curves)
@@ -539,9 +514,7 @@ def plot_resistive_tf_wp(axis: Axes, mfile: MFile, scan: int, fig):
     _reference_lines(axis, xs=_wp_reference_radii(get))
     lower_y = wp_curves[3][-1]
     _finish_wp_axis(
-        axis,
-        (0.0, get("r_tf_inboard_out") * 1.1),
-        (lower_y * 1.65, -lower_y * 1.65),
+        axis, (0.0, get("r_tf_inboard_out") * 1.1), (lower_y * 1.65, -lower_y * 1.65)
     )
     axis.text(
         0.05,
@@ -835,14 +808,7 @@ def _pack_strands_rectangular_with_obstacles(
             if np.hypot(cx - pipe_center[0], cy - pipe_center[1]) < pipe_radius + radius:
                 continue
             if corner_radius > 0 and _outside_rounded_corner(
-                cx,
-                cy,
-                x,
-                y,
-                width,
-                height,
-                corner_radius,
-                radius,
+                cx, cy, x, y, width, height, corner_radius, radius
             ):
                 continue
             if not any(
@@ -861,11 +827,7 @@ def _pack_strands_rectangular_with_obstacles(
                 )
                 axis.add_patch(
                     Circle(
-                        (cx, cy),
-                        sc_radius,
-                        facecolor="black",
-                        linewidth=0.3,
-                        alpha=0.5,
+                        (cx, cy), sc_radius, facecolor="black", linewidth=0.3, alpha=0.5
                     )
                 )
             if len(placed) >= n_strands:
@@ -920,12 +882,7 @@ def plot_tf_cable_in_conduit_turn(axis: Axes, mfile: MFile, scan: int):
         )
     )
     axis.add_patch(
-        Circle(
-            turn.center,
-            turn.pipe_diameter / 2,
-            facecolor="white",
-            edgecolor="black",
-        )
+        Circle(turn.center, turn.pipe_diameter / 2, facecolor="white", edgecolor="black")
     )
     _finish_turn_axis(axis, turn)
     _plot_turn_panels(axis, get, turn)
@@ -990,13 +947,7 @@ def plot_tf_step_vertical_tape_turn(
     Plots TF coil STEP styled vertical tape turn structure.
     """
     axis.add_patch(
-        Rectangle(
-            [0, 0],
-            dr_tf_turn,
-            dx_tf_turn,
-            facecolor="red",
-            edgecolor="black",
-        ),
+        Rectangle([0, 0], dr_tf_turn, dx_tf_turn, facecolor="red", edgecolor="black")
     )
     # Plot the steel conduit
     axis.add_patch(
@@ -1006,7 +957,7 @@ def plot_tf_step_vertical_tape_turn(
             (dx_tf_turn - 2 * dx_tf_turn_insulation),
             facecolor="#b87333",
             edgecolor="#8B4000",
-        ),
+        )
     )
 
     # Plot the coolant channel
@@ -1016,7 +967,7 @@ def plot_tf_step_vertical_tape_turn(
             dia_tf_turn_coolant_channel / 2,
             facecolor="white",
             edgecolor="black",
-        ),
+        )
     )
 
     # Outline of the space available for the tape stack
@@ -1028,7 +979,7 @@ def plot_tf_step_vertical_tape_turn(
             facecolor="none",
             edgecolor="black",
             linewidth=1,
-        ),
+        )
     )
 
     # Tapes are packed from the bottom of the stack at the pitch used by the model
@@ -1586,8 +1537,7 @@ def plot_quench_time_evolution(
     j_max, j_max_1e23 = (
         area_ratio
         * quench.calculate_quench_protection_current_density(
-            **protection_arguments,
-            fluence=value,
+            **protection_arguments, fluence=value
         )
         for value in (fluence, 1e23)
     )

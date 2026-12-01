@@ -1045,8 +1045,7 @@ class Buildings(Model):
                 == CurrentDriveMethodType.NEUTRAL_BEAM
             ):
                 po.ocmmnt(
-                    self.outfile,
-                    "   NBI HCD facility included within reactor building:",
+                    self.outfile, "   NBI HCD facility included within reactor building:"
                 )
                 po.ovarre(
                     self.outfile,

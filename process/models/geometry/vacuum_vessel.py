@@ -62,19 +62,16 @@ def vacuum_vessel_geometry_single_null(
     )
 
     # Lower vacuum vessel
-    (
-        rs_lower_outboard,
-        zs_lower_outboard,
-        rs_lower_inboard,
-        zs_lower_inboard,
-    ) = vacuum_vessel_geometry_lower(
-        cumulative_lower=cumulative_lower,
-        lower=lower,
-        radx_inner=radx_inner,
-        radx_outer=radx_outer,
-        rminx_inner=rminx_inner,
-        rminx_outer=rminx_outer,
-        triang=triang,
+    (rs_lower_outboard, zs_lower_outboard, rs_lower_inboard, zs_lower_inboard) = (
+        vacuum_vessel_geometry_lower(
+            cumulative_lower=cumulative_lower,
+            lower=lower,
+            radx_inner=radx_inner,
+            radx_outer=radx_outer,
+            rminx_inner=rminx_inner,
+            rminx_outer=rminx_outer,
+            triang=triang,
+        )
     )
 
     rs = np.concatenate([
@@ -89,10 +86,7 @@ def vacuum_vessel_geometry_single_null(
         zs_upper_outboard,
         zs_upper_inboard[::-1],
     ])
-    return ArbitraryGeometry(
-        rs=rs,
-        zs=zs,
-    )
+    return ArbitraryGeometry(rs=rs, zs=zs)
 
 
 def vacuum_vessel_geometry_lower(
@@ -184,19 +178,16 @@ def vacuum_vessel_geometry_double_null(
         dataclass returning radial and vertical coordinates
     """
     # Lower vacuum vessel
-    (
-        rs_lower_outboard,
-        zs_lower_outboard,
-        rs_lower_inboard,
-        zs_lower_inboard,
-    ) = vacuum_vessel_geometry_lower(
-        cumulative_lower=cumulative_lower,
-        lower=lower,
-        radx_inner=radx_inner,
-        radx_outer=radx_outer,
-        rminx_inner=rminx_inner,
-        rminx_outer=rminx_outer,
-        triang=triang,
+    (rs_lower_outboard, zs_lower_outboard, rs_lower_inboard, zs_lower_inboard) = (
+        vacuum_vessel_geometry_lower(
+            cumulative_lower=cumulative_lower,
+            lower=lower,
+            radx_inner=radx_inner,
+            radx_outer=radx_outer,
+            rminx_inner=rminx_inner,
+            rminx_outer=rminx_outer,
+            triang=triang,
+        )
     )
     rs_lower = np.concatenate([rs_lower_outboard, rs_lower_inboard[::-1]])
     zs_lower = np.concatenate([zs_lower_outboard, zs_lower_inboard[::-1]])

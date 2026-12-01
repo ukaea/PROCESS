@@ -1609,21 +1609,10 @@ def test_acpow(acpowparam, monkeypatch, power):
         "fmgdmw",
         "p_coolant_pump_elec_total_mw",
     ]:
-        monkeypatch.setattr(
-            power.data.heat_transport,
-            field,
-            getattr(acpowparam, field),
-        )
+        monkeypatch.setattr(power.data.heat_transport, field, getattr(acpowparam, field))
 
-    for field in [
-        "i_pf_energy_storage_source",
-        "srcktpm",
-    ]:
-        monkeypatch.setattr(
-            power.data.pf_power,
-            field,
-            getattr(acpowparam, field),
-        )
+    for field in ["i_pf_energy_storage_source", "srcktpm"]:
+        monkeypatch.setattr(power.data.pf_power, field, getattr(acpowparam, field))
 
     power.acpow(output=False)
 
@@ -1765,10 +1754,7 @@ def test_plant_electric_production(plantelecprodparam, monkeypatch, power):
 
     monkeypatch.setattr(power.data.costs, "ireactor", plantelecprodparam.ireactor)
 
-    for field in [
-        "i_p_coolant_pumping",
-        "p_tf_nuclear_heat_mw",
-    ]:
+    for field in ["i_p_coolant_pumping", "p_tf_nuclear_heat_mw"]:
         monkeypatch.setattr(power.data.fwbs, field, getattr(plantelecprodparam, field))
 
     for field in [
@@ -1787,9 +1773,7 @@ def test_plant_electric_production(plantelecprodparam, monkeypatch, power):
         "p_coolant_pump_loss_total_mw",
     ]:
         monkeypatch.setattr(
-            power.data.heat_transport,
-            field,
-            getattr(plantelecprodparam, field),
+            power.data.heat_transport, field, getattr(plantelecprodparam, field)
         )
 
     monkeypatch.setattr(
@@ -1804,15 +1788,8 @@ def test_plant_electric_production(plantelecprodparam, monkeypatch, power):
         power.data.physics, "p_fusion_total_mw", plantelecprodparam.p_fusion_total_mw
     )
 
-    for field in [
-        "p_cp_coolant_pump_elec",
-        "i_tf_sup",
-    ]:
-        monkeypatch.setattr(
-            power.data.tfcoil,
-            field,
-            getattr(plantelecprodparam, field),
-        )
+    for field in ["p_cp_coolant_pump_elec", "i_tf_sup"]:
+        monkeypatch.setattr(power.data.tfcoil, field, getattr(plantelecprodparam, field))
 
     power.plant_electric_production()
 

@@ -241,11 +241,7 @@ def plot_radial_build(axis: Axes, mfile: MFile, colour_scheme: Literal[1, 2]):
 
     axis.set_yticks([])
 
-    axis.legend(
-        bbox_to_anchor=(0.5, -0.1),
-        loc="upper center",
-        ncol=5,
-    )
+    axis.legend(bbox_to_anchor=(0.5, -0.1), loc="upper center", ncol=5)
     # Plot a vertical dashed line at rmajor
     axis.axvline(
         mfile.get("rmajor", scan=-1),
@@ -357,11 +353,7 @@ def plot_lower_vertical_build(axis: Axes, mfile: MFile, colour_scheme: Literal[1
         bottom -= filtered_vertical_build[kk, :]
 
     axis.set_xticks([])
-    axis.legend(
-        bbox_to_anchor=(0, 0),
-        loc="upper left",
-        ncol=5,
-    )
+    axis.legend(bbox_to_anchor=(0, 0), loc="upper left", ncol=5)
     axis.minorticks_on()
     axis.set_ylabel("Height [m]")
     axis.title.set_text("Lower Vertical Build")

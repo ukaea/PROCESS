@@ -194,10 +194,7 @@ class Caller:
                     if self.check_agreement(previous_value, current_value):
                         continue
                     # Value has changed between previous and current mfiles
-                    nonconverged_vars[var] = [
-                        previous_value,
-                        current_value,
-                    ]
+                    nonconverged_vars[var] = [previous_value, current_value]
 
                 if len(nonconverged_vars) == 0:
                     # Previous and current mfiles agree (idempotent)
@@ -521,7 +518,4 @@ def write_output_files(
             "(process_runtime)",
             runtime,
         )
-    caller.call_models_and_write_output(
-        xc=x,
-        ifail=ifail,
-    )
+    caller.call_models_and_write_output(xc=x, ifail=ifail)

@@ -55,9 +55,7 @@ def test_get_tf_superconductor_strain(
     sctfcoil, monkeypatch, strain_type, expected_strain
 ):
     monkeypatch.setattr(
-        sctfcoil.data.superconducting_tfcoil,
-        "i_strain_tf_superconductor",
-        strain_type,
+        sctfcoil.data.superconducting_tfcoil, "i_strain_tf_superconductor", strain_type
     )
     monkeypatch.setattr(
         sctfcoil.data.tfcoil, "strain_tf_superconductor_residual", -0.005
@@ -1023,7 +1021,7 @@ class TfCaseGeomParam(NamedTuple):
             expected_dx_tf_side_case_peak=0.15793201438173876,
             expected_a_tf_plasma_case=0.18607458590131154,
             expected_a_tf_coil_nose_case=0.70261616505511615,
-        ),
+        )
     ],
 )
 def test_superconducting_tf_case_geometry(tfcasegeomparam, sctfcoil):
@@ -1233,11 +1231,7 @@ class TfIntegerTurnGeomParam(NamedTuple):
     [
         pytest.param(0.0, 0.0, 0.001293323051622732, 0.0, id="no-cooling-space"),
         pytest.param(
-            0.004,
-            0.3,
-            0.0008927597655215532,
-            0.3097163431816917,
-            id="channel-and-voids",
+            0.004, 0.3, 0.0008927597655215532, 0.3097163431816917, id="channel-and-voids"
         ),
     ],
 )

@@ -530,10 +530,7 @@ def gnielinski_heat_transfer_coefficient(
 
 
 def calculate_reynolds_number(
-    den_coolant: float,
-    vel_coolant: float,
-    radius_channel: float,
-    visc_coolant: float,
+    den_coolant: float, vel_coolant: float, radius_channel: float, visc_coolant: float
 ) -> float:
     """Calculate Reynolds number (Re) for flow in a pipe.
 

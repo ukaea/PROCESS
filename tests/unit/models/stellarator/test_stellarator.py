@@ -61,7 +61,7 @@ class StgeomParam(NamedTuple):
             expected_a_plasma_surface_outboard=962.68206568287667,
             expected_vol=1385.2745877380669,
             expected_a_plasma_poloidal=10.001590778710231,
-        ),
+        )
     ],
 )
 def test_stgeom(stgeomparam, monkeypatch, stellarator):
@@ -77,26 +77,15 @@ def test_stgeom(stgeomparam, monkeypatch, stellarator):
     :param monkeypatch: pytest fixture used to mock module/class variables
     :type monkeypatch: _pytest.monkeypatch.monkeypatch
     """
-    for field in [
-        "rmajor",
-        "rminor",
-    ]:
+    for field in ["rmajor", "rminor"]:
         monkeypatch.setattr(stellarator.data.physics, field, getattr(stgeomparam, field))
 
-    for field in [
-        "stella_config_vol_plasma",
-        "stella_config_plasma_surface",
-    ]:
+    for field in ["stella_config_vol_plasma", "stella_config_plasma_surface"]:
         monkeypatch.setattr(
-            stellarator.data.stellarator_config,
-            field,
-            getattr(stgeomparam, field),
+            stellarator.data.stellarator_config, field, getattr(stgeomparam, field)
         )
 
-    for field in [
-        "f_st_rmajor",
-        "f_st_rminor",
-    ]:
+    for field in ["f_st_rmajor", "f_st_rminor"]:
         monkeypatch.setattr(
             stellarator.data.stellarator, field, getattr(stgeomparam, field)
         )
@@ -337,11 +326,7 @@ def test_stbuild(stbuildparam, monkeypatch, stellarator):
     ]:
         monkeypatch.setattr(stellarator.data.fwbs, field, getattr(stbuildparam, field))
 
-    for field in [
-        "rmajor",
-        "rminor",
-        "a_plasma_surface",
-    ]:
+    for field in ["rmajor", "rminor", "a_plasma_surface"]:
         monkeypatch.setattr(
             stellarator.data.physics, field, getattr(stbuildparam, field)
         )
@@ -351,9 +336,7 @@ def test_stbuild(stbuildparam, monkeypatch, stellarator):
         "stella_config_rminor_ref",
     ]:
         monkeypatch.setattr(
-            stellarator.data.stellarator_config,
-            field,
-            getattr(stbuildparam, field),
+            stellarator.data.stellarator_config, field, getattr(stbuildparam, field)
         )
 
     monkeypatch.setattr(
@@ -366,10 +349,7 @@ def test_stbuild(stbuildparam, monkeypatch, stellarator):
         * stbuildparam.f_st_rminor,
     )
 
-    for field in [
-        "f_st_rmajor",
-        "f_coil_shape",
-    ]:
+    for field in ["f_st_rmajor", "f_coil_shape"]:
         monkeypatch.setattr(
             stellarator.data.stellarator, field, getattr(stbuildparam, field)
         )
@@ -507,10 +487,7 @@ def test_ststrc(ststrcparam, monkeypatch, stellarator):
     :param monkeypatch: pytest fixture used to mock module/class variables
     :type monkeypatch: _pytest.monkeypatch.monkeypatch
     """
-    for field in [
-        "dewmkg",
-        "den_steel",
-    ]:
+    for field in ["dewmkg", "den_steel"]:
         monkeypatch.setattr(stellarator.data.fwbs, field, getattr(ststrcparam, field))
 
     for field in [
@@ -522,25 +499,13 @@ def test_ststrc(ststrcparam, monkeypatch, stellarator):
     ]:
         monkeypatch.setattr(stellarator.data.tfcoil, field, getattr(ststrcparam, field))
 
-    for field in [
-        "stella_config_coilsurface",
-        "stella_config_coil_rminor",
-    ]:
+    for field in ["stella_config_coilsurface", "stella_config_coil_rminor"]:
         monkeypatch.setattr(
-            stellarator.data.stellarator_config,
-            field,
-            getattr(ststrcparam, field),
+            stellarator.data.stellarator_config, field, getattr(ststrcparam, field)
         )
 
-    for field in [
-        "r_coil_minor",
-        "f_st_rmajor",
-    ]:
-        monkeypatch.setattr(
-            stellarator.data.stellarator,
-            field,
-            ststrcparam.f_st_rmajor,
-        )
+    for field in ["r_coil_minor", "f_st_rmajor"]:
+        monkeypatch.setattr(stellarator.data.stellarator, field, ststrcparam.f_st_rmajor)
 
     stellarator.st_strc(False)
 
@@ -1435,7 +1400,7 @@ class IntersectParam(NamedTuple):
             ).transpose(),
             xin=0.22251193896599297,
             expected_x=0.624584480717571,
-        ),
+        )
     ],
 )
 def test_intersect(intersectparam):
@@ -1516,15 +1481,8 @@ def test_stdlim(stdlimparam, monkeypatch, stellarator):
     :param monkeypatch: pytest fixture used to mock module/class variables
     :type monkeypatch: _pytest.monkeypatch.monkeypatch
     """
-    for field in [
-        "nd_plasma_electrons_vol_avg",
-        "nd_plasma_electron_line",
-    ]:
-        monkeypatch.setattr(
-            stellarator.data.physics,
-            field,
-            getattr(stdlimparam, field),
-        )
+    for field in ["nd_plasma_electrons_vol_avg", "nd_plasma_electron_line"]:
+        monkeypatch.setattr(stellarator.data.physics, field, getattr(stdlimparam, field))
 
     nd_plasma_electron_max_array = st_sudo_density_limit(
         b_plasma_toroidal_on_axis=stdlimparam.b_plasma_toroidal_on_axis,
@@ -1562,7 +1520,7 @@ class StdlimEcrhParam(NamedTuple):
             gyro_frequency_max=400000000000,
             expected_dlimit_ecrh=4.6472737339514113e20,
             expected_bt_max=14.279966607226331,
-        ),
+        )
     ],
 )
 def test_stdlim_ecrh(stdlimecrhparam, monkeypatch, stellarator):
@@ -1686,9 +1644,7 @@ def test_st_calc_eff_chi(stcalceffchiparam, monkeypatch, stellarator):
         "rminor",
     ]:
         monkeypatch.setattr(
-            stellarator.data.physics,
-            field,
-            getattr(stcalceffchiparam, field),
+            stellarator.data.physics, field, getattr(stcalceffchiparam, field)
         )
 
     monkeypatch.setattr(
@@ -1769,7 +1725,7 @@ class SctfcoilNuclearHeatingIter90Param(NamedTuple):
             expected_ptfowp=0,
             expected_raddose=588883584.03266943,
             expected_p_tf_nuclear_heat_mw=0,
-        ),
+        )
     ],
 )
 def test_sctfcoil_nuclear_heating_iter90(
@@ -1800,10 +1756,7 @@ def test_sctfcoil_nuclear_heating_iter90(
             getattr(sctfcoilnuclearheatingiter90param, field),
         )
 
-    for field in [
-        "f_t_plant_available",
-        "life_plant",
-    ]:
+    for field in ["f_t_plant_available", "life_plant"]:
         monkeypatch.setattr(
             stellarator.data.costs,
             field,

@@ -117,11 +117,7 @@ def read_impurity_file(impurity_file: Path):
 
 
 def init_imp_element(
-    n_species_index: int,
-    name_label: str,
-    len_tab: int,
-    error: int,
-    data: DataStructure,
+    n_species_index: int, name_label: str, len_tab: int, error: int, data: DataStructure
 ) -> None:
     """Initialise the impurity radiation data for a species.
 
@@ -156,9 +152,7 @@ def init_imp_element(
 
     if n_species_index not in IonSpecies:
         raise ProcessValueError(
-            "Illegal impurity number",
-            number=n_species_index,
-            max=N_ION_SPECIES,
+            "Illegal impurity number", number=n_species_index, max=N_ION_SPECIES
         )
 
     data.impurity_radiation.impurity_arr_len_tab[n_species_index] = len_tab
@@ -332,16 +326,14 @@ def _calculate_average_charge_at_temp_compiled(
     greater_than_imp_temp_mask = (
         temp_electron_kev
         >= temp_impurity_keV_array[
-            imp_element_index,
-            (impurity_arr_len_tab[imp_element_index]) - 1,
+            imp_element_index, (impurity_arr_len_tab[imp_element_index]) - 1
         ]
     )
 
     # Sets n_charge_impurity_average to the value at the highest temperature in the
     # table for temperatures above the highest temperature in the table.
     n_charge_impurity_average[greater_than_imp_temp_mask] = impurity_arr_zav[
-        imp_element_index,
-        impurity_arr_len_tab[imp_element_index] - 1,
+        imp_element_index, impurity_arr_len_tab[imp_element_index] - 1
     ]
 
     return n_charge_impurity_average
@@ -481,9 +473,7 @@ class ImpurityRadiation:
     def output(self):
         """ImpurityRadiation model has no output"""
 
-    def calculate_species_radiation_powers(
-        self,
-    ) -> dict[str, tuple[float, float]]:
+    def calculate_species_radiation_powers(self) -> dict[str, tuple[float, float]]:
         """Calculate the volume-averaged radiation power density and the total
         radiation power of every ion species, including those with zero density.
         Only intended to be run at output.
@@ -519,11 +509,7 @@ class ImpurityRadiation:
 
             p_mw = pden_vol_avg_mw * self.data.physics.vol_plasma
             species_powers[species.symbol] = (pden_vol_avg_mw, p_mw)
-            setattr(
-                self.data.physics,
-                f"p_plasma_rad_{species.full_name}_mw",
-                p_mw,
-            )
+            setattr(self.data.physics, f"p_plasma_rad_{species.full_name}_mw", p_mw)
 
             if species.is_impurity:
                 p_plasma_rad_impurities_mw += p_mw

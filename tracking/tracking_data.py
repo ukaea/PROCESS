@@ -472,10 +472,7 @@ def plot_tracking_data(database, tracked_variables):
 
         figur = figure(title=variable, x_axis_type="datetime", width=600, height=600)
         figur.xaxis.formatter = DatetimeTickFormatter(
-            hours="%d %B %Y",
-            days="%d %B %Y",
-            months="%d %B %Y",
-            years="%d %B %Y",
+            hours="%d %B %Y", days="%d %B %Y", months="%d %B %Y", years="%d %B %Y"
         )
         figur.xaxis.major_label_orientation = math.pi / 4
 

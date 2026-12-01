@@ -251,11 +251,7 @@ class Shield(Model):
 
         r_2 = dr_blkt_inboard + r_2 + dr_blkt_outboard
 
-        (
-            vol_shld_inboard,
-            vol_shld_outboard,
-            vol_shld_total,
-        ) = dshellvol(
+        (vol_shld_inboard, vol_shld_outboard, vol_shld_total) = dshellvol(
             rmajor=r_1,
             rminor=r_2,
             zminor=dz_shld_half,
@@ -315,11 +311,9 @@ class Shield(Model):
 
         r_2 = dr_blkt_inboard + r_2 + dr_blkt_outboard
 
-        (
-            a_shld_inboard_surface,
-            a_shld_outboard_surface,
-            a_shld_total_surface,
-        ) = dshellarea(rmajor=r_1, rminor=r_2, zminor=dz_shld_half)
+        (a_shld_inboard_surface, a_shld_outboard_surface, a_shld_total_surface) = (
+            dshellarea(rmajor=r_1, rminor=r_2, zminor=dz_shld_half)
+        )
 
         return a_shld_inboard_surface, a_shld_outboard_surface, a_shld_total_surface
 
@@ -368,11 +362,7 @@ class Shield(Model):
         r_3 = r_shld_outboard_outer - r_1
         r_3 -= dr_shld_outboard
 
-        (
-            vol_shld_inboard,
-            vol_shld_outboard,
-            vol_shld_total,
-        ) = eshellvol(
+        (vol_shld_inboard, vol_shld_outboard, vol_shld_total) = eshellvol(
             rshell=r_1,
             rmini=r_2,
             rmino=r_3,
@@ -426,11 +416,9 @@ class Shield(Model):
         r_3 = r_shld_outboard_outer - r_1
         r_3 -= dr_shld_outboard
 
-        (
-            a_shld_inboard_surface,
-            a_shld_outboard_surface,
-            a_shld_total_surface,
-        ) = eshellarea(rshell=r_1, rmini=r_2, rmino=r_3, zminor=dz_shld_half)
+        (a_shld_inboard_surface, a_shld_outboard_surface, a_shld_total_surface) = (
+            eshellarea(rshell=r_1, rmini=r_2, rmino=r_3, zminor=dz_shld_half)
+        )
 
         return a_shld_inboard_surface, a_shld_outboard_surface, a_shld_total_surface
 

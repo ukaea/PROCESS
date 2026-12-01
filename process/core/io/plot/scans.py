@@ -429,11 +429,7 @@ def plot_1d_scan(
                     yval = output_arrays2[input_file][output_name2]
                     colour = "red" if len(input_files) == 1 else None
                     ax2.plot(
-                        scan_var_array[input_file],
-                        yval,
-                        "--o",
-                        color=colour,
-                        label=labl,
+                        scan_var_array[input_file], yval, "--o", color=colour, label=labl
                     )
                     ax2.set_ylabel(
                         get_label(output_name2),
@@ -449,10 +445,7 @@ def plot_1d_scan(
                 fontsize=y_axis.font_size,
                 color="blue" if len(input_files) == 1 else "black",
             )
-            ax.set_xlabel(
-                get_label(scan_var.fname),
-                fontsize=x_axis.font_size,
-            )
+            ax.set_xlabel(get_label(scan_var.fname), fontsize=x_axis.font_size)
             if len(input_files) != 1:
                 fig.legend(loc="best", fontsize=x_axis.legend_size)
         elif stack_plots:
@@ -518,8 +511,7 @@ def plot_1d_scan(
 
         if (not stack_plots) or (stack_plots and output_names[-1] == output_name):
             fig.savefig(
-                f"{outputdir}/scan_{scan_var.name}_vs_{extra_str}.{save_format}",
-                dpi=300,
+                f"{outputdir}/scan_{scan_var.name}_vs_{extra_str}.{save_format}", dpi=300
             )
             plt.show()
 

@@ -59,10 +59,7 @@ def plot_magnetics_info(axis: Axes, mfile: MFile, scan: int):
             number_of_coils += 1
 
     pf_info = [
-        (
-            mfile.get(f"c_pf_cs_coils_peak_ma[{i:01}]", scan=scan),
-            f"PF {i}",
-        )
+        (mfile.get(f"c_pf_cs_coils_peak_ma[{i:01}]", scan=scan), f"PF {i}")
         for i in range(1, number_of_coils)
         if i % 2 != 0
     ]
@@ -109,11 +106,7 @@ def plot_magnetics_info(axis: Axes, mfile: MFile, scan: int):
             (t_plant_pulse_burn, "Burn time", "hrs"),
             ("", "", ""),
             (f"#TF coil type is {tftype}", "", ""),
-            (
-                "b_tf_inboard_peak_with_ripple",
-                "Peak field at conductor (w. rip.)",
-                "T",
-            ),
+            ("b_tf_inboard_peak_with_ripple", "Peak field at conductor (w. rip.)", "T"),
             ("f_c_tf_turn_operating_critical", r"I/I$_{\mathrm{crit}}$", ""),
             ("temp_tf_superconductor_margin", "TF Temperature margin", "K"),
             ("temp_cs_superconductor_margin", "CS Temperature margin", "K"),
@@ -137,28 +130,16 @@ def plot_magnetics_info(axis: Axes, mfile: MFile, scan: int):
             (t_plant_pulse_burn, "Burn time", "hrs"),
             ("", "", ""),
             (f"#TF coil type is {tftype}", "", ""),
-            (
-                "b_tf_inboard_peak_symmetric",
-                "Peak field at conductor (w. rip.)",
-                "T",
-            ),
+            ("b_tf_inboard_peak_symmetric", "Peak field at conductor (w. rip.)", "T"),
             ("c_tf_total", "TF coil currents sum", "A"),
             ("", "", ""),
             ("#TF coil forces/stresses", "", ""),
             (sig_cond, "TF conductor max TRESCA stress", "MPa"),
             (sig_case, "TF bucking max TRESCA stress", "MPa"),
             (fcoolcp, "CP cooling fraction", "%"),
-            (
-                "vel_cp_coolant_midplane",
-                "Maximum coolant flow speed",
-                "ms$^{-1}$",
-            ),
+            ("vel_cp_coolant_midplane", "Maximum coolant flow speed", "ms$^{-1}$"),
             (p_cp_resistive, "CP resistive heating", "MW"),
-            (
-                p_tf_leg_resistive,
-                "legs resistive heating (all legs)",
-                "MW",
-            ),
+            (p_tf_leg_resistive, "legs resistive heating (all legs)", "MW"),
             (p_tf_joints_resistive, "TF joints resistive heating ", "MW"),
         ]
 
@@ -248,12 +229,7 @@ def plot_cs_coil_structure(axis: Axes, mfile: MFile, scan: int, colour_scheme=1)
             # Left CS
             axis.plot([-dr_cs_bore - dr_cs, -dr_cs_bore], [y, y], **t_kwargs)
 
-        l_kwargs = {
-            "color": "black",
-            "linestyle": "--",
-            "linewidth": 0.6,
-            "alpha": 0.5,
-        }
+        l_kwargs = {"color": "black", "linestyle": "--", "linewidth": 0.6, "alpha": 0.5}
 
         # Plot a horizontal line at y = 0.0
         axis.axhline(y=0.0, **l_kwargs)
@@ -404,10 +380,7 @@ def plot_cs_turn_structure(axis: Axes, mfile: MFile, scan: int):
     # Draw the conductor cross-section as a rectangle
     axis.add_patch(
         patches.Rectangle(
-            (
-                dr_cs_turn_conduit + radius_cs_turn_cable_space,
-                dz_cs_turn_conduit,
-            ),
+            (dr_cs_turn_conduit + radius_cs_turn_cable_space, dz_cs_turn_conduit),
             dr_cs_turn - ((2 * dr_cs_turn_conduit) + (2 * radius_cs_turn_cable_space)),
             2 * radius_cs_turn_cable_space,
             facecolor="white",
@@ -432,10 +405,7 @@ def plot_cs_turn_structure(axis: Axes, mfile: MFile, scan: int):
     # Plot the left hand circle for the CS turn cable space
     axis.add_patch(
         patches.Circle(
-            (
-                (dr_cs_turn_conduit + radius_cs_turn_cable_space),
-                dz_cs_turn / 2,
-            ),
+            ((dr_cs_turn_conduit + radius_cs_turn_cable_space), dz_cs_turn / 2),
             radius_cs_turn_cable_space,
             facecolor="white",
             lw=1.5,
@@ -489,8 +459,7 @@ def plot_pf_cs_plasma_mutual_inductance(axis: Axes, m_file: MFile, scan: int) ->
     for coil in range(n_pf_cs_plasma_circuits):
         for circuit in range(n_pf_cs_plasma_circuits):
             mutual_inductance[coil, circuit] = m_file.get(
-                f"ind_pf_cs_plasma_mutual[{coil},_{circuit}]",
-                scan=scan,
+                f"ind_pf_cs_plasma_mutual[{coil},_{circuit}]", scan=scan
             )
 
     # Create lower triangular matrix

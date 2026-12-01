@@ -94,8 +94,7 @@ class PlasmaDensityLimit(Model):
         try:
             model = DensityLimitModel(int(self.data.physics.i_density_limit))
             self.data.physics.nd_plasma_electrons_max = self.get_density_limit_value(
-                model,
-                self.data.physics.nd_plasma_electron_max_array,
+                model, self.data.physics.nd_plasma_electron_max_array
             )
         except ValueError:
             raise ProcessValueError(

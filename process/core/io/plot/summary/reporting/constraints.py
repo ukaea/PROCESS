@@ -175,21 +175,9 @@ def plot_inequality_constraint_equations(axis: Axes, m_file: MFile, scan: int):
         con_units = m_file.data[f"ineq_units_con{n:03d}"].get_scan(scan).strip("'`")
 
         # Add a vertical line at the normalised constraint bounds of 0 and 1
-        axis.axvline(
-            0.0,
-            color="red",
-            linestyle="--",
-            linewidth=1.5,
-            zorder=0,
-        )
+        axis.axvline(0.0, color="red", linestyle="--", linewidth=1.5, zorder=0)
 
-        axis.axvline(
-            1.0,
-            color="red",
-            linestyle="--",
-            linewidth=1.5,
-            zorder=0,
-        )
+        axis.axvline(1.0, color="red", linestyle="--", linewidth=1.5, zorder=0)
 
         # Calculate the normalised constraint threshold depending if the constraint is an
         # upper
@@ -209,23 +197,9 @@ def plot_inequality_constraint_equations(axis: Axes, m_file: MFile, scan: int):
         # If the constraint value is very close to the bound then plot a square marker at
         # the bound
         if np.isclose(normalised_value, 1.0, atol=1e-3):
-            axis.plot(
-                1,
-                n_plot,
-                "s",
-                color="black",
-                markersize=8,
-                zorder=5,
-            )
+            axis.plot(1, n_plot, "s", color="black", markersize=8, zorder=5)
         elif np.isclose(normalised_value, 0.0, atol=1e-3):
-            axis.plot(
-                0,
-                n_plot,
-                "s",
-                color="black",
-                markersize=8,
-                zorder=5,
-            )
+            axis.plot(0, n_plot, "s", color="black", markersize=8, zorder=5)
 
         else:
             # If constraint value is not very close to bound then plot bar as normal

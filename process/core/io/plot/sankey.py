@@ -723,11 +723,7 @@ def plot_sankey(mfilename=Path("MFILE.DAT"), format_: str = "pdf"):
     sankey.add(
         flows=plasma,
         orientations=[0, -1, 0],  # [right(in), down(in), right(out)]
-        pathlengths=[
-            len1,
-            len2,
-            -0.1 + len1,
-        ],  # 'Plasma Heating' adjust
+        pathlengths=[len1, len2, -0.1 + len1],  # 'Plasma Heating' adjust
         trunklength=trunk,
         labels=["Fusion Power", None, "Plasma"],
     )

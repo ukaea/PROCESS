@@ -46,7 +46,7 @@ class PlasmaAnglesArcsParam(NamedTuple):
             expected_thetai=0.52847258461252744,
             expected_xo=5.4154130183225808,
             expected_thetao=1.3636548755403939,
-        ),
+        )
     ],
 )
 def test_plasma_angles_arcs(
@@ -83,14 +83,7 @@ def test_plasma_angles_arcs(
 
 @pytest.mark.parametrize(
     ("a", "kap", "tri", "expected_perim"),
-    [
-        (
-            2.8677741935483869,
-            1.8480000000000001,
-            0.5,
-            25.8787324576261,
-        )
-    ],
+    [(2.8677741935483869, 1.8480000000000001, 0.5, 25.8787324576261)],
 )
 def test_perim(a: float, kap: float, tri: float, expected_perim: float):
     """Tests `perim` function.
@@ -201,15 +194,7 @@ def test_plasma_cross_section(
 
 @pytest.mark.parametrize(
     ("r", "a", "kap", "tri", "expected_fvol"),
-    [
-        (
-            9.2995201822511735,
-            2.8677741935483869,
-            1.8480000000000001,
-            0.5,
-            2540.3858087477,
-        )
-    ],
+    [(9.2995201822511735, 2.8677741935483869, 1.8480000000000001, 0.5, 2540.3858087477)],
 )
 def test_fvol(r: float, a: float, kap: float, tri: float, expected_fvol: float):
     """Tests `fvol` function.
@@ -234,14 +219,7 @@ def test_fvol(r: float, a: float, kap: float, tri: float, expected_fvol: float):
 
 @pytest.mark.parametrize(
     ("a", "kap", "tri", "expected_xsect0"),
-    [
-        (
-            2.8677741935483869,
-            1.8480000000000001,
-            0.5,
-            44.367959142766466,
-        )
-    ],
+    [(2.8677741935483869, 1.8480000000000001, 0.5, 44.367959142766466)],
 )
 def test_xsect0(a: float, kap: float, tri: float, expected_xsect0: float):
     """Tests `xsect0` function.
@@ -293,7 +271,7 @@ class SurfaceAreaParam(NamedTuple):
             thetao=1.3636548755403939,
             expected_xsi=454.0423505329922,
             expected_xso=949.22962703393853,
-        ),
+        )
     ],
 )
 def test_plasma_surface_area(surfaceareaparam: SurfaceAreaParam, monkeypatch, plasma):
@@ -349,7 +327,7 @@ class SurfaParam(NamedTuple):
             d=0.5,
             expected_sa=117.06185446474473,
             expected_so=86.489845577107758,
-        ),
+        )
     ],
 )
 def test_surfa(surfaparam: SurfaParam, monkeypatch):
@@ -392,7 +370,7 @@ class CalculateIterPhysicsBasisElongationParam(NamedTuple):
             rmajor=9.2995201822511735,
             rminor=2.9998452200810237,
             expected_kappa_ipb=1.631103960469709,
-        ),
+        )
     ],
 )
 def test_calculate_iter_physics_basis_elongation(

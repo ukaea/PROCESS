@@ -389,9 +389,7 @@ def plot_plasma(
         case PlasmaShapeModelType.SAUTER:
             axis.plot(x_scale * np.array(pg.rs), pg.zs, color="black")
             axis.fill(
-                x_scale * np.array(pg.rs),
-                pg.zs,
-                color=PLASMA_COLOUR[colour_scheme - 1],
+                x_scale * np.array(pg.rs), pg.zs, color=PLASMA_COLOUR[colour_scheme - 1]
             )
         case _:
             raise ValueError(f"Unsupported plasma shape model type: {i_plasma_shape}")
@@ -799,13 +797,7 @@ def plot_plasma_outboard_toroidal_ripple_map(fig, mfile: MFile, scan: int):
 
     # Make contour plot of the ripple metric (r vs dx) on ax1
     if np.all(np.isnan(metric)):
-        ax1.text(
-            0.5,
-            0.5,
-            "No valid ripple data (r vs dx)",
-            ha="center",
-            va="center",
-        )
+        ax1.text(0.5, 0.5, "No valid ripple data (r vs dx)", ha="center", va="center")
     else:
         vmin = np.nanmin(metric)
         vmax = np.nanmax(metric)
@@ -830,13 +822,7 @@ def plot_plasma_outboard_toroidal_ripple_map(fig, mfile: MFile, scan: int):
             contour_levels = np.array([vmin, vmax])
 
         contours = ax1.contour(
-            rg,
-            dxg,
-            metric,
-            levels=contour_levels,
-            colors="k",
-            linewidths=0.5,
-            alpha=0.7,
+            rg, dxg, metric, levels=contour_levels, colors="k", linewidths=0.5, alpha=0.7
         )
         ax1.clabel(contours, inline=True, fontsize=8, fmt="%.2f%%", colors="white")
         # Overlay contour line at the specified target ripple value
@@ -951,11 +937,7 @@ def plot_plasma_outboard_toroidal_ripple_map(fig, mfile: MFile, scan: int):
     # Plot the second metric on the bottom axes (ax2) so it shares x-axis with ax1
     if np.all(np.isnan(metric2)):
         ax2.text(
-            0.5,
-            0.5,
-            "No valid ripple data (r vs n_tf_coils)",
-            ha="center",
-            va="center",
+            0.5, 0.5, "No valid ripple data (r vs n_tf_coils)", ha="center", va="center"
         )
     else:
         vmin2 = np.nanmin(metric2)
@@ -1067,11 +1049,7 @@ def plot_radiation_power_contributions(axis: Axes, mfile: MFile, scan: int):
     colour_fuel, colour_imp, colour_sync = "tab:blue", "tab:orange", "tab:green"
 
     contributions = [
-        (
-            "Synchrotron",
-            mfile.get("p_plasma_sync_mw", scan=scan),
-            colour_sync,
-        )
+        ("Synchrotron", mfile.get("p_plasma_sync_mw", scan=scan), colour_sync)
     ]
     contributions.extend(
         (

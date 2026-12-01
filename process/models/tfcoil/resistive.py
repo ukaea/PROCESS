@@ -1367,14 +1367,7 @@ class ResistiveTFCoil(TFCoil):
         # Total CP resistive power [W]
         respow = 2.0e0 * (res_cyl + res_taped)
 
-        return (
-            a_cp_cool,
-            vol_cond_cp,
-            respow,
-            vol_ins_cp,
-            vol_case_cp,
-            vol_gr_ins_cp,
-        )
+        return (a_cp_cool, vol_cond_cp, respow, vol_ins_cp, vol_case_cp, vol_gr_ins_cp)
 
 
 class CopperTFCoil(ResistiveTFCoil):

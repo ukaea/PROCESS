@@ -194,9 +194,7 @@ def test_cooling_water_body(coolingwaterbodyparam, monkeypatch, water_use):
         "wateruseonethru",
     ]:
         monkeypatch.setattr(
-            water_use.data.water_use,
-            field,
-            getattr(coolingwaterbodyparam, field),
+            water_use.data.water_use, field, getattr(coolingwaterbodyparam, field)
         )
 
     water_use.cooling_water_body(

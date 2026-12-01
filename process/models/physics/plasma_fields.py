@@ -98,9 +98,7 @@ class PlasmaFields(Model):
     @staticmethod
     @nb.njit(cache=True)
     def calculate_plasma_inboard_toroidal_field(
-        b_plasma_toroidal_on_axis: float,
-        rmajor: float,
-        rminor: float,
+        b_plasma_toroidal_on_axis: float, rmajor: float, rminor: float
     ) -> float:
         """Calculate the toroidal field at the plasma inboard midplane (Bᴛ(R₀-a))
 
@@ -123,9 +121,7 @@ class PlasmaFields(Model):
     @staticmethod
     @nb.njit(cache=True)
     def calculate_plasma_outboard_toroidal_field(
-        b_plasma_toroidal_on_axis: float,
-        rmajor: float,
-        rminor: float,
+        b_plasma_toroidal_on_axis: float, rmajor: float, rminor: float
     ) -> float:
         """Calculate the toroidal field at the plasma outboard midplane (Bᴛ(R₀+a))
 
@@ -170,9 +166,7 @@ class PlasmaFields(Model):
         # Calculate the toroidal field profile across the plasma (1/R dependence)
         # Double element size to include both sides of the plasma
         rho = np.linspace(
-            rmajor - rminor,
-            rmajor + rminor,
-            2 * n_plasma_profile_elements,
+            rmajor - rminor, rmajor + rminor, 2 * n_plasma_profile_elements
         )
 
         # Avoid division by zero at the magnetic axis

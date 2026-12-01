@@ -139,10 +139,7 @@ def plot_hts_tape_geometry(
     )
     axis.add_patch(rect)
     rect = Rectangle(
-        (
-            r_left,
-            z_bottom + dx_hts_tape_copper / 2 + dx_hts_tape_hastelloy / 2,
-        ),
+        (r_left, z_bottom + dx_hts_tape_copper / 2 + dx_hts_tape_hastelloy / 2),
         width=dr_hts_tape,
         height=dx_hts_tape_rebco,
         edgecolor=None,

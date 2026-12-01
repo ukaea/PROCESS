@@ -305,8 +305,7 @@ class ScrapeOffLayer(Model):
 
     @staticmethod
     def calculate_mast2014_sol_power_decay_length_1(
-        p_plasma_separatrix_mw: float,
-        b_plasma_surface_poloidal_average: float,
+        p_plasma_separatrix_mw: float, b_plasma_surface_poloidal_average: float
     ) -> float:
         """Calculate the MAST 2014 SOL power decay length (λ_q).
 
@@ -343,8 +342,7 @@ class ScrapeOffLayer(Model):
 
     @staticmethod
     def calculate_mast2014_sol_power_decay_length_2(
-        p_plasma_separatrix_mw: float,
-        cur_plasma_ma: float,
+        p_plasma_separatrix_mw: float, cur_plasma_ma: float
     ) -> float:
         """Calculate the MAST 2014 SOL power decay length (λ_q).
 
@@ -373,9 +371,7 @@ class ScrapeOffLayer(Model):
 
     @staticmethod
     def calculate_eich2011_jet_sol_power_decay_length(
-        b_plasma_toroidal_on_axis: float,
-        q_cyl: float,
-        p_plasma_separatrix_mw: float,
+        b_plasma_toroidal_on_axis: float, q_cyl: float, p_plasma_separatrix_mw: float
     ) -> float:
         """Calculate the Eich 2011 JET SOL power decay length (λ_q).
 

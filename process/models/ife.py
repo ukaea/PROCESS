@@ -1459,10 +1459,7 @@ class IFE(Model):
             self.data.ife.pdrive,
         )
         process_output.ovarre(
-            self.outfile,
-            "Driver repetition rate (Hz)",
-            "(reprat)",
-            self.data.ife.reprat,
+            self.outfile, "Driver repetition rate (Hz)", "(reprat)", self.data.ife.reprat
         )
         process_output.ovarre(self.outfile, "Target gain", "(gain)", self.data.ife.gain)
         process_output.ovarre(
@@ -1828,10 +1825,7 @@ class IFE(Model):
             self.data.fwbs.m_blkt_lithium,
         )
         process_output.ovarre(
-            self.outfile,
-            "Total mass of FLiBe (kg)",
-            "(mflibe)",
-            self.data.ife.mflibe,
+            self.outfile, "Total mass of FLiBe (kg)", "(mflibe)", self.data.ife.mflibe
         )
         process_output.ovarre(
             self.outfile, "Shield mass (kg)", "(whtshld)", self.data.fwbs.whtshld
@@ -2187,10 +2181,7 @@ class IFE(Model):
             self.data.heat_transport.p_hcd_electric_total_mw,
         )
         process_output.ovarre(
-            self.outfile,
-            "Target delivery system (MW)",
-            "(tdspmw)",
-            self.data.ife.tdspmw,
+            self.outfile, "Target delivery system (MW)", "(tdspmw)", self.data.ife.tdspmw
         )
         process_output.ovarre(
             self.outfile, "Target factory (MW)", "(tfacmw)", self.data.ife.tfacmw
@@ -2221,10 +2212,7 @@ class IFE(Model):
         )
         if self.data.ife.ifetyp == 4:
             process_output.ovarre(
-                self.outfile,
-                "Lithium Pump Power (MW)",
-                "(lipmw)",
-                self.data.ife.lipmw,
+                self.outfile, "Lithium Pump Power (MW)", "(lipmw)", self.data.ife.lipmw
             )
         process_output.oblnkl(self.outfile)
         process_output.ovarre(

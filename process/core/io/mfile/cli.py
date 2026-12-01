@@ -25,12 +25,7 @@ def mfile():
     type=str,
     help="Optional list of variables or json file with list of variables to extract",
 )
-@click.option(
-    "-fmt",
-    "--format",
-    "format_",
-    type=click.Choice(["json", "csv", "toml"]),
-)
+@click.option("-fmt", "--format", "format_", type=click.Choice(["json", "csv", "toml"]))
 @scan_opt
 @click.option("--verbose", is_flag=True)
 def convert(mfile, variables, format_, scan, verbose):

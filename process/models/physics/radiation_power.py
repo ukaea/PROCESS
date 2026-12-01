@@ -42,11 +42,7 @@ class PlasmaRadiation(Model):
     bremsstrahlung, recombination and synchrotron radiation.
     """
 
-    def __init__(
-        self,
-        plasma_profile: PlasmaProfile,
-        data_structure: DataStructure,
-    ):
+    def __init__(self, plasma_profile: PlasmaProfile, data_structure: DataStructure):
         self.outfile = constants.NOUT
         self.mfile = constants.MFILE
         self.plasma_profile = plasma_profile
@@ -308,9 +304,7 @@ class PlasmaRadiation(Model):
         """Output the specific radiation power of each supported ion species."""
         species_powers = self.impurity_rad.calculate_species_radiation_powers()
         for (symbol, (_, p_mw)), attribute in zip(
-            species_powers.items(),
-            SPECIES_POWER_ATTRIBUTES,
-            strict=True,
+            species_powers.items(), SPECIES_POWER_ATTRIBUTES, strict=True
         ):
             po.ovarre(
                 self.outfile,

@@ -196,10 +196,7 @@ def output(stellarator, a_eff, l_d, l_w, f_x, l_q, w_r, Delta, data: DataStructu
         data.stellarator.flpitch,
     )
     po.ovarre(
-        stellarator.outfile,
-        "Island size fraction factor",
-        "(f_w)",
-        data.stellarator.f_w,
+        stellarator.outfile, "Island size fraction factor", "(f_w)", data.stellarator.f_w
     )
     po.ovarre(
         stellarator.outfile,
@@ -220,10 +217,7 @@ def output(stellarator, a_eff, l_d, l_w, f_x, l_q, w_r, Delta, data: DataStructu
     po.ovarre(stellarator.outfile, "Power decay width (cm)", "(100*l_q)", 100.0e0 * l_q)
     po.ovarre(stellarator.outfile, "Island width (m)", "(w_r)", w_r)
     po.ovarre(
-        stellarator.outfile,
-        "Perp. distance from X-point to plate (m)",
-        "(Delta)",
-        Delta,
+        stellarator.outfile, "Perp. distance from X-point to plate (m)", "(Delta)", Delta
     )
     po.ovarre(
         stellarator.outfile,

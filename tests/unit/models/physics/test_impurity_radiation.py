@@ -108,18 +108,7 @@ def test_create_f_rad_core_profile():
         rho=np.array([0.0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9]),
         radius_plasma_core_norm=0.75000000000000011,
         f_p_plasma_core_rad_reduction=0.60000000000000009,
-        expected_fradcore=np.array([
-            0.6,
-            0.6,
-            0.6,
-            0.6,
-            0.6,
-            0.6,
-            0.6,
-            0.6,
-            0.0,
-            0.0,
-        ]),
+        expected_fradcore=np.array([0.6, 0.6, 0.6, 0.6, 0.6, 0.6, 0.6, 0.6, 0.0, 0.0]),
     )
     fradcore = impurity_radiation.create_f_rad_core_profile(
         fradcoreparam.rho,

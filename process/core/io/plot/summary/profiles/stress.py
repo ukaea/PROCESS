@@ -33,11 +33,7 @@ __all__ = [
 
 
 def plot_cs_radial_stress_profile(
-    axis: Axes,
-    mfile: MFile,
-    scan: int,
-    j_cs: float,
-    b_cs_inner: float,
+    axis: Axes, mfile: MFile, scan: int, j_cs: float, b_cs_inner: float
 ):
     """Plot CS radial stress profile"""
     r_cs_inner = mfile.get("r_cs_inner", scan=scan)
@@ -57,10 +53,7 @@ def plot_cs_radial_stress_profile(
     ])
 
     axis.plot(
-        radii,
-        stress_values / 1e6,
-        linewidth=2,
-        label="$\\sigma_{r}$,Radial Stress",
+        radii, stress_values / 1e6, linewidth=2, label="$\\sigma_{r}$,Radial Stress"
     )
     max_idx = np.argmax(np.abs(stress_values))
     max_radius = radii[max_idx]
@@ -142,16 +135,10 @@ def plot_cs_radial_stress_contour_profile(
         label="CS Outer",
     )
     axis.plot(
-        [r_cs_inner, r_cs_outer],
-        [dz_cs_full / 2, dz_cs_full / 2],
-        "k-",
-        linewidth=2,
+        [r_cs_inner, r_cs_outer], [dz_cs_full / 2, dz_cs_full / 2], "k-", linewidth=2
     )
     axis.plot(
-        [r_cs_inner, r_cs_outer],
-        [-dz_cs_full / 2, -dz_cs_full / 2],
-        "k-",
-        linewidth=2,
+        [r_cs_inner, r_cs_outer], [-dz_cs_full / 2, -dz_cs_full / 2], "k-", linewidth=2
     )
 
     cbar = add_colourbar(contour_fill, axis, colorbar_axis)
@@ -193,11 +180,7 @@ def plot_cs_stress_time_profile(axis: Axes, mfile: MFile, scan: int) -> None:
 
 
 def plot_cs_hoop_stress_profile(
-    axis: Axes,
-    mfile: MFile,
-    scan: int,
-    j_cs: float,
-    b_cs_inner: float,
+    axis: Axes, mfile: MFile, scan: int, j_cs: float, b_cs_inner: float
 ):
     """Plot CS hoop stress profile"""
     r_cs_inner = mfile.get("r_cs_inner", scan=scan)
@@ -218,10 +201,7 @@ def plot_cs_hoop_stress_profile(
     ])
 
     axis.plot(
-        radii,
-        stress_values / 1e6,
-        linewidth=2,
-        label="$\\sigma_{\\theta}$,Hoop Stress",
+        radii, stress_values / 1e6, linewidth=2, label="$\\sigma_{\\theta}$,Hoop Stress"
     )
     max_idx = np.argmax(np.abs(stress_values))
     max_radius = radii[max_idx]
@@ -305,16 +285,10 @@ def plot_cs_hoop_stress_contour_profile(
         label="CS Outer",
     )
     axis.plot(
-        [r_cs_inner, r_cs_outer],
-        [dz_cs_full / 2, dz_cs_full / 2],
-        "k-",
-        linewidth=2,
+        [r_cs_inner, r_cs_outer], [dz_cs_full / 2, dz_cs_full / 2], "k-", linewidth=2
     )
     axis.plot(
-        [r_cs_inner, r_cs_outer],
-        [-dz_cs_full / 2, -dz_cs_full / 2],
-        "k-",
-        linewidth=2,
+        [r_cs_inner, r_cs_outer], [-dz_cs_full / 2, -dz_cs_full / 2], "k-", linewidth=2
     )
 
     cbar = add_colourbar(contour_fill, axis, colorbar_axis)
@@ -328,11 +302,7 @@ def plot_cs_hoop_stress_contour_profile(
     axis.grid(True, alpha=0.3)
 
 
-def plot_cs_vertical_stress_profile(
-    axis: Axes,
-    mfile: MFile,
-    scan: int,
-):
+def plot_cs_vertical_stress_profile(axis: Axes, mfile: MFile, scan: int):
     """Plot CS vertical stress profile"""
     dz_cs_full = mfile.get("dz_cs_full", scan=scan)
 
@@ -343,10 +313,7 @@ def plot_cs_vertical_stress_profile(
     z_positions = np.linspace(-dz_cs_full / 2, dz_cs_full / 2, len(stress_z_profile))
 
     axis.plot(
-        stress_z_profile,
-        z_positions,
-        linewidth=2,
-        label="$\\sigma_{z}$,Vertical Stress",
+        stress_z_profile, z_positions, linewidth=2, label="$\\sigma_{z}$,Vertical Stress"
     )
     max_idx = np.argmax(np.abs(stress_z_profile))
     max_stress = stress_z_profile[max_idx]
@@ -361,10 +328,7 @@ def plot_cs_vertical_stress_profile(
 
 
 def plot_vertical_stress_contour_profile(
-    axis: Axes,
-    mfile: MFile,
-    scan: int,
-    colorbar_axis: Axes | None = None,
+    axis: Axes, mfile: MFile, scan: int, colorbar_axis: Axes | None = None
 ):
     """Vertical stress contour plot"""
     dz_cs_full = mfile.get("dz_cs_full", scan=scan)
@@ -418,16 +382,10 @@ def plot_vertical_stress_contour_profile(
         label="CS Outer",
     )
     axis.plot(
-        [r_cs_inner, r_cs_outer],
-        [dz_cs_full / 2, dz_cs_full / 2],
-        "k-",
-        linewidth=2,
+        [r_cs_inner, r_cs_outer], [dz_cs_full / 2, dz_cs_full / 2], "k-", linewidth=2
     )
     axis.plot(
-        [r_cs_inner, r_cs_outer],
-        [-dz_cs_full / 2, -dz_cs_full / 2],
-        "k-",
-        linewidth=2,
+        [r_cs_inner, r_cs_outer], [-dz_cs_full / 2, -dz_cs_full / 2], "k-", linewidth=2
     )
 
     cbar = add_colourbar(contour_fill, axis, colorbar_axis)
@@ -442,10 +400,7 @@ def plot_vertical_stress_contour_profile(
 
 
 def plot_cs_tresca_2d_contour(
-    axis: Axes,
-    mfile: MFile,
-    scan: int,
-    colorbar_axis: Axes | None = None,
+    axis: Axes, mfile: MFile, scan: int, colorbar_axis: Axes | None = None
 ):
     """CS Tresca stress contour plot"""
     dz_cs_full = mfile.get("dz_cs_full", scan=scan)
@@ -491,9 +446,7 @@ def plot_cs_tresca_2d_contour(
             )
             tresca_data[i, j] = (
                 calculate_tresca_stress(
-                    stress_x=stress_hoop,
-                    stress_y=stress_z,
-                    stress_z=stress_radial,
+                    stress_x=stress_hoop, stress_y=stress_z, stress_z=stress_radial
                 )
                 / 1e6
             )
@@ -526,16 +479,10 @@ def plot_cs_tresca_2d_contour(
         label="CS Outer",
     )
     axis.plot(
-        [r_cs_inner, r_cs_outer],
-        [dz_cs_full / 2, dz_cs_full / 2],
-        "k-",
-        linewidth=2,
+        [r_cs_inner, r_cs_outer], [dz_cs_full / 2, dz_cs_full / 2], "k-", linewidth=2
     )
     axis.plot(
-        [r_cs_inner, r_cs_outer],
-        [-dz_cs_full / 2, -dz_cs_full / 2],
-        "k-",
-        linewidth=2,
+        [r_cs_inner, r_cs_outer], [-dz_cs_full / 2, -dz_cs_full / 2], "k-", linewidth=2
     )
 
     contour_fill = axis.contourf(r, z, tresca_data, levels=15, cmap="RdYlBu_r")
@@ -552,10 +499,7 @@ def plot_cs_tresca_2d_contour(
 
 
 def plot_cs_von_mises_2d_contour(
-    axis: Axes,
-    mfile: MFile,
-    scan: int,
-    colorbar_axis: Axes | None = None,
+    axis: Axes, mfile: MFile, scan: int, colorbar_axis: Axes | None = None
 ):
     """CS Von Mises stress contour plot"""
     dz_cs_full = mfile.get("dz_cs_full", scan=scan)
@@ -639,16 +583,10 @@ def plot_cs_von_mises_2d_contour(
         label="CS Outer",
     )
     axis.plot(
-        [r_cs_inner, r_cs_outer],
-        [dz_cs_full / 2, dz_cs_full / 2],
-        "k-",
-        linewidth=2,
+        [r_cs_inner, r_cs_outer], [dz_cs_full / 2, dz_cs_full / 2], "k-", linewidth=2
     )
     axis.plot(
-        [r_cs_inner, r_cs_outer],
-        [-dz_cs_full / 2, -dz_cs_full / 2],
-        "k-",
-        linewidth=2,
+        [r_cs_inner, r_cs_outer], [-dz_cs_full / 2, -dz_cs_full / 2], "k-", linewidth=2
     )
 
     contour_fill = axis.contourf(r, z, von_mises_data, levels=15, cmap="RdYlBu_r")

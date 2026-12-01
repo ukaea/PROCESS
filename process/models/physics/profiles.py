@@ -273,8 +273,7 @@ class ElectronDensityProfile(Profile):
 
     @staticmethod
     def calculate_parabolic_profile_on_axis_density(
-        nd_vol_average: float,
-        alphan: float,
+        nd_vol_average: float, alphan: float
     ) -> float:
         """Calculates the core density (n₀) of a parabolic profile.
 
@@ -527,8 +526,7 @@ class ElectronTemperatureProfile(Profile):
 
     @staticmethod
     def calculate_parabolic_profile_on_axis_temperature(
-        temp_vol_avg_kev: float,
-        alphat: float,
+        temp_vol_avg_kev: float, alphat: float
     ) -> float:
         """Calculates the core on-axis temperature (T₀) of a parabolic profile.
 

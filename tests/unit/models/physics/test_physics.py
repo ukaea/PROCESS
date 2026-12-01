@@ -116,7 +116,7 @@ class BootstrapFractionIter89Param(NamedTuple):
             rmajor=8,
             vol_plasma=1888.1711539956691,
             expected_bootipf=0.30255906256775245,
-        ),
+        )
     ],
 )
 def test_bootstrap_fraction_iter89(bootstrapfractioniter89param, physics):
@@ -200,7 +200,7 @@ class BootstrapFractionNevinsParam(NamedTuple):
             te=12.626131115905864,
             zeff=2.0913454745,
             expected_fibs=889246320135.0845,
-        ),
+        )
     ],
 )
 def test_bootstrap_fraction_nevins(bootstrapfractionnevinsparam, monkeypatch, physics):
@@ -412,7 +412,7 @@ class BootstrapFractionSauterParam(NamedTuple):
             alphat=1.45,
             n_plasma_profile_elements=501,
             expected_bfs=0.3790845895596959,
-        ),
+        )
     ],
 )
 def test_bootstrap_fraction_sauter(bootstrapfractionsauterparam, monkeypatch, physics):
@@ -459,9 +459,7 @@ def test_bootstrap_fraction_sauter(bootstrapfractionsauterparam, monkeypatch, ph
         "n_plasma_profile_elements",
     ]:
         monkeypatch.setattr(
-            physics.data.physics,
-            field,
-            getattr(bootstrapfractionsauterparam, field),
+            physics.data.physics, field, getattr(bootstrapfractionsauterparam, field)
         )
 
     physics.plasma_profile.run()
@@ -529,8 +527,7 @@ def test_bootstrap_fraction_sauter(bootstrapfractionsauterparam, monkeypatch, ph
         1.5 * bootstrapfractionsauterparam.expected_bfs
     )
     np.testing.assert_array_equal(
-        physics.data.physics.j_plasma_bootstrap_sauter_profile,
-        sauter_result.j_bootstrap,
+        physics.data.physics.j_plasma_bootstrap_sauter_profile, sauter_result.j_bootstrap
     )
 
     full_r_area = (
@@ -791,17 +788,11 @@ def test_sauter_elliptical_surfaces(physics, kappa, q0, q95, rmajor):
         )
 
     with pytest.raises(ProcessValueError, match="r_horizontal < rmajor"):
-        sauter.bootstrap_fraction_sauter(**{
-            **kwargs,
-            "rmajor": kwargs["rminor"],
-        })
+        sauter.bootstrap_fraction_sauter(**{**kwargs, "rmajor": kwargs["rminor"]})
     with pytest.raises(ProcessValueError, match="finite, positive minor radius"):
         sauter.bootstrap_fraction_sauter(**{**kwargs, "rminor": 0.0})
     with pytest.raises(ProcessValueError, match="finite, positive plasma area"):
-        sauter.bootstrap_fraction_sauter(**{
-            **kwargs,
-            "a_plasma_poloidal": -1.0,
-        })
+        sauter.bootstrap_fraction_sauter(**{**kwargs, "a_plasma_poloidal": -1.0})
 
     for parameter in ("q0", "q95"):
         for invalid in (0.0, -1.0, np.nan, np.inf):
@@ -919,7 +910,7 @@ class BootstrapFractionAriesParam(NamedTuple):
             average_density=8.1317358967210131e19,
             inverse_aspect=1 / 3,
             expected_bfs=4.3237405809568441e-01,
-        ),
+        )
     ],
 )
 def test_bootstrap_fraction_aries(bootstrapfractionariesparam, physics):
@@ -965,7 +956,7 @@ class BootstrapFractionAndradeParam(NamedTuple):
             average_pressure=2.4072221239268288e05,
             inverse_aspect=1 / 3,
             expected_bfs=4.6240007834873120e-01,
-        ),
+        )
     ],
 )
 def test_bootstrap_fraction_andrade(bootstrapfractionandradeparam, physics):
@@ -1010,7 +1001,7 @@ class BootstrapFractionHoangParam(NamedTuple):
             current_index=2.8314361644755763e00,
             inverse_aspect=1 / 3,
             expected_bfs=0.27190974213794156,
-        ),
+        )
     ],
 )
 def test_bootstrap_fraction_hoang(bootstrapfractionhoangparam, physics):
@@ -1058,7 +1049,7 @@ class BootstrapFractionWongParam(NamedTuple):
             inverse_aspect=1 / 3,
             elongation=1.8500000000000001e00,
             expected_bfs=7.0706527916080808e-01,
-        ),
+        )
     ],
 )
 def test_bootstrap_fraction_wong(bootstrapfractionwongparam, physics):
@@ -1113,7 +1104,7 @@ class BootstrapFractionGiIParam(NamedTuple):
             q95=3.4656394133756647e00,
             q0=1.0,
             expected_bfs=7.9639753138719782e-01,
-        ),
+        )
     ],
 )
 def test_bootstrap_fraction_gi_I(bootstrapfractiongiiparam, physics):
@@ -1164,7 +1155,7 @@ class BootstrapFractionGiIIParam(NamedTuple):
             inverse_aspect=1 / 3,
             effective_charge=2.5368733516769737e00,
             expected_bfs=8.8502865710180589e-01,
-        ),
+        )
     ],
 )
 def test_bootstrap_fraction_gi_II(bootstrapfractiongiiiparam, physics):
@@ -1872,9 +1863,7 @@ def test_plasma_composition(plasmacompositionparam, monkeypatch, physics):
         "f_beam_tritium",
         plasmacompositionparam.f_beam_tritium,
     )
-    for field in [
-        "f_nd_impurity_electrons",
-    ]:
+    for field in ["f_nd_impurity_electrons"]:
         monkeypatch.setattr(
             physics.data.impurity_radiation,
             field,
@@ -2327,7 +2316,7 @@ class PohmParam(NamedTuple):
             expected_p_plasma_ohmic_mw=0.7672018758953949,
             expected_f_res_plasma_neo=2.5,
             expected_res_plasma=3.7767895536275952e-09,
-        ),
+        )
     ],
 )
 def test_pohm(pohmparam, monkeypatch, physics):
@@ -2350,22 +2339,19 @@ def test_pohm(pohmparam, monkeypatch, physics):
         physics.data.physics, "plasma_res_factor", pohmparam.plasma_res_factor
     )
 
-    (
-        pden_plasma_ohmic_mw,
-        p_plasma_ohmic_mw,
-        f_res_plasma_neo,
-        res_plasma,
-    ) = physics.plasma_ohmic_heating(
-        f_c_plasma_inductive=pohmparam.f_c_plasma_inductive,
-        kappa95=pohmparam.kappa95,
-        plasma_current=pohmparam.plasma_current,
-        rmajor=pohmparam.rmajor,
-        rminor=pohmparam.rminor,
-        temp_plasma_electron_density_weighted_kev=pohmparam.temp_plasma_electron_density_weighted_kev,
-        vol_plasma=pohmparam.vol_plasma,
-        zeff=pohmparam.zeff,
-        plasma_res_factor=pohmparam.plasma_res_factor,
-        aspect=pohmparam.aspect,
+    (pden_plasma_ohmic_mw, p_plasma_ohmic_mw, f_res_plasma_neo, res_plasma) = (
+        physics.plasma_ohmic_heating(
+            f_c_plasma_inductive=pohmparam.f_c_plasma_inductive,
+            kappa95=pohmparam.kappa95,
+            plasma_current=pohmparam.plasma_current,
+            rmajor=pohmparam.rmajor,
+            rminor=pohmparam.rminor,
+            temp_plasma_electron_density_weighted_kev=pohmparam.temp_plasma_electron_density_weighted_kev,
+            vol_plasma=pohmparam.vol_plasma,
+            zeff=pohmparam.zeff,
+            plasma_res_factor=pohmparam.plasma_res_factor,
+            aspect=pohmparam.aspect,
+        )
     )
 
     assert pden_plasma_ohmic_mw == pytest.approx(pohmparam.expected_pden_plasma_ohmic_mw)
@@ -2434,7 +2420,7 @@ class CalculateDensityLimitParam(NamedTuple):
                 7.4765470107450917e19,
                 8.7406037163890049e20,
             ),
-        ),
+        )
     ],
 )
 def test_calculate_density_limit(calculatedensitylimitparam, physics):
@@ -3463,11 +3449,7 @@ def test_calculate_confinement_time(confinementtimeparam, monkeypatch, physics):
         confinementtimeparam.expected_p_plasma_loss_mw
     )
 
-    factor_names = (
-        "hfact_full_radiation",
-        "hfact_core_radiation",
-        "hfact_no_radiation",
-    )
+    factor_names = ("hfact_full_radiation", "hfact_core_radiation", "hfact_no_radiation")
     assert getattr(
         confinement_time_data, factor_names[confinementtimeparam.i_rad_loss]
     ) == pytest.approx(confinementtimeparam.hfact)
@@ -3520,11 +3502,7 @@ def test_radiation_corrected_h_factors(
     monkeypatch.setattr(data, "f_p_alpha_plasma_deposited", 0.9)
     monkeypatch.setattr(data, "pden_plasma_sync_vol_avg_mw", 0.01)
     monkeypatch.setattr(data, "p_plasma_core_rad_reduced_mw", 40.0)
-    factor_names = (
-        "hfact_full_radiation",
-        "hfact_core_radiation",
-        "hfact_no_radiation",
-    )
+    factor_names = ("hfact_full_radiation", "hfact_core_radiation", "hfact_no_radiation")
     for name in factor_names:
         monkeypatch.setattr(data, name, -1.0)
 
@@ -3607,13 +3585,12 @@ def test_calculate_plasma_masses(physics):
 def test_calaculate_stored_thermal_energy(physics):
     """Test calaculate_stored_thermal_energy()"""
 
-    (
-        eden_plasma_electrons_thermal_vol_avg,
-        e_plasma_electrons_thermal,
-    ) = physics.calaculate_stored_thermal_energy(
-        vol_plasma=100.0,
-        nd_plasma_vol_avg=1e20,
-        temp_plasma_density_weighted_vol_avg_kev=13.745148298980761,
+    (eden_plasma_electrons_thermal_vol_avg, e_plasma_electrons_thermal) = (
+        physics.calaculate_stored_thermal_energy(
+            vol_plasma=100.0,
+            nd_plasma_vol_avg=1e20,
+            temp_plasma_density_weighted_vol_avg_kev=13.745148298980761,
+        )
     )
 
     assert eden_plasma_electrons_thermal_vol_avg == pytest.approx(
@@ -3722,12 +3699,7 @@ def test_calculate_plasma_energy_from_beta():
 @pytest.mark.parametrize(
     ("b_field", "m_particle", "z_particle", "expected"),
     [
-        (
-            1.0,
-            constants.ELECTRON_MASS,
-            1.0,
-            2.799249e10,
-        ),  # typical electron in 1T field
+        (1.0, constants.ELECTRON_MASS, 1.0, 2.799249e10),  # typical electron in 1T field
         (2.0, constants.ELECTRON_MASS, 1.0, 5.598498e10),  # double field
         (1.0, constants.PROTON_MASS, 1.0, 15245186.43761083),  # proton in 1T field
         (0.5, constants.ELECTRON_MASS, 2.0, 2.799249e10),  # half field, double charge
@@ -3763,21 +3735,9 @@ def test_calculate_plasma_frequency(nd_particle, m_particle, z_particle, expecte
 @pytest.mark.parametrize(
     ("mass", "velocity", "expected"),
     [
-        (
-            constants.ELECTRON_MASS,
-            constants.SPEED_LIGHT * 0.1,
-            3.861592674352376e-12,
-        ),
-        (
-            constants.PROTON_MASS,
-            constants.SPEED_LIGHT * 0.5,
-            4.2061782010279145e-16,
-        ),
-        (
-            constants.PROTON_MASS,
-            1e3,
-            6.304902508360882e-11,
-        ),
+        (constants.ELECTRON_MASS, constants.SPEED_LIGHT * 0.1, 3.861592674352376e-12),
+        (constants.PROTON_MASS, constants.SPEED_LIGHT * 0.5, 4.2061782010279145e-16),
+        (constants.PROTON_MASS, 1e3, 6.304902508360882e-11),
     ],
 )
 def test_calculate_debroglie_wavelength(mass, velocity, expected):
@@ -3858,26 +3818,10 @@ def test_detailed_physics_run_computes_profiles(monkeypatch, physics, process_mo
         "b_plasma_toroidal_profile",
         np.ones(2 * len(plasma.neprofile.profile_y)) * 5.0,
     )
-    monkeypatch.setattr(
-        physics.data.physics,
-        "b_plasma_toroidal_on_axis",
-        5.0,
-    )
-    monkeypatch.setattr(
-        physics.data.physics,
-        "f_temp_plasma_ion_electron",
-        1.0,
-    )
-    monkeypatch.setattr(
-        physics.data.physics,
-        "f_plasma_fuel_deuterium",
-        0.5,
-    )
-    monkeypatch.setattr(
-        physics.data.physics,
-        "f_plasma_fuel_tritium",
-        0.5,
-    )
+    monkeypatch.setattr(physics.data.physics, "b_plasma_toroidal_on_axis", 5.0)
+    monkeypatch.setattr(physics.data.physics, "f_temp_plasma_ion_electron", 1.0)
+    monkeypatch.setattr(physics.data.physics, "f_plasma_fuel_deuterium", 0.5)
+    monkeypatch.setattr(physics.data.physics, "f_plasma_fuel_tritium", 0.5)
     monkeypatch.setattr(
         physics.data.physics,
         "nd_plasma_fuel_ions_vol_avg",
@@ -3992,7 +3936,7 @@ def test_detailed_physics_run_computes_profiles(monkeypatch, physics, process_mo
             1.6517857142857142,
             0.33333333333333331,
             2.90080289950078,
-        ),
+        )
     ],
 )
 def test_calculate_cylindrical_safety_factor_parametrized(

@@ -12,9 +12,7 @@ from process.core.io.plot.summary.common import (
     place_plot_image,
 )
 from process.core.io.plot.summary.plasma.physics import plot_plasma
-from process.data_structure.impurity_radiation_variables import (
-    IonSpecies,
-)
+from process.data_structure.impurity_radiation_variables import IonSpecies
 from process.models.geometry.plasma import plasma_geometry
 from process.models.physics.bootstrap_current import BootstrapCurrentFractionModel
 from process.models.physics.current_drive import CurrentDriveModel
@@ -272,11 +270,7 @@ def plasma_main_page(
 
 
 def plot_main_plasma_information(
-    axis: Axes,
-    mfile: MFile,
-    scan: int,
-    colour_scheme: Literal[1, 2],
-    fig: Figure,
+    axis: Axes, mfile: MFile, scan: int, colour_scheme: Literal[1, 2], fig: Figure
 ):
     """Plots the main plasma information including plasma shape, geometry, currents,
     heating, confinement, and other relevant plasma parameters.

@@ -8,9 +8,7 @@ import pytest
 from process.data_structure.pfcoil_variables import CSUseModel, PFConductorModel
 from process.data_structure.vacuum_variables import VacuumPumpType
 from process.models.engineering.pumping import CoolantType
-from process.models.superconductors import (
-    SuperconductorModel,
-)
+from process.models.superconductors import SuperconductorModel
 
 
 @pytest.fixture
@@ -629,9 +627,7 @@ def acc26_fix(request, monkeypatch, costs):
     monkeypatch.setattr(costs.data.costs, "lsa", 4)
     monkeypatch.setattr(costs.data.costs, "ireactor", param["ireactor"])
     monkeypatch.setattr(
-        costs.data.physics,
-        "p_fusion_total_mw",
-        param["p_fusion_total_mw"],
+        costs.data.physics, "p_fusion_total_mw", param["p_fusion_total_mw"]
     )
     monkeypatch.setattr(
         costs.data.heat_transport,
@@ -2996,40 +2992,26 @@ def test_acc224(acc224param, monkeypatch, costs):
 
     monkeypatch.setattr(costs.data.costs, "fkind", acc224param.fkind)
 
+    monkeypatch.setattr(costs.data.vacuum, "dlscal", acc224param.dlscal)
+
     monkeypatch.setattr(
-        costs.data.vacuum,
-        "dlscal",
-        acc224param.dlscal,
+        costs.data.vacuum, "m_vv_vacuum_duct_shield", acc224param.m_vv_vacuum_duct_shield
     )
 
     monkeypatch.setattr(
-        costs.data.vacuum,
-        "m_vv_vacuum_duct_shield",
-        acc224param.m_vv_vacuum_duct_shield,
+        costs.data.vacuum, "n_vac_pumps_high", acc224param.n_vac_pumps_high
     )
 
     monkeypatch.setattr(
-        costs.data.vacuum,
-        "n_vac_pumps_high",
-        acc224param.n_vac_pumps_high,
+        costs.data.vacuum, "dia_vv_vacuum_ducts", acc224param.dia_vv_vacuum_ducts
     )
 
     monkeypatch.setattr(
-        costs.data.vacuum,
-        "dia_vv_vacuum_ducts",
-        acc224param.dia_vv_vacuum_ducts,
+        costs.data.vacuum, "i_vacuum_pump_type", acc224param.i_vacuum_pump_type
     )
 
     monkeypatch.setattr(
-        costs.data.vacuum,
-        "i_vacuum_pump_type",
-        acc224param.i_vacuum_pump_type,
-    )
-
-    monkeypatch.setattr(
-        costs.data.vacuum,
-        "n_vv_vacuum_ducts",
-        acc224param.n_vv_vacuum_ducts,
+        costs.data.vacuum, "n_vv_vacuum_ducts", acc224param.n_vv_vacuum_ducts
     )
 
     monkeypatch.setattr(costs.data.costs, "c22", acc224param.c22)
@@ -3600,8 +3582,7 @@ class Acc2261Param(NamedTuple):
     [
         Acc2261Param(
             uchts=np.array(
-                np.array((15.300000000000001, 19.100000000000001), order="F"),
-                order="F",
+                np.array((15.300000000000001, 19.100000000000001), order="F"), order="F"
             ).transpose(),
             lsa=2,
             fkind=1,
@@ -3619,8 +3600,7 @@ class Acc2261Param(NamedTuple):
         ),
         Acc2261Param(
             uchts=np.array(
-                np.array((15.300000000000001, 19.100000000000001), order="F"),
-                order="F",
+                np.array((15.300000000000001, 19.100000000000001), order="F"), order="F"
             ).transpose(),
             lsa=2,
             fkind=1,
@@ -3989,11 +3969,7 @@ class Acc2271Param(NamedTuple):
     "acc2271param",
     [
         Acc2271Param(
-            ucf1=22300000,
-            fkind=1,
-            c227=0,
-            c22=0,
-            expected_c2271=22.300000000000001,
+            ucf1=22300000, fkind=1, c227=0, c22=0, expected_c2271=22.300000000000001
         ),
         Acc2271Param(
             ucf1=22300000,
@@ -4280,18 +4256,8 @@ class Acc228Param(NamedTuple):
 @pytest.mark.parametrize(
     "acc228param",
     [
-        Acc228Param(
-            uciac=150000000,
-            fkind=1,
-            c22=0,
-            expected_c228=150,
-        ),
-        Acc228Param(
-            uciac=150000000,
-            fkind=1,
-            c22=3474.7391916096453,
-            expected_c228=150,
-        ),
+        Acc228Param(uciac=150000000, fkind=1, c22=0, expected_c228=150),
+        Acc228Param(uciac=150000000, fkind=1, c22=3474.7391916096453, expected_c228=150),
     ],
 )
 def test_acc228_rut(acc228param, monkeypatch, costs):
@@ -4332,18 +4298,8 @@ class Acc229Param(NamedTuple):
 @pytest.mark.parametrize(
     "acc229param",
     [
-        Acc229Param(
-            ucme=300000000,
-            fkind=1,
-            c22=0,
-            expected_c229=300,
-        ),
-        Acc229Param(
-            ucme=300000000,
-            fkind=1,
-            c22=3474.7391916096453,
-            expected_c229=300,
-        ),
+        Acc229Param(ucme=300000000, fkind=1, c22=0, expected_c229=300),
+        Acc229Param(ucme=300000000, fkind=1, c22=3474.7391916096453, expected_c229=300),
     ],
 )
 def test_acc229_rut(acc229param, monkeypatch, costs):
@@ -4514,16 +4470,8 @@ class Acc241Param(NamedTuple):
 @pytest.mark.parametrize(
     "acc241param",
     [
-        Acc241Param(
-            lsa=2,
-            c24=0,
-            expected_c241=14.443999999999999,
-        ),
-        Acc241Param(
-            lsa=2,
-            c24=44.135962032044716,
-            expected_c241=14.443999999999999,
-        ),
+        Acc241Param(lsa=2, c24=0, expected_c241=14.443999999999999),
+        Acc241Param(lsa=2, c24=44.135962032044716, expected_c241=14.443999999999999),
     ],
 )
 def test_acc241_rut(acc241param, monkeypatch, costs):
@@ -4631,10 +4579,7 @@ class Acc243Param(NamedTuple):
     "acc243param",
     [
         Acc243Param(
-            lsa=2,
-            tlvpmw=699.34943812129745,
-            c24=0,
-            expected_c243=10.979786178504369,
+            lsa=2, tlvpmw=699.34943812129745, c24=0, expected_c243=10.979786178504369
         ),
         Acc243Param(
             lsa=2,
@@ -4680,16 +4625,8 @@ class Acc244Param(NamedTuple):
 @pytest.mark.parametrize(
     "acc244param",
     [
-        Acc244Param(
-            lsa=2,
-            c24=0,
-            expected_c244=5.3380000000000001,
-        ),
-        Acc244Param(
-            lsa=2,
-            c24=44.135962032044716,
-            expected_c244=5.3380000000000001,
-        ),
+        Acc244Param(lsa=2, c24=0, expected_c244=5.3380000000000001),
+        Acc244Param(lsa=2, c24=44.135962032044716, expected_c244=5.3380000000000001),
     ],
 )
 def test_acc244_rut(acc244param, monkeypatch, costs):
@@ -4728,16 +4665,8 @@ class Acc245Param(NamedTuple):
 @pytest.mark.parametrize(
     "acc245param",
     [
-        Acc245Param(
-            lsa=2,
-            c24=0,
-            expected_c245=1.1775,
-        ),
-        Acc245Param(
-            lsa=2,
-            c24=44.135962032044716,
-            expected_c245=1.1775,
-        ),
+        Acc245Param(lsa=2, c24=0, expected_c245=1.1775),
+        Acc245Param(lsa=2, c24=44.135962032044716, expected_c245=1.1775),
     ],
 )
 def test_acc245_rut(acc245param, monkeypatch, costs):
@@ -4772,14 +4701,7 @@ class Acc25Param(NamedTuple):
 
 
 @pytest.mark.parametrize(
-    "acc25param",
-    [
-        Acc25Param(
-            ucmisc=25000000,
-            lsa=2,
-            expected_c25=22.125,
-        ),
-    ],
+    "acc25param", [Acc25Param(ucmisc=25000000, lsa=2, expected_c25=22.125)]
 )
 def test_acc25_rut(acc25param, monkeypatch, costs):
     """
@@ -4890,9 +4812,7 @@ def test_acc26_rut(acc26param, monkeypatch, costs):
     )
 
     monkeypatch.setattr(
-        costs.data.physics,
-        "p_fusion_total_mw",
-        acc26param.p_fusion_total_mw,
+        costs.data.physics, "p_fusion_total_mw", acc26param.p_fusion_total_mw
     )
 
     monkeypatch.setattr(costs.data.tfcoil, "tfcmw", acc26param.tfcmw)
