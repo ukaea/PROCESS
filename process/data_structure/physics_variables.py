@@ -323,11 +323,6 @@ class ConfinementTimeModel(IntEnum):
         f"ITER-93H  ELM-free             ({ConfinementMode.H_MODE.abbreviation})",
         ConfinementMode.H_MODE,
     )
-    TITAN_REMOVED = (
-        25,
-        "TITAN RFP OBSOLETE                (N/A)",
-        None,
-    )
     ITER_H97P = (
         26,
         f"ITER H-97P ELM-free            ({ConfinementMode.H_MODE.abbreviation})",
