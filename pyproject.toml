@@ -143,8 +143,10 @@ extend-exclude = ["env", ".env"]
 
 [tool.ruff.format]
 preview = true
+skip-magic-trailing-comma = true
 
 [tool.ruff.lint.isort]
+split-on-trailing-comma = false
 known-first-party = ["process"]
 
 [tool.ruff.lint.flake8-tidy-imports]
@@ -197,6 +199,7 @@ max-locals = 17
     "RUF059",
     "T201",
 ]
+"tests/{consistency3.4.2,immutability3.4.2}/**" = ["E501", "ISC004", "RUF069"]
 "examples/**" = [ 'B018', 'E402']
 "{tests,tracking,documentation/scripts,examples}/**" = ['INP001']
 "process/{core/io/plot/summary.py,data_structure/*}" = ["E501"]
