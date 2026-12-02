@@ -11,6 +11,788 @@ from process.core.model import Model
 logger = logging.getLogger(__name__)
 
 
+def _zeros(n: int) -> list[float]:
+    """Return a fresh list of ``n`` zeros (local scratch storage)."""
+    return [0.0] * n
+
+
+def _value_function(x: float) -> float:
+    """Separative-work value function for enrichment cost.
+
+    V(x) = (1 - 2x) ln((1 - x) / x).
+    PROCESS Costs Paper (M. Kovari, J. Morris)
+    """
+    return (1.0e0 - 2.0e0 * x) * np.log((1.0e0 - x) / x)
+
+
+def _buildings(
+    cost_factor: float,
+    light_build_cost_per_vol: float,
+    tok_build_cost_per_vol: float,
+    r_cryostat_inboard: float,
+    z_cryostat_half_inside: float,
+    pwpnb: float,
+    helpow: float,
+    r_pf_coil_outer_max: float,
+    c_tf_total: float,
+    n_tf_coils: float,
+    e_tf_magnetic_stored_total_gj: float,
+    p_plant_primary_heat_mw: float,
+    p_plant_secondary_heat_mw: float,
+) -> tuple[tuple[str, ...], list[float], list[float], list[float], list[float]]:
+    """Building costs for rows 0-8 (labels, kref, k, cref, cost).
+
+    Buildings use a unit cost per volume with exponent 1.
+    PROCESS Costs Paper (M. Kovari, J. Morris)
+    """
+    s_cref = _zeros(9)
+    s_k = _zeros(9)
+    s_kref = _zeros(9)
+    s_cost = _zeros(9)
+
+    # Power plant admin buildings cost ($)
+    s_cref[0] = 129000.0e0 * light_build_cost_per_vol
+    s_cost[0] = cost_factor * s_cref[0]
+
+    # Tokamak complex excluding hot cell cost ($)
+    s_cref[1] = 1100000.0e0 * tok_build_cost_per_vol
+    # ITER cryostat volume (m^3)
+    s_k[1] = (np.pi * r_cryostat_inboard**2) * 2.0e0 * z_cryostat_half_inside
+    s_kref[1] = 18712.0e0
+    s_cost[1] = cost_factor * s_cref[1] * (s_k[1] / s_kref[1])
+
+    # Neutral beam buildings cost ($)
+    s_cref[2] = 28000.0e0 * light_build_cost_per_vol
+    # Scale with neutral beam wall plug power (MW)
+    s_k[2] = pwpnb
+    s_kref[2] = 120.0e0
+    s_cost[2] = cost_factor * s_cref[2] * (s_k[2] / s_kref[2])
+
+    # Cryoplant buildings cost ($)
+    s_cref[3] = 130000.0e0 * light_build_cost_per_vol
+    # Scale with the total heat load on the cryoplant at ~4.5K (kW)
+    s_k[3] = helpow / 1.0e3
+    s_kref[3] = 61.0e0
+    s_cost[3] = cost_factor * s_cref[3] * (s_k[3] / s_kref[3])
+
+    # PF Coil winding building cost ($)
+    s_cref[4] = 190000.0e0 * light_build_cost_per_vol
+    # Scale with the radius of the largest PF coil squared (m^2)
+    s_k[4] = r_pf_coil_outer_max**2
+    s_kref[4] = 12.4e0**2
+    s_cost[4] = cost_factor * s_cref[4] * (s_k[4] / s_kref[4])
+
+    # Magnet power supplies and related buildings cost ($)
+    s_cref[5] = 110000.0e0 * light_build_cost_per_vol
+    # Scale with TF current per coil (MA)
+    s_k[5] = (c_tf_total / n_tf_coils) / 1.0e6
+    s_kref[5] = 9.1e0
+    s_cost[5] = cost_factor * s_cref[5] * (s_k[5] / s_kref[5])
+
+    # Magnet discharge buildings cost ($)
+    s_cref[6] = 35000.0e0 * light_build_cost_per_vol
+    # Scale with total stored energy in TF coils (GJ)
+    s_k[6] = e_tf_magnetic_stored_total_gj
+    s_kref[6] = 41.0e0
+    s_cost[6] = cost_factor * s_cref[6] * (s_k[6] / s_kref[6])
+
+    # Heat removal system buildings cost ($)
+    s_cref[7] = 51000.0e0 * light_build_cost_per_vol
+    # Scale with total thermal power removed from the core (MW)
+    s_k[7] = p_plant_primary_heat_mw + p_plant_secondary_heat_mw
+    s_kref[7] = 880.0e0
+    s_cost[7] = cost_factor * s_cref[7] * (s_k[7] / s_kref[7])
+
+    # Total cost of buildings ($)
+    s_cost[8] = 0.0e0
+    for j in range(8):
+        s_cost[8] += s_cost[j]
+
+    labels = (
+        "Admin Buildings",
+        "Tokamak Complex (excluding hot cell)",
+        "Neutral beam buildings",
+        "Cryoplant buildings",
+        "PF Coil winding building",
+        "Magnet power supplies and related buildings",
+        "Magnet discharge buildings",
+        "Heat removal system buildings",
+        "Total cost of buildings",
+    )
+    return labels, s_kref, s_k, s_cref, s_cost
+
+
+def _land(
+    cost_factor: float,
+    costexp: float,
+    r_cryostat_inboard: float,
+    dh_tf_inner_bore: float,
+    dr_tf_inner_bore: float,
+    dr_tf_inboard: float,
+) -> tuple[tuple[str, ...], list[float], list[float], list[float], list[float]]:
+    """Land costs for rows 9-12 (labels, kref, k, cref, cost).
+
+    Land also uses a unit cost, but area is scaled.
+    PROCESS Costs Paper (M. Kovari, J. Morris)
+    """
+    s_cref = _zeros(4)
+    s_k = _zeros(4)
+    s_kref = _zeros(4)
+    s_cost = _zeros(4)
+
+    # ITER Land area (hectares)
+    ITER_total_land_area = 180.0e0
+    # ITER Land area for key buildings (hectares)
+    ITER_key_buildings_land_area = 42.0e0
+    # ITER buffer land (hectares)
+    ITER_buffer_land_area = ITER_total_land_area - ITER_key_buildings_land_area
+
+    # Scale with area of cryostat (m)
+    s_k[0] = np.pi * r_cryostat_inboard**2
+    s_kref[0] = 638.0e0
+    # Cost of land per hectare (2014 $ / ha)
+    s_cref[0] = 318000.0e0
+    # Cost of power plant land (2014 $)
+    s_cost[0] = (
+        cost_factor
+        * s_cref[0]
+        * (
+            ITER_key_buildings_land_area * (s_k[0] / s_kref[0]) ** costexp
+            + ITER_buffer_land_area
+        )
+    )
+
+    # Land improvement costs ($)
+    # Cost of clearing ITER land
+    s_cref[1] = 214.0e6
+    # Scale with area of cryostat (m)
+    s_k[1] = np.pi * r_cryostat_inboard**2
+    s_kref[1] = 638.0e0
+    s_cost[1] = cost_factor * (s_k[1] / s_kref[1]) ** costexp * s_cref[1]
+
+    # Road improvements cost ($)
+    # Cost of ITER road improvements
+    s_cref[2] = 150.0e6
+    # Scale with TF coil longest dimension
+    s_k[2] = max(dh_tf_inner_bore, dr_tf_inner_bore) + 2.0e0 * dr_tf_inboard
+    s_kref[2] = 14.0e0
+    s_cost[2] = cost_factor * s_cref[2] * (s_k[2] / s_kref[2]) ** costexp
+
+    # Total land costs ($)
+    s_cost[3] = 0.0e0
+    for j in range(3):
+        s_cost[3] += s_cost[j]
+
+    labels = (
+        "Land purchasing",
+        "Land improvement",
+        "Road improvements",
+        "Total land costs",
+    )
+    return labels, s_kref, s_k, s_cref, s_cost
+
+
+def _tf_coils(
+    cost_factor: float,
+    costexp: float,
+    n_tf_coils: float,
+    len_tf_coil: float,
+    n_tf_coil_turns: float,
+    m_tf_coil_copper: float,
+    m_tf_coil_superconductor: float,
+) -> tuple[tuple[str, ...], list[float], list[float], list[float], list[float]]:
+    """TF coil costs for rows 13-20 (labels, kref, k, cref, cost).
+
+    Row 15 (label "not used" / k=0) keeps its zero k/cref/cost in the baseline.
+    PROCESS Costs Paper (M. Kovari, J. Morris)
+    """
+    s_cref = _zeros(8)
+    s_k = _zeros(8)
+    s_kref = _zeros(8)
+    s_cost = _zeros(8)
+
+    # TF coil insertion and welding costs ($)
+    # ITER coil insertion and welding cost (2014 $)
+    s_cref[0] = 258.0e6
+    # Scale with total TF coil length (m)
+    s_k[0] = n_tf_coils * len_tf_coil
+    s_kref[0] = 18.0e0 * 34.1e0
+    s_cost[0] = cost_factor * s_cref[0] * (s_k[0] / s_kref[0]) ** costexp
+
+    # TF coil winding costs ($)
+    # ITER winding cost (2014 $)
+    s_cref[2] = 414.0e6
+    # Scale with the total turn length (m)
+    s_k[2] = n_tf_coils * len_tf_coil * n_tf_coil_turns
+    s_kref[2] = 82249.0e0
+    s_cost[2] = cost_factor * s_cref[2] * (s_k[2] / s_kref[2]) ** costexp
+
+    # Copper stand cost for TF coil ($)
+    # ITER Chromium plated Cu strand for TF SC cost (2014 $)
+    s_cref[3] = 21.0e6
+    # Scale with total copper mass (kg)
+    s_k[3] = m_tf_coil_copper * n_tf_coils
+    s_kref[3] = 244.0e3
+    s_cost[3] = cost_factor * s_cref[3] * (s_k[3] / s_kref[3]) ** costexp
+
+    # superconductor strand cost ($)
+    # ITER Nb3Sn SC strands cost (2014 $)
+    s_cref[4] = 526.0e6
+    # Scale with the total mass of Nb3Sn (kg)
+    s_k[4] = m_tf_coil_superconductor * n_tf_coils
+    s_kref[4] = 210.0e3
+    s_cost[4] = cost_factor * s_cref[4] * (s_k[4] / s_kref[4]) ** costexp
+
+    # Superconductor testing cost ($)
+    # ITER Nb3Sn strand test costs (2014 $)
+    s_cref[5] = 4.0e6
+    s_cost[5] = cost_factor * s_cref[5]
+
+    # Superconductor cabling and jacketing cost ($)
+    # ITER cabling and jacketing costs (2014 $)
+    s_cref[6] = 81.0e6
+    # Scale with total turn length.
+    s_k[6] = n_tf_coils * len_tf_coil * n_tf_coil_turns
+    s_kref[6] = 82249.0e0
+    s_cost[6] = cost_factor * s_cref[6] * (s_k[6] / s_kref[6]) ** costexp
+
+    # Total TF coil costs ($)
+    s_cost[7] = 0.0e0
+    for j in range(7):
+        s_cost[7] += s_cost[j]
+
+    labels = (
+        "TF Coil insertion and welding",
+        "not used",
+        "TF coil winding",
+        "Copper strand for TF coil",
+        "Strands with Nb3Sn superconductor and copper stabiliser",
+        "Testing of superconducting strands",
+        "Cabling and jacketing",
+        "Total TF coil costs",
+    )
+    return labels, s_kref, s_k, s_cref, s_cost
+
+
+def _fwbs(
+    cost_factor: float,
+    costexp: float,
+    costexp_pebbles: float,
+    f_blkt_li6_enrichment: float,
+    m_blkt_li2o: float,
+    m_blkt_beryllium: float,
+    a_fw_total: float,
+    fw_armour_thickness: float,
+    m_blkt_steel_total: float,
+    whtshld: float,
+) -> tuple[
+    tuple[str, ...],
+    list[float],
+    list[float],
+    list[float],
+    list[float],
+    float,
+    float,
+    float,
+    float,
+    float,
+]:
+    """First wall, blanket and shield costs for rows 21-26.
+
+    Returns (labels, kref, k, cref, cost) for the five line items plus the
+    enrichment row-21 scalars (cref21, k21, kref21, cost21) and the row-26
+    subtotal. The enrichment scalars are returned separately so the adapter can
+    commit them in the baseline's original order (and so that, on the
+    zero-enrichment path, only ``cost21`` is written while the reference
+    scalars are left for the adapter to preserve).
+    PROCESS Costs Paper (M. Kovari, J. Morris)
+    """
+    # Enrichment
+    # Costs based on the number of separative work units (SWU) required
+    #
+    # SWU = P V(x_p) + T V(x_t) - F V(x_f)
+    #
+    # where V(x) is the value function
+    #
+    # V(x) = (1 - 2x)ln((1-x)/x)
+
+    # Percentage of lithium 6 in the feed (natural abundance)
+    feed_li6 = 0.0742e0
+    # Percentage of lithium 6 in the tail (waste) (75% natural abundance)
+    tail_li6 = feed_li6 * 0.75e0
+
+    # Lithium 6 enrichment cost ($)
+    # Zero cost for natural enrichment
+    if f_blkt_li6_enrichment <= 7.42e0:
+        cost21 = 0.0e0
+        k21 = 0.0e0
+        kref21 = 0.0e0
+        cref21 = 0.0e0
+    else:
+        # Percentage of lithium 6 in the product
+        product_li6 = min(f_blkt_li6_enrichment, 99.99e0) / 100.0e0
+        # SWU will be calculated for a unit mass of product (P=1)
+
+        # Feed to product mass ratio
+        feed_to_product_mass_ratio = (product_li6 - tail_li6) / (feed_li6 - tail_li6)
+
+        # Tail to product mass ratio
+        tail_to_product_mass_ratio = (product_li6 - feed_li6) / (feed_li6 - tail_li6)
+
+        # Calculate value functions
+        p_v = _value_function(product_li6)
+        t_v = _value_function(tail_li6)
+        f_v = _value_function(feed_li6)
+
+        # Calculate separative work units per kg
+        swu = p_v + tail_to_product_mass_ratio * t_v - feed_to_product_mass_ratio * f_v
+
+        # Mass of lithium (kg).  Lithium orthosilicate is 22% lithium by mass.
+        mass_li = m_blkt_li2o * 0.22
+
+        # Total swu for lithium in blanket
+        total_swu = swu * mass_li
+
+        # Reference cost for lithium enrichment (2014 $)
+        cref21 = 0.1e6
+        # Reference case of lithium SWU
+        k21 = total_swu
+        kref21 = 64.7e0
+        cost21 = cost_factor * cref21 * (k21 / kref21) ** costexp
+
+    labels = _zeros(5)
+    kref = _zeros(5)
+    k = _zeros(5)
+    cref = _zeros(5)
+    cost = _zeros(5)
+
+    # Row 21 (index 0): lithium enrichment
+    cost[0] = cost21
+    kref[0] = kref21
+    k[0] = k21
+    cref[0] = cref21
+
+    # Row 22: Lithium orthosilicate pebble manufacturing
+    # Reference cost of lithium pebble manufacture (2014 $)
+    cref[1] = 6.5e4
+    # Scale with mass of pebbles (kg)
+    k[1] = m_blkt_li2o
+    kref[1] = 10.0e0
+    cost[1] = cost_factor * cref[1] * (k[1] / kref[1]) ** costexp_pebbles
+
+    # Row 23: Titanium beryllide pebble manufacturing
+    #  Reference cost of titanium beryllide pebble manufacture (2014 $)
+    cref[2] = 450.0e6
+    #  Scale with mass of titanium beryllide pebbles (kg)
+    k[2] = m_blkt_beryllium
+    kref[2] = 1.0e5
+    cost[2] = cost_factor * cref[2] * (k[2] / kref[2]) ** costexp_pebbles
+
+    # Row 24: First wall W coating manufacturing
+    #  Reference (PPCS A) first wall W coating cost (2014 $)
+    cref[3] = 25.0e6
+    #  First wall W coating mass (kg)
+    k[3] = a_fw_total * fw_armour_thickness * constants.DEN_TUNGSTEN
+    kref[3] = 29000.0e0
+    cost[3] = cost_factor * cref[3] * (k[3] / kref[3]) ** costexp
+
+    # Row 25: Blanket and shield materials and manufacturing
+    # The cost of making the blanket was estimated for PPCS A.
+    # This cost includes only manufacturing - not R&D, transport,
+    # or assembly in the reactor.
+    # It includes the first wall, blanket and shield, but excludes the breeder
+    # and multiplier materials.
+    cref[4] = 317.0e6
+    #  Scale with steel mass in blanket + shield mass
+    k[4] = m_blkt_steel_total + whtshld
+    kref[4] = 4.07e6
+    cost[4] = cost_factor * cref[4] * (k[4] / kref[4]) ** costexp
+
+    # Row 26: Total first wall and blanket cost
+    subtotal = 0.0e0
+    for j in range(5):
+        subtotal += cost[j]
+
+    labels = (
+        "Lithium enrichment",
+        "Lithium orthosilicate pebble manufacturing",
+        "Titanium beryllide pebble manufacturing",
+        "First wall W coating manufacturing",
+        "Blanket and shield materials and manufacturing",
+    )
+    return (labels, kref, k, cref, cost, cost21, k21, kref21, cref21, subtotal)
+
+
+def _remote_handling(
+    cost_factor: float, costexp: float, num_rh_systems: float, armour_fw_bl_mass: float
+) -> tuple[tuple[str, ...], list[float], list[float], list[float], list[float]]:
+    """Remote handling costs for rows 27-30 (labels, kref, k, cref, cost).
+
+    Row 30 is "not in use" for k/cref and equals the sum of rows 27 and 28.
+    PROCESS Costs Paper (M. Kovari, J. Morris)
+    """
+    s_cref = _zeros(4)
+    s_k = _zeros(4)
+    s_kref = _zeros(4)
+    s_cost = _zeros(4)
+
+    # K:\\Power Plant Physics and Technology\\Costs\\Remote handling
+    # From Sam Ha.
+
+    # Moveable equipment
+    s_cref[0] = 1.0e6 * (139.0e0 * num_rh_systems + 410.0e0)
+    #  Scale with total mass of armour, first wall and blanket (kg)
+    s_kref[0] = 4.35e6
+    s_k[0] = armour_fw_bl_mass
+    s_cost[0] = cost_factor * s_cref[0] * (s_k[0] / s_kref[0]) ** costexp
+
+    # Active maintenance facility with fixed equipment
+    s_cref[1] = 1.0e6 * (95.0e0 * num_rh_systems + 2562.0e0)
+    #  Scale with total mass of armour, first wall and blanket (kg)
+    s_kref[1] = 4.35e6
+    s_k[1] = armour_fw_bl_mass
+    s_cost[1] = cost_factor * s_cref[1] * (s_k[1] / s_kref[1]) ** costexp
+
+    # s(30) is not in use
+
+    # Total remote handling costs
+    s_cost[3] = s_cost[0] + s_cost[1]
+
+    labels = (
+        "Moveable equipment",
+        "Active maintenance facility with fixed equipment",
+        "not used",
+        "Total remote handling costs",
+    )
+    return labels, s_kref, s_k, s_cref, s_cost
+
+
+def _n_plant_and_vv(
+    cost_factor: float,
+    costexp: float,
+    r_shld_outboard_outer: float,
+    dr_vv_outboard: float,
+    helpow: float,
+) -> tuple[tuple[str, ...], list[float], list[float], list[float], list[float]]:
+    """Nitrogen plant and vacuum vessel costs for rows 31-33.
+
+    PROCESS Costs Paper (M. Kovari, J. Morris)
+    """
+    s_cref = _zeros(3)
+    s_k = _zeros(3)
+    s_kref = _zeros(3)
+    s_cost = _zeros(3)
+
+    #  Vacuum vessel
+    #  ITER reference vacuum vessel cost (2014 $)
+    s_cref[0] = 537.0e6
+    #  Scale with outermost midplane radius of vacuum vessel squared (m2)
+    s_k[0] = (r_shld_outboard_outer + dr_vv_outboard) ** 2
+    s_kref[0] = 94.09e0
+    s_cost[0] = cost_factor * s_cref[0] * (s_k[0] / s_kref[0]) ** costexp
+
+    #  Nitrogen plant
+    #  ITER reference cost (2014 $)
+    s_cref[1] = 86.0e6
+    #  Scale with 4.5K cryopower (W)
+    s_k[1] = helpow
+    s_kref[1] = 50.0e3
+    s_cost[1] = cost_factor * s_cref[1] * (s_k[1] / s_kref[1]) ** costexp
+
+    # Total liquid nitrogen plant and vacuum vessel
+    s_cost[2] = 0.0e0
+    for j in range(2):
+        s_cost[2] += s_cost[j]
+
+    labels = (
+        "Vacuum vessel",
+        "Liquid nitrogen plant",
+        "Total liquid nitrogen plant and vacuum vessel",
+    )
+    return labels, s_kref, s_k, s_cref, s_cost
+
+
+def _energy_conversion(
+    cost_factor: float, costexp: float, p_plant_electric_gross_mw: float
+) -> tuple[str, float, float, float, float]:
+    """Energy conversion system cost for row 34 (label, kref, k, cref, cost).
+
+    PROCESS Costs Paper (M. Kovari, J. Morris)
+    """
+    #  Cost of reference energy conversion system (Rolls Royce)
+    cref = 511.0e6
+    #  Scale with gross electric power (MWe)
+    k = p_plant_electric_gross_mw
+    kref = 692.0e0
+    cost = cost_factor * cref * (k / kref) ** costexp
+    return "Energy conversion system", kref, k, cref, cost
+
+
+def _remaining_subsystems_part1(
+    cost_factor: float,
+    costexp: float,
+    itr_sum: float,
+    m_vv: float,
+    p_plasma_separatrix_mw: float,
+    p_hcd_injected_total_mw: float,
+    p_plant_primary_heat_mw: float,
+    p_plant_secondary_heat_mw: float,
+    r_cryostat_inboard: float,
+    z_cryostat_half_inside: float,
+    p_fusion_total_mw: float,
+    helpow: float,
+) -> tuple[
+    tuple[str, ...],
+    list[float],
+    list[float],
+    list[float],
+    list[float],
+    list[float],
+    list[float],
+]:
+    """Remaining subsystems costs for rows 35-50.
+
+    Returns the 16-row (35-50) labels plus the per-row kref/k/cref/cost arrays
+    and the freshly computed costs of rows 35, 36, 37, 43, 45 and 48 (needed by
+    the assembly and control rows). No row in this range can raise, so it is
+    computed atomically.
+    PROCESS Costs Paper (M. Kovari, J. Morris)
+    """
+    s_kref = _zeros(16)
+    s_k = _zeros(16)
+    s_cref = _zeros(16)
+    s_cost = _zeros(16)
+
+    # Row 35: CS and PF coils
+    s_cref[0] = 1538.0e6
+    s_k[0] = itr_sum
+    s_kref[0] = 7.4e8
+    s_cost[0] = cost_factor * s_cref[0] * (s_k[0] / s_kref[0]) ** costexp
+
+    # Row 36: Vacuum vessel in-wall shielding, ports and in-vessel coils
+    s_cref[1] = 211.0e6
+    s_k[1] = m_vv
+    s_kref[1] = 5.2360e6
+    s_cost[1] = cost_factor * s_cref[1] * (s_k[1] / s_kref[1]) ** costexp
+
+    # Row 37: Divertor
+    s_cref[2] = 381.0e6
+    s_k[2] = p_plasma_separatrix_mw
+    s_kref[2] = 140.0e0
+    s_cost[2] = cost_factor * s_cref[2] * (s_k[2] / s_kref[2]) ** costexp
+
+    # Row 40: Ex-vessel neutral beam remote handling equipment
+    s_cref[5] = 90.0e6
+    s_k[5] = p_hcd_injected_total_mw
+    s_kref[5] = 50.0e0
+    s_cost[5] = cost_factor * s_cref[5] * (s_k[5] / s_kref[5]) ** costexp
+
+    # Row 42: Vacuum vessel pressure suppression system
+    s_cref[7] = 40.0e6
+    s_k[7] = p_plant_primary_heat_mw + p_plant_secondary_heat_mw
+    s_kref[7] = 550.0e0
+    s_cost[7] = cost_factor * s_cref[7] * (s_k[7] / s_kref[7]) ** costexp
+
+    # Row 43: Cryostat
+    s_cref[8] = 351.0e6
+    s_k[8] = (np.pi * r_cryostat_inboard**2.0e0) * 2.0e0 * z_cryostat_half_inside
+    s_kref[8] = 18700.0e0
+    s_cost[8] = cost_factor * s_cref[8] * (s_k[8] / s_kref[8]) ** costexp
+
+    # Row 44: Heat removal system
+    s_cref[9] = 724.0e6
+    s_k[9] = p_plant_primary_heat_mw + p_plant_secondary_heat_mw
+    s_kref[9] = 550.0e0
+    s_cost[9] = cost_factor * s_cref[9] * (s_k[9] / s_kref[9]) ** costexp
+
+    # Row 45: Thermal shields
+    s_cref[10] = 126.0e6
+    s_k[10] = 2.0e0 * np.pi * r_cryostat_inboard * 2.0e0 * z_cryostat_half_inside + 2 * (
+        np.pi * r_cryostat_inboard**2
+    )
+    s_kref[10] = 3902.0e0
+    s_cost[10] = cost_factor * s_cref[10] * (s_k[10] / s_kref[10]) ** costexp
+
+    # Row 46: Pellet injection system
+    s_cref[11] = 25.0e6
+    s_k[11] = p_fusion_total_mw
+    s_kref[11] = 500.0e0
+    s_cost[11] = cost_factor * s_cref[11] * (s_k[11] / s_kref[11]) ** costexp
+
+    # Row 47: Gas injection and wall conditioning system
+    s_cref[12] = 32.0e6
+    s_k[12] = p_fusion_total_mw
+    s_kref[12] = 500.0e0
+    s_cost[12] = cost_factor * s_cref[12] * (s_k[12] / s_kref[12]) ** costexp
+
+    # Row 48: Vacuum pumping
+    s_cref[13] = 201.0e6
+    s_k[13] = p_fusion_total_mw
+    s_kref[13] = 500.0e0
+    s_cost[13] = cost_factor * s_cref[13] * (s_k[13] / s_kref[13]) ** costexp
+
+    # Row 49: Tritium plant
+    s_cref[14] = 226.0e6
+    s_k[14] = p_fusion_total_mw
+    s_kref[14] = 500.0e0
+    s_cost[14] = cost_factor * s_cref[14] * (s_k[14] / s_kref[14]) ** costexp
+
+    # Row 50: Cryoplant and distribution
+    s_cref[15] = 397.0e6
+    s_k[15] = helpow
+    s_kref[15] = 50000.0e0
+    s_cost[15] = cost_factor * s_cref[15] * (s_k[15] / s_kref[15]) ** costexp
+
+    labels = (
+        "CS and PF coils",
+        "Vacuum vessel in-wall shielding, ports and in-vessel coils",
+        "Divertor",
+        "not used",
+        "not used",
+        "Ex-vessel neutral beam remote handling equipment",
+        "not used",
+        "Vacuum vessel pressure suppression system",
+        "Cryostat",
+        "Heat removal system",
+        "Thermal shields",
+        "Pellet injection system",
+        "Gas injection and wall conditioning system",
+        "Vacuum pumping",
+        "Tritium plant",
+        "Cryoplant and distribution",
+    )
+    return (
+        labels,
+        s_kref,
+        s_k,
+        s_cref,
+        s_cost,
+        [s_cost[0], s_cost[1], s_cost[2], s_cost[8], s_cost[10], s_cost[13]],
+        [s_cref[0], s_cref[1], s_cref[2], s_cref[8], s_cref[10], s_cref[13]],
+    )
+
+
+def _remaining_subsystems_part2(
+    cost_factor: float,
+    costexp: float,
+    p_hcd_injected_total_mw: float,
+    p_fusion_total_mw: float,
+    r_cryostat_inboard: float,
+    z_cryostat_half_inside: float,
+    reactor_items_cost: float,
+    reactor_items_cref: float,
+) -> tuple[tuple[str, ...], list[float], list[float], list[float], list[float]]:
+    """Remaining subsystems costs for rows 52-60.
+
+    Row 51 (electrical power supply and distribution) is computed and committed
+    inline by the adapter so that a divide-by-zero mid-calculation preserves the
+    exact partial state of the baseline. No row in this range can raise.
+    PROCESS Costs Paper (M. Kovari, J. Morris)
+    """
+    s_kref = _zeros(9)
+    s_k = _zeros(9)
+    s_cref = _zeros(9)
+    s_cost = _zeros(9)
+
+    # Row 52: Neutral beam heating and current drive system
+    s_cref[0] = 814.0e6
+    s_k[0] = p_hcd_injected_total_mw
+    s_kref[0] = 50.0e0
+    s_cost[0] = cost_factor * s_cref[0] * (s_k[0] / s_kref[0]) ** costexp
+
+    # Row 53: Diagnostics systems
+    s_cref[1] = 640.0e6
+    s_cost[1] = cost_factor * s_cref[1]
+
+    # Row 54: Radiological protection
+    s_cref[2] = 19.0e6
+    s_k[2] = p_fusion_total_mw
+    s_kref[2] = 500.0e0
+    s_cost[2] = cost_factor * s_cref[2] * (s_k[2] / s_kref[2]) ** costexp
+
+    # Row 55: Access control and security systems
+    s_k[3] = np.pi * r_cryostat_inboard**2
+    s_kref[3] = 640.0e0
+    s_cref[3] = 42.0e6
+    s_cost[3] = cost_factor * s_cref[3] * (s_k[3] / s_kref[3]) ** costexp
+
+    # Row 56: Assembly
+    s_cref[4] = 732.0e6
+    s_k[4] = reactor_items_cost
+    s_kref[4] = reactor_items_cref
+    s_cost[4] = cost_factor * s_cref[4] * (s_k[4] / s_kref[4])
+
+    # Row 57: Control and communication
+    s_cref[5] = 219.0e6
+    s_k[5] = reactor_items_cost
+    s_kref[5] = reactor_items_cref
+    s_cost[5] = cost_factor * s_cref[5] * (s_k[5] / s_kref[5]) ** costexp
+
+    # Row 58: Additional project expenditure
+    s_cref[6] = 1624.0e6
+    s_cost[6] = cost_factor * s_cref[6]
+
+    # Row 59: Logistics
+    s_cref[7] = 129.0e6
+    s_k[7] = np.pi * r_cryostat_inboard**2 * 2.0e0 * z_cryostat_half_inside
+    s_kref[7] = 18700.0e0
+    s_cost[7] = cost_factor * s_cref[7] * (s_k[7] / s_kref[7]) ** costexp
+
+    labels = (
+        "Neutral beam heating and current drive system",
+        "Diagnostics systems",
+        "Radiological protection",
+        "Access control and security systems",
+        "Assembly",
+        "Control and communication",
+        "Additional project expenditure",
+        "Logistics",
+    )
+    return labels, s_kref, s_k, s_cref, s_cost
+
+
+# Per-adapter write masks (global row indices). The baseline writes only the
+# slots it computes; any row omitted from a mask is left untouched by the
+# adapter so it retains its prior value (e.g. "not used" rows 14 / 29 / 38 /
+# 39 / 41, subtotals, and the TF winding slot). Kernels return full per-block
+# arrays; the adapter commits only the listed slots.
+_BLD_LABELS = tuple(range(9))
+_BLD_CREFS = tuple(range(8))
+_BLD_KS = tuple(range(1, 8))
+_BLD_KREFS = tuple(range(1, 8))
+_BLD_COSTS = tuple(range(9))
+_LND_LABELS = tuple(range(9, 13))
+_LND_CREFS = tuple(range(9, 12))
+_LND_KS = tuple(range(9, 12))
+_LND_KREFS = tuple(range(9, 12))
+_LND_COSTS = tuple(range(9, 13))
+_TF_LABELS = (13, 15, 16, 17, 18, 19, 20)
+_TF_CREFS = (13, 15, 16, 17, 18, 19)
+_TF_KS = (13, 15, 16, 17, 19)
+_TF_KREFS = (13, 15, 16, 17, 19)
+_TF_COSTS = (13, 15, 16, 17, 18, 19, 20)
+_RH_LABELS = (27, 28, 30)
+_RH_CREFS = (27, 28)
+_RH_KS = (27, 28)
+_RH_KREFS = (27, 28)
+_RH_COSTS = (27, 28, 30)
+_VV_LABELS = (31, 32, 33)
+_VV_CREFS = (31, 32)
+_VV_KS = (31, 32)
+_VV_KREFS = (31, 32)
+_VV_COSTS = (31, 32, 33)
+_R1_LABELS = tuple(range(35, 51))
+_R1_CREFS = (35, 36, 37, 40, 42, 43, 44, 45, 46, 47, 48, 49, 50)
+_R1_KS = (35, 36, 37, 40, 42, 43, 44, 45, 46, 47, 48, 49, 50)
+_R1_KREFS = (35, 36, 37, 40, 42, 43, 44, 45, 46, 47, 48, 49, 50)
+_R1_COSTS = (35, 36, 37, 40, 42, 43, 44, 45, 46, 47, 48, 49, 50)
+_R2_LABELS = tuple(range(52, 60))
+_R2_CREFS = (52, 53, 54, 55, 56, 57, 58, 59)
+_R2_KS = (52, 54, 55, 56, 57, 59)
+_R2_KREFS = (52, 54, 55, 56, 57, 59)
+_R2_COSTS = (52, 53, 54, 55, 56, 57, 58, 59)
+
+
 class Costs2015(Model):
     """Cost 2015 accounting calculations"""
 
@@ -125,143 +907,6 @@ class Costs2015(Model):
                 po.ocmmnt(self.outfile, nan_diags_str)
 
             return
-
-    def calc_fwbs_costs(self):
-        """Function to calculate the cost of the first wall, blanket and shield
-        This routine calculates the cost of the first wall, blanket and shield
-        coils for a fusion power plant based on the costings in the PROCESS costs paper.
-        PROCESS Costs Paper (M. Kovari, J. Morris)
-        """
-        for i in range(21, 27):
-            self.data.costs_2015.s_cost_factor[i] = self.data.costs.cost_factor_fwbs
-
-        # Enrichment
-        # Costs based on the number of separative work units (SWU) required
-        #
-        # SWU = P V(x_p) + T V(x_t) - F V(x_f)
-        #
-        # where V(x) is the value function
-        #
-        # V(x) = (1 - 2x)ln((1-x)/x)
-
-        # Percentage of lithium 6 in the feed (natural abundance)
-        feed_li6 = 0.0742e0
-        # Percentage of lithium 6 in the tail (waste) (75% natural abundance)
-        tail_li6 = feed_li6 * 0.75e0
-
-        # Lithium 6 enrichment cost ($)
-        self.data.costs_2015.s_label[21] = "Lithium enrichment"
-
-        # Zero cost for natural enrichment
-        if self.data.fwbs.f_blkt_li6_enrichment <= 7.42e0:
-            self.data.costs_2015.s_cost[21] = 0.0e0
-        else:
-            # Percentage of lithium 6 in the product
-            product_li6 = min(self.data.fwbs.f_blkt_li6_enrichment, 99.99e0) / 100.0e0
-            # SWU will be calculated for a unit mass of product (P=1)
-
-            # Feed to product mass ratio
-            feed_to_product_mass_ratio = (product_li6 - tail_li6) / (feed_li6 - tail_li6)
-
-            # Tail to product mass ratio
-            tail_to_product_mass_ratio = (product_li6 - feed_li6) / (feed_li6 - tail_li6)
-
-            # Calculate value functions
-            p_v = self.value_function(product_li6)
-            t_v = self.value_function(tail_li6)
-            f_v = self.value_function(feed_li6)
-
-            # Calculate separative work units per kg
-            swu = (
-                p_v + tail_to_product_mass_ratio * t_v - feed_to_product_mass_ratio * f_v
-            )
-
-            # Mass of lithium (kg).  Lithium orthosilicate is 22% lithium by mass.
-            mass_li = self.data.fwbs.m_blkt_li2o * 0.22
-
-            # Total swu for lithium in blanket
-            total_swu = swu * mass_li
-
-            # Reference cost for lithium enrichment (2014 $)
-            self.data.costs_2015.s_cref[21] = 0.1e6
-            # Reference case of lithium SWU
-            self.data.costs_2015.s_k[21] = total_swu
-            self.data.costs_2015.s_kref[21] = 64.7e0
-            self.data.costs_2015.s_cost[21] = (
-                self.data.costs_2015.s_cost_factor[21]
-                * self.data.costs_2015.s_cref[21]
-                * (self.data.costs_2015.s_k[21] / self.data.costs_2015.s_kref[21])
-                ** self.data.costs.costexp
-            )
-
-        self.data.costs_2015.s_label[22] = "Lithium orthosilicate pebble manufacturing"
-        # Reference cost of lithium pebble manufacture (2014 $)
-        self.data.costs_2015.s_cref[22] = 6.5e4
-        # Scale with mass of pebbles (kg)
-        self.data.costs_2015.s_k[22] = self.data.fwbs.m_blkt_li2o
-        self.data.costs_2015.s_kref[22] = 10.0e0
-        self.data.costs_2015.s_cost[22] = (
-            self.data.costs_2015.s_cost_factor[22]
-            * self.data.costs_2015.s_cref[22]
-            * (self.data.costs_2015.s_k[22] / self.data.costs_2015.s_kref[22])
-            ** self.data.costs.costexp_pebbles
-        )
-
-        self.data.costs_2015.s_label[23] = "Titanium beryllide pebble manufacturing"
-        #  Reference cost of titanium beryllide pebble manufacture (2014 $)
-        self.data.costs_2015.s_cref[23] = 450.0e6
-        #  Scale with mass of titanium beryllide pebbles (kg)
-        self.data.costs_2015.s_k[23] = self.data.fwbs.m_blkt_beryllium
-        self.data.costs_2015.s_kref[23] = 1.0e5
-        self.data.costs_2015.s_cost[23] = (
-            self.data.costs_2015.s_cost_factor[23]
-            * self.data.costs_2015.s_cref[23]
-            * (self.data.costs_2015.s_k[23] / self.data.costs_2015.s_kref[23])
-            ** self.data.costs.costexp_pebbles
-        )
-
-        self.data.costs_2015.s_label[24] = "First wall W coating manufacturing"
-        #  Reference (PPCS A) first wall W coating cost (2014 $)
-        self.data.costs_2015.s_cref[24] = 25.0e6
-        #  First wall W coating mass (kg)
-        self.data.costs_2015.s_k[24] = (
-            self.data.first_wall.a_fw_total
-            * self.data.fwbs.fw_armour_thickness
-            * constants.DEN_TUNGSTEN
-        )
-        self.data.costs_2015.s_kref[24] = 29000.0e0
-        self.data.costs_2015.s_cost[24] = (
-            self.data.costs_2015.s_cost_factor[24]
-            * self.data.costs_2015.s_cref[24]
-            * (self.data.costs_2015.s_k[24] / self.data.costs_2015.s_kref[24])
-            ** self.data.costs.costexp
-        )
-
-        self.data.costs_2015.s_label[25] = (
-            "Blanket and shield materials and manufacturing"
-        )
-        # The cost of making the blanket was estimated for PPCS A.
-        # This cost includes only manufacturing - not R&D, transport,
-        # or assembly in the reactor.
-        # It includes the first wall, blanket and shield, but excludes the breeder
-        # and multiplier materials.
-        self.data.costs_2015.s_cref[25] = 317.0e6
-        #  Scale with steel mass in blanket + shield mass
-        self.data.costs_2015.s_k[25] = (
-            self.data.fwbs.m_blkt_steel_total + self.data.fwbs.whtshld
-        )
-        self.data.costs_2015.s_kref[25] = 4.07e6
-        self.data.costs_2015.s_cost[25] = (
-            self.data.costs_2015.s_cost_factor[25]
-            * self.data.costs_2015.s_cref[25]
-            * (self.data.costs_2015.s_k[25] / self.data.costs_2015.s_kref[25])
-            ** self.data.costs.costexp
-        )
-
-        self.data.costs_2015.s_label[26] = "Total first wall and blanket cost"
-        self.data.costs_2015.s_cost[26] = 0.0e0
-        for j in range(21, 26):
-            self.data.costs_2015.s_cost[26] += self.data.costs_2015.s_cost[j]
 
     def output(self):
         """Function to output the costs calculations
@@ -408,803 +1053,346 @@ class Costs2015(Model):
 
     def calc_building_costs(self):
         """Function to calculate the cost of all buildings.
-        This routine calculates the building costs for a fusion power plant
-        based on the costings in the PROCESS costs Paper.
-        Buildings have a different scaling law, with fixed cost per unit volume.
-        Cref is therefore now f.Viter.unit_cost
-        The costs for individual buildings must not be output,
-        as the same mean cost per unit volume has been used both for light
-        and for shielded buildings
-        The exponent =1
+
+        Adapter: reads state, calls the ``_buildings`` kernel, and commits the
+        per-row results (including the per-row cost factor and the row-8
+        subtotal) in the baseline's original order.
         PROCESS Costs Paper (M. Kovari, J. Morris)
         """
+        factor = self.data.costs.cost_factor_buildings
+        (labels, s_kref, s_k, s_cref, s_cost) = _buildings(
+            factor,
+            self.data.costs.light_build_cost_per_vol,
+            self.data.costs.tok_build_cost_per_vol,
+            self.data.fwbs.r_cryostat_inboard,
+            self.data.fwbs.z_cryostat_half_inside,
+            self.data.current_drive.pwpnb,
+            self.data.heat_transport.helpow,
+            self.data.pf_coil.r_pf_coil_outer_max,
+            self.data.tfcoil.c_tf_total,
+            self.data.tfcoil.n_tf_coils,
+            self.data.tfcoil.e_tf_magnetic_stored_total_gj,
+            self.data.heat_transport.p_plant_primary_heat_mw,
+            self.data.heat_transport.p_plant_secondary_heat_mw,
+        )
+        c2015 = self.data.costs_2015
         for i in range(9):
-            self.data.costs_2015.s_cost_factor[i] = self.data.costs.cost_factor_buildings
-
-        # Power plant admin buildings cost ($)
-        self.data.costs_2015.s_label[0] = "Admin Buildings"
-        self.data.costs_2015.s_cref[0] = (
-            129000.0e0 * self.data.costs.light_build_cost_per_vol
-        )
-        self.data.costs_2015.s_cost[0] = (
-            self.data.costs_2015.s_cost_factor[0] * self.data.costs_2015.s_cref[0]
-        )
-
-        # Tokamak complex excluding hot cell cost ($)
-        self.data.costs_2015.s_label[1] = "Tokamak Complex (excluding hot cell)"
-        self.data.costs_2015.s_cref[1] = (
-            1100000.0e0 * self.data.costs.tok_build_cost_per_vol
-        )
-        # ITER cryostat volume (m^3)
-        self.data.costs_2015.s_k[1] = (
-            (np.pi * self.data.fwbs.r_cryostat_inboard**2)
-            * 2.0e0
-            * self.data.fwbs.z_cryostat_half_inside
-        )
-        self.data.costs_2015.s_kref[1] = 18712.0e0
-        self.data.costs_2015.s_cost[1] = (
-            self.data.costs_2015.s_cost_factor[1]
-            * self.data.costs_2015.s_cref[1]
-            * (self.data.costs_2015.s_k[1] / self.data.costs_2015.s_kref[1])
-        )
-
-        # Neutral beam buildings cost ($)
-        self.data.costs_2015.s_label[2] = "Neutral beam buildings"
-        self.data.costs_2015.s_cref[2] = (
-            28000.0e0 * self.data.costs.light_build_cost_per_vol
-        )
-        # Scale with neutral beam wall plug power (MW)
-        self.data.costs_2015.s_k[2] = self.data.current_drive.pwpnb
-        self.data.costs_2015.s_kref[2] = 120.0e0
-        self.data.costs_2015.s_cost[2] = (
-            self.data.costs_2015.s_cost_factor[2]
-            * self.data.costs_2015.s_cref[2]
-            * (self.data.costs_2015.s_k[2] / self.data.costs_2015.s_kref[2])
-        )
-
-        # Cryoplant buildings cost ($)
-        self.data.costs_2015.s_label[3] = "Cryoplant buildings"
-        self.data.costs_2015.s_cref[3] = (
-            130000.0e0 * self.data.costs.light_build_cost_per_vol
-        )
-        # Scale with the total heat load on the cryoplant at ~4.5K (kW)
-        self.data.costs_2015.s_k[3] = self.data.heat_transport.helpow / 1.0e3
-        self.data.costs_2015.s_kref[3] = 61.0e0
-        self.data.costs_2015.s_cost[3] = (
-            self.data.costs_2015.s_cost_factor[3]
-            * self.data.costs_2015.s_cref[3]
-            * (self.data.costs_2015.s_k[3] / self.data.costs_2015.s_kref[3])
-        )
-
-        # PF Coil winding building cost ($)
-        self.data.costs_2015.s_label[4] = "PF Coil winding building"
-        self.data.costs_2015.s_cref[4] = (
-            190000.0e0 * self.data.costs.light_build_cost_per_vol
-        )
-        # Scale with the radius of the largest PF coil squared (m^2)
-        self.data.costs_2015.s_k[4] = self.data.pf_coil.r_pf_coil_outer_max**2
-        self.data.costs_2015.s_kref[4] = 12.4e0**2
-        self.data.costs_2015.s_cost[4] = (
-            self.data.costs_2015.s_cost_factor[4]
-            * self.data.costs_2015.s_cref[4]
-            * (self.data.costs_2015.s_k[4] / self.data.costs_2015.s_kref[4])
-        )
-
-        # Magnet power supplies and related buildings cost ($)
-        self.data.costs_2015.s_label[5] = "Magnet power supplies and related buildings"
-        self.data.costs_2015.s_cref[5] = (
-            110000.0e0 * self.data.costs.light_build_cost_per_vol
-        )
-        # Scale with TF current per coil (MA)
-        self.data.costs_2015.s_k[5] = (
-            self.data.tfcoil.c_tf_total / self.data.tfcoil.n_tf_coils
-        ) / 1.0e6
-        self.data.costs_2015.s_kref[5] = 9.1e0
-        self.data.costs_2015.s_cost[5] = (
-            self.data.costs_2015.s_cost_factor[5]
-            * self.data.costs_2015.s_cref[5]
-            * (self.data.costs_2015.s_k[5] / self.data.costs_2015.s_kref[5])
-        )
-
-        # Magnet discharge buildings cost ($)
-        self.data.costs_2015.s_label[6] = "Magnet discharge buildings"
-        self.data.costs_2015.s_cref[6] = (
-            35000.0e0 * self.data.costs.light_build_cost_per_vol
-        )
-        # Scale with total stored energy in TF coils (GJ)
-        self.data.costs_2015.s_k[6] = self.data.tfcoil.e_tf_magnetic_stored_total_gj
-        self.data.costs_2015.s_kref[6] = 41.0e0
-        self.data.costs_2015.s_cost[6] = (
-            self.data.costs_2015.s_cost_factor[6]
-            * self.data.costs_2015.s_cref[6]
-            * (self.data.costs_2015.s_k[6] / self.data.costs_2015.s_kref[6])
-        )
-
-        # Heat removal system buildings cost ($)
-        self.data.costs_2015.s_label[7] = "Heat removal system buildings"
-        # ITER volume of cooling water buildings (m^3)
-        self.data.costs_2015.s_cref[7] = (
-            51000.0e0 * self.data.costs.light_build_cost_per_vol
-        )
-        # Scale with total thermal power removed from the core (MW)
-        self.data.costs_2015.s_k[7] = (
-            self.data.heat_transport.p_plant_primary_heat_mw
-            + self.data.heat_transport.p_plant_secondary_heat_mw
-        )
-        self.data.costs_2015.s_kref[7] = 880.0e0
-        self.data.costs_2015.s_cost[7] = (
-            self.data.costs_2015.s_cost_factor[7]
-            * self.data.costs_2015.s_cref[7]
-            * (self.data.costs_2015.s_k[7] / self.data.costs_2015.s_kref[7])
-        )
-
-        # Total cost of buildings ($)
-        self.data.costs_2015.s_label[8] = "Total cost of buildings"
-        self.data.costs_2015.s_cost[8] = 0.0e0
-        for j in range(8):
-            self.data.costs_2015.s_cost[8] += self.data.costs_2015.s_cost[j]
+            c2015.s_cost_factor[i] = factor
+        for i in _BLD_LABELS:
+            c2015.s_label[i] = labels[i]
+        for i in _BLD_CREFS:
+            c2015.s_cref[i] = s_cref[i]
+        for i in _BLD_KS:
+            c2015.s_k[i] = s_k[i]
+        for i in _BLD_KREFS:
+            c2015.s_kref[i] = s_kref[i]
+        for i in _BLD_COSTS:
+            c2015.s_cost[i] = s_cost[i]
 
     def calc_land_costs(self):
         """Function to calculate the cost of land for the power plant
-        Land also uses a unit cost, but area is scaled.
+
+        Adapter: reads state, calls the ``_land`` kernel, and commits the
+        per-row results (including the per-row cost factor and the row-12
+        subtotal) in the baseline's original order.
         PROCESS Costs Paper (M. Kovari, J. Morris)
         """
+        factor = self.data.costs.cost_factor_land
+        (labels, s_kref, s_k, s_cref, s_cost) = _land(
+            factor,
+            self.data.costs.costexp,
+            self.data.fwbs.r_cryostat_inboard,
+            self.data.build.dh_tf_inner_bore,
+            self.data.build.dr_tf_inner_bore,
+            self.data.build.dr_tf_inboard,
+        )
+        c2015 = self.data.costs_2015
         for i in range(9, 13):
-            self.data.costs_2015.s_cost_factor[i] = self.data.costs.cost_factor_land
-
-        # Land purchasing cost ($)
-        self.data.costs_2015.s_label[9] = "Land purchasing"
-        # ITER Land area (hectares)
-        ITER_total_land_area = 180.0e0
-        # ITER Land area for key buildings (hectares)
-        ITER_key_buildings_land_area = 42.0e0
-        # ITER buffer land (hectares)
-        ITER_buffer_land_area = ITER_total_land_area - ITER_key_buildings_land_area
-
-        # Scale with area of cryostat (m)
-        self.data.costs_2015.s_k[9] = np.pi * self.data.fwbs.r_cryostat_inboard**2
-        self.data.costs_2015.s_kref[9] = 638.0e0
-        # Cost of land per hectare (2014 $ / ha)
-        self.data.costs_2015.s_cref[9] = 318000.0e0
-        # Cost of power plant land (2014 $)
-        self.data.costs_2015.s_cost[9] = (
-            self.data.costs_2015.s_cost_factor[9]
-            * self.data.costs_2015.s_cref[9]
-            * (
-                ITER_key_buildings_land_area
-                * (self.data.costs_2015.s_k[9] / self.data.costs_2015.s_kref[9])
-                ** self.data.costs.costexp
-                + ITER_buffer_land_area
-            )
-        )
-
-        # Land improvement costs ($)
-        self.data.costs_2015.s_label[10] = "Land improvement"
-        # Cost of clearing ITER land
-        self.data.costs_2015.s_cref[10] = 214.0e6
-        # Scale with area of cryostat (m)
-        self.data.costs_2015.s_k[10] = np.pi * self.data.fwbs.r_cryostat_inboard**2
-        self.data.costs_2015.s_kref[10] = 638.0e0
-        self.data.costs_2015.s_cost[10] = (
-            self.data.costs_2015.s_cost_factor[10]
-            * (self.data.costs_2015.s_k[10] / self.data.costs_2015.s_kref[10])
-            ** self.data.costs.costexp
-            * self.data.costs_2015.s_cref[10]
-        )
-
-        # Road improvements cost ($)
-        self.data.costs_2015.s_label[11] = "Road improvements"
-        # Cost of ITER road improvements
-        self.data.costs_2015.s_cref[11] = 150.0e6
-        # Scale with TF coil longest dimension
-        self.data.costs_2015.s_k[11] = (
-            max(self.data.build.dh_tf_inner_bore, self.data.build.dr_tf_inner_bore)
-            + 2.0e0 * self.data.build.dr_tf_inboard
-        )
-        self.data.costs_2015.s_kref[11] = 14.0e0
-        self.data.costs_2015.s_cost[11] = (
-            self.data.costs_2015.s_cost_factor[11]
-            * self.data.costs_2015.s_cref[11]
-            * (self.data.costs_2015.s_k[11] / self.data.costs_2015.s_kref[11])
-            ** self.data.costs.costexp
-        )
-
-        # Total land costs ($)
-        self.data.costs_2015.s_label[12] = "Total land costs"
-        self.data.costs_2015.s_cost[12] = 0.0e0
-        for j in range(9, 12):
-            self.data.costs_2015.s_cost[12] += self.data.costs_2015.s_cost[j]
+            c2015.s_cost_factor[i] = factor
+        for i in _LND_LABELS:
+            c2015.s_label[i] = labels[i - 9]
+        for i in _LND_CREFS:
+            c2015.s_cref[i] = s_cref[i - 9]
+        for i in _LND_KS:
+            c2015.s_k[i] = s_k[i - 9]
+        for i in _LND_KREFS:
+            c2015.s_kref[i] = s_kref[i - 9]
+        for i in _LND_COSTS:
+            c2015.s_cost[i] = s_cost[i - 9]
 
     def calc_tf_coil_costs(self):
         """Function to calculate the cost of the TF coils for the power plant
-        This routine calculates the cost of the TF coils for a fusion power
-        plant based on the costings in the PROCESS costs Paper.
+
+        Adapter: reads state, calls the ``_tf_coils`` kernel, and commits the
+        per-row results (including the per-row cost factor and the row-20
+        subtotal) in the baseline's original order. Row 15 (label "not used")
+        keeps its zero k/cref/cost as in the baseline.
         PROCESS Costs Paper (M. Kovari, J. Morris)
         """
+        factor = self.data.costs.cost_factor_tf_coils
+        (labels, s_kref, s_k, s_cref, s_cost) = _tf_coils(
+            factor,
+            self.data.costs.costexp,
+            self.data.tfcoil.n_tf_coils,
+            self.data.tfcoil.len_tf_coil,
+            self.data.tfcoil.n_tf_coil_turns,
+            self.data.tfcoil.m_tf_coil_copper,
+            self.data.tfcoil.m_tf_coil_superconductor,
+        )
+        c2015 = self.data.costs_2015
         for i in range(13, 20):
-            self.data.costs_2015.s_cost_factor[i] = self.data.costs.cost_factor_tf_coils
+            c2015.s_cost_factor[i] = factor
+        for i in _TF_LABELS:
+            c2015.s_label[i] = labels[i - 13]
+        for i in _TF_CREFS:
+            c2015.s_cref[i] = s_cref[i - 13]
+        for i in _TF_KS:
+            c2015.s_k[i] = s_k[i - 13]
+        for i in _TF_KREFS:
+            c2015.s_kref[i] = s_kref[i - 13]
+        for i in _TF_COSTS:
+            c2015.s_cost[i] = s_cost[i - 13]
 
-        # TF coil insertion and welding costs ($)
-        self.data.costs_2015.s_label[13] = "TF Coil insertion and welding"
-        # ITER coil insertion and welding cost (2014 $)
-        self.data.costs_2015.s_cref[13] = 258.0e6
-        # Scale with total TF coil length (m)
-        self.data.costs_2015.s_k[13] = (
-            self.data.tfcoil.n_tf_coils * self.data.tfcoil.len_tf_coil
-        )
-        self.data.costs_2015.s_kref[13] = 18.0e0 * 34.1e0
-        self.data.costs_2015.s_cost[13] = (
-            self.data.costs_2015.s_cost_factor[13]
-            * self.data.costs_2015.s_cref[13]
-            * (self.data.costs_2015.s_k[13] / self.data.costs_2015.s_kref[13])
-            ** self.data.costs.costexp
-        )
+    def calc_fwbs_costs(self):
+        """Function to calculate the cost of the first wall, blanket and shield
 
-        # TF coil winding costs ($)
-        self.data.costs_2015.s_label[15] = "TF coil winding"
-        # ITER winding cost (2014 $)
-        self.data.costs_2015.s_cref[15] = 414.0e6
-        # Scale with the total turn length (m)
-        self.data.costs_2015.s_k[15] = (
-            self.data.tfcoil.n_tf_coils
-            * self.data.tfcoil.len_tf_coil
-            * self.data.tfcoil.n_tf_coil_turns
+        Adapter: reads state, calls the ``_fwbs`` kernel, and commits the
+        row-21 enrichment scalars first (so the zero-enrichment path writes
+        only ``s_cost[21]`` and preserves the retained reference scalars), then
+        the remaining rows and the row-26 subtotal, in the baseline's order.
+        PROCESS Costs Paper (M. Kovari, J. Morris)
+        """
+        factor = self.data.costs.cost_factor_fwbs
+        (labels, s_kref, s_k, s_cref, s_cost, cost21, k21, kref21, cref21, subtotal) = (
+            _fwbs(
+                factor,
+                self.data.costs.costexp,
+                self.data.costs.costexp_pebbles,
+                self.data.fwbs.f_blkt_li6_enrichment,
+                self.data.fwbs.m_blkt_li2o,
+                self.data.fwbs.m_blkt_beryllium,
+                self.data.first_wall.a_fw_total,
+                self.data.fwbs.fw_armour_thickness,
+                self.data.fwbs.m_blkt_steel_total,
+                self.data.fwbs.whtshld,
+            )
         )
-        self.data.costs_2015.s_kref[15] = 82249.0e0
-        self.data.costs_2015.s_cost[15] = (
-            self.data.costs_2015.s_cost_factor[15]
-            * self.data.costs_2015.s_cref[15]
-            * (self.data.costs_2015.s_k[15] / self.data.costs_2015.s_kref[15])
-            ** self.data.costs.costexp
-        )
+        c2015 = self.data.costs_2015
+        for i in range(21, 27):
+            c2015.s_cost_factor[i] = factor
 
-        # Copper stand cost for TF coil ($)
-        self.data.costs_2015.s_label[16] = "Copper strand for TF coil"
-        # ITER Chromium plated Cu strand for TF SC cost (2014 $)
-        self.data.costs_2015.s_cref[16] = 21.0e6
-        # Scale with total copper mass (kg)
-        self.data.costs_2015.s_k[16] = (
-            self.data.tfcoil.m_tf_coil_copper * self.data.tfcoil.n_tf_coils
-        )
-        self.data.costs_2015.s_kref[16] = 244.0e3
-        self.data.costs_2015.s_cost[16] = (
-            self.data.costs_2015.s_cost_factor[16]
-            * self.data.costs_2015.s_cref[16]
-            * (self.data.costs_2015.s_k[16] / self.data.costs_2015.s_kref[16])
-            ** self.data.costs.costexp
-        )
+        # Enrichment row-21 scalars are committed first (baseline order). On the
+        # zero-enrichment path only the cost is set; the reference scalars are
+        # left untouched so previously-retained values persist.
+        c2015.s_label[21] = "Lithium enrichment"
+        c2015.s_cost[21] = cost21
+        if self.data.fwbs.f_blkt_li6_enrichment > 7.42e0:
+            c2015.s_cref[21] = cref21
+            c2015.s_k[21] = k21
+            c2015.s_kref[21] = kref21
 
-        # superconductor strand cost ($)
-        self.data.costs_2015.s_label[17] = (
-            "Strands with Nb3Sn superconductor and copper stabiliser"
-        )
-        # ITER Nb3Sn SC strands cost (2014 $)
-        self.data.costs_2015.s_cref[17] = 526.0e6
-        # Scale with the total mass of Nb3Sn (kg)
-        self.data.costs_2015.s_k[17] = (
-            self.data.tfcoil.m_tf_coil_superconductor * self.data.tfcoil.n_tf_coils
-        )
-        self.data.costs_2015.s_kref[17] = 210.0e3
-        self.data.costs_2015.s_cost[17] = (
-            self.data.costs_2015.s_cost_factor[17]
-            * self.data.costs_2015.s_cref[17]
-            * (self.data.costs_2015.s_k[17] / self.data.costs_2015.s_kref[17])
-            ** self.data.costs.costexp
-        )
-
-        # Superconductor testing cost ($)
-        self.data.costs_2015.s_label[18] = "Testing of superconducting strands"
-        # ITER Nb3Sn strand test costs (2014 $)
-        self.data.costs_2015.s_cref[18] = 4.0e6
-        self.data.costs_2015.s_cost[18] = (
-            self.data.costs_2015.s_cost_factor[18] * self.data.costs_2015.s_cref[18]
-        )
-
-        # Superconductor cabling and jacketing cost ($)
-        self.data.costs_2015.s_label[19] = "Cabling and jacketing"
-        # ITER cabling and jacketing costs (2014 $)
-        self.data.costs_2015.s_cref[19] = 81.0e6
-        # Scale with total turn length.
-        self.data.costs_2015.s_k[19] = (
-            self.data.tfcoil.n_tf_coils
-            * self.data.tfcoil.len_tf_coil
-            * self.data.tfcoil.n_tf_coil_turns
-        )
-        self.data.costs_2015.s_kref[19] = 82249.0e0
-        self.data.costs_2015.s_cost[19] = (
-            self.data.costs_2015.s_cost_factor[19]
-            * self.data.costs_2015.s_cref[19]
-            * (self.data.costs_2015.s_k[19] / self.data.costs_2015.s_kref[19])
-            ** self.data.costs.costexp
-        )
-
-        # Total TF coil costs ($)
-        self.data.costs_2015.s_label[20] = "Total TF coil costs"
-        self.data.costs_2015.s_cost[20] = 0.0e0
-        for j in range(13, 20):
-            self.data.costs_2015.s_cost[20] += self.data.costs_2015.s_cost[j]
+        # Remaining fwbs rows (22-25) and subtotal (26)
+        for j, i in enumerate(range(22, 26)):
+            c2015.s_label[i] = labels[j + 1]
+            c2015.s_cref[i] = s_cref[j + 1]
+            c2015.s_k[i] = s_k[j + 1]
+            c2015.s_kref[i] = s_kref[j + 1]
+            c2015.s_cost[i] = s_cost[j + 1]
+        c2015.s_label[26] = "Total first wall and blanket cost"
+        c2015.s_cost[26] = subtotal
 
     def calc_remote_handling_costs(self):
         """Function to calculate the cost of the remote handling facilities
+
+        Adapter: reads state, calls the ``_remote_handling`` kernel, and commits
+        the per-row results (including the per-row cost factor and the row-30
+        subtotal) in the baseline's order.
         PROCESS Costs Paper (M. Kovari, J. Morris)
         """
+        factor = self.data.costs.cost_factor_rh
+        (labels, s_kref, s_k, s_cref, s_cost) = _remote_handling(
+            factor,
+            self.data.costs.costexp,
+            self.data.costs.num_rh_systems,
+            self.data.fwbs.armour_fw_bl_mass,
+        )
+        c2015 = self.data.costs_2015
         for i in range(27, 31):
-            self.data.costs_2015.s_cost_factor[i] = self.data.costs.cost_factor_rh
-
-        # K:\Power Plant Physics and Technology\Costs\Remote handling
-        # From Sam Ha.
-
-        self.data.costs_2015.s_label[27] = "Moveable equipment"
-        self.data.costs_2015.s_cref[27] = 1.0e6 * (
-            139.0e0 * self.data.costs.num_rh_systems + 410.0e0
-        )
-        #  Scale with total mass of armour, first wall and blanket (kg)
-        self.data.costs_2015.s_kref[27] = 4.35e6
-        self.data.costs_2015.s_k[27] = self.data.fwbs.armour_fw_bl_mass
-        self.data.costs_2015.s_cost[27] = (
-            self.data.costs_2015.s_cost_factor[27]
-            * self.data.costs_2015.s_cref[27]
-            * (self.data.costs_2015.s_k[27] / self.data.costs_2015.s_kref[27])
-            ** self.data.costs.costexp
-        )
-
-        self.data.costs_2015.s_label[28] = (
-            "Active maintenance facility with fixed equipment"
-        )
-        self.data.costs_2015.s_cref[28] = 1.0e6 * (
-            95.0e0 * self.data.costs.num_rh_systems + 2562.0e0
-        )
-        #  Scale with total mass of armour, first wall and blanket (kg)
-        self.data.costs_2015.s_kref[28] = 4.35e6
-        self.data.costs_2015.s_k[28] = self.data.fwbs.armour_fw_bl_mass
-        self.data.costs_2015.s_cost[28] = (
-            self.data.costs_2015.s_cost_factor[28]
-            * self.data.costs_2015.s_cref[28]
-            * (self.data.costs_2015.s_k[28] / self.data.costs_2015.s_kref[28])
-            ** self.data.costs.costexp
-        )
-
-        # s(30) is not in use
-
-        self.data.costs_2015.s_label[30] = "Total remote handling costs"
-        self.data.costs_2015.s_cost[30] = (
-            self.data.costs_2015.s_cost[27] + self.data.costs_2015.s_cost[28]
-        )
+            c2015.s_cost_factor[i] = factor
+        for i in _RH_LABELS:
+            c2015.s_label[i] = labels[i - 27]
+        for i in _RH_CREFS:
+            c2015.s_cref[i] = s_cref[i - 27]
+        for i in _RH_KS:
+            c2015.s_k[i] = s_k[i - 27]
+        for i in _RH_KREFS:
+            c2015.s_kref[i] = s_kref[i - 27]
+        for i in _RH_COSTS:
+            c2015.s_cost[i] = s_cost[i - 27]
 
     def calc_n_plant_and_vv_costs(self):
         """Function to calculate the cost of the nitrogen plant and vacuum vessel
-        This routine calculates the cost of the nitrogen plant and vacuum vessel
-        for a fusion power plant based on the costings in the PROCESS costs paper.
+
+        Adapter: reads state, calls the ``_n_plant_and_vv`` kernel, and commits
+        the per-row results (including the per-row cost factor and the row-33
+        subtotal) in the baseline's order.
         PROCESS Costs Paper (M. Kovari, J. Morris)
         """
+        factor = self.data.costs.cost_factor_vv
+        (labels, s_kref, s_k, s_cref, s_cost) = _n_plant_and_vv(
+            factor,
+            self.data.costs.costexp,
+            self.data.build.r_shld_outboard_outer,
+            self.data.build.dr_vv_outboard,
+            self.data.heat_transport.helpow,
+        )
+        c2015 = self.data.costs_2015
         for i in range(31, 34):
-            self.data.costs_2015.s_cost_factor[i] = self.data.costs.cost_factor_vv
-
-        #  Vacuum vessel
-        self.data.costs_2015.s_label[31] = "Vacuum vessel"
-        #  ITER reference vacuum vessel cost (2014 $)
-        self.data.costs_2015.s_cref[31] = 537.0e6
-        #  Scale with outermost midplane radius of vacuum vessel squared (m2)
-        self.data.costs_2015.s_k[31] = (
-            self.data.build.r_shld_outboard_outer + self.data.build.dr_vv_outboard
-        ) ** 2
-        self.data.costs_2015.s_kref[31] = 94.09e0
-        self.data.costs_2015.s_cost[31] = (
-            self.data.costs_2015.s_cost_factor[31]
-            * self.data.costs_2015.s_cref[31]
-            * (self.data.costs_2015.s_k[31] / self.data.costs_2015.s_kref[31])
-            ** self.data.costs.costexp
-        )
-
-        #  Nitrogen plant
-        self.data.costs_2015.s_label[32] = "Liquid nitrogen plant"
-        #  ITER reference cost (2014 $)
-        self.data.costs_2015.s_cref[32] = 86.0e6
-        #  Scale with 4.5K cryopower (W)
-        self.data.costs_2015.s_k[32] = self.data.heat_transport.helpow
-        self.data.costs_2015.s_kref[32] = 50.0e3
-        self.data.costs_2015.s_cost[32] = (
-            self.data.costs_2015.s_cost_factor[32]
-            * self.data.costs_2015.s_cref[32]
-            * (self.data.costs_2015.s_k[32] / self.data.costs_2015.s_kref[32])
-            ** self.data.costs.costexp
-        )
-
-        self.data.costs_2015.s_label[33] = (
-            "Total liquid nitrogen plant and vacuum vessel"
-        )
-        self.data.costs_2015.s_cost[33] = 0.0e0
-        for j in range(31, 33):
-            self.data.costs_2015.s_cost[33] += self.data.costs_2015.s_cost[j]
+            c2015.s_cost_factor[i] = factor
+        for i in _VV_LABELS:
+            c2015.s_label[i] = labels[i - 31]
+        for i in _VV_CREFS:
+            c2015.s_cref[i] = s_cref[i - 31]
+        for i in _VV_KS:
+            c2015.s_k[i] = s_k[i - 31]
+        for i in _VV_KREFS:
+            c2015.s_kref[i] = s_kref[i - 31]
+        for i in _VV_COSTS:
+            c2015.s_cost[i] = s_cost[i - 31]
 
     def calc_energy_conversion_system(self):
         """Function to calculate the cost of the energy conversion system
-        This routine calculates the cost of the energy conversion system
-        for a fusion power plant based on the costings in the PROCESS costs paper.
+
+        Adapter: reads state, calls the ``_energy_conversion`` kernel, and
+        commits the row-34 result in the baseline's order.
         PROCESS Costs Paper (M. Kovari, J. Morris)
         """
-        self.data.costs_2015.s_label[34] = "Energy conversion system"
-        #  Set cost factor for energy conversion system
-        self.data.costs_2015.s_cost_factor[34] = self.data.costs.cost_factor_bop
-        #  Cost of reference energy conversion system (Rolls Royce)
-        self.data.costs_2015.s_cref[34] = 511.0e6
-        #  Scale with gross electric power (MWe)
-        self.data.costs_2015.s_k[34] = self.data.heat_transport.p_plant_electric_gross_mw
-        self.data.costs_2015.s_kref[34] = 692.0e0
-        self.data.costs_2015.s_cost[34] = (
-            self.data.costs_2015.s_cost_factor[34]
-            * self.data.costs_2015.s_cref[34]
-            * (self.data.costs_2015.s_k[34] / self.data.costs_2015.s_kref[34])
-            ** self.data.costs.costexp
+        label, s_kref, s_k, s_cref, s_cost = _energy_conversion(
+            self.data.costs.cost_factor_bop,
+            self.data.costs.costexp,
+            self.data.heat_transport.p_plant_electric_gross_mw,
         )
+        c2015 = self.data.costs_2015
+        c2015.s_label[34] = label
+        c2015.s_cost_factor[34] = self.data.costs.cost_factor_bop
+        c2015.s_cref[34] = s_cref
+        c2015.s_k[34] = s_k
+        c2015.s_kref[34] = s_kref
+        c2015.s_cost[34] = s_cost
 
     def calc_remaining_subsystems(self):
         """Function to calculate the cost of the remaining subsystems
-        This routine calculates the cost of the remaining subsystems
-        for a fusion power plant based on the costings in the PROCESS costs paper.
+
+        Adapter: reads state (including the earlier row values reused by the
+        assembly and control rows), calls the ``_remaining_subsystems`` kernel,
+        and commits the per-row results (including the per-row cost factor and
+        the row-60 subtotal) in the baseline's order.
         PROCESS Costs Paper (M. Kovari, J. Morris)
         """
+        factor = self.data.costs.cost_factor_misc
+        costexp = self.data.costs.costexp
+        c2015 = self.data.costs_2015
+
+        # Cost factors are committed first (baseline order), before any row.
         for i in range(35, 60):
-            self.data.costs_2015.s_cost_factor[i] = self.data.costs.cost_factor_misc
+            c2015.s_cost_factor[i] = factor
 
-        self.data.costs_2015.s_label[35] = "CS and PF coils"
-        # #  Cost of ITER CS and PF magnets
-        self.data.costs_2015.s_cref[35] = 1538.0e6
-        #  Scale with sum of (A x turns x radius) of CS and all PF coils
-        self.data.costs_2015.s_k[35] = self.data.pf_coil.itr_sum
-        self.data.costs_2015.s_kref[35] = 7.4e8
-        self.data.costs_2015.s_cost[35] = (
-            self.data.costs_2015.s_cost_factor[35]
-            * self.data.costs_2015.s_cref[35]
-            * (self.data.costs_2015.s_k[35] / self.data.costs_2015.s_kref[35])
-            ** self.data.costs.costexp
+        # Rows 35-50 (part 1), committed in order; none can raise.
+        (labels1, s_kref1, s_k1, s_cref1, s_cost1, reactor_costs, reactor_crefs) = (
+            _remaining_subsystems_part1(
+                factor,
+                costexp,
+                self.data.pf_coil.itr_sum,
+                self.data.fwbs.m_vv,
+                self.data.physics.p_plasma_separatrix_mw,
+                self.data.current_drive.p_hcd_injected_total_mw,
+                self.data.heat_transport.p_plant_primary_heat_mw,
+                self.data.heat_transport.p_plant_secondary_heat_mw,
+                self.data.fwbs.r_cryostat_inboard,
+                self.data.fwbs.z_cryostat_half_inside,
+                self.data.physics.p_fusion_total_mw,
+                self.data.heat_transport.helpow,
+            )
         )
+        for i in _R1_LABELS:
+            c2015.s_label[i] = labels1[i - 35]
+        for i in _R1_CREFS:
+            c2015.s_cref[i] = s_cref1[i - 35]
+        for i in _R1_KS:
+            c2015.s_k[i] = s_k1[i - 35]
+        for i in _R1_KREFS:
+            c2015.s_kref[i] = s_kref1[i - 35]
+        for i in _R1_COSTS:
+            c2015.s_cost[i] = s_cost1[i - 35]
 
-        self.data.costs_2015.s_label[36] = (
-            "Vacuum vessel in-wall shielding, ports and in-vessel coils"
+        # Row 51 (electrical power supply and distribution) is committed inline:
+        # the label and reference value are written before the scaling key, so a
+        # divide-by-zero mid-calculation preserves the baseline's partial state.
+        reactor_items_cost = (
+            c2015.s_cost[20]
+            + c2015.s_cost[26]
+            + c2015.s_cost[31]
+            + reactor_costs[0]
+            + reactor_costs[1]
+            + reactor_costs[2]
+            + reactor_costs[3]
+            + reactor_costs[4]
+            + reactor_costs[5]
         )
-        #  Cost of ITER VV in-wall shielding, ports and in-vessel coils
-        self.data.costs_2015.s_cref[36] = 211.0e6
-        #  Scale with vacuum vessel mass (kg)
-        self.data.costs_2015.s_k[36] = self.data.fwbs.m_vv
-        self.data.costs_2015.s_kref[36] = 5.2360e6
-        self.data.costs_2015.s_cost[36] = (
-            self.data.costs_2015.s_cost_factor[36]
-            * self.data.costs_2015.s_cref[36]
-            * (self.data.costs_2015.s_k[36] / self.data.costs_2015.s_kref[36])
-            ** self.data.costs.costexp
-        )
-
-        self.data.costs_2015.s_label[37] = "Divertor"
-        #  Cost of ITER divertor
-        self.data.costs_2015.s_cref[37] = 381.0e6
-        #  Scale with max power to SOL (MW)
-        self.data.costs_2015.s_k[37] = self.data.physics.p_plasma_separatrix_mw
-        self.data.costs_2015.s_kref[37] = 140.0e0
-        self.data.costs_2015.s_cost[37] = (
-            self.data.costs_2015.s_cost_factor[37]
-            * self.data.costs_2015.s_cref[37]
-            * (self.data.costs_2015.s_k[37] / self.data.costs_2015.s_kref[37])
-            ** self.data.costs.costexp
-        )
-
-        self.data.costs_2015.s_label[38] = "not used"
-        self.data.costs_2015.s_label[39] = "not used"
-
-        self.data.costs_2015.s_label[40] = (
-            "Ex-vessel neutral beam remote handling equipment"
-        )
-        #  Cost of ITER Ex-vessel NBI RH equipment
-        # Increased to 90 Mdollar because of press release
-        self.data.costs_2015.s_cref[40] = 90.0e6
-        #  Scale with total aux injected power (MW)
-        self.data.costs_2015.s_k[40] = self.data.current_drive.p_hcd_injected_total_mw
-        self.data.costs_2015.s_kref[40] = 50.0e0
-        self.data.costs_2015.s_cost[40] = (
-            self.data.costs_2015.s_cost_factor[40]
-            * self.data.costs_2015.s_cref[40]
-            * (self.data.costs_2015.s_k[40] / self.data.costs_2015.s_kref[40])
-            ** self.data.costs.costexp
+        reactor_items_cref = (
+            c2015.s_cref[20]
+            + c2015.s_cref[26]
+            + c2015.s_cref[31]
+            + reactor_crefs[0]
+            + reactor_crefs[1]
+            + reactor_crefs[2]
+            + reactor_crefs[3]
+            + reactor_crefs[4]
+            + reactor_crefs[5]
         )
 
-        self.data.costs_2015.s_label[41] = "not used"
-
-        self.data.costs_2015.s_label[42] = "Vacuum vessel pressure suppression system"
-        #  Cost of ITER Vacuum vessel pressure suppression system
-        self.data.costs_2015.s_cref[42] = 40.0e6
-        #  Scale with total thermal power removed from fusion core (MW)
-        self.data.costs_2015.s_k[42] = (
-            self.data.heat_transport.p_plant_primary_heat_mw
-            + self.data.heat_transport.p_plant_secondary_heat_mw
-        )
-        self.data.costs_2015.s_kref[42] = 550.0e0
-        self.data.costs_2015.s_cost[42] = (
-            self.data.costs_2015.s_cost_factor[42]
-            * self.data.costs_2015.s_cref[42]
-            * (self.data.costs_2015.s_k[42] / self.data.costs_2015.s_kref[42])
-            ** self.data.costs.costexp
-        )
-
-        self.data.costs_2015.s_label[43] = "Cryostat"
-        #  Cost of ITER cryostat
-        self.data.costs_2015.s_cref[43] = 351.0e6
-        #  Scale with cryostat external volume (m3)
-        self.data.costs_2015.s_k[43] = (
-            (np.pi * self.data.fwbs.r_cryostat_inboard**2.0e0)
-            * 2.0e0
-            * self.data.fwbs.z_cryostat_half_inside
-        )
-        self.data.costs_2015.s_kref[43] = 18700.0e0
-        self.data.costs_2015.s_cost[43] = (
-            self.data.costs_2015.s_cost_factor[43]
-            * self.data.costs_2015.s_cref[43]
-            * (self.data.costs_2015.s_k[43] / self.data.costs_2015.s_kref[43])
-            ** self.data.costs.costexp
-        )
-
-        self.data.costs_2015.s_label[44] = "Heat removal system"
-        #  Cost of ITER cooling water system
-        self.data.costs_2015.s_cref[44] = 724.0e6
-        #  Scale with total thermal power removed from fusion core (MW)
-        self.data.costs_2015.s_k[44] = (
-            self.data.heat_transport.p_plant_primary_heat_mw
-            + self.data.heat_transport.p_plant_secondary_heat_mw
-        )
-        self.data.costs_2015.s_kref[44] = 550.0e0
-        self.data.costs_2015.s_cost[44] = (
-            self.data.costs_2015.s_cost_factor[44]
-            * self.data.costs_2015.s_cref[44]
-            * (self.data.costs_2015.s_k[44] / self.data.costs_2015.s_kref[44])
-            ** self.data.costs.costexp
-        )
-
-        self.data.costs_2015.s_label[45] = "Thermal shields"
-        #  Cost of ITER thermal shields
-        self.data.costs_2015.s_cref[45] = 126.0e6
-        #  Scale with cryostat surface area (m2)
-        self.data.costs_2015.s_k[45] = (
-            2.0e0
-            * np.pi
-            * self.data.fwbs.r_cryostat_inboard
-            * 2.0e0
-            * self.data.fwbs.z_cryostat_half_inside
-            + 2 * (np.pi * self.data.fwbs.r_cryostat_inboard**2)
-        )
-        self.data.costs_2015.s_kref[45] = 3902.0e0
-        self.data.costs_2015.s_cost[45] = (
-            self.data.costs_2015.s_cost_factor[45]
-            * self.data.costs_2015.s_cref[45]
-            * (self.data.costs_2015.s_k[45] / self.data.costs_2015.s_kref[45])
-            ** self.data.costs.costexp
-        )
-
-        self.data.costs_2015.s_label[46] = "Pellet injection system"
-        #  Cost of ITER pellet injector and pellet injection system
-        self.data.costs_2015.s_cref[46] = 25.0e6
-        #  Scale with fusion power (MW)
-        self.data.costs_2015.s_k[46] = self.data.physics.p_fusion_total_mw
-        self.data.costs_2015.s_kref[46] = 500.0e0
-        self.data.costs_2015.s_cost[46] = (
-            self.data.costs_2015.s_cost_factor[46]
-            * self.data.costs_2015.s_cref[46]
-            * (self.data.costs_2015.s_k[46] / self.data.costs_2015.s_kref[46])
-            ** self.data.costs.costexp
-        )
-
-        self.data.costs_2015.s_label[47] = "Gas injection and wall conditioning system"
-        # #  Cost of ITER gas injection system, GDC, Gi valve boxes
-        self.data.costs_2015.s_cref[47] = 32.0e6
-        #  Scale with fusion power (MW)
-        self.data.costs_2015.s_k[47] = self.data.physics.p_fusion_total_mw
-        self.data.costs_2015.s_kref[47] = 500.0e0
-        self.data.costs_2015.s_cost[47] = (
-            self.data.costs_2015.s_cost_factor[47]
-            * self.data.costs_2015.s_cref[47]
-            * (self.data.costs_2015.s_k[47] / self.data.costs_2015.s_kref[47])
-            ** self.data.costs.costexp
-        )
-
-        self.data.costs_2015.s_label[48] = "Vacuum pumping"
-        #  Cost of ITER vacuum pumping
-        self.data.costs_2015.s_cref[48] = 201.0e6
-        #  Scale with fusion power (MW)
-        self.data.costs_2015.s_k[48] = self.data.physics.p_fusion_total_mw
-        self.data.costs_2015.s_kref[48] = 500.0e0
-        self.data.costs_2015.s_cost[48] = (
-            self.data.costs_2015.s_cost_factor[48]
-            * self.data.costs_2015.s_cref[48]
-            * (self.data.costs_2015.s_k[48] / self.data.costs_2015.s_kref[48])
-            ** self.data.costs.costexp
-        )
-
-        self.data.costs_2015.s_label[49] = "Tritium plant"
-        #  Cost of ITER tritium plant
-        self.data.costs_2015.s_cref[49] = 226.0e6
-        #  Scale with fusion power (MW)
-        self.data.costs_2015.s_k[49] = self.data.physics.p_fusion_total_mw
-        self.data.costs_2015.s_kref[49] = 500.0e0
-        self.data.costs_2015.s_cost[49] = (
-            self.data.costs_2015.s_cost_factor[49]
-            * self.data.costs_2015.s_cref[49]
-            * (self.data.costs_2015.s_k[49] / self.data.costs_2015.s_kref[49])
-            ** self.data.costs.costexp
-        )
-
-        self.data.costs_2015.s_label[50] = "Cryoplant and distribution"
-        #  Cost of ITER Cryoplant and distribution
-        self.data.costs_2015.s_cref[50] = 397.0e6
-        #  Scale with heat removal at 4.5 K approx (W)
-        self.data.costs_2015.s_k[50] = self.data.heat_transport.helpow
-        self.data.costs_2015.s_kref[50] = 50000.0e0
-        self.data.costs_2015.s_cost[50] = (
-            self.data.costs_2015.s_cost_factor[50]
-            * self.data.costs_2015.s_cref[50]
-            * (self.data.costs_2015.s_k[50] / self.data.costs_2015.s_kref[50])
-            ** self.data.costs.costexp
-        )
-
-        self.data.costs_2015.s_label[51] = "Electrical power supply and distribution"
+        c2015.s_label[51] = "Electrical power supply and distribution"
         #  Cost of ITER electrical power supply and distribution
-        self.data.costs_2015.s_cref[51] = 1188.0e6
+        c2015.s_cref[51] = 1188.0e6
         #  Scale with total magnetic energy in the
         #  poloidal field / resistive diffusion time (W)
-        #  For ITER value see
-        #  K:\Power Plant Physics and Technology\PROCESS\
-        #  PROCESS documentation papers\resistive diffusion time.xmcd or pdf
-        self.data.costs_2015.s_k[51] = (
+        c2015.s_k[51] = (
             self.data.pf_power.ensxpfm * 1.0e6 / self.data.physics.t_plasma_res_diffusion
         )
-        self.data.costs_2015.s_kref[51] = 8.0e9 / 953.0e0
-        self.data.costs_2015.s_cost[51] = (
-            self.data.costs_2015.s_cost_factor[51]
-            * self.data.costs_2015.s_cref[51]
-            * (self.data.costs_2015.s_k[51] / self.data.costs_2015.s_kref[51])
-            ** self.data.costs.costexp
+        c2015.s_kref[51] = 8.0e9 / 953.0e0
+        c2015.s_cost[51] = (
+            c2015.s_cost_factor[51]
+            * c2015.s_cref[51]
+            * (c2015.s_k[51] / c2015.s_kref[51]) ** costexp
         )
 
-        self.data.costs_2015.s_label[52] = (
-            "Neutral beam heating and current drive system"
+        # Rows 52-60 (part 2), committed in order; none can raise.
+        (labels2, s_kref2, s_k2, s_cref2, s_cost2) = _remaining_subsystems_part2(
+            factor,
+            costexp,
+            self.data.current_drive.p_hcd_injected_total_mw,
+            self.data.physics.p_fusion_total_mw,
+            self.data.fwbs.r_cryostat_inboard,
+            self.data.fwbs.z_cryostat_half_inside,
+            reactor_items_cost,
+            reactor_items_cref,
         )
-        #  Cost of ITER NB H and CD
-        self.data.costs_2015.s_cref[52] = 814.0e6
-        #  Scale with total auxiliary injected power (MW)
-        self.data.costs_2015.s_k[52] = self.data.current_drive.p_hcd_injected_total_mw
-        self.data.costs_2015.s_kref[52] = 50.0e0
-        self.data.costs_2015.s_cost[52] = (
-            self.data.costs_2015.s_cost_factor[52]
-            * self.data.costs_2015.s_cref[52]
-            * (self.data.costs_2015.s_k[52] / self.data.costs_2015.s_kref[52])
-            ** self.data.costs.costexp
-        )
+        for i in _R2_LABELS:
+            c2015.s_label[i] = labels2[i - 52]
+        for i in _R2_CREFS:
+            c2015.s_cref[i] = s_cref2[i - 52]
+        for i in _R2_KS:
+            c2015.s_k[i] = s_k2[i - 52]
+        for i in _R2_KREFS:
+            c2015.s_kref[i] = s_kref2[i - 52]
+        for i in _R2_COSTS:
+            c2015.s_cost[i] = s_cost2[i - 52]
 
-        self.data.costs_2015.s_label[53] = "Diagnostics systems"
-        #  Cost of ITER diagnostic systems
-        self.data.costs_2015.s_cref[53] = 640.0e6
-        # No scaling
-        self.data.costs_2015.s_cost[53] = (
-            self.data.costs_2015.s_cost_factor[53] * self.data.costs_2015.s_cref[53]
-        )
-
-        self.data.costs_2015.s_label[54] = "Radiological protection"
-        #  Cost of ITER radiological protection
-        self.data.costs_2015.s_cref[54] = 19.0e6
-        #  Scale with fusion power (MW)
-        self.data.costs_2015.s_k[54] = self.data.physics.p_fusion_total_mw
-        self.data.costs_2015.s_kref[54] = 500.0e0
-        self.data.costs_2015.s_cost[54] = (
-            self.data.costs_2015.s_cost_factor[54]
-            * self.data.costs_2015.s_cref[54]
-            * (self.data.costs_2015.s_k[54] / self.data.costs_2015.s_kref[54])
-            ** self.data.costs.costexp
-        )
-
-        self.data.costs_2015.s_label[55] = "Access control and security systems"
-        #  Cost of ITER access control and security systems
-        #  Scale with area of cryostat (m2)
-        self.data.costs_2015.s_k[55] = np.pi * self.data.fwbs.r_cryostat_inboard**2
-        self.data.costs_2015.s_kref[55] = 640.0e0
-        self.data.costs_2015.s_cref[55] = 42.0e6
-        self.data.costs_2015.s_cost[55] = (
-            self.data.costs_2015.s_cost_factor[55]
-            * self.data.costs_2015.s_cref[55]
-            * (self.data.costs_2015.s_k[55] / self.data.costs_2015.s_kref[55])
-            ** self.data.costs.costexp
-        )
-
-        self.data.costs_2015.s_label[56] = "Assembly"
-        #  Cost of ITER assembly
-        self.data.costs_2015.s_cref[56] = 732.0e6
-        #  Scale with total cost of reactor items (cryostat and everything inside it)
-        self.data.costs_2015.s_k[56] = (
-            self.data.costs_2015.s_cost[20]
-            + self.data.costs_2015.s_cost[26]
-            + self.data.costs_2015.s_cost[31]
-            + self.data.costs_2015.s_cost[35]
-            + self.data.costs_2015.s_cost[36]
-            + self.data.costs_2015.s_cost[37]
-            + self.data.costs_2015.s_cost[43]
-            + self.data.costs_2015.s_cost[45]
-            + self.data.costs_2015.s_cost[48]
-        )
-        self.data.costs_2015.s_kref[56] = (
-            self.data.costs_2015.s_cref[20]
-            + self.data.costs_2015.s_cref[26]
-            + self.data.costs_2015.s_cref[31]
-            + self.data.costs_2015.s_cref[35]
-            + self.data.costs_2015.s_cref[36]
-            + self.data.costs_2015.s_cref[37]
-            + self.data.costs_2015.s_cref[43]
-            + self.data.costs_2015.s_cref[45]
-            + self.data.costs_2015.s_cref[48]
-        )
-        self.data.costs_2015.s_cost[56] = (
-            self.data.costs_2015.s_cost_factor[56]
-            * self.data.costs_2015.s_cref[56]
-            * (self.data.costs_2015.s_k[56] / self.data.costs_2015.s_kref[56])
-        )
-
-        self.data.costs_2015.s_label[57] = "Control and communication"
-        #  Cost of ITER control and data access and communication
-        self.data.costs_2015.s_cref[57] = 219.0e6
-        #  Scale with total cost of reactor items (cryostat and everythign inside it)
-        self.data.costs_2015.s_k[57] = (
-            self.data.costs_2015.s_cost[20]
-            + self.data.costs_2015.s_cost[26]
-            + self.data.costs_2015.s_cost[31]
-            + self.data.costs_2015.s_cost[35]
-            + self.data.costs_2015.s_cost[36]
-            + self.data.costs_2015.s_cost[37]
-            + self.data.costs_2015.s_cost[43]
-            + self.data.costs_2015.s_cost[45]
-            + self.data.costs_2015.s_cost[48]
-        )
-        self.data.costs_2015.s_kref[57] = (
-            self.data.costs_2015.s_cref[20]
-            + self.data.costs_2015.s_cref[26]
-            + self.data.costs_2015.s_cref[31]
-            + self.data.costs_2015.s_cref[35]
-            + self.data.costs_2015.s_cref[36]
-            + self.data.costs_2015.s_cref[37]
-            + self.data.costs_2015.s_cref[43]
-            + self.data.costs_2015.s_cref[45]
-            + self.data.costs_2015.s_cref[48]
-        )
-        self.data.costs_2015.s_cost[57] = (
-            self.data.costs_2015.s_cost_factor[57]
-            * self.data.costs_2015.s_cref[57]
-            * (self.data.costs_2015.s_k[57] / self.data.costs_2015.s_kref[57])
-            ** self.data.costs.costexp
-        )
-
-        self.data.costs_2015.s_label[58] = "Additional project expenditure"
-        #  Cost of ITER additional ITER IO expenditure
-        self.data.costs_2015.s_cref[58] = 1624.0e6
-        self.data.costs_2015.s_cost[58] = (
-            self.data.costs_2015.s_cost_factor[58] * self.data.costs_2015.s_cref[58]
-        )
-
-        # Calculate miscellaneous costs
-        self.data.costs_2015.s_label[59] = "Logistics"
-        self.data.costs_2015.s_cref[59] = 129.0e6
-        #  Scale with cryostat external volume (m)
-        self.data.costs_2015.s_k[59] = (
-            np.pi
-            * self.data.fwbs.r_cryostat_inboard**2
-            * 2.0e0
-            * self.data.fwbs.z_cryostat_half_inside
-        )
-        self.data.costs_2015.s_kref[59] = 18700.0e0
-        self.data.costs_2015.s_cost[59] = (
-            self.data.costs_2015.s_cost_factor[59]
-            * self.data.costs_2015.s_cref[59]
-            * (self.data.costs_2015.s_k[59] / self.data.costs_2015.s_kref[59])
-            ** self.data.costs.costexp
-        )
-
-        self.data.costs_2015.s_label[60] = "Total remaining subsystem costs"
-        self.data.costs_2015.s_cost[60] = 0.0e0
+        # Row 60: Total remaining subsystem costs = sum of all committed rows 35-59
+        c2015.s_label[60] = "Total remaining subsystem costs"
+        c2015.s_cost[60] = 0.0e0
         for j in range(35, 60):
-            self.data.costs_2015.s_cost[60] += self.data.costs_2015.s_cost[j]
+            c2015.s_cost[60] += c2015.s_cost[j]
 
     @staticmethod
     def value_function(x):
@@ -1212,14 +1400,17 @@ class Costs2015(Model):
         Function for separative work unit calculation for enrichment cost
         PROCESS Costs Paper (M. Kovari, J. Morris)
 
+        Thin compatibility forwarder to the module-level kernel.
         """
-        return (1.0e0 - 2.0e0 * x) * np.log((1.0e0 - x) / x)
+        return _value_function(x)
 
     @staticmethod
     def ocost(file, descr, vname, value):
         """Routine to print out the code, description and value
         of a cost item from array s in costs_2015
 
+        Output-boundary adapter: keeps the "not used" skip and the ``ovarre``
+        formatting at the output boundary (not a numerical kernel).
         """
         if descr == "not used":
             return
