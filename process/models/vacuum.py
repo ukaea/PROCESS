@@ -16,6 +16,219 @@ from process.models.engineering.ivc_functions import dshellvol, eshellvol
 logger = logging.getLogger(__name__)
 
 
+def _steady_pump_count(fuelling, pump_throughput):
+    """Calculate the steady-state pump count."""
+    return fuelling / pump_throughput
+
+
+def _simple_pump_speed(
+    pump_speed, port_fraction, impedance_fraction, plasma_area, n_tf_coils
+):
+    """Calculate the available pumping speed per pump (m³/s)."""
+    return pump_speed * port_fraction * impedance_fraction * plasma_area / n_tf_coils
+
+
+def _pumpdown_count(
+    plasma_area, outgasfactor, base_pressure, dwell, outgasindex, pumpspeed
+):
+    """Calculate the number of pumps required for pump-down."""
+    wallarea = (plasma_area / 1084.0e0) * 2000.0e0
+    pumpdownspeed = (outgasfactor * wallarea / base_pressure) * dwell ** (-outgasindex)
+    return pumpdownspeed / pumpspeed
+
+
+def _overall_pump_count(steady, pumpdown):
+    """Select the larger numerical pump count."""
+    return max(steady, pumpdown)
+
+
+def _fuel_gas_load(fuelling, fuel_mass, atomic_mass):
+    """Calculate the total fuel gas load (kg/s)."""
+    return 2.0e0 * fuelling * fuel_mass * atomic_mass
+
+
+def _dwell_pumping_speed(volume, tpump, pend, pstart):
+    """Calculate the pump-down speed between burns (m³/s)."""
+    return volume / tpump * math.log(pend / pstart)
+
+
+def _duct_area_limit(ntf, r0, aw, ritf, thcsh):
+    """Calculate available duct area and equivalent diameter."""
+    theta = math.pi / ntf
+    a1max = (r0 + aw - ritf - thcsh / math.tan(theta)) ** 2 * math.tan(theta)
+    d1max = math.sqrt(4.0 * a1max / math.pi)
+    return a1max, d1max
+
+
+def _newton_relative_change(diameter, next_diameter):
+    """Calculate the relative Newton diameter change."""
+    return abs((diameter - next_diameter) / diameter)
+
+
+def _base_pumping_load(plasma_sarea, aw, dsol, outgrat_fw, base_pressure):
+    """Calculate outgassing and the required base-pressure pumping speed."""
+    area = plasma_sarea * (aw + dsol) / aw
+    ogas = outgrat_fw * area * 10.0e0
+    return ogas, ogas / base_pressure
+
+
+def _burn_pumping_load(nplasma, k, temperature, plasma_vol, aw, dsol):
+    """Calculate end and start pressures and chamber volume."""
+    pend = 0.5e0 * nplasma * k * temperature
+    pstart = 0.01e0 * pend
+    volume = plasma_vol * (aw + dsol) * (aw + dsol) / (aw * aw)
+    return pend, pstart, volume
+
+
+def _fuel_pumping_loads(pfus, frate, pressure):
+    """Calculate the helium fraction and steady-state pumping speeds."""
+    source = pfus * 1.47e-09
+    fhe = source / (frate * 4.985e5)
+    helium_speed = source / pressure / fhe
+    fuel_speed = (frate * 4.985e5 - source) / (pressure * (1.0e0 - fhe))
+    return fhe, helium_speed, fuel_speed
+
+
+def _duct_candidate(nduct, sp_i, pumpn, cmax, xmult_i, xmult_max):
+    """Calculate the net pumping speed available for one gas species."""
+    return nduct / (1.0e0 / sp_i / pumpn + 1.0e0 / cmax * xmult_i / xmult_max)
+
+
+def _duct_requirements(s_i, nduct, sp_i, pumpn):
+    """Calculate the per-duct pump count and required conductance."""
+    ccc = 2.0e0 * s_i / nduct
+    pumpn1 = 1.0e0 / (sp_i * (nduct / s_i - 1.0e0 / ccc))
+    pumpn2 = 1.01e0 * s_i / (sp_i * nduct)
+    pumpn = max(pumpn, pumpn1, pumpn2)
+    ceff = 1.0e0 / (nduct / s_i - 1.0e0 / (sp_i * pumpn))
+    return pumpn, ceff
+
+
+def _provided_pumping_speeds(ceff1, xmult_max, xmult, sp, pumpn):
+    """Calculate the four net pumping speeds provided (m³/s)."""
+    return [
+        1 / (1 / (ceff1 * xmult_max / xmult[i]) + 1 / sp[i] / pumpn) for i in range(4)
+    ]
+
+
+def _duct_costing(l1, ltot, diameter, thdsh, densh, fsolid):
+    """Calculate duct length equivalent and shielding mass."""
+    dlscalc = l1 * diameter**1.4e0 + (ltot - l1) * (diameter * 1.2e0) ** 1.4e0
+    arsh = 0.25e0 * math.pi * ((diameter * 1.2e0 + thdsh) ** 2 - (diameter * 1.2e0) ** 2)
+    return dlscalc, arsh * (ltot - l1) * densh * fsolid
+
+
+def _vv_volume(coverage, volume):
+    """Apply the vessel coverage fraction to the total volume (m³)."""
+    return coverage * volume
+
+
+def _vv_mass(volume, density):
+    """Calculate the vacuum vessel mass (kg)."""
+    return volume * density
+
+
+def _vessel_bottom(z_tf_inside_half, dz_shld_vv_gap, dz_vv_lower):
+    """Calculate the vessel internal lower half-height (m)."""
+    return z_tf_inside_half - dz_shld_vv_gap - dz_vv_lower
+
+
+def _vessel_symmetric_height(z_bottom):
+    """Calculate the average half-height for a symmetric vessel (m)."""
+    z_top = z_bottom
+    return 0.5 * (z_top + z_bottom)
+
+
+def _vessel_asymmetric_height(
+    z_bottom, dz_blkt_upper, dz_shld_upper, z_plasma_xpoint_upper, radial_gaps
+):
+    """Calculate the average half-height for an asymmetric vessel (m)."""
+    (
+        dr_fw_plasma_gap_inboard,
+        dr_fw_plasma_gap_outboard,
+        dr_fw_inboard,
+        dr_fw_outboard,
+    ) = radial_gaps
+    z_top = z_plasma_xpoint_upper + 0.5 * (
+        dr_fw_plasma_gap_inboard
+        + dr_fw_plasma_gap_outboard
+        + dr_fw_inboard
+        + dr_fw_outboard
+    )
+    z_top = z_top + dz_blkt_upper + dz_shld_upper
+    return 0.5 * (z_top + z_bottom)
+
+
+def _dshaped_vessel_volumes(
+    r_shld_inboard_inner,
+    r_shld_outboard_outer,
+    dz_vv_half,
+    dr_vv_inboard,
+    dr_vv_outboard,
+    dz_vv_upper,
+    dz_vv_lower,
+):
+    """Calculate inboard, outboard and total D-shaped vessel volumes (m³)."""
+    r_1 = r_shld_inboard_inner
+    r_2 = r_shld_outboard_outer - r_1
+    return dshellvol(
+        rmajor=r_1,
+        rminor=r_2,
+        zminor=dz_vv_half,
+        drin=dr_vv_inboard,
+        drout=dr_vv_outboard,
+        dz=(dz_vv_upper + dz_vv_lower) / 2,
+    )
+
+
+def _elliptical_vessel_volumes(
+    plasma_geometry,
+    r_shld_inboard_inner,
+    r_shld_outboard_outer,
+    dz_vv_half,
+    dr_vv_inboard,
+    dr_vv_outboard,
+    vertical_thicknesses,
+):
+    """Calculate inboard, outboard and total elliptical vessel volumes (m³)."""
+    rmajor, rminor, triang = plasma_geometry
+    dz_vv_upper, dz_vv_lower = vertical_thicknesses
+    r_1 = rmajor - rminor * triang
+    r_2 = r_1 - r_shld_inboard_inner
+    r_3 = r_shld_outboard_outer - r_1
+    return eshellvol(
+        r_1,
+        r_2,
+        r_3,
+        dz_vv_half,
+        dr_vv_inboard,
+        dr_vv_outboard,
+        (dz_vv_upper + dz_vv_lower) / 2,
+    )
+
+
+def _newton_duct_step(d_i, l1, l2, l3, xmult_i, ceff_i) -> tuple[float, float]:
+    """Calculate one Newton duct-diameter step and aperture area."""
+    a1 = 0.25 * math.pi * d_i * d_i  # Area of aperture and duct (m^2)
+    a2 = 1.44 * a1
+    a3 = a2
+    k1 = 4 / 3 * d_i / (l1 + 4 / 3 * d_i)
+    k2 = 4 / 3 * d_i * 1.2 / (l2 + 4 / 3 * d_i * 1.2)
+    k3 = 4 / 3 * d_i * 1.2 / (l3 + 4 / 3 * d_i * 1.2)
+    cap = 119 * a1 / xmult_i
+    dcap = 2 * cap / d_i
+    c1 = 119 * a1 * k1 / xmult_i
+    dc1 = c1 / d_i * (3 - k1)
+    c2 = 119 * a2 * k2 / xmult_i
+    dc2 = c2 / d_i / 1.2 * (3 - k2)
+    c3 = 119 * a3 * k3 / xmult_i
+    dc3 = c3 / d_i / 1.2 * (3 - k3)
+    cnew = 1 / (1 / cap + 1 / c1 + 1 / c2 + 1 / c3)
+    y = -ceff_i + cnew
+    dy = cnew * cnew * (dcap / cap / cap + dc1 / c1 / c1 + dc2 / c2 / c2 + dc3 / c3 / c3)
+    return d_i - y / dy, a1
+
+
 class Vacuum(Model):
     """Module containing vacuum system routines
 
@@ -48,11 +261,10 @@ class Vacuum(Model):
         #  2 nuclei * nucleus-pairs/sec * mass/nucleus
 
         # MDK Check this!!
-        gasld = (
-            2.0e0
-            * self.data.physics.molflow_plasma_fuelling
-            * self.data.physics.m_fuel_amu
-            * constants.UMASS
+        gasld = _fuel_gas_load(
+            self.data.physics.molflow_plasma_fuelling,
+            self.data.physics.m_fuel_amu,
+            constants.UMASS,
         )
 
         vp = self.data.vacuum
@@ -111,37 +323,26 @@ class Vacuum(Model):
         npump:
             number of pumps for pumpdown and steady-state
         """
-        # Steady-state model (super simple)
-        # One ITER torus cryopump has a throughput of 50 Pa m3/s = 1.2155e+22 molecules/s
-        # Issue #304
-        n_iter_vacuum_pumps = (
-            self.data.physics.molflow_plasma_fuelling
-            / self.data.vacuum.molflow_vac_pumps
+        # One ITER cryopump has a throughput of 50 Pa m3/s (issue #304).
+        n_iter_vacuum_pumps = _steady_pump_count(
+            self.data.physics.molflow_plasma_fuelling, self.data.vacuum.molflow_vac_pumps
         )
-
-        # Pump-down:
-        # Pumping speed per pump m3/s
-        pumpspeed = (
-            self.data.vacuum.volflow_vac_pumps_max
-            * self.data.vacuum.f_a_vac_pump_port_plasma_surface
-            * self.data.vacuum.f_volflow_vac_pumps_impedance
-            * self.data.physics.a_plasma_surface
-            / self.data.tfcoil.n_tf_coils
+        pumpspeed = _simple_pump_speed(
+            self.data.vacuum.volflow_vac_pumps_max,
+            self.data.vacuum.f_a_vac_pump_port_plasma_surface,
+            self.data.vacuum.f_volflow_vac_pumps_impedance,
+            self.data.physics.a_plasma_surface,
+            self.data.tfcoil.n_tf_coils,
         )
-
-        wallarea = (self.data.physics.a_plasma_surface / 1084.0e0) * 2000.0e0
-        # Required pumping speed for pump-down
-        pumpdownspeed = (
-            self.data.vacuum.outgasfactor
-            * wallarea
-            / self.data.vacuum.pres_vv_chamber_base
-        ) * self.data.times.t_plant_pulse_dwell ** (-self.data.vacuum.outgasindex)
-        # Number of pumps required for pump-down
-        npumpdown = pumpdownspeed / pumpspeed
-
-        # Combine the two (somewhat inconsistent) models
-        # Note that 'npump' can be constrained by constraint equation 63
-        npump = max(n_iter_vacuum_pumps, npumpdown)
+        npumpdown = _pumpdown_count(
+            self.data.physics.a_plasma_surface,
+            self.data.vacuum.outgasfactor,
+            self.data.vacuum.pres_vv_chamber_base,
+            self.data.times.t_plant_pulse_dwell,
+            self.data.vacuum.outgasindex,
+            pumpspeed,
+        )
+        npump = _overall_pump_count(n_iter_vacuum_pumps, npumpdown)
 
         #  Output section
         if output:
@@ -317,9 +518,14 @@ class Vacuum(Model):
 
         #  Old method: area = 4.0e0 * pi*pi * r0 * aw
         #  * sqrt(0.5e0*(1.0e0 + kappa*kappa))
-        area = plasma_sarea * (aw + dsol) / aw
-        ogas = self.data.vacuum.outgrat_fw * area * 10.0e0  # Outgassing rate (Pa-m^3/s)
-        s.append(ogas / self.data.vacuum.pres_vv_chamber_base)
+        ogas, base_speed = _base_pumping_load(
+            plasma_sarea,
+            aw,
+            dsol,
+            self.data.vacuum.outgrat_fw,
+            self.data.vacuum.pres_vv_chamber_base,
+        )
+        s.append(base_speed)
 
         #  Pumpdown between burns
         #  s(2) = net pump speed (DT) required for pumpdown between burns (m^3/s)
@@ -327,13 +533,14 @@ class Vacuum(Model):
         #  t_plant_pulse_dwell = dwell time between burns (s)
 
         # pressure in plasma chamber after burn (Pa)
-        pend = 0.5e0 * nplasma * k * self.data.vacuum.temp_vv_chamber_gas_burn_end
-        # pressure in chamber before start of burn (Pa)
-        pstart = 0.01e0 * pend
-
-        #  Chamber volume (m^3)
-        #  Old method: volume = 2.0e0 * pi*pi * r0 * aw*aw * kappa
-        volume = plasma_vol * (aw + dsol) * (aw + dsol) / (aw * aw)
+        pend, pstart, volume = _burn_pumping_load(
+            nplasma,
+            k,
+            self.data.vacuum.temp_vv_chamber_gas_burn_end,
+            plasma_vol,
+            aw,
+            dsol,
+        )
 
         #  dwell pumping options
         match self.data.vacuum.i_vac_pump_dwell:
@@ -352,24 +559,17 @@ class Vacuum(Model):
             else t_plant_pulse_dwell
         )
 
-        s.append(volume / tpump * math.log(pend / pstart))
+        s.append(_dwell_pumping_speed(volume, tpump, pend, pstart))
 
         #  Helium ash removal
         #  s(3) = net pump speed (He) required for helium ash removal (m^3/s)
         #  source = alpha production rate (pa - m^3/s)
         #  fhe = fraction of neutral gas in divertor chamber that is helium
         #  pres_div_chamber_burn = pressure in divertor chamber during burn (Pa)
-        source = pfus * 1.47e-09
-        fhe = source / (frate * 4.985e5)
-        s.extend((
-            (source / self.data.vacuum.pres_div_chamber_burn / fhe),
-            #  Removal of dt on steady state basis
-            #  s(4) = net speed (D-T) required to remove dt at fuelling rate (m^3/s)
-            (
-                (frate * 4.985e5 - source)
-                / (self.data.vacuum.pres_div_chamber_burn * (1.0e0 - fhe))
-            ),
-        ))
+        fhe, helium_speed, fuel_speed = _fuel_pumping_loads(
+            pfus, frate, self.data.vacuum.pres_div_chamber_burn
+        )
+        s.extend((helium_speed, fuel_speed))
 
         #  Calculate conductance of a single duct
         imax = 1
@@ -388,16 +588,12 @@ class Vacuum(Model):
         d = np.full(4, 1e-6)
 
         for i in range(4):
-            sss = nduct / (1.0e0 / sp[i] / pumpn + 1.0e0 / cmax * xmult[i] / xmult[imax])
+            sss = _duct_candidate(nduct, sp[i], pumpn, cmax, xmult[i], xmult[imax])
             if sss > s[i]:
                 continue
             imax = i
 
-            ccc = 2.0e0 * s[i] / nduct
-            pumpn1 = 1.0e0 / (sp[i] * (nduct / s[i] - 1.0e0 / ccc))
-            pumpn2 = 1.01e0 * s[i] / (sp[i] * nduct)
-            pumpn = max(pumpn, pumpn1, pumpn2)
-            ceff[i] = 1.0e0 / (nduct / s[i] - 1.0e0 / (sp[i] * pumpn))
+            pumpn, ceff[i] = _duct_requirements(s[i], nduct, sp[i], pumpn)
 
             ceff, nflag, d1max = self._newton_method_duct_diameter(
                 d, i, s, xmult, l1, l2, l3, ntf, r0, aw, ritf, thcsh, ceff
@@ -416,10 +612,7 @@ class Vacuum(Model):
         #  snet(3) - net pump speed (He) provided (m^3/s)
         #  snet(4) - snet(2)
         ceff1 = ceff[imax] * nduct
-        snet = [
-            1 / (1 / (ceff1 * xmult[imax] / xmult[i]) + 1 / sp[i] / pumpn)
-            for i in range(4)
-        ]
+        snet = _provided_pumping_speeds(ceff1, xmult[imax], xmult, sp, pumpn)
 
         #  If cryopumps are used then an additional pump is required
         #  for continuous operation with regeneration.
@@ -430,13 +623,7 @@ class Vacuum(Model):
             pumpn *= 2.0e0
 
         #  Information for costing routine
-        dlscalc = l1 * d[imax] ** 1.4e0 + (ltot - l1) * (d[imax] * 1.2e0) ** 1.4e0
-
-        #  Mass of duct shielding
-        arsh = (
-            0.25e0 * math.pi * ((d[imax] * 1.2e0 + thdsh) ** 2 - (d[imax] * 1.2e0) ** 2)
-        )
-        mvdsh = arsh * (ltot - l1) * densh * fsolid
+        dlscalc, mvdsh = _duct_costing(l1, ltot, d[imax], thdsh, densh, fsolid)
 
         dimax = d[imax]
 
@@ -479,7 +666,7 @@ class Vacuum(Model):
             d[i] = 1.0e0
             for _ in range(100):
                 dnew, a1 = self._newton_function(d[i], l1, l2, l3, xmult[i], ceff[i])
-                dd = abs((d[i] - dnew) / d[i])
+                dd = _newton_relative_change(d[i], dnew)
                 d[i] = dnew
                 if dd <= 0.01:
                     break
@@ -492,13 +679,8 @@ class Vacuum(Model):
                     f"{self.data.physics.temp_plasma_electron_vol_avg_kev=}"
                 )
 
-            theta = math.pi / ntf
-
-            #  Area between adjacent TF coils available for pump ducts
-            #  ritf = outer radius of inboard leg of TF coil (m)
-
-            a1max = (r0 + aw - ritf - thcsh / math.tan(theta)) ** 2 * math.tan(theta)
-            d1max = math.sqrt(4.0 * a1max / math.pi)  # Equivalent diameter
+            # Area between adjacent TF coils available for pump ducts.
+            a1max, d1max = _duct_area_limit(ntf, r0, aw, ritf, thcsh)
             if a1 < a1max:
                 break
 
@@ -511,28 +693,7 @@ class Vacuum(Model):
 
     @staticmethod
     def _newton_function(d_i, l1, l2, l3, xmult_i, ceff_i):
-        a1 = 0.25 * math.pi * d_i * d_i  # Area of aperture and duct (m^2)
-        a2 = 1.44 * a1
-        a3 = a2
-        k1 = 4 / 3 * d_i / (l1 + 4 / 3 * d_i)
-        k2 = 4 / 3 * d_i * 1.2 / (l2 + 4 / 3 * d_i * 1.2)
-        k3 = 4 / 3 * d_i * 1.2 / (l3 + 4 / 3 * d_i * 1.2)
-        cap = 119 * a1 / xmult_i
-        dcap = 2 * cap / d_i
-        c1 = 119 * a1 * k1 / xmult_i
-        dc1 = c1 / d_i * (3 - k1)
-        c2 = 119 * a2 * k2 / xmult_i
-        dc2 = c2 / d_i / 1.2 * (3 - k2)
-        c3 = 119 * a3 * k3 / xmult_i
-        dc3 = c3 / d_i / 1.2 * (3 - k3)
-        cnew = 1 / (1 / cap + 1 / c1 + 1 / c2 + 1 / c3)
-        y = -ceff_i + cnew
-        dy = (
-            cnew
-            * cnew
-            * (dcap / cap / cap + dc1 / c1 / c1 + dc2 / c2 / c2 + dc3 / c3 / c3)
-        )
-        return d_i - y / dy, a1
+        return _newton_duct_step(d_i, l1, l2, l3, xmult_i, ceff_i)
 
     def _write_to_outfile(  # noqa: PLR0917
         self,
@@ -785,10 +946,10 @@ class VacuumVessel(Model):
         # Apply vacuum vessel coverage factor
         # moved from dshaped_* and elliptical_* to keep coverage factor
         # changes in the same location.
-        self.data.fwbs.vol_vv = self.data.fwbs.fvoldw * self.data.fwbs.vol_vv
+        self.data.fwbs.vol_vv = _vv_volume(self.data.fwbs.fvoldw, self.data.fwbs.vol_vv)
 
         # Vacuum vessel mass (kg)
-        self.data.fwbs.m_vv = self.data.fwbs.vol_vv * self.data.fwbs.den_steel
+        self.data.fwbs.m_vv = _vv_mass(self.data.fwbs.vol_vv, self.data.fwbs.den_steel)
 
     @staticmethod
     def calculate_vessel_half_height(
@@ -831,24 +992,21 @@ class VacuumVessel(Model):
         dr_fw_outboard:
 
         """
-        z_bottom = z_tf_inside_half - dz_shld_vv_gap - dz_vv_lower
-
-        # Calculate component internal upper half-height (m)
-        # If a double null machine then symmetric
+        z_bottom = _vessel_bottom(z_tf_inside_half, dz_shld_vv_gap, dz_vv_lower)
         if n_divertors == 2:
-            z_top = z_bottom
-        else:
-            z_top = z_plasma_xpoint_upper + 0.5 * (
-                dr_fw_plasma_gap_inboard
-                + dr_fw_plasma_gap_outboard
-                + dr_fw_inboard
-                + dr_fw_outboard
-            )
-
-            z_top = z_top + dz_blkt_upper + dz_shld_upper
-
-        # Average of top and bottom (m)
-        return 0.5 * (z_top + z_bottom)
+            return _vessel_symmetric_height(z_bottom)
+        return _vessel_asymmetric_height(
+            z_bottom,
+            dz_blkt_upper,
+            dz_shld_upper,
+            z_plasma_xpoint_upper,
+            (
+                dr_fw_plasma_gap_inboard,
+                dr_fw_plasma_gap_outboard,
+                dr_fw_inboard,
+                dr_fw_outboard,
+            ),
+        )
 
     @staticmethod
     def calculate_dshaped_vessel_volumes(
@@ -879,19 +1037,15 @@ class VacuumVessel(Model):
         dz_vv_lower:
 
         """
-        r_1 = r_shld_inboard_inner
-        r_2 = r_shld_outboard_outer - r_1
-
-        (vol_vv_inboard, vol_vv_outboard, vol_vv) = dshellvol(
-            rmajor=r_1,
-            rminor=r_2,
-            zminor=dz_vv_half,
-            drin=dr_vv_inboard,
-            drout=dr_vv_outboard,
-            dz=(dz_vv_upper + dz_vv_lower) / 2,
+        return _dshaped_vessel_volumes(
+            r_shld_inboard_inner,
+            r_shld_outboard_outer,
+            dz_vv_half,
+            dr_vv_inboard,
+            dr_vv_outboard,
+            dz_vv_upper,
+            dz_vv_lower,
         )
-
-        return vol_vv_inboard, vol_vv_outboard, vol_vv
 
     @staticmethod
     def calculate_elliptical_vessel_volumes(
@@ -931,25 +1085,15 @@ class VacuumVessel(Model):
         dz_vv_lower:
 
         """
-        # Major radius to centre of inboard and outboard ellipses (m)
-        # (coincident in radius with top of plasma)
-        r_1 = rmajor - rminor * triang
-
-        # Calculate distance between r1 and outer edge of inboard ...
-        # ... section (m)
-        r_2 = r_1 - r_shld_inboard_inner
-        r_3 = r_shld_outboard_outer - r_1
-
-        (vol_vv_inboard, vol_vv_outboard, vol_vv) = eshellvol(
-            r_1,
-            r_2,
-            r_3,
+        return _elliptical_vessel_volumes(
+            (rmajor, rminor, triang),
+            r_shld_inboard_inner,
+            r_shld_outboard_outer,
             dz_vv_half,
             dr_vv_inboard,
             dr_vv_outboard,
-            (dz_vv_upper + dz_vv_lower) / 2,
+            (dz_vv_upper, dz_vv_lower),
         )
-        return vol_vv_inboard, vol_vv_outboard, vol_vv
 
     def output(self):
         """Output shield areas and volumes to log."""
