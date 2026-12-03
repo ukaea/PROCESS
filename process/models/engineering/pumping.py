@@ -159,13 +159,51 @@ def coolant_friction_pressure_drop(
         N.B. Darcy friction factor is estimated from the Haaland approximation.
     """
     # Calculate hydraulic dimater for round or retancular pipe (m)
+    # The channel-shape switch is resolved here, before any other calculation.
     dia_pipe = pipe_hydraulic_diameter(
         i_channel_shape=i_ps,
         radius_fw_channel=radius_channel,
         a_bz_liq=a_bz_liq,
         b_bz_liq=b_bz_liq,
     )
+    return coolant_friction_pressure_drop_kernel(
+        dia_pipe=dia_pipe,
+        radius_pipe_90_deg_bend=radius_pipe_90_deg_bend,
+        radius_pipe_180_deg_bend=radius_pipe_180_deg_bend,
+        n_pipe_90_deg_bends=n_pipe_90_deg_bends,
+        n_pipe_180_deg_bends=n_pipe_180_deg_bends,
+        len_pipe=len_pipe,
+        den_coolant=den_coolant,
+        visc_coolant=visc_coolant,
+        vel_coolant=vel_coolant,
+        roughness_channel=roughness_channel,
+    )
 
+
+def coolant_friction_pressure_drop_kernel(
+    dia_pipe: float,
+    radius_pipe_90_deg_bend: float,
+    radius_pipe_180_deg_bend: float,
+    n_pipe_90_deg_bends: float,
+    n_pipe_180_deg_bends: float,
+    len_pipe: float,
+    den_coolant: float,
+    visc_coolant: float,
+    vel_coolant: float,
+    roughness_channel: float,
+) -> CoolantFrictionLossParameters:
+    """Numerical kernel for `coolant_friction_pressure_drop`.
+
+    Takes the resolved hydraulic diameter, so no channel-shape switch reaches
+    this function. See `coolant_friction_pressure_drop` for the physics.
+
+    Parameters
+    ----------
+    dia_pipe :
+        Hydraulic diameter of the coolant channel [m].
+    Other parameters and the return value are as for
+    `coolant_friction_pressure_drop`.
+    """
     # Reynolds number (Re)
     reynolds_number = calculate_reynolds_number(
         den_coolant=den_coolant,
@@ -238,6 +276,40 @@ def coolant_friction_pressure_drop(
     )
 
 
+def hydraulic_diameter_circular(radius_channel: float) -> float:
+    """Hydraulic diameter of a circular channel [m].
+
+    Parameters
+    ----------
+    radius_channel :
+        Radius of the circular channel [m].
+
+    Returns
+    -------
+    :
+        Hydraulic diameter [m].
+    """
+    return 2.0 * radius_channel
+
+
+def hydraulic_diameter_rectangular(a_bz_liq: float, b_bz_liq: float) -> float:
+    """Hydraulic diameter of a rectangular channel [m].
+
+    Parameters
+    ----------
+    a_bz_liq :
+        Width of the rectangular channel [m].
+    b_bz_liq :
+        Height of the rectangular channel [m].
+
+    Returns
+    -------
+    :
+        Hydraulic diameter [m].
+    """
+    return 2 * a_bz_liq * b_bz_liq / (a_bz_liq + b_bz_liq)
+
+
 def pipe_hydraulic_diameter(
     i_channel_shape, radius_fw_channel: float, a_bz_liq: float, b_bz_liq: float
 ) -> float:
@@ -264,11 +336,11 @@ def pipe_hydraulic_diameter(
     """
     # If primary coolant then circular channels assumed
     if i_channel_shape == 1:
-        return 2.0 * radius_fw_channel
+        return hydraulic_diameter_circular(radius_fw_channel)
 
     # If secondary coolant then rectangular channels assumed
     if i_channel_shape == 2:
-        return 2 * a_bz_liq * b_bz_liq / (a_bz_liq + b_bz_liq)
+        return hydraulic_diameter_rectangular(a_bz_liq, b_bz_liq)
 
     raise ProcessValueError(f"i_channel_shape ={i_channel_shape} is an invalid option.")
 
@@ -306,6 +378,120 @@ def darcy_friction_haaland(
 
     # Calculate Darcy friction factor
     return (1.8 * np.log10(bracket)) ** (-2)
+
+
+def pumping_fraction_primary_kernel(
+    temp_coolant_pump_outlet: float,
+    temp_coolant_pump_inlet: float,
+    pres_coolant_pump_inlet: float,
+    pres_coolant_pump_outlet: float,
+    etaiso: float,
+    cp_coolant_outlet: float,
+    cv_coolant_outlet: float,
+) -> float:
+    """Compressibility correction `fp` for the primary coolant pump.
+
+    Parameters
+    ----------
+    temp_coolant_pump_outlet, temp_coolant_pump_inlet :
+        Pump outlet and inlet temperatures [K].
+    pres_coolant_pump_inlet, pres_coolant_pump_outlet :
+        Pump inlet and outlet pressures [Pa].
+    etaiso :
+        Isentropic efficiency of the pump.
+    cp_coolant_outlet, cv_coolant_outlet :
+        Specific heats at constant pressure and volume at the pump outlet
+        [J/kg/K].
+
+    Returns
+    -------
+    :
+        `fp`, dimensionless.
+    """
+    # Real gamma (cp/cv) at the pump outlet state, so liquid water (γ~1) # noqa: RUF003
+    # and superheated steam (γ~1.3) are both handled correctly # noqa: RUF003
+    gamma = cp_coolant_outlet / cv_coolant_outlet
+
+    return (
+        temp_coolant_pump_outlet
+        * (
+            1
+            - (pres_coolant_pump_outlet / pres_coolant_pump_inlet)
+            ** -((gamma - 1) / gamma)
+        )
+        / (etaiso * (temp_coolant_pump_inlet - temp_coolant_pump_outlet))
+    )
+
+
+def pumping_power_primary_kernel(
+    mflow_coolant_total: float,
+    etaiso: float,
+    enthalpy_coolant_outlet: float,
+    enthalpy_coolant_inlet: float,
+    fp: float,
+) -> float:
+    """Primary coolant pumping power [MW] from enthalpies and `fp`.
+
+    Parameters
+    ----------
+    mflow_coolant_total :
+        Total coolant mass flow rate [kg/s].
+    etaiso :
+        Isentropic efficiency of the pump.
+    enthalpy_coolant_outlet, enthalpy_coolant_inlet :
+        Specific enthalpies at the pump outlet and inlet [J/kg].
+    fp :
+        Compressibility correction from `pumping_fraction_primary_kernel`.
+
+    Returns
+    -------
+    :
+        Pumping power [MW]. Division by `(1 - fp)` is not guarded here.
+    """
+    return (
+        1e-6
+        * mflow_coolant_total
+        * (enthalpy_coolant_outlet - enthalpy_coolant_inlet)
+        / etaiso
+    ) / (1 - fp)
+
+
+def pumping_power_secondary_kernel(
+    mflow_coolant_total: float,
+    den_coolant: float,
+    dpres_coolant: float,
+    etaiso_liq: float,
+) -> tuple[float, float]:
+    """Secondary coolant/breeder pumping power [MW] and `fp`.
+
+    Liquid metal breeders are incompressible, so `fp` is 0.0.
+
+    Parameters
+    ----------
+    mflow_coolant_total :
+        Total coolant mass flow rate [kg/s].
+    den_coolant :
+        Density of the liquid breeder [kg/m³].
+    dpres_coolant :
+        Coolant pressure drop [Pa].
+    etaiso_liq :
+        Isentropic efficiency of the pump for the secondary coolant/breeder.
+
+    Returns
+    -------
+    :
+        Tuple `(pumppower [MW], fp)`.
+    """
+    # Calculate specific volume
+    spec_vol = 1 / den_coolant
+
+    # Liquid metal breeders (PbLi/Li) are incompressible, so there is no
+    # gas-law reheat effect from compression: fp is negligible (gamma~1).
+    fp = 0.0
+    pumppower = (1e-6 * mflow_coolant_total * spec_vol * dpres_coolant / etaiso_liq) / (
+        1 - fp
+    )
+    return pumppower, fp
 
 
 def coolant_pumping_power(
@@ -377,12 +563,11 @@ def coolant_pumping_power(
             pressure=pres_coolant_pump_outlet,
         )
 
-        # Real gamma (cp/cv) at the pump outlet state, so liquid water (γ~1) # noqa: RUF003
-        # and superheated steam (γ~1.3) are both handled correctly # noqa: RUF003
-        gamma = (
-            pump_outlet_fluid_properties.specific_heat_const_p
-            / pump_outlet_fluid_properties.specific_heat_const_v
-        )
+        # Specific heats at the pump outlet state (read before the inlet lookup, as
+        # in the original evaluation order). Real gamma is formed in the kernel, so
+        # liquid water (γ~1) and superheated steam (γ~1.3) are both handled. # noqa: RUF003
+        cp_coolant_outlet = pump_outlet_fluid_properties.specific_heat_const_p
+        cv_coolant_outlet = pump_outlet_fluid_properties.specific_heat_const_v
 
         # Assume isentropic pump so that s1 = s2
         s1 = pump_outlet_fluid_properties.entropy
@@ -395,38 +580,35 @@ def coolant_pumping_power(
             entropy=s1,
         )
 
+        # Correction for the isentropic efficiency of the pump
+        fp = pumping_fraction_primary_kernel(
+            temp_coolant_pump_outlet=temp_coolant_pump_outlet,
+            temp_coolant_pump_inlet=temp_coolant_pump_inlet,
+            pres_coolant_pump_inlet=pres_coolant_pump_inlet,
+            pres_coolant_pump_outlet=pres_coolant_pump_outlet,
+            etaiso=etaiso,
+            cp_coolant_outlet=cp_coolant_outlet,
+            cv_coolant_outlet=cv_coolant_outlet,
+        )
+
         # Pumping power [MW] is given by enthalpy change, with a correction for
         # the isentropic efficiency of the pump.
-        fp = (
-            temp_coolant_pump_outlet
-            * (
-                1
-                - (pres_coolant_pump_outlet / pres_coolant_pump_inlet)
-                ** -((gamma - 1) / gamma)
-            )
-            / (etaiso * (temp_coolant_pump_inlet - temp_coolant_pump_outlet))
+        pumppower = pumping_power_primary_kernel(
+            mflow_coolant_total=mflow_coolant_total,
+            etaiso=etaiso,
+            enthalpy_coolant_outlet=pump_outlet_fluid_properties.enthalpy,
+            enthalpy_coolant_inlet=pump_inlet_fluid_properties.enthalpy,
+            fp=fp,
         )
-        pumppower = (
-            1e-6
-            * mflow_coolant_total
-            * (
-                pump_outlet_fluid_properties.enthalpy
-                - pump_inlet_fluid_properties.enthalpy
-            )
-            / etaiso
-        ) / (1 - fp)
 
     # If calculating for secondary coolant/breeder...
     else:
-        # Calculate specific volume
-        spec_vol = 1 / den_coolant
-
-        # Liquid metal breeders (PbLi/Li) are incompressible, so there is no
-        # gas-law reheat effect from compression: fp is negligible (gamma~1).
-        fp = 0.0
-        pumppower = (
-            1e-6 * mflow_coolant_total * spec_vol * dpres_coolant / etaiso_liq
-        ) / (1 - fp)
+        pumppower, fp = pumping_power_secondary_kernel(
+            mflow_coolant_total=mflow_coolant_total,
+            den_coolant=den_coolant,
+            dpres_coolant=dpres_coolant,
+            etaiso_liq=etaiso_liq,
+        )
 
     # Error for dpres_coolant too large
     if fp >= 1:
@@ -477,6 +659,54 @@ def gnielinski_heat_transfer_coefficient(
     ----------
     [1] https://en.wikipedia.org/wiki/Nusselt_number#Gnielinski_correlation
 
+    The range checks are logged here, after the coefficient is computed, in the
+    order Re, Pr, f. The coefficient is returned whether or not a check fails.
+    """
+    heat_transfer_coefficient, reynolds, pr, f = (
+        gnielinski_heat_transfer_coefficient_kernel(
+            mflux_coolant=mflux_coolant,
+            den_coolant=den_coolant,
+            radius_channel=radius_channel,
+            heatcap_coolant=heatcap_coolant,
+            visc_coolant=visc_coolant,
+            thermcond_coolant=thermcond_coolant,
+            roughness_channel=roughness_channel,
+        )
+    )
+
+    # Check that Reynolds number is in valid range for the Gnielinski correlation
+    if (reynolds <= 3000.0) or (reynolds > 5.0e6):
+        logger.error("Reynolds number out of range [3e3-5000e3]: %s", reynolds)
+
+    # Check that Prandtl number is in valid range for the Gnielinski correlation
+    if (pr < 0.5) or (pr > 2000.0):
+        logger.error("Prandtl number out of range [0.5-2000]: %s", pr)
+
+    # Check that the Darcy friction factor is in valid range for the Gnielinski
+    # correlation
+    if f <= 0.0:
+        logger.error("Negative Darcy friction factor (f): %s", f)
+
+    return heat_transfer_coefficient
+
+
+def gnielinski_heat_transfer_coefficient_kernel(
+    mflux_coolant: float,
+    den_coolant: float,
+    radius_channel: float,
+    heatcap_coolant: float,
+    visc_coolant: float,
+    thermcond_coolant: float,
+    roughness_channel: float,
+) -> tuple[float, float, float, float]:
+    """Numerical kernel for `gnielinski_heat_transfer_coefficient`.
+
+    Returns
+    -------
+    :
+        Tuple `(heat_transfer_coefficient [W/m²K], reynolds, pr, f)`, where `pr`
+        is the Prandtl number and `f` the Darcy friction factor. Range checks are
+        left to the adapter.
     """
     # Calculate pipe diameter (m)
     diameter = 2 * radius_channel
@@ -513,20 +743,7 @@ def gnielinski_heat_transfer_coefficient(
     # Calculate the heat transfer coefficient  [W/m²K]
     heat_transfer_coefficient = nusselt * thermcond_coolant / (2.0 * radius_channel)
 
-    # Check that Reynolds number is in valid range for the Gnielinski correlation
-    if (reynolds <= 3000.0) or (reynolds > 5.0e6):
-        logger.error("Reynolds number out of range [3e3-5000e3]: %s", reynolds)
-
-    # Check that Prandtl number is in valid range for the Gnielinski correlation
-    if (pr < 0.5) or (pr > 2000.0):
-        logger.error("Prandtl number out of range [0.5-2000]: %s", pr)
-
-    # Check that the Darcy friction factor is in valid range for the Gnielinski
-    # correlation
-    if f <= 0.0:
-        logger.error("Negative Darcy friction factor (f): %s", f)
-
-    return heat_transfer_coefficient
+    return heat_transfer_coefficient, reynolds, pr, f
 
 
 def calculate_reynolds_number(
