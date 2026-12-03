@@ -80,18 +80,19 @@ class WaterUse(Model):
         output:
 
         """
-        self.data.water_use.evapratio,
-        self.data.water_use.volheat,
-        self.data.water_use.energypervol,
-        self.data.water_use.volperenergy,
-        self.data.water_use.evapvol,
-        self.data.water_use.waterusetower, = _cooling_towers(
+        (
+            self.data.water_use.evapratio,
+            self.data.water_use.volheat,
+            self.data.water_use.energypervol,
+            self.data.water_use.volperenergy,
+            self.data.water_use.evapvol,
+            self.data.water_use.waterusetower,
+        ) = _cooling_towers(
             wastetherm,
             self.data.water_use.airtemp,
             self.data.water_use.waterdens,
             self.data.water_use.latentheat,
         )
-        
 
         #  Output section
         if output:
@@ -134,7 +135,6 @@ class WaterUse(Model):
             self.data.water_use.waterdens,
             self.data.water_use.latentheat,
         )
-
 
         #  Output section
         if output:
@@ -377,7 +377,7 @@ def _water_body_evap_iteration(
     windspeed: float,
     waterdens: float,
     latentheat: float,
-) -> tuple[float, float, float, float, np.float64]:
+) -> tuple[np.float64, float, float, float, float]:
     """Evaporation estimate for one water-body coefficient set.
 
     Parameters
@@ -440,7 +440,7 @@ def _cooling_water_body(
     windspeed: float,
     waterdens: float,
     latentheat: float,
-) -> tuple[float, float, float, float, np.float64, np.float64, np.float64]:
+) -> tuple[float, float, float, float, float, float, float]:
     """Water evaporated in cooling through water bodies (pond, lake, river).
 
     Based on Diehl et al. USGS Report 2013-5188; see ``_cooling_water_body_coeffs``.
