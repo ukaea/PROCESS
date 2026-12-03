@@ -37,6 +37,130 @@ class DivertorSeparatrixPowerSplits:
     """Fraction of total separatrix power to outboard upper divertor target"""
 
 
+def _separatrix_power(
+    f_p_alpha_plasma_deposited: float,
+    p_alpha_total_mw: float,
+    p_non_alpha_charged_mw: float,
+    p_hcd_injected_total_mw: float,
+    p_plasma_ohmic_mw: float,
+    p_plasma_rad_mw: float,
+) -> float:
+    """
+    Calculate the power crossing the separatrix (Pₛₑₚ).
+
+    Parameters
+    ----------
+    f_p_alpha_plasma_deposited : float
+        Fraction of alpha power deposited in plasma [-]
+    p_alpha_total_mw : float
+        Total alpha power produced [MW].
+    p_non_alpha_charged_mw : float
+        Power from non-alpha charged particles [MW].
+    p_hcd_injected_total_mw : float
+        Total power injected by heating and current drive [MW].
+    p_plasma_ohmic_mw : float
+        Ohmic heating power [MW].
+    p_plasma_rad_mw : float
+        Radiated power from plasma [MW].
+
+    Returns
+    -------
+    float
+        Power crossing the separatrix [MW].
+    """
+    return (
+        f_p_alpha_plasma_deposited * p_alpha_total_mw
+        + p_non_alpha_charged_mw
+        + p_hcd_injected_total_mw
+        + p_plasma_ohmic_mw
+        - p_plasma_rad_mw
+    )
+
+
+def _psep_over_r_metric(p_plasma_separatrix_mw: float, rmajor: float) -> float:
+    """
+    Calculate the power crossing the separatrix per unit major radius (Pₛₑₚ / R₀).
+
+    Parameters
+    ----------
+    p_plasma_separatrix_mw : float
+        Power crossing the separatrix (Pₛₑₚ) [MW].
+    rmajor : float
+        Plasma major radius (R₀) [m].
+
+    Returns
+    -------
+    float
+        Power crossing the separatrix per unit major radius (Pₛₑₚ / R₀) [MW/m].
+    """
+    return p_plasma_separatrix_mw / rmajor
+
+
+def _eu_demo_re_attachment_metric(
+    p_plasma_separatrix_mw: float,
+    b_plasma_toroidal_on_axis: float,
+    q95: float,
+    aspect: float,
+    rmajor: float,
+) -> float:
+    """Calculate the EU DEMO divertor protection re-attachment metric for plasma
+    exhaust (PₛₑₚBₜ / q₉₅AR₀).
+
+    Parameters
+    ----------
+    p_plasma_separatrix_mw : float
+        Power crossing the separatrix (Pₛₑₚ) [MW].
+    b_plasma_toroidal_on_axis : float
+        Toroidal magnetic field on axis (Bₜ) [T].
+    q95 : float
+        Safety factor at 95% flux surface (q₉₅).
+    aspect : float
+        Aspect ratio of the plasma (A).
+    rmajor : float
+        Plasma major radius (R₀) [m].
+
+    Returns
+    -------
+    float
+        EU DEMO re-attachment metric (PₛₑₚBₜ / q₉₅AR₀) [MW T /m].
+
+    References
+    ----------
+    [1] M. Siccinio, G. Federici, R. Kembleton, H. Lux, F. Maviglia, and J. Morris,
+    "Figure of merit for divertor protection in the preliminary design of the
+    EU-DEMO reactor," Nuclear Fusion, vol. 59, no. 10, pp. 106026-106026,
+    Jul. 2019, doi: https://doi.org/10.1088/1741-4326/ab3153.
+
+    [2] H. Zohm et al.,
+    "A stepladder approach to a tokamak fusion power plant,"
+    Nuclear Fusion, vol. 57, no. 8, pp. 086002-086002, May 2017,
+    doi: https://doi.org/10.1088/1741-4326/aa739e.
+    """
+    return (p_plasma_separatrix_mw * b_plasma_toroidal_on_axis) / (q95 * aspect * rmajor)
+
+
+def _radiation_fraction(p_plasma_rad_mw: float, p_plasma_heating_mw: float) -> float:
+    """
+    Calculate the radiation fraction of the plasma.
+
+    Parameters
+    ----------
+    p_plasma_rad_mw : float
+        Radiated power from plasma [MW].
+    p_plasma_heating_mw : float
+        Total plasma heating power [MW].
+
+    Returns
+    -------
+    float
+        Radiation fraction of the plasma. Returns 0.0 when the heating power is zero.
+    """
+    if p_plasma_heating_mw == 0:
+        return 0.0
+
+    return p_plasma_rad_mw / p_plasma_heating_mw
+
+
 class PlasmaExhaust(Model):
     """Class to hold plasma exhaust calculations for plasma processing."""
 
@@ -126,57 +250,28 @@ class PlasmaExhaust(Model):
         p_plasma_ohmic_mw: float,
         p_plasma_rad_mw: float,
     ) -> float:
-        """
-        Calculate the power crossing the separatrix (Pₛₑₚ).
+        """Calculate the power crossing the separatrix (Pₛₑₚ) [MW].
 
-        Parameters
-        ----------
-        f_p_alpha_plasma_deposited : float
-            Fraction of alpha power deposited in plasma [-]
-        p_alpha_total_mw : float
-            Total alpha power produced [MW].
-        p_non_alpha_charged_mw : float
-            Power from non-alpha charged particles [MW].
-        p_hcd_injected_total_mw : float
-            Total power injected by heating and current drive [MW].
-        p_plasma_ohmic_mw : float
-            Ohmic heating power [MW].
-        p_plasma_rad_mw : float
-            Radiated power from plasma [MW].
-
-        Returns
-        -------
-        float
-            Power crossing the separatrix [MW].
+        Compatibility wrapper for `_separatrix_power`.
         """
-        return (
-            f_p_alpha_plasma_deposited * p_alpha_total_mw
-            + p_non_alpha_charged_mw
-            + p_hcd_injected_total_mw
-            + p_plasma_ohmic_mw
-            - p_plasma_rad_mw
+        return _separatrix_power(
+            f_p_alpha_plasma_deposited,
+            p_alpha_total_mw,
+            p_non_alpha_charged_mw,
+            p_hcd_injected_total_mw,
+            p_plasma_ohmic_mw,
+            p_plasma_rad_mw,
         )
 
     @staticmethod
     def calculate_psep_over_r_metric(
         p_plasma_separatrix_mw: float, rmajor: float
     ) -> float:
-        """
-        Calculate the power crossing the separatrix per unit major radius (Pₛₑₚ / R₀).
+        """Calculate Pₛₑₚ / R₀ [MW/m].
 
-        Parameters
-        ----------
-        p_plasma_separatrix_mw : float
-            Power crossing the separatrix (Pₛₑₚ) [MW].
-        rmajor : float
-            Plasma major radius (R₀) [m].
-
-        Returns
-        -------
-        float
-            Power crossing the separatrix per unit major radius (Pₛₑₚ / R₀) [MW/m].
+        Compatibility wrapper for `_psep_over_r_metric`.
         """
-        return p_plasma_separatrix_mw / rmajor
+        return _psep_over_r_metric(p_plasma_separatrix_mw, rmajor)
 
     @staticmethod
     def calculate_eu_demo_re_attachment_metric(
@@ -186,41 +281,12 @@ class PlasmaExhaust(Model):
         aspect: float,
         rmajor: float,
     ) -> float:
-        """Calculate the EU DEMO divertor protection re-attachment metric for plasma
-        exhaust (PₛₑₚBₜ / q₉₅AR₀).
+        """Calculate the EU DEMO re-attachment metric (PₛₑₚBₜ / q₉₅AR₀) [MWT/m].
 
-        Parameters
-        ----------
-        p_plasma_separatrix_mw : float
-            Power crossing the separatrix (Pₛₑₚ) [MW].
-        b_plasma_toroidal_on_axis : float
-            Toroidal magnetic field on axis (Bₜ) [T].
-        q95 : float
-            Safety factor at 95% flux surface (q₉₅).
-        aspect : float
-            Aspect ratio of the plasma (A).
-        rmajor : float
-            Plasma major radius (R₀) [m].
-
-        Returns
-        -------
-        float
-            EU DEMO re-attachment metric (PₛₑₚBₜ / q₉₅AR₀) [MW T /m].
-
-        References
-        ----------
-        [1] M. Siccinio, G. Federici, R. Kembleton, H. Lux, F. Maviglia, and J. Morris,
-        "Figure of merit for divertor protection in the preliminary design of the
-        EU-DEMO reactor," Nuclear Fusion, vol. 59, no. 10, pp. 106026-106026,
-        Jul. 2019, doi: https://doi.org/10.1088/1741-4326/ab3153.
-
-        [2] H. Zohm et al.,
-        "A stepladder approach to a tokamak fusion power plant,"
-        Nuclear Fusion, vol. 57, no. 8, pp. 086002-086002, May 2017,
-        doi: https://doi.org/10.1088/1741-4326/aa739e.
+        Compatibility wrapper for `_eu_demo_re_attachment_metric`.
         """
-        return (p_plasma_separatrix_mw * b_plasma_toroidal_on_axis) / (
-            q95 * aspect * rmajor
+        return _eu_demo_re_attachment_metric(
+            p_plasma_separatrix_mw, b_plasma_toroidal_on_axis, q95, aspect, rmajor
         )
 
     @staticmethod
@@ -230,26 +296,16 @@ class PlasmaExhaust(Model):
         """
         Calculate the radiation fraction of the plasma.
 
-        Parameters
-        ----------
-        p_plasma_rad_mw : float
-            Radiated power from plasma [MW].
-        p_plasma_heating_mw : float
-            Total plasma heating power [MW].
-
-        Returns
-        -------
-        float
-            Radiation fraction of the plasma.
+        Logs a warning and returns 0.0 when the heating power is zero. The warning
+        stays here so that existing callers keep the same effect. Compatibility
+        wrapper for `_radiation_fraction`.
         """
         if p_plasma_heating_mw == 0:
             logger.warning(
                 "Total plasma heating power is zero, "
                 "cannot calculate radiation fraction."
             )
-            return 0.0
-
-        return p_plasma_rad_mw / p_plasma_heating_mw
+        return _radiation_fraction(p_plasma_rad_mw, p_plasma_heating_mw)
 
     def output_brunner_divertor_power_splits(self):
         """Output the Brunner divertor power splits to the output file."""
