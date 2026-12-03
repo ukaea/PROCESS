@@ -37,6 +37,209 @@ class RadpwrData:
     "Volume-averaged total radiation power density [MW/m³]"
 
 
+def calculate_synchrotron_power_density(
+    nd_plasma_electron_on_axis: float,
+    rminor: float,
+    b_plasma_toroidal_on_axis: float,
+    aspect: float,
+    alphan: float,
+    alphat: float,
+    tbeta: float,
+    temp_plasma_electron_on_axis_kev: float,
+    f_sync_reflect: float,
+    rmajor: float,
+    kappa: float,
+    vol_plasma: float,
+) -> float:
+    """Calculate the synchrotron radiation power density in [MW/m³].
+
+    Stateless numerical kernel for the Albajar/Fidone synchrotron scaling. It
+    depends only on its numerical operands.
+
+    Parameters
+    ----------
+    nd_plasma_electron_on_axis : float
+        Central electron density [m⁻³].
+    rminor : float
+        Minor radius of the plasma [m].
+    b_plasma_toroidal_on_axis : float
+        Toroidal magnetic field [T].
+    aspect : float
+        Aspect ratio of the plasma [-].
+    alphan : float
+        Alpha parameter for density profile [-].
+    alphat : float
+        Alpha parameter for temperature profile [-].
+    tbeta : float
+        Beta parameter for temperature profile [-].
+    temp_plasma_electron_on_axis_kev : float
+        Central electron temperature [keV].
+    f_sync_reflect : float
+        Fraction of synchrotron radiation reflected [-].
+    rmajor : float
+        Major radius of the plasma [m].
+    kappa : float
+        Elongation of the plasma [-].
+    vol_plasma : float
+        Plasma volume [m³].
+
+    Returns
+    -------
+    float
+        Synchrotron radiation power per unit volume [MW/m³].
+
+    References
+    ----------
+    [1] F. Albajar, J. Johner, and G. Granata, “Improved calculation of synchrotron
+    radiation losses in realistic tokamak plasmas,” Nuclear Fusion, vol. 41, no. 6,
+    pp. 665-678, Jun. 2001, doi: https://doi.org/10.1088/0029-5515/41/6/301.
+
+    [2] I. Fidone, G Giruzzi, and G. Granata, “Synchrotron radiation loss in
+    tokamaks of arbitrary geometry,” Nuclear Fusion, vol. 41, no. 12, pp. 1755-1758,
+    Dec. 2001, doi: https://doi.org/10.1088/0029-5515/41/12/102.
+    """
+    # Variable names are created to closely match those from the reference papers.
+
+    ne0_20 = 1.0e-20 * nd_plasma_electron_on_axis
+
+    p_a0 = 6.04e3 * (rminor * ne0_20) / b_plasma_toroidal_on_axis
+
+    g_function = 0.93 * (1.0 + 0.85 * np.exp(-0.82 * aspect))
+
+    k_function = (
+        (alphan + 3.87 * alphat + 1.46) ** -0.79
+        * (1.98 + alphat) ** 1.36
+        * tbeta**2.14
+        * (tbeta**1.53 + 1.87 * alphat - 0.16) ** -1.33
+    )
+
+    dum = (
+        1.0
+        + 0.12
+        * (temp_plasma_electron_on_axis_kev / p_a0**0.41)
+        * (1.0 - f_sync_reflect) ** 0.41
+    ) ** -1.51
+
+    p_sync_mw = (
+        3.84e-8
+        * (1.0 - f_sync_reflect) ** 0.62
+        * rmajor
+        * rminor**1.38
+        * kappa**0.79
+        * b_plasma_toroidal_on_axis**2.62
+        * ne0_20**0.38
+        * temp_plasma_electron_on_axis_kev
+        * (16.0 + temp_plasma_electron_on_axis_kev) ** 2.61
+        * dum
+        * g_function
+        * k_function
+    )
+
+    # pden_plasma_sync_vol_avg_mw should be per unit volume; Albajar gives
+    # it as total
+
+    return p_sync_mw / vol_plasma
+
+
+def calculate_radiation_power_totals(
+    pden_plasma_sync_vol_avg_mw: float,
+    pden_impurity_core_rad_reduced_vol_avg_mw: float,
+    pden_impurity_core_rad_vol_avg_mw: float,
+    pden_impurity_rad_total_vol_avg_mw: float,
+) -> tuple[float, float, float]:
+    """Add the synchrotron power density to the impurity power densities.
+
+    Parameters
+    ----------
+    pden_plasma_sync_vol_avg_mw : float
+        Volume-averaged synchrotron radiation power density [MW/m³].
+    pden_impurity_core_rad_reduced_vol_avg_mw : float
+        Volume-averaged reduced core impurity radiation power density [MW/m³].
+    pden_impurity_core_rad_vol_avg_mw : float
+        Volume-averaged core impurity radiation power density [MW/m³].
+    pden_impurity_rad_total_vol_avg_mw : float
+        Volume-averaged total impurity radiation power density [MW/m³].
+
+    Returns
+    -------
+    tuple[float, float, float]
+        Reduced core, core and total plasma radiation power densities [MW/m³],
+        in that order.
+    """
+    # Total core radiation power/volume.
+    pden_plasma_core_rad_reduced_vol_avg_mw = (
+        pden_impurity_core_rad_reduced_vol_avg_mw + pden_plasma_sync_vol_avg_mw
+    )
+
+    # Total core radiation power/volume.
+    pden_plasma_core_rad_vol_avg_mw = (
+        pden_impurity_core_rad_vol_avg_mw + pden_plasma_sync_vol_avg_mw
+    )
+
+    # Total radiation power/volume.
+    pden_plasma_rad_vol_avg_mw = (
+        pden_impurity_rad_total_vol_avg_mw + pden_plasma_sync_vol_avg_mw
+    )
+
+    return (
+        pden_plasma_core_rad_reduced_vol_avg_mw,
+        pden_plasma_core_rad_vol_avg_mw,
+        pden_plasma_rad_vol_avg_mw,
+    )
+
+
+def scale_power_density_to_power(pden_mw_per_m3: float, vol_plasma: float) -> float:
+    """Scale a volume-averaged power density to a total power.
+
+    Parameters
+    ----------
+    pden_mw_per_m3 : float
+        Volume-averaged power density [MW/m³].
+    vol_plasma : float
+        Plasma volume [m³].
+
+    Returns
+    -------
+    float
+        Total power [MW].
+    """
+    return pden_mw_per_m3 * vol_plasma
+
+
+def calculate_radiation_fraction(p_part_mw: float, p_plasma_rad_mw: float) -> float:
+    """Calculate a fraction of the total plasma radiation power.
+
+    Parameters
+    ----------
+    p_part_mw : float
+        Radiation power of the component [MW].
+    p_plasma_rad_mw : float
+        Total plasma radiation power [MW].
+
+    Returns
+    -------
+    float
+        ``p_part_mw / p_plasma_rad_mw`` if ``p_plasma_rad_mw > 0``, otherwise 0.0.
+    """
+    return p_part_mw / p_plasma_rad_mw if p_plasma_rad_mw > 0.0 else 0.0
+
+
+def calculate_ion_radiation_fraction(f_p_plasma_rad_sync: float) -> float:
+    """Calculate the fraction of plasma radiation power due to ions.
+
+    Parameters
+    ----------
+    f_p_plasma_rad_sync : float
+        Fraction of plasma radiation power due to synchrotron radiation [-].
+
+    Returns
+    -------
+    float
+        ``1.0 - f_p_plasma_rad_sync`` [-].
+    """
+    return 1.0 - f_p_plasma_rad_sync
+
+
 class PlasmaRadiation(Model):
     """Class representing the photon radiation properties of a plasma. Includes line,
     bremsstrahlung, recombination and synchrotron radiation.
@@ -83,39 +286,35 @@ class PlasmaRadiation(Model):
             radpwrdata.pden_plasma_rad_vol_avg_mw
         )
 
-        self.data.physics.p_plasma_sync_mw = (
-            self.data.physics.pden_plasma_sync_vol_avg_mw * self.data.physics.vol_plasma
+        self.data.physics.p_plasma_sync_mw = scale_power_density_to_power(
+            self.data.physics.pden_plasma_sync_vol_avg_mw, self.data.physics.vol_plasma
         )
-        self.data.physics.p_plasma_core_rad_reduced_mw = (
-            self.data.physics.pden_plasma_core_rad_reduced_vol_avg_mw
-            * self.data.physics.vol_plasma
-        )
-
-        self.data.physics.p_plasma_core_rad_mw = (
-            self.data.physics.pden_plasma_core_rad_vol_avg_mw
-            * self.data.physics.vol_plasma
-        )
-        self.data.physics.p_plasma_edge_rad_mw = (
-            self.data.physics.pden_plasma_edge_rad_vol_avg_mw
-            * self.data.physics.vol_plasma
-        )
-        self.data.physics.p_plasma_rad_mw = (
-            self.data.physics.pden_plasma_rad_vol_avg_mw * self.data.physics.vol_plasma
+        self.data.physics.p_plasma_core_rad_reduced_mw = scale_power_density_to_power(
+            self.data.physics.pden_plasma_core_rad_reduced_vol_avg_mw,
+            self.data.physics.vol_plasma,
         )
 
-        self.data.physics.f_p_plasma_rad_sync = (
-            self.data.physics.p_plasma_sync_mw / self.data.physics.p_plasma_rad_mw
-            if self.data.physics.p_plasma_rad_mw > 0.0
-            else 0.0
+        self.data.physics.p_plasma_core_rad_mw = scale_power_density_to_power(
+            self.data.physics.pden_plasma_core_rad_vol_avg_mw,
+            self.data.physics.vol_plasma,
         )
-        self.data.physics.f_p_plasma_rad_ions = (
-            1.0 - self.data.physics.f_p_plasma_rad_sync
+        self.data.physics.p_plasma_edge_rad_mw = scale_power_density_to_power(
+            self.data.physics.pden_plasma_edge_rad_vol_avg_mw,
+            self.data.physics.vol_plasma,
         )
-        self.data.physics.f_p_plasma_rad_impurities = (
-            self.data.physics.p_plasma_rad_impurities_mw
-            / self.data.physics.p_plasma_rad_mw
-            if self.data.physics.p_plasma_rad_mw > 0.0
-            else 0.0
+        self.data.physics.p_plasma_rad_mw = scale_power_density_to_power(
+            self.data.physics.pden_plasma_rad_vol_avg_mw, self.data.physics.vol_plasma
+        )
+
+        self.data.physics.f_p_plasma_rad_sync = calculate_radiation_fraction(
+            self.data.physics.p_plasma_sync_mw, self.data.physics.p_plasma_rad_mw
+        )
+        self.data.physics.f_p_plasma_rad_ions = calculate_ion_radiation_fraction(
+            self.data.physics.f_p_plasma_rad_sync
+        )
+        self.data.physics.f_p_plasma_rad_impurities = calculate_radiation_fraction(
+            self.data.physics.p_plasma_rad_impurities_mw,
+            self.data.physics.p_plasma_rad_mw,
         )
 
     def output(self) -> None:
@@ -397,20 +596,15 @@ class PlasmaRadiation(Model):
             vol_plasma=vol_plasma,
         )
 
-        # Total core radiation power/volume.
-        pden_plasma_core_rad_reduced_vol_avg_mw = (
-            imp_rad.pden_impurity_core_rad_reduced_vol_avg_mw
-            + pden_plasma_sync_vol_avg_mw
-        )
-
-        # Total core radiation power/volume.
-        pden_plasma_core_rad_vol_avg_mw = (
-            imp_rad.pden_impurity_core_rad_vol_avg_mw + pden_plasma_sync_vol_avg_mw
-        )
-
-        # Total radiation power/volume.
-        pden_plasma_rad_vol_avg_mw = (
-            imp_rad.pden_impurity_rad_total_vol_avg_mw + pden_plasma_sync_vol_avg_mw
+        (
+            pden_plasma_core_rad_reduced_vol_avg_mw,
+            pden_plasma_core_rad_vol_avg_mw,
+            pden_plasma_rad_vol_avg_mw,
+        ) = calculate_radiation_power_totals(
+            pden_plasma_sync_vol_avg_mw,
+            imp_rad.pden_impurity_core_rad_reduced_vol_avg_mw,
+            imp_rad.pden_impurity_core_rad_vol_avg_mw,
+            imp_rad.pden_impurity_rad_total_vol_avg_mw,
         )
 
         return RadpwrData(
@@ -484,44 +678,17 @@ class PlasmaRadiation(Model):
         tokamaks of arbitrary geometry,” Nuclear Fusion, vol. 41, no. 12, pp. 1755-1758,
         Dec. 2001, doi: https://doi.org/10.1088/0029-5515/41/12/102.
         """
-        # Variable names are created to closely match those from the reference papers.
-
-        ne0_20 = 1.0e-20 * nd_plasma_electron_on_axis
-
-        p_a0 = 6.04e3 * (rminor * ne0_20) / b_plasma_toroidal_on_axis
-
-        g_function = 0.93 * (1.0 + 0.85 * np.exp(-0.82 * aspect))
-
-        k_function = (
-            (alphan + 3.87 * alphat + 1.46) ** -0.79
-            * (1.98 + alphat) ** 1.36
-            * tbeta**2.14
-            * (tbeta**1.53 + 1.87 * alphat - 0.16) ** -1.33
+        return calculate_synchrotron_power_density(
+            nd_plasma_electron_on_axis=nd_plasma_electron_on_axis,
+            rminor=rminor,
+            b_plasma_toroidal_on_axis=b_plasma_toroidal_on_axis,
+            aspect=aspect,
+            alphan=alphan,
+            alphat=alphat,
+            tbeta=tbeta,
+            temp_plasma_electron_on_axis_kev=temp_plasma_electron_on_axis_kev,
+            f_sync_reflect=f_sync_reflect,
+            rmajor=rmajor,
+            kappa=kappa,
+            vol_plasma=vol_plasma,
         )
-
-        dum = (
-            1.0
-            + 0.12
-            * (temp_plasma_electron_on_axis_kev / p_a0**0.41)
-            * (1.0 - f_sync_reflect) ** 0.41
-        ) ** -1.51
-
-        p_sync_mw = (
-            3.84e-8
-            * (1.0 - f_sync_reflect) ** 0.62
-            * rmajor
-            * rminor**1.38
-            * kappa**0.79
-            * b_plasma_toroidal_on_axis**2.62
-            * ne0_20**0.38
-            * temp_plasma_electron_on_axis_kev
-            * (16.0 + temp_plasma_electron_on_axis_kev) ** 2.61
-            * dum
-            * g_function
-            * k_function
-        )
-
-        # pden_plasma_sync_vol_avg_mw should be per unit volume; Albajar gives
-        # it as total
-
-        return p_sync_mw / vol_plasma
