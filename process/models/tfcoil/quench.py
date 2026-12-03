@@ -464,7 +464,7 @@ def _build_cumulative_quench_integral(
     return temp_array, cum_integral
 
 
-def calculate_quench_protection_current_density(
+def _quench_protection_current_density(
     tau_discharge: float,
     b_peak: float,
     f_a_cable_copper: float,
@@ -475,7 +475,7 @@ def calculate_quench_protection_current_density(
     t_quench_detection: float,
     fluence: float,
 ) -> float:
-    """Calculates the current density limited by the protection limit.
+    """Calculates the current density limited by the protection limit. (Pure)
 
     Simplified 0-D adiabatic heat balance "hotspot criterion" model.
 
@@ -522,13 +522,9 @@ def calculate_quench_protection_current_density(
     vs. total WP cross-section (including jacket and insulation).
     - Presently only applicable to LTS TF coil winding packs (Nb3Sn assumed)
     """
-    # Default fluence is too high for this model
-    if (fluence < 0.0) | (fluence > 1.5e23):
-        logger.warning(
-            "Fluence values out of range [0.0, 1.5e23]; kludging.", stacklevel=2
-        )
-        fluence = np.clip(fluence, 0.0, 1.5e23)
-
+    # The fluence is expected to have been validated and clipped to
+    # [0.0, 1.5e23] by the calling adapter
+    # (calculate_quench_protection_current_density)
     i_he, i_cu, i_sc = _quench_integrals(
         temp_he_peak, temp_quench_max, b_peak, cu_rrr, fluence
     )
@@ -542,3 +538,40 @@ def calculate_quench_protection_current_density(
     )
 
     return np.sqrt(factor * f_cu_cable * total_integral)
+
+
+def calculate_quench_protection_current_density(
+    tau_discharge: float,
+    b_peak: float,
+    f_a_cable_copper: float,
+    f_a_cable_space_helium: float,
+    temp_he_peak: float,
+    temp_quench_max: float,
+    cu_rrr: float,
+    t_quench_detection: float,
+    fluence: float,
+) -> float:
+    """Calculates the current density limited by the protection limit.
+
+    Adapts the public entry point to the pure numerical kernel:
+    validates the fluence (warning and clip) before handing resolved
+    numerical operands to the calculation.
+    """
+    # Default fluence is too high for this model
+    if (fluence < 0.0) | (fluence > 1.5e23):
+        logger.warning(
+            "Fluence values out of range [0.0, 1.5e23]; kludging.", stacklevel=2
+        )
+        fluence = np.clip(fluence, 0.0, 1.5e23)
+
+    return _quench_protection_current_density(
+        tau_discharge,
+        b_peak,
+        f_a_cable_copper,
+        f_a_cable_space_helium,
+        temp_he_peak,
+        temp_quench_max,
+        cu_rrr,
+        t_quench_detection,
+        fluence,
+    )
