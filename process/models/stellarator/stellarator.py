@@ -46,6 +46,661 @@ logger = logging.getLogger(__name__)
 KEV = 1e3 * constants.ELECTRON_CHARGE  # Kiloelectron-volt (keV)
 
 
+def _st_geom_scaling(
+    f_st_rmajor: float,
+    f_st_rminor: float,
+    rminor: float,
+    vol_plasma_ref: float,
+    plasma_surface_ref: float,
+) -> tuple[float, float, float, float]:
+    """Plasma volume and surface areas for a stellarator configuration.
+
+    Simple scaling of precalculated effective values based on a Fourier
+    representation as described in the Geiger documentation.
+
+    Parameters
+    ----------
+    f_st_rmajor, f_st_rminor:
+        Major and minor radius size scaling factors (dimensionless).
+    rminor:
+        Plasma minor radius (m).
+    vol_plasma_ref, plasma_surface_ref:
+        Reference plasma volume (m3) and surface area (m2).
+
+    Returns
+    -------
+    vol_plasma, a_plasma_surface, a_plasma_poloidal, a_plasma_surface_outboard
+        Plasma volume (m3), scaled surface area (m2), approximated poloidal
+        cross-section area (m2), and outboard surface area (m2, average,
+        used only in the divertor model).
+    """
+    vol_plasma = f_st_rmajor * f_st_rminor**2 * vol_plasma_ref
+    a_plasma_surface = f_st_rmajor * f_st_rminor * plasma_surface_ref
+    # average, could be calculated for every toroidal angle if desired
+    a_plasma_poloidal = np.pi * rminor * rminor
+    # Used only in the divertor model; approximate as for tokamaks
+    a_plasma_surface_outboard = 0.5e0 * a_plasma_surface
+    return vol_plasma, a_plasma_surface, a_plasma_poloidal, a_plasma_surface_outboard
+
+
+def _empirical_support_mass(e_tf_magnetic_stored_total_gj: float) -> float:
+    """Empirical intercoil support structure mass from stored magnetic energy.
+
+    The previous scaling law for intercoil structure, retained as a
+    reference to the intercoil calculation. Mass of support structure
+    (includes casing) (tonnes); scaling for required structure mass
+    (Steel) from F.C. Moon, J. Appl. Phys. 53(12) (1982) 9112; values
+    based on regression analysis by Greifswald, March 2014.
+
+    Parameters
+    ----------
+    e_tf_magnetic_stored_total_gj:
+        Total magnetic energy stored in the TF coils (GJ).
+
+    Returns
+    -------
+    Mass of support structure (kg).
+    """
+    m_struc = 1.3483e0 * (1000.0e0 * e_tf_magnetic_stored_total_gj) ** 0.7821e0
+    return 1000.0e0 * m_struc  # kg
+
+
+def _intercoil_surface(
+    coilsurface: float,
+    f_st_rmajor: float,
+    r_coil_minor: float,
+    coil_rminor: float,
+    dx_tf_inboard_out_toroidal: float,
+    len_tf_coil: float,
+    n_tf_coils: float,
+) -> float:
+    """Intercoil bolted plates surface calculated from the coil surface (m2).
+
+    Parameters
+    ----------
+    coilsurface:
+        Reference coil surface from the stellarator configuration (m2).
+    f_st_rmajor:
+        Major radius size scaling factor (dimensionless).
+    r_coil_minor, coil_rminor:
+        Scaled coil minor radius and reference coil minor radius (m).
+    dx_tf_inboard_out_toroidal, len_tf_coil, n_tf_coils:
+        TF coil inboard/outboard toroidal gap (m), coil length (m), and
+        number of TF coils.
+
+    Returns
+    -------
+    Intercoil bolted plates surface (m2).
+    """
+    return (
+        coilsurface * f_st_rmajor * (r_coil_minor / coil_rminor)
+        - dx_tf_inboard_out_toroidal * len_tf_coil * n_tf_coils
+    )
+
+
+def _intercoil_support_mass(
+    intercoil_surface: float, b_plasma_toroidal_on_axis: float, den_steel: float
+) -> float:
+    """Intercoil support structure mass from the intercoil surface (kg).
+
+    This 0.18 m is an effective thickness which is scaled with empirial
+    1.5 law. 5.6 T is reference point of Helias. The thickness 0.18 m was
+    obtained as a measured value from Schauer, F. and Bykov, V. design of
+    Helias 5-B. (Nucl Fus. 2013).
+
+    Parameters
+    ----------
+    intercoil_surface:
+        Intercoil bolted plates surface (m2).
+    b_plasma_toroidal_on_axis:
+        On-axis toroidal magnetic field (T).
+    den_steel:
+        Steel density (kg/m3).
+
+    Returns
+    -------
+    Intercoil support structure mass (kg).
+    """
+    return (
+        0.18e0 * (b_plasma_toroidal_on_axis / 5.6) ** 2 * intercoil_surface * den_steel
+    )
+
+
+def _fwbs_power_distribution(
+    p_neutron_total_mw: float,
+    p_plasma_rad_mw: float,
+    fhole: float,
+    f_ster_div_single: float,
+    f_a_fw_outboard_hcd: float,
+    pnucloss: float,
+) -> tuple[float, float, float, float, float, float, float]:
+    """Neutron and radiation power split for the blanket-neutronics path.
+
+    Splits the total neutron and radiation power between divertor, HCD
+    apparatus, first wall and holes, as used when ``blktmodel == 1`` and
+    ``ipowerflow == 1``.
+
+    Parameters
+    ----------
+    p_neutron_total_mw, p_plasma_rad_mw:
+        Total neutron and plasma radiation power (MW).
+    fhole, f_ster_div_single, f_a_fw_outboard_hcd:
+        Hole, single divertor port, and outboard HCD area coverage
+        fractions (dimensionless).
+    pnucloss:
+        Neutron power lost through first wall holes (MW), already
+        computed by the caller.
+
+    Returns
+    -------
+    p_div_nuclear, p_fw_hcd_nuclear, p_fw_nuclear, pradloss, p_div_rad,
+    p_fw_hcd_rad, p_fw_rad (MW)
+        Nuclear power on the divertor and HCD apparatus, nuclear power
+        deposited in the first wall, radiation power lost through holes,
+        radiation power on the divertor and HCD apparatus, and radiation
+        power deposited in the first wall.
+    """
+    p_div_nuclear = p_neutron_total_mw * f_ster_div_single
+    p_fw_hcd_nuclear = p_neutron_total_mw * f_a_fw_outboard_hcd
+    p_fw_nuclear = p_neutron_total_mw - p_div_nuclear - pnucloss - p_fw_hcd_nuclear
+    pradloss = p_plasma_rad_mw * fhole
+    p_div_rad = p_plasma_rad_mw * f_ster_div_single
+    p_fw_hcd_rad = p_plasma_rad_mw * f_a_fw_outboard_hcd
+    p_fw_rad = p_plasma_rad_mw - p_div_rad - pradloss - p_fw_hcd_rad
+    return (
+        p_div_nuclear,
+        p_fw_hcd_nuclear,
+        p_fw_nuclear,
+        pradloss,
+        p_div_rad,
+        p_fw_hcd_rad,
+        p_fw_rad,
+    )
+
+
+def _water_saturated_temperature(coolp: float) -> float:
+    """Saturated water temperature from the coolant pressure polynomial (K).
+
+    Baseline pressure polynomial used when ``irefprop`` is 0; the caller
+    applies the 20 K subcooling margin below the boiling point.
+
+    Parameters
+    ----------
+    coolp:
+        Coolant pressure (Pa).
+
+    Returns
+    -------
+    Boiling point of the pressurised water coolant (K).
+    """
+    return (
+        273.15
+        + 168.396
+        + 0.314653 / coolp
+        + -0.000728 / coolp**2
+        + 31.588979 * np.log(coolp)
+        + 11.473141 * coolp
+        + -0.575335 * coolp**2
+        + 0.013165 * coolp**3
+    )
+
+
+def _liquid_breeder_masses(
+    vol_blkt_total: float, fbllipb: float, fblli: float
+) -> tuple[float, float]:
+    """Liquid breeder (WCLL or HCLL) blanket masses.
+
+    Parameters
+    ----------
+    vol_blkt_total:
+        Total blanket volume (m3).
+    fbllipb, fblli:
+        Liquid Pb-Li and lithium volume fractions (dimensionless).
+
+    Returns
+    -------
+    wtbllipb, m_blkt_lithium (kg)
+        Liquid Pb-Li mass (9400 kg/m3) and lithium mass (534 kg/m3).
+    """
+    wtbllipb = vol_blkt_total * fbllipb * 9400.0e0
+    m_blkt_lithium = vol_blkt_total * fblli * 534.0e0
+    return wtbllipb, m_blkt_lithium
+
+
+def _solid_breeder_masses(
+    vol_blkt_total: float, fblli2o: float, fblbe: float
+) -> tuple[float, float]:
+    """Solid breeder (HCPB) blanket masses.
+
+    Parameters
+    ----------
+    vol_blkt_total:
+        Total blanket volume (m3).
+    fblli2o, fblbe:
+        Li2O and beryllium volume fractions (dimensionless).
+
+    Returns
+    -------
+    m_blkt_li2o, m_blkt_beryllium (kg)
+        Li2O mass (2010 kg/m3) and beryllium mass (1850 kg/m3).
+    """
+    m_blkt_li2o = vol_blkt_total * fblli2o * 2010.0e0
+    m_blkt_beryllium = vol_blkt_total * fblbe * 1850.0e0
+    return m_blkt_li2o, m_blkt_beryllium
+
+
+# TF coil nuclear heating coefficients in region i (first element),
+# assuming shield material j (second element where present).
+# j = 0: stainless steel shield (assumed); j = 1: tungsten (not used).
+_SC_TF_FACT = np.array([8.0, 8.0, 6.0, 4.0, 4.0])
+_SC_TF_COEF = np.array([
+    [10.3, 11.6, 7.08e5, 2.19e18, 3.33e-7],
+    [8.32, 10.6, 7.16e5, 2.39e18, 3.84e-7],
+]).T
+_SC_TF_DECAY = np.array([
+    [10.05, 17.61, 13.82, 13.24, 14.31, 13.26, 13.25],
+    [10.02, 3.33, 15.45, 14.47, 15.87, 15.25, 17.25],
+]).T
+
+
+def _sc_tf_coil_winding_pack_heating(
+    pflux_fw_neutron_mw: float,
+    dshieq: float,
+    dshoeq: float,
+    wpthk: float,
+    dr_tf_plasma_case: float,
+    tfsai: float,
+    tfsao: float,
+) -> tuple[float, float, float]:
+    """Superconducting TF coil winding pack heating, 1990 ITER data.
+
+    Exponential neutron attenuation through the inboard (``dshieq``) and
+    outboard (``dshoeq``) shield-equivalent thicknesses; stainless steel
+    shield assumed. The vacuum vessel appears to be ignored.
+
+    Parameters
+    ----------
+    pflux_fw_neutron_mw:
+        Neutron wall load (MW/m2).
+    dshieq, dshoeq:
+        Inboard and outboard shield-equivalent thicknesses (m).
+    wpthk:
+        Winding pack radial thickness, including groundwall insulation (m).
+    dr_tf_plasma_case:
+        Plasma-side TF coil case thickness (m).
+    tfsai, tfsao:
+        Inboard and outboard TF coil surface areas (m2).
+
+    Returns
+    -------
+    coilhtmx, ptfiwp, ptfowp (peak magnet heating MW/m3; inboard/outboard
+    winding pack heating MW).
+    """
+    ishmat = 0  # stainless steel coil casing is assumed
+
+    # Nuclear heating rate in inboard TF coil (MW/m**3)
+    coilhtmx = (
+        _SC_TF_FACT[0]
+        * pflux_fw_neutron_mw
+        * _SC_TF_COEF[0, ishmat]
+        * np.exp(-_SC_TF_DECAY[5, ishmat] * (dshieq + dr_tf_plasma_case))
+    )
+
+    # Total nuclear heating (MW)
+    ptfiwp = (
+        coilhtmx
+        * tfsai
+        * (1.0 - np.exp(-_SC_TF_DECAY[0, ishmat] * wpthk))
+        / _SC_TF_DECAY[0, ishmat]
+    )
+    ptfowp = (
+        _SC_TF_FACT[0]
+        * pflux_fw_neutron_mw
+        * _SC_TF_COEF[0, ishmat]
+        * np.exp(-_SC_TF_DECAY[5, ishmat] * (dshoeq + dr_tf_plasma_case))
+        * tfsao
+        * (1.0 - np.exp(-_SC_TF_DECAY[0, ishmat] * wpthk))
+        / _SC_TF_DECAY[0, ishmat]
+    )
+    return coilhtmx, ptfiwp, ptfowp
+
+
+def _sc_tf_coil_case_heating(
+    pflux_fw_neutron_mw: float,
+    dshieq: float,
+    dshoeq: float,
+    dr_tf_plasma_case: float,
+    tfsai: float,
+    tfsao: float,
+) -> tuple[float, float, float]:
+    """Superconducting TF coil case heating, 1990 ITER data.
+
+    Plasma-side coil case heating rates with exponential attenuation
+    through the shield-equivalent thicknesses; stainless steel shield
+    assumed. The vacuum vessel appears to be ignored.
+
+    Parameters
+    ----------
+    pflux_fw_neutron_mw:
+        Neutron wall load (MW/m2).
+    dshieq, dshoeq:
+        Inboard and outboard shield-equivalent thicknesses (m).
+    dr_tf_plasma_case:
+        Plasma-side TF coil case thickness (m).
+    tfsai, tfsao:
+        Inboard and outboard TF coil surface areas (m2).
+
+    Returns
+    -------
+    htheci, pheci, pheco (peak coil case heating MW/m3; inboard/outboard
+    coil case heating MW).
+    """
+    ishmat = 0  # stainless steel coil casing is assumed
+
+    # Nuclear heating in plasma-side TF coil case (MW)
+    htheci = (
+        _SC_TF_FACT[1]
+        * pflux_fw_neutron_mw
+        * _SC_TF_COEF[1, ishmat]
+        * np.exp(-_SC_TF_DECAY[6, ishmat] * dshieq)
+    )
+    pheci = (
+        htheci
+        * tfsai
+        * (1.0 - np.exp(-_SC_TF_DECAY[1, ishmat] * dr_tf_plasma_case))
+        / _SC_TF_DECAY[1, ishmat]
+    )
+    pheco = (
+        _SC_TF_FACT[1]
+        * pflux_fw_neutron_mw
+        * _SC_TF_COEF[1, ishmat]
+        * np.exp(-_SC_TF_DECAY[6, ishmat] * dshoeq)
+        * tfsao
+        * (1.0 - np.exp(-_SC_TF_DECAY[1, ishmat] * dr_tf_plasma_case))
+        / _SC_TF_DECAY[1, ishmat]
+    )
+    return htheci, pheci, pheco
+
+
+def _sc_tf_coil_damage(
+    pflux_fw_neutron_mw: float, dshieq: float, dr_tf_plasma_case: float, fpsdt: float
+) -> tuple[float, float, float]:
+    """Superconducting TF coil insulator dose, fluence and damage.
+
+    Based on 1990 ITER data with exponential attenuation through the
+    inboard shield-equivalent thickness; stainless steel shield assumed.
+
+    Parameters
+    ----------
+    pflux_fw_neutron_mw:
+        Neutron wall load (MW/m2).
+    dshieq:
+        Inboard shield-equivalent thickness (m).
+    dr_tf_plasma_case:
+        Plasma-side TF coil case thickness (m).
+    fpsdt:
+        Full power DT operation seconds (s).
+
+    Returns
+    -------
+    raddose, flu_tf_neutron_fast_peak, dpacop (insulator dose rad,
+    maximum neutron fluence n/m2, copper displacements/atom).
+    """
+    ishmat = 0  # stainless steel coil casing is assumed
+
+    # Insulator dose (rad)
+    raddose = (
+        _SC_TF_COEF[2, ishmat]
+        * fpsdt
+        * _SC_TF_FACT[2]
+        * pflux_fw_neutron_mw
+        * np.exp(-_SC_TF_DECAY[2, ishmat] * (dshieq + dr_tf_plasma_case))
+    )
+
+    # Maximum neutron fluence in superconductor (n/m**2)
+    flu_tf_neutron_fast_peak = (
+        fpsdt
+        * _SC_TF_FACT[3]
+        * pflux_fw_neutron_mw
+        * _SC_TF_COEF[3, ishmat]
+        * np.exp(-_SC_TF_DECAY[3, ishmat] * (dshieq + dr_tf_plasma_case))
+    )
+
+    # Atomic displacement in copper stabilizer
+    dpacop = (
+        fpsdt
+        * _SC_TF_FACT[4]
+        * pflux_fw_neutron_mw
+        * _SC_TF_COEF[4, ishmat]
+        * np.exp(-_SC_TF_DECAY[4, ishmat] * (dshieq + dr_tf_plasma_case))
+    )
+    return raddose, flu_tf_neutron_fast_peak, dpacop
+
+
+def _stellarator_beta(
+    b_plasma_total: float,
+    beta_fast_alpha: float,
+    beta_beam: float,
+    thermal_density_weighted_sum: float,
+) -> float:
+    """Total volume-averaged plasma beta for a stellarator.
+
+    Replaces constraint equation 1, which is just an equality: the total
+    beta is the fast-alpha and beam beta plus the thermal pressure term.
+
+    Parameters
+    ----------
+    b_plasma_total:
+        Total magnetic field (T).
+    beta_fast_alpha, beta_beam:
+        Fast-alpha and beam beta contributions (dimensionless).
+    thermal_density_weighted_sum:
+        ``nd_e * temp_e + nd_i * temp_i`` with volume-averaged densities
+        (1/m3) and density-weighted temperatures (keV).
+
+    Returns
+    -------
+    Total volume-averaged plasma beta (dimensionless).
+    """
+    return (
+        beta_fast_alpha
+        + beta_beam
+        + 2.0e3
+        * constants.RMU0
+        * constants.ELECTRON_CHARGE
+        * thermal_density_weighted_sum
+        / b_plasma_total**2
+    )
+
+
+def _stellarator_rho_star(
+    m_ions_total_amu: float,
+    e_plasma_beta: float,
+    vol_plasma: float,
+    nd_plasma_electron_line: float,
+    b_plasma_toroidal_on_axis: float,
+    eps: float,
+    rmajor: float,
+) -> float:
+    """Normalized ion Larmor radius (dimensionless).
+
+    Parameters
+    ----------
+    m_ions_total_amu:
+        Total ion mass (amu).
+    e_plasma_beta:
+        Plasma energy (J).
+    vol_plasma:
+        Plasma volume (m3).
+    nd_plasma_electron_line:
+        Line-averaged electron density (1/m3).
+    b_plasma_toroidal_on_axis:
+        On-axis toroidal magnetic field (T).
+    eps:
+        Inverse aspect ratio (dimensionless).
+    rmajor:
+        Plasma major radius (m).
+
+    Returns
+    -------
+    Normalized ion Larmor radius (dimensionless).
+    """
+    return np.sqrt(
+        2.0e0
+        * constants.PROTON_MASS
+        * m_ions_total_amu
+        * e_plasma_beta
+        / (3.0e0 * vol_plasma * nd_plasma_electron_line)
+    ) / (constants.ELECTRON_CHARGE * b_plasma_toroidal_on_axis * eps * rmajor)
+
+
+def _fusion_power_totals(
+    pden_plasma_dt_vol_avg_mw: float,
+    pden_dhe3_total_vol_avg_mw: float,
+    pden_dd_total_vol_avg_mw: float,
+    vol_plasma: float,
+) -> tuple[float, float, float]:
+    """Volume-integrated fusion powers (MW).
+
+    Parameters
+    ----------
+    pden_plasma_dt_vol_avg_mw, pden_dhe3_total_vol_avg_mw,
+    pden_dd_total_vol_avg_mw:
+        Volume-averaged D-T, D-He3 and D-D fusion power densities (MW/m3).
+    vol_plasma:
+        Plasma volume (m3).
+
+    Returns
+    -------
+    p_plasma_dt_mw, p_dhe3_total_mw, p_dd_total_mw (MW)
+    """
+    p_plasma_dt_mw = pden_plasma_dt_vol_avg_mw * vol_plasma
+    p_dhe3_total_mw = pden_dhe3_total_vol_avg_mw * vol_plasma
+    p_dd_total_mw = pden_dd_total_vol_avg_mw * vol_plasma
+    return p_plasma_dt_mw, p_dhe3_total_mw, p_dd_total_mw
+
+
+def _beam_fusion_derived(
+    fusden_plasma_vol_avg: float,
+    fusden_plasma_alpha_vol_avg: float,
+    p_beam_alpha_mw: float,
+    p_plasma_dt_mw: float,
+    vol_plasma: float,
+) -> tuple[float, float, float]:
+    """Fusion density and power totals with the beam contribution.
+
+    D-T power density is named differently to differentiate it from the
+    beam given component; the beam alpha power is converted to a fusion
+    density using the DT alpha energy.
+
+    Parameters
+    ----------
+    fusden_plasma_vol_avg, fusden_plasma_alpha_vol_avg:
+        Plasma volume-averaged total and alpha fusion densities (1/m3/s).
+    p_beam_alpha_mw:
+        Beam alpha power (MW).
+    p_plasma_dt_mw:
+        Plasma D-T fusion power (MW).
+    vol_plasma:
+        Plasma volume (m3).
+
+    Returns
+    -------
+    fusden_total_vol_avg, fusden_alpha_total_vol_avg, p_dt_total_mw
+        Total and alpha fusion densities (1/m3/s) and total D-T power (MW).
+    """
+    fusden_total_vol_avg = (
+        fusden_plasma_vol_avg
+        + 1.0e6 * p_beam_alpha_mw / (constants.DT_ALPHA_ENERGY) / vol_plasma
+    )
+    fusden_alpha_total_vol_avg = (
+        fusden_plasma_alpha_vol_avg
+        + 1.0e6 * p_beam_alpha_mw / (constants.DT_ALPHA_ENERGY) / vol_plasma
+    )
+    p_dt_total_mw = p_plasma_dt_mw + 5.0e0 * p_beam_alpha_mw
+    return fusden_total_vol_avg, fusden_alpha_total_vol_avg, p_dt_total_mw
+
+
+def _radiation_power_clamped_and_totals(
+    pden_plasma_core_rad_reduced_vol_avg_mw: float,
+    pden_plasma_edge_rad_vol_avg_mw: float,
+    pden_plasma_rad_vol_avg_mw: float,
+    vol_plasma: float,
+) -> tuple[float, float, float, float, float]:
+    """Clamped radiation power densities and volume-integrated powers (MW).
+
+    The core and edge reduced power densities are clamped to be
+    non-negative (max with 0) and then multiplied by the plasma volume.
+
+    Parameters
+    ----------
+    pden_plasma_core_rad_reduced_vol_avg_mw,
+    pden_plasma_edge_rad_vol_avg_mw, pden_plasma_rad_vol_avg_mw:
+        Volume-averaged core (reduced), edge and total plasma radiation
+        power densities (MW/m3).
+    vol_plasma:
+        Plasma volume (m3).
+
+    Returns
+    -------
+    Clamped core and edge power densities (MW/m3) and core, edge and total
+    radiation powers (MW).
+    """
+    pden_core_clamped = max(pden_plasma_core_rad_reduced_vol_avg_mw, 0.0e0)
+    pden_edge_clamped = max(pden_plasma_edge_rad_vol_avg_mw, 0.0e0)
+    p_plasma_core_rad_reduced_mw = (
+        pden_core_clamped * vol_plasma
+    )  # Should probably be vol_core
+    p_plasma_edge_rad_mw = pden_edge_clamped * vol_plasma
+    p_plasma_rad_mw = pden_plasma_rad_vol_avg_mw * vol_plasma
+    return (
+        pden_core_clamped,
+        pden_edge_clamped,
+        p_plasma_core_rad_reduced_mw,
+        p_plasma_edge_rad_mw,
+        p_plasma_rad_mw,
+    )
+
+
+def _plasma_heating_power(
+    f_p_alpha_plasma_deposited: float,
+    p_alpha_total_mw: float,
+    p_non_alpha_charged_mw: float,
+    p_plasma_ohmic_mw: float,
+    pden_plasma_rad_vol_avg_mw: float,
+    vol_plasma: float,
+) -> float:
+    """Heating power to the plasma (MW, = Psol in the divertor model).
+
+    Ohmic power is zero in a stellarator; the radiation term uses
+    ``pden_plasma_rad_vol_avg_mw`` (core + edge, no SOL).
+
+    Parameters
+    ----------
+    f_p_alpha_plasma_deposited:
+        Fraction of alpha power deposited in the plasma (dimensionless).
+    p_alpha_total_mw, p_non_alpha_charged_mw, p_plasma_ohmic_mw:
+        Alpha, non-alpha charged particle, and ohmic power (MW).
+    pden_plasma_rad_vol_avg_mw:
+        Volume-averaged plasma radiation power density (MW/m3).
+    vol_plasma:
+        Plasma volume (m3).
+
+    Returns
+    -------
+    Heating power clamped to a minimum of 1e-5 MW (MW).
+    """
+    powht = (
+        f_p_alpha_plasma_deposited * p_alpha_total_mw
+        + p_non_alpha_charged_mw
+        + p_plasma_ohmic_mw
+        - pden_plasma_rad_vol_avg_mw * vol_plasma
+    )
+    return max(
+        0.00001e0, powht
+    )  # To avoid negative heating power. This line is VERY important
+
+
 class Stellarator(Model):
     """Module containing stellarator routines
 
@@ -290,31 +945,21 @@ class Stellarator(Model):
         surfaces with Fourier coefficients')
 
         """
-        self.data.physics.vol_plasma = (
-            self.data.stellarator.f_st_rmajor
-            * self.data.stellarator.f_st_rminor**2
-            * self.data.stellarator_config.stella_config_vol_plasma
+        (
+            self.data.physics.vol_plasma,
+            self.data.physics.a_plasma_surface,
+            self.data.physics.a_plasma_poloidal,
+            self.data.physics.a_plasma_surface_outboard,
+        ) = _st_geom_scaling(
+            self.data.stellarator.f_st_rmajor,
+            self.data.stellarator.f_st_rminor,
+            self.data.physics.rminor,
+            self.data.stellarator_config.stella_config_vol_plasma,
+            self.data.stellarator_config.stella_config_plasma_surface,
         )
-
-        # Plasma surface scaled from effective parameter:
-        self.data.physics.a_plasma_surface = (
-            self.data.stellarator.f_st_rmajor
-            * self.data.stellarator.f_st_rminor
-            * self.data.stellarator_config.stella_config_plasma_surface
-        )
-
-        # Plasma cross section area. Approximated
-        self.data.physics.a_plasma_poloidal = (
-            np.pi * self.data.physics.rminor * self.data.physics.rminor
-        )  # average, could be calculated for every toroidal angle if desired
 
         # self.data.physics.a_plasma_surface_outboard is retained
         # only for obsolescent fispact calculation...
-
-        # Cross-sectional area, averaged over toroidal angle
-        self.data.physics.a_plasma_surface_outboard = (
-            0.5e0 * self.data.physics.a_plasma_surface
-        )  # Used only in the divertor model; approximate as for tokamaks
 
     def st_strc(self, output):
         """Routine to calculate the structural masses for a stellarator
@@ -343,37 +988,32 @@ class Stellarator(Model):
         # F.C. Moon, J. Appl. Phys. 53(12) (1982) 9112
         #
         # Values based on regression analysis by Greifswald, March 2014
-        m_struc = (
-            1.3483e0
-            * (1000.0e0 * self.data.tfcoil.e_tf_magnetic_stored_total_gj) ** 0.7821e0
-        )
-        msupstr = 1000.0e0 * m_struc  # kg
+        msupstr = _empirical_support_mass(
+            self.data.tfcoil.e_tf_magnetic_stored_total_gj
+        )  # kg
 
         ################################################################
         # Intercoil support structure calculation:
         # Calculate the intercoil bolted plates structure from the coil surface
 
-        intercoil_surface = (
-            self.data.stellarator_config.stella_config_coilsurface
-            * self.data.stellarator.f_st_rmajor
-            * (
-                self.data.stellarator.r_coil_minor
-                / self.data.stellarator_config.stella_config_coil_rminor
-            )
-            - self.data.tfcoil.dx_tf_inboard_out_toroidal
-            * self.data.tfcoil.len_tf_coil
-            * self.data.tfcoil.n_tf_coils
+        intercoil_surface = _intercoil_surface(
+            self.data.stellarator_config.stella_config_coilsurface,
+            self.data.stellarator.f_st_rmajor,
+            self.data.stellarator.r_coil_minor,
+            self.data.stellarator_config.stella_config_coil_rminor,
+            self.data.tfcoil.dx_tf_inboard_out_toroidal,
+            self.data.tfcoil.len_tf_coil,
+            self.data.tfcoil.n_tf_coils,
         )
 
         # This 0.18 m is an effective thickness which is scaled with empirial 1.5 law.
         # 5.6 T is reference point of Helias
         # The thickness 0.18m was obtained as a measured value from Schauer,
         # F. and Bykov, V. design of Helias 5-B. (Nucl Fus. 2013)
-        self.data.structure.aintmass = (
-            0.18e0
-            * (self.data.physics.b_plasma_toroidal_on_axis / 5.6) ** 2
-            * intercoil_surface
-            * self.data.fwbs.den_steel
+        self.data.structure.aintmass = _intercoil_support_mass(
+            intercoil_surface,
+            self.data.physics.b_plasma_toroidal_on_axis,
+            self.data.fwbs.den_steel,
         )
 
         self.data.structure.clgsmass = (
@@ -599,36 +1239,21 @@ class Stellarator(Model):
             self.blanket_neutronics()
 
             if self.data.heat_transport.ipowerflow == 1:
-                self.data.fwbs.p_div_nuclear_heat_total_mw = (
-                    self.data.physics.p_neutron_total_mw
-                    * self.data.fwbs.f_ster_div_single
-                )
-                self.data.fwbs.p_fw_hcd_nuclear_heat_mw = (
-                    self.data.physics.p_neutron_total_mw
-                    * self.data.fwbs.f_a_fw_outboard_hcd
-                )
-                self.data.fwbs.p_fw_nuclear_heat_total_mw = (
-                    self.data.physics.p_neutron_total_mw
-                    - self.data.fwbs.p_div_nuclear_heat_total_mw
-                    - self.data.fwbs.pnucloss
-                    - self.data.fwbs.p_fw_hcd_nuclear_heat_mw
-                )
-
-                self.data.fwbs.pradloss = (
-                    self.data.physics.p_plasma_rad_mw * self.data.fwbs.fhole
-                )
-                self.data.fwbs.p_div_rad_total_mw = (
-                    self.data.physics.p_plasma_rad_mw * self.data.fwbs.f_ster_div_single
-                )
-                self.data.fwbs.p_fw_hcd_rad_total_mw = (
-                    self.data.physics.p_plasma_rad_mw
-                    * self.data.fwbs.f_a_fw_outboard_hcd
-                )
-                self.data.fwbs.p_fw_rad_total_mw = (
-                    self.data.physics.p_plasma_rad_mw
-                    - self.data.fwbs.p_div_rad_total_mw
-                    - self.data.fwbs.pradloss
-                    - self.data.fwbs.p_fw_hcd_rad_total_mw
+                (
+                    self.data.fwbs.p_div_nuclear_heat_total_mw,
+                    self.data.fwbs.p_fw_hcd_nuclear_heat_mw,
+                    self.data.fwbs.p_fw_nuclear_heat_total_mw,
+                    self.data.fwbs.pradloss,
+                    self.data.fwbs.p_div_rad_total_mw,
+                    self.data.fwbs.p_fw_hcd_rad_total_mw,
+                    self.data.fwbs.p_fw_rad_total_mw,
+                ) = _fwbs_power_distribution(
+                    self.data.physics.p_neutron_total_mw,
+                    self.data.physics.p_plasma_rad_mw,
+                    self.data.fwbs.fhole,
+                    self.data.fwbs.f_ster_div_single,
+                    self.data.fwbs.f_a_fw_outboard_hcd,
+                    self.data.fwbs.pnucloss,
                 )
 
                 self.data.heat_transport.p_fw_coolant_pump_mw = (
@@ -800,15 +1425,8 @@ class Stellarator(Model):
                         )
                     else:
                         self.data.fwbs.temp_blkt_coolant_out = (
-                            273.15
-                            + 168.396
-                            + 0.314653 / self.data.fwbs.coolp
-                            + -0.000728 / self.data.fwbs.coolp**2
-                            + 31.588979 * np.log(self.data.fwbs.coolp)
-                            + 11.473141 * self.data.fwbs.coolp
-                            + -0.575335 * self.data.fwbs.coolp**2
-                            + 0.013165 * self.data.fwbs.coolp**3
-                        ) - 20
+                            _water_saturated_temperature(self.data.fwbs.coolp) - 20
+                        )
 
                 bfwi = 0.5e0 * self.data.build.dr_fw_inboard
                 bfwo = 0.5e0 * self.data.build.dr_fw_outboard
@@ -1043,21 +1661,23 @@ class Stellarator(Model):
 
         if self.data.fwbs.blktmodel == 0:
             if self.data.fwbs.blkttype in {1, 2}:  # liquid breeder (WCLL or HCLL)
-                self.data.fwbs.wtbllipb = (
-                    self.data.fwbs.vol_blkt_total * self.data.fwbs.fbllipb * 9400.0e0
-                )
-                self.data.fwbs.m_blkt_lithium = (
-                    self.data.fwbs.vol_blkt_total * self.data.fwbs.fblli * 534.0e0
+                (self.data.fwbs.wtbllipb, self.data.fwbs.m_blkt_lithium) = (
+                    _liquid_breeder_masses(
+                        self.data.fwbs.vol_blkt_total,
+                        self.data.fwbs.fbllipb,
+                        self.data.fwbs.fblli,
+                    )
                 )
                 self.data.fwbs.m_blkt_total = (
                     self.data.fwbs.wtbllipb + self.data.fwbs.m_blkt_lithium
                 )
             else:  # solid breeder (HCPB); always for ipowerflow=0
-                self.data.fwbs.m_blkt_li2o = (
-                    self.data.fwbs.vol_blkt_total * self.data.fwbs.fblli2o * 2010.0e0
-                )
-                self.data.fwbs.m_blkt_beryllium = (
-                    self.data.fwbs.vol_blkt_total * self.data.fwbs.fblbe * 1850.0e0
+                (self.data.fwbs.m_blkt_li2o, self.data.fwbs.m_blkt_beryllium) = (
+                    _solid_breeder_masses(
+                        self.data.fwbs.vol_blkt_total,
+                        self.data.fwbs.fblli2o,
+                        self.data.fwbs.fblbe,
+                    )
                 )
                 self.data.fwbs.m_blkt_total = (
                     self.data.fwbs.m_blkt_li2o + self.data.fwbs.m_blkt_beryllium
@@ -1701,8 +2321,6 @@ class Stellarator(Model):
         p_tf_nuclear_heat_mw :
              TF coil nuclear heating (MW)
         """
-        ishmat = 0  # stainless steel coil casing is assumed
-
         if (
             self.data.tfcoil.i_tf_sup != TFConductorModel.SUPERCONDUCTING
         ):  # Resistive coils
@@ -1717,141 +2335,75 @@ class Stellarator(Model):
             dpacop = 0.0
             p_tf_nuclear_heat_mw = 0.0
 
-        else:
-            # TF coil nuclear heating coefficients in region i (first element),
-            # assuming shield material j (second element where present)
-
-            fact = np.array([8.0, 8.0, 6.0, 4.0, 4.0])
-            coef = np.array([
-                [10.3, 11.6, 7.08e5, 2.19e18, 3.33e-7],
-                [8.32, 10.6, 7.16e5, 2.39e18, 3.84e-7],
-            ]).T
-
-            decay = np.array([
-                [10.05, 17.61, 13.82, 13.24, 14.31, 13.26, 13.25],
-                [10.02, 3.33, 15.45, 14.47, 15.87, 15.25, 17.25],
-            ]).T
-
-            # N.B. The vacuum vessel appears to be ignored
-
-            dshieq = (
-                self.data.build.dr_shld_inboard
-                + self.data.build.dr_fw_inboard
-                + self.data.build.dr_blkt_inboard
-            )
-            dshoeq = (
-                self.data.build.dr_shld_outboard
-                + self.data.build.dr_fw_outboard
-                + self.data.build.dr_blkt_outboard
+            return (
+                coilhtmx,
+                dpacop,
+                htheci,
+                flu_tf_neutron_fast_peak,
+                pheci,
+                pheco,
+                ptfiwp,
+                ptfowp,
+                raddose,
+                p_tf_nuclear_heat_mw,
             )
 
-            # Winding pack radial thickness, including groundwall insulation
+        # N.B. The vacuum vessel appears to be ignored
 
-            wpthk = (
-                self.data.tfcoil.dr_tf_wp_with_insulation
-                + 2.0 * self.data.tfcoil.dx_tf_wp_insulation
-            )
+        dshieq = (
+            self.data.build.dr_shld_inboard
+            + self.data.build.dr_fw_inboard
+            + self.data.build.dr_blkt_inboard
+        )
+        dshoeq = (
+            self.data.build.dr_shld_outboard
+            + self.data.build.dr_fw_outboard
+            + self.data.build.dr_blkt_outboard
+        )
 
-            # Nuclear heating rate in inboard TF coil (MW/m**3)
+        # Winding pack radial thickness, including groundwall insulation
 
-            coilhtmx = (
-                fact[0]
-                * self.data.physics.pflux_fw_neutron_mw
-                * coef[0, ishmat]
-                * np.exp(
-                    -decay[5, ishmat] * (dshieq + self.data.tfcoil.dr_tf_plasma_case)
-                )
-            )
+        wpthk = (
+            self.data.tfcoil.dr_tf_wp_with_insulation
+            + 2.0 * self.data.tfcoil.dx_tf_wp_insulation
+        )
 
-            # Total nuclear heating (MW)
+        # Full power DT operation years for replacement of TF Coil
+        # (or plant life)
 
-            ptfiwp = (
-                coilhtmx
-                * self.data.tfcoil.tfsai
-                * (1.0 - np.exp(-decay[0, ishmat] * wpthk))
-                / decay[0, ishmat]
-            )
-            ptfowp = (
-                fact[0]
-                * self.data.physics.pflux_fw_neutron_mw
-                * coef[0, ishmat]
-                * np.exp(
-                    -decay[5, ishmat] * (dshoeq + self.data.tfcoil.dr_tf_plasma_case)
-                )
-                * self.data.tfcoil.tfsao
-                * (1.0 - np.exp(-decay[0, ishmat] * wpthk))
-                / decay[0, ishmat]
-            )
+        fpydt = self.data.costs.f_t_plant_available * self.data.costs.life_plant
+        fpsdt = fpydt * 3.154e7  # seconds
 
-            # Nuclear heating in plasma-side TF coil case (MW)
+        (coilhtmx, ptfiwp, ptfowp) = _sc_tf_coil_winding_pack_heating(
+            self.data.physics.pflux_fw_neutron_mw,
+            dshieq,
+            dshoeq,
+            wpthk,
+            self.data.tfcoil.dr_tf_plasma_case,
+            self.data.tfcoil.tfsai,
+            self.data.tfcoil.tfsao,
+        )
 
-            htheci = (
-                fact[1]
-                * self.data.physics.pflux_fw_neutron_mw
-                * coef[1, ishmat]
-                * np.exp(-decay[6, ishmat] * dshieq)
-            )
-            pheci = (
-                htheci
-                * self.data.tfcoil.tfsai
-                * (1.0 - np.exp(-decay[1, ishmat] * self.data.tfcoil.dr_tf_plasma_case))
-                / decay[1, ishmat]
-            )
-            pheco = (
-                fact[1]
-                * self.data.physics.pflux_fw_neutron_mw
-                * coef[1, ishmat]
-                * np.exp(-decay[6, ishmat] * dshoeq)
-                * self.data.tfcoil.tfsao
-                * (1.0 - np.exp(-decay[1, ishmat] * self.data.tfcoil.dr_tf_plasma_case))
-                / decay[1, ishmat]
-            )
-            ptfi = ptfiwp + pheci
-            ptfo = ptfowp + pheco
+        (htheci, pheci, pheco) = _sc_tf_coil_case_heating(
+            self.data.physics.pflux_fw_neutron_mw,
+            dshieq,
+            dshoeq,
+            self.data.tfcoil.dr_tf_plasma_case,
+            self.data.tfcoil.tfsai,
+            self.data.tfcoil.tfsao,
+        )
 
-            p_tf_nuclear_heat_mw = ptfi + ptfo
+        ptfi = ptfiwp + pheci
+        ptfo = ptfowp + pheco
 
-            # Full power DT operation years for replacement of TF Coil
-            # (or plant life)
+        p_tf_nuclear_heat_mw = ptfi + ptfo
 
-            fpydt = self.data.costs.f_t_plant_available * self.data.costs.life_plant
-            fpsdt = fpydt * 3.154e7  # seconds
-
-            # Insulator dose (rad)
-
-            raddose = (
-                coef[2, ishmat]
-                * fpsdt
-                * fact[2]
-                * self.data.physics.pflux_fw_neutron_mw
-                * np.exp(
-                    -decay[2, ishmat] * (dshieq + self.data.tfcoil.dr_tf_plasma_case)
-                )
-            )
-
-            # Maximum neutron fluence in superconductor (n/m**2)
-
-            flu_tf_neutron_fast_peak = (
-                fpsdt
-                * fact[3]
-                * self.data.physics.pflux_fw_neutron_mw
-                * coef[3, ishmat]
-                * np.exp(
-                    -decay[3, ishmat] * (dshieq + self.data.tfcoil.dr_tf_plasma_case)
-                )
-            )
-
-            # Atomic displacement in copper stabilizer
-
-            dpacop = (
-                fpsdt
-                * fact[4]
-                * self.data.physics.pflux_fw_neutron_mw
-                * coef[4, ishmat]
-                * np.exp(
-                    -decay[4, ishmat] * (dshieq + self.data.tfcoil.dr_tf_plasma_case)
-                )
-            )
+        (raddose, flu_tf_neutron_fast_peak, dpacop) = _sc_tf_coil_damage(
+            self.data.physics.pflux_fw_neutron_mw,
+            dshieq,
+            self.data.tfcoil.dr_tf_plasma_case,
+            fpsdt,
+        )
 
         return (
             coilhtmx,
@@ -1910,19 +2462,17 @@ class Stellarator(Model):
 
         # Set self.data.physics.beta as a consequence:
         # This replaces constraint equation 1 as it is just an equality.
-        self.data.physics.beta_total_vol_avg = (
-            self.data.physics.beta_fast_alpha
-            + self.data.physics.beta_beam
-            + 2.0e3
-            * constants.RMU0
-            * constants.ELECTRON_CHARGE
-            * (
-                self.data.physics.nd_plasma_electrons_vol_avg
-                * self.data.physics.temp_plasma_electron_density_weighted_kev
-                + self.data.physics.nd_plasma_ions_total_vol_avg
-                * self.data.physics.temp_plasma_ion_density_weighted_kev
-            )
-            / self.data.physics.b_plasma_total**2
+        thermal_density_weighted_sum = (
+            self.data.physics.nd_plasma_electrons_vol_avg
+            * self.data.physics.temp_plasma_electron_density_weighted_kev
+            + self.data.physics.nd_plasma_ions_total_vol_avg
+            * self.data.physics.temp_plasma_ion_density_weighted_kev
+        )
+        self.data.physics.beta_total_vol_avg = _stellarator_beta(
+            self.data.physics.b_plasma_total,
+            self.data.physics.beta_fast_alpha,
+            self.data.physics.beta_beam,
+            thermal_density_weighted_sum,
         )
         self.data.physics.e_plasma_beta = (
             1.5e0
@@ -1933,21 +2483,14 @@ class Stellarator(Model):
             * self.data.physics.vol_plasma
         )
 
-        self.data.physics.rho_star = np.sqrt(
-            2.0e0
-            * constants.PROTON_MASS
-            * self.data.physics.m_ions_total_amu
-            * self.data.physics.e_plasma_beta
-            / (
-                3.0e0
-                * self.data.physics.vol_plasma
-                * self.data.physics.nd_plasma_electron_line
-            )
-        ) / (
-            constants.ELECTRON_CHARGE
-            * self.data.physics.b_plasma_toroidal_on_axis
-            * self.data.physics.eps
-            * self.data.physics.rmajor
+        self.data.physics.rho_star = _stellarator_rho_star(
+            self.data.physics.m_ions_total_amu,
+            self.data.physics.e_plasma_beta,
+            self.data.physics.vol_plasma,
+            self.data.physics.nd_plasma_electron_line,
+            self.data.physics.b_plasma_toroidal_on_axis,
+            self.data.physics.eps,
+            self.data.physics.rmajor,
         )
 
         # Calculate poloidal field using rotation transform
@@ -1972,14 +2515,15 @@ class Stellarator(Model):
 
         # D-T power density is named differently to differentiate it from the beam given
         # component
-        self.data.physics.p_plasma_dt_mw = (
-            self.data.physics.pden_plasma_dt_vol_avg_mw * self.data.physics.vol_plasma
-        )
-        self.data.physics.p_dhe3_total_mw = (
-            self.data.physics.pden_dhe3_total_vol_avg_mw * self.data.physics.vol_plasma
-        )
-        self.data.physics.p_dd_total_mw = (
-            self.data.physics.pden_dd_total_vol_avg_mw * self.data.physics.vol_plasma
+        (
+            self.data.physics.p_plasma_dt_mw,
+            self.data.physics.p_dhe3_total_mw,
+            self.data.physics.p_dd_total_mw,
+        ) = _fusion_power_totals(
+            self.data.physics.pden_plasma_dt_vol_avg_mw,
+            self.data.physics.pden_dhe3_total_vol_avg_mw,
+            self.data.physics.pden_dd_total_vol_avg_mw,
+            self.data.physics.vol_plasma,
         )
 
         # Calculate neutral beam slowing down effects
@@ -2009,23 +2553,16 @@ class Stellarator(Model):
                 self.data.physics.vol_plasma,
                 self.data.physics.n_charge_plasma_effective_mass_weighted_vol_avg,
             )
-            self.data.physics.fusden_total_vol_avg = (
-                self.data.physics.fusden_plasma_vol_avg
-                + 1.0e6
-                * self.data.physics.p_beam_alpha_mw
-                / (constants.DT_ALPHA_ENERGY)
-                / self.data.physics.vol_plasma
-            )
-            self.data.physics.fusden_alpha_total_vol_avg = (
-                self.data.physics.fusden_plasma_alpha_vol_avg
-                + 1.0e6
-                * self.data.physics.p_beam_alpha_mw
-                / (constants.DT_ALPHA_ENERGY)
-                / self.data.physics.vol_plasma
-            )
-            self.data.physics.p_dt_total_mw = (
-                self.data.physics.p_plasma_dt_mw
-                + 5.0e0 * self.data.physics.p_beam_alpha_mw
+            (
+                self.data.physics.fusden_total_vol_avg,
+                self.data.physics.fusden_alpha_total_vol_avg,
+                self.data.physics.p_dt_total_mw,
+            ) = _beam_fusion_derived(
+                self.data.physics.fusden_plasma_vol_avg,
+                self.data.physics.fusden_plasma_alpha_vol_avg,
+                self.data.physics.p_beam_alpha_mw,
+                self.data.physics.p_plasma_dt_mw,
+                self.data.physics.vol_plasma,
             )
         else:
             # If no beams present then the total alpha rates and power are the same as
@@ -2142,40 +2679,31 @@ class Stellarator(Model):
             radpwr_data.pden_plasma_rad_vol_avg_mw
         )
 
-        self.data.physics.pden_plasma_core_rad_reduced_vol_avg_mw = max(
-            self.data.physics.pden_plasma_core_rad_reduced_vol_avg_mw, 0.0e0
-        )
-        self.data.physics.pden_plasma_edge_rad_vol_avg_mw = max(
-            self.data.physics.pden_plasma_edge_rad_vol_avg_mw, 0.0e0
-        )
-
-        self.data.physics.p_plasma_core_rad_reduced_mw = (
-            self.data.physics.pden_plasma_core_rad_reduced_vol_avg_mw
-            * self.data.physics.vol_plasma
-        )  # Should probably be vol_core
-        self.data.physics.p_plasma_edge_rad_mw = (
-            self.data.physics.pden_plasma_edge_rad_vol_avg_mw
-            * self.data.physics.vol_plasma
-        )
-
-        self.data.physics.p_plasma_rad_mw = (
-            self.data.physics.pden_plasma_rad_vol_avg_mw * self.data.physics.vol_plasma
+        (
+            self.data.physics.pden_plasma_core_rad_reduced_vol_avg_mw,
+            self.data.physics.pden_plasma_edge_rad_vol_avg_mw,
+            self.data.physics.p_plasma_core_rad_reduced_mw,
+            self.data.physics.p_plasma_edge_rad_mw,
+            self.data.physics.p_plasma_rad_mw,
+        ) = _radiation_power_clamped_and_totals(
+            self.data.physics.pden_plasma_core_rad_reduced_vol_avg_mw,
+            self.data.physics.pden_plasma_edge_rad_vol_avg_mw,
+            self.data.physics.pden_plasma_rad_vol_avg_mw,
+            self.data.physics.vol_plasma,
         )
 
         # Heating power to plasma (= Psol in divertor model)
         # Ohmic power is zero in a stellarator
         # self.data.physics.p_plasma_rad_mw here is core + edge (no SOL)
 
-        powht = (
-            self.data.physics.f_p_alpha_plasma_deposited
-            * self.data.physics.p_alpha_total_mw
-            + self.data.physics.p_non_alpha_charged_mw
-            + self.data.physics.p_plasma_ohmic_mw
-            - self.data.physics.pden_plasma_rad_vol_avg_mw * self.data.physics.vol_plasma
+        powht = _plasma_heating_power(
+            self.data.physics.f_p_alpha_plasma_deposited,
+            self.data.physics.p_alpha_total_mw,
+            self.data.physics.p_non_alpha_charged_mw,
+            self.data.physics.p_plasma_ohmic_mw,
+            self.data.physics.pden_plasma_rad_vol_avg_mw,
+            self.data.physics.vol_plasma,
         )
-        powht = max(
-            0.00001e0, powht
-        )  # To avoid negative heating power. This line is VERY important
 
         if (
             PlasmaIgnitionModel(self.data.physics.i_plasma_ignited)
