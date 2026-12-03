@@ -80,21 +80,18 @@ class WaterUse(Model):
         output:
 
         """
-        (evapratio, volheat, energypervol, volperenergy, evapvol, waterusetower) = (
-            _cooling_towers(
-                wastetherm,
-                self.data.water_use.airtemp,
-                self.data.water_use.waterdens,
-                self.data.water_use.latentheat,
-            )
+        self.data.water_use.evapratio,
+        self.data.water_use.volheat,
+        self.data.water_use.energypervol,
+        self.data.water_use.volperenergy,
+        self.data.water_use.evapvol,
+        self.data.water_use.waterusetower, = _cooling_towers(
+            wastetherm,
+            self.data.water_use.airtemp,
+            self.data.water_use.waterdens,
+            self.data.water_use.latentheat,
         )
-
-        self.data.water_use.evapratio = evapratio
-        self.data.water_use.volheat = volheat
-        self.data.water_use.energypervol = energypervol
-        self.data.water_use.volperenergy = volperenergy
-        self.data.water_use.evapvol = evapvol
-        self.data.water_use.waterusetower = waterusetower
+        
 
         #  Output section
         if output:
@@ -122,13 +119,13 @@ class WaterUse(Model):
 
         """
         (
-            evapratio,
-            volheat,
-            energypervol,
-            volperenergy,
-            evapvol,
-            wateruserecirc,
-            wateruseonethru,
+            self.data.water_use.evapratio,
+            self.data.water_use.volheat,
+            self.data.water_use.energypervol,
+            self.data.water_use.volperenergy,
+            self.data.water_use.evapvol,
+            self.data.water_use.wateruserecirc,
+            self.data.water_use.wateruseonethru,
         ) = _cooling_water_body(
             _cooling_water_body_coeffs(),
             wastetherm,
@@ -138,13 +135,6 @@ class WaterUse(Model):
             self.data.water_use.latentheat,
         )
 
-        self.data.water_use.evapratio = evapratio
-        self.data.water_use.volheat = volheat
-        self.data.water_use.energypervol = energypervol
-        self.data.water_use.volperenergy = volperenergy
-        self.data.water_use.evapvol = evapvol
-        self.data.water_use.wateruserecirc = wateruserecirc
-        self.data.water_use.wateruseonethru = wateruseonethru
 
         #  Output section
         if output:
