@@ -50,6 +50,67 @@ def st_density_limits(stellarator, f_output, data):
         output(stellarator, bt_ecrh, ne0_max_ECRH, data)
 
 
+def _sudo_density_limit(
+    b_plasma_toroidal_on_axis: float,
+    powht: float,
+    rmajor: float,
+    rminor: float,
+    nd_plasma_electrons_vol_avg: float,
+    nd_plasma_electron_line: float,
+) -> "np.float64":
+    """Maximum volume-averaged plasma density from the Sudo density limit.
+
+    S.Sudo, Y.Takeiri, H.Zushi et al., Scalings of Energy Confinement
+    and Density Limit in Stellarator/Heliotron Devices, Nuclear Fusion
+    vol.30, 11 (1990).
+
+    Parameters
+    ----------
+    b_plasma_toroidal_on_axis :
+        Toroidal field on axis (T)
+    powht :
+        Absorbed heating power (MW)
+    rmajor :
+        Plasma major radius (m)
+    rminor :
+        Plasma minor radius (m)
+    nd_plasma_electrons_vol_avg :
+        Volume-averaged electron density (/m3)
+    nd_plasma_electron_line :
+        Line-averaged electron density (/m3)
+
+    Returns
+    -------
+    dlimit : np.float64
+        Maximum volume-averaged plasma density (/m3)
+
+    Raises
+    ------
+    ProcessValueError
+        If negative square root imminent
+    """
+    arg = powht * b_plasma_toroidal_on_axis / (rmajor * rminor * rminor)
+
+    if arg <= 0.0e0:
+        raise ProcessValueError(
+            "Negative square root imminent",
+            arg=arg,
+            powht=powht,
+            bt=b_plasma_toroidal_on_axis,
+            rmajor=rmajor,
+            rminor=rminor,
+        )
+
+    #  Maximum line-averaged electron density
+
+    dnlamx = 0.25e20 * np.sqrt(arg)
+
+    #  Scale the result so that it applies to the volume-averaged
+    #  electron density
+
+    return dnlamx * nd_plasma_electrons_vol_avg / nd_plasma_electron_line
+
+
 def st_sudo_density_limit(b_plasma_toroidal_on_axis, powht, rmajor, rminor, data):
     """Routine to calculate the Sudo density limit in a stellarator
 
@@ -81,34 +142,52 @@ def st_sudo_density_limit(b_plasma_toroidal_on_axis, powht, rmajor, rminor, data
     ProcessValueError
         If negative square root imminent
     """
-    arg = powht * b_plasma_toroidal_on_axis / (rmajor * rminor * rminor)
-
-    if arg <= 0.0e0:
-        raise ProcessValueError(
-            "Negative square root imminent",
-            arg=arg,
-            powht=powht,
-            bt=b_plasma_toroidal_on_axis,
-            rmajor=rmajor,
-            rminor=rminor,
-        )
-
-    #  Maximum line-averaged electron density
-
-    dnlamx = 0.25e20 * np.sqrt(arg)
-
-    #  Scale the result so that it applies to the volume-averaged
-    #  electron density
-
-    nd_plasma_electron_max_array = (
-        dnlamx
-        * data.physics.nd_plasma_electrons_vol_avg
-        / data.physics.nd_plasma_electron_line
+    nd_plasma_electron_max_array = _sudo_density_limit(
+        b_plasma_toroidal_on_axis,
+        powht,
+        rmajor,
+        rminor,
+        data.physics.nd_plasma_electrons_vol_avg,
+        data.physics.nd_plasma_electron_line,
     )
 
     data.physics.nd_plasma_electrons_max = nd_plasma_electron_max_array
 
     return nd_plasma_electron_max_array
+
+
+def _ecrh_density_limit(
+    gyro_frequency_max: float, bt_input: float
+) -> tuple[float, float]:
+    """On-axis ECRH density limit for parabolic profiles.
+
+    Analytical peak-density limit from the maximal available gyrotron
+    frequency, restricted to the magnetic field at which that frequency
+    is still available.
+
+    Parameters
+    ----------
+    gyro_frequency_max :
+        Maximal available Gyrotron frequency (1/s) NOT (rad/s)
+    bt_input :
+        Maximal magnetic field on axis (T)
+
+    Returns
+    -------
+    dlimit_ecrh : float
+        Maximum peak plasma density by ECRH constraints (/m3)
+    bt_max : float
+        Maximum allowable b field for ecrh heating (T)
+    """
+    gyro_frequency = min(1.76e11 * bt_input, gyro_frequency_max * 2.0e0 * np.pi)
+
+    # Restrict b field to the maximal available gyrotron frequency
+    bt_max = (gyro_frequency_max * 2.0e0 * np.pi) / 1.76e11
+
+    #                      me*e0/e^2       * w^2
+    ne0_max = max(0.0e0, 3.142077e-4 * gyro_frequency**2)
+
+    return ne0_max, bt_max
 
 
 def st_d_limit_ecrh(gyro_frequency_max, bt_input, i_plasma_pedestal):
@@ -134,18 +213,10 @@ def st_d_limit_ecrh(gyro_frequency_max, bt_input, i_plasma_pedestal):
         Maximum allowable b field for ecrh heating (T)
 
     """
-    gyro_frequency = min(1.76e11 * bt_input, gyro_frequency_max * 2.0e0 * np.pi)
-
-    # Restrict b field to the maximal available gyrotron frequency
-    bt_max = (gyro_frequency_max * 2.0e0 * np.pi) / 1.76e11
-
-    #                      me*e0/e^2       * w^2
-    ne0_max = max(0.0e0, 3.142077e-4 * gyro_frequency**2)
-
     # Check if parabolic profiles are used:
     if i_plasma_pedestal == 0:
         # Parabolic profiles used, use analytical formula:
-        dlimit_ecrh = ne0_max
+        dlimit_ecrh, bt_max = _ecrh_density_limit(gyro_frequency_max, bt_input)
     else:
         logger.error("It was used i_plasma_pedestal = 1 in a stellarator routine.")
 
