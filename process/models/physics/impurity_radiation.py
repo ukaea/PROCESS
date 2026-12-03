@@ -94,9 +94,25 @@ def read_impurity_file(impurity_file: Path):
     with open(impurity_file) as f:
         data = f.readlines()
 
+    return parse_impurity_file_lines(data)
+
+
+def parse_impurity_file_lines(lines: list[str]) -> list[ImpurityDataHeader]:
+    """Parse the lines of an impurity data file into headers and data sections.
+
+    Parameters
+    ----------
+    lines : list[str]
+        Lines of the impurity data file, as returned by ``readlines()``.
+
+    Returns
+    -------
+    list[ImpurityDataHeader]
+        Headers in file order, each carrying the numeric tokens that follow it.
+    """
     file_contents: list[ImpurityDataHeader] = []
 
-    for line in data:
+    for line in lines:
         # do not parse comments
         clean_line = line.strip().replace("\n", "")
         if clean_line[0:3].upper() in {"C  ", "C ", "C", "C--"}:
@@ -367,10 +383,51 @@ def calculate_impurity_radiation_power_density(
     -Temperatures outside the range of the L(Z,Tₑ) table are handled by using the
     L(Z,Tₑ) value at the closest temperature in the table,
     """
-    table_length = data.impurity_radiation.impurity_arr_len_tab[imp_element_index]
-    bins = data.impurity_radiation.temp_impurity_keV_array[
-        imp_element_index, :table_length
-    ]
+    return calculate_impurity_radiation_power_density_kernel(
+        f_nd_impurity=data.impurity_radiation.f_nd_impurity_electrons[imp_element_index],
+        table_length=data.impurity_radiation.impurity_arr_len_tab[imp_element_index],
+        temp_impurity_keV_row=data.impurity_radiation.temp_impurity_keV_array[
+            imp_element_index, :
+        ],
+        pden_impurity_lz_nd_temp_row=data.impurity_radiation.pden_impurity_lz_nd_temp_array[
+            imp_element_index, :
+        ],
+        nd_electron_profile=nd_electron_profile,
+        temp_electron_profile_kev=temp_electron_profile_kev,
+    )
+
+
+def calculate_impurity_radiation_power_density_kernel(
+    f_nd_impurity: float,
+    table_length: int,
+    temp_impurity_keV_row: np.ndarray,
+    pden_impurity_lz_nd_temp_row: np.ndarray,
+    nd_electron_profile: np.ndarray,
+    temp_electron_profile_kev: np.ndarray,
+) -> np.ndarray:
+    """Calculate the impurity radiation density [W/m³] from explicit table operands.
+
+    Parameters
+    ----------
+    f_nd_impurity : float
+        Impurity electron density fraction fᵢ [-]
+    table_length : int
+        Number of valid entries in the temperature table
+    temp_impurity_keV_row : np.ndarray
+        Temperature table for the element [keV], full row
+    pden_impurity_lz_nd_temp_row : np.ndarray
+        L(Z, Tₑ) loss function table for the element [W m³], full row
+    nd_electron_profile : np.ndarray
+        Electron density profile [m⁻³]
+    temp_electron_profile_kev : np.ndarray
+        Electron temperature profile [keV]
+
+    Returns
+    -------
+    np.ndarray
+        Total impurity radiation density [W/m³]
+    """
+    bins = temp_impurity_keV_row[:table_length]
     indices = np.digitize(temp_electron_profile_kev, bins)
     indices[indices >= bins.shape[0]] = bins.shape[0] - 1
     indices[indices < 0] = 0
@@ -382,34 +439,142 @@ def calculate_impurity_radiation_power_density(
     power_loss_function = np.exp(
         np.interp(
             x=np.log(temp_electron_profile_kev),
-            xp=np.log(
-                data.impurity_radiation.temp_impurity_keV_array[imp_element_index, :]
-            ),
-            fp=np.log(
-                data.impurity_radiation.pden_impurity_lz_nd_temp_array[
-                    imp_element_index, :
-                ]
-            ),
-            left=np.log(
-                data.impurity_radiation.pden_impurity_lz_nd_temp_array[
-                    imp_element_index, 0
-                ]
-            ),
-            right=np.log(
-                data.impurity_radiation.pden_impurity_lz_nd_temp_array[
-                    imp_element_index, -1
-                ]
-            ),
+            xp=np.log(temp_impurity_keV_row),
+            fp=np.log(pden_impurity_lz_nd_temp_row),
+            left=np.log(pden_impurity_lz_nd_temp_row[0]),
+            right=np.log(pden_impurity_lz_nd_temp_row[-1]),
         )
     )
 
     # W/m³ = nᵢ * nₑ * L(Z, Tₑ)
     # nᵢ = fᵢ * nₑ
     return (
-        data.impurity_radiation.f_nd_impurity_electrons[imp_element_index]
-        * nd_electron_profile
-        * nd_electron_profile
-        * power_loss_function
+        f_nd_impurity * nd_electron_profile * nd_electron_profile * power_loss_function
+    )
+
+
+def select_active_impurity_indices(f_nd_impurity_electrons: np.ndarray) -> np.ndarray:
+    """Return the indices of impurity species with a non-negligible electron fraction.
+
+    Parameters
+    ----------
+    f_nd_impurity_electrons : np.ndarray
+        Impurity electron density fractions fᵢ [-]
+
+    Returns
+    -------
+    np.ndarray
+        Indices of species whose fraction is greater than 1e-30.
+    """
+    return np.nonzero(f_nd_impurity_electrons > 1.0e-30)[0]
+
+
+def calculate_core_edge_radiation_profiles(
+    pden_impurity_radiation_profile: np.ndarray,
+    rho: np.ndarray,
+    radius_plasma_core_norm: float,
+    f_p_plasma_core_rad_reduction: float,
+) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """Split the total impurity radiation profile into reduced core, core and edge.
+
+    Parameters
+    ----------
+    pden_impurity_radiation_profile : np.ndarray
+        Total impurity radiation power density profile [MW/m³]
+    rho : np.ndarray
+        Normalised minor radius grid [-]
+    radius_plasma_core_norm : float
+        Normalised radius defining the core region [-]
+    f_p_plasma_core_rad_reduction : float
+        Core radiation reduction factor [-]
+
+    Returns
+    -------
+    tuple[np.ndarray, np.ndarray, np.ndarray]
+        Reduced core profile, full core profile and edge profile [MW/m³]
+    """
+    pden_impurity_core_rad_reduced_profile = pden_impurity_radiation_profile * (
+        create_f_rad_core_profile(
+            rho=rho,
+            radius_plasma_core_norm=radius_plasma_core_norm,
+            f_p_plasma_core_rad_reduction=f_p_plasma_core_rad_reduction,
+        )
+    )
+
+    # Full core radiation profile without any reduction factor.
+    pden_impurity_core_rad_profile = pden_impurity_radiation_profile * (
+        create_f_rad_core_profile(
+            rho=rho,
+            radius_plasma_core_norm=radius_plasma_core_norm,
+            f_p_plasma_core_rad_reduction=1.0,
+        )
+    )
+
+    # Edge radiation profile from the full profile and the edge region.
+    fradedge_profile = np.zeros_like(rho)
+    fradedge_profile[rho >= radius_plasma_core_norm] = 1.0
+    pden_impurity_rad_edge_profile = pden_impurity_radiation_profile * fradedge_profile
+
+    return (
+        pden_impurity_core_rad_reduced_profile,
+        pden_impurity_core_rad_profile,
+        pden_impurity_rad_edge_profile,
+    )
+
+
+def calculate_vol_avg_radiation_mw(
+    profile_x: np.ndarray, profile_y: np.ndarray, profile_dx: float | None
+) -> float:
+    """Volume-average a radiation power density profile and convert to MW/m³.
+
+    Parameters
+    ----------
+    profile_x : np.ndarray
+        Normalised radius grid [-]
+    profile_y : np.ndarray
+        Radiation power density profile [W/m³]
+    profile_dx : float | None
+        Grid spacing passed to ``calculate_vol_avg_of_profile``
+
+    Returns
+    -------
+    float
+        Volume-averaged radiation power density [MW/m³]
+    """
+    # 1e-6 converts from W/m³ to MW/m³
+    return 1.0e-6 * calculate_vol_avg_of_profile(
+        profile_x=profile_x, profile_y=profile_y, profile_dx=profile_dx
+    )
+
+
+def is_core_edge_total_consistent(
+    pden_core_vol_avg_mw: float,
+    pden_edge_vol_avg_mw: float,
+    pden_total_vol_avg_mw: float,
+) -> bool:
+    """Check that the core and edge volume averages sum to the total.
+
+    Parameters
+    ----------
+    pden_core_vol_avg_mw : float
+        Volume-averaged core radiation power density [MW/m³]
+    pden_edge_vol_avg_mw : float
+        Volume-averaged edge radiation power density [MW/m³]
+    pden_total_vol_avg_mw : float
+        Volume-averaged total radiation power density [MW/m³]
+
+    Returns
+    -------
+    bool
+        True if edge + core is close to the total (rtol=1e-9, atol=1e-12).
+    """
+    return bool(
+        np.isclose(
+            pden_edge_vol_avg_mw + pden_core_vol_avg_mw,
+            pden_total_vol_avg_mw,
+            rtol=1.0e-9,
+            atol=1.0e-12,
+        )
     )
 
 
@@ -437,9 +602,9 @@ class ImpurityRadiation:
         """Reset the impurity element selection and all accumulated profiles
         and volume averages so the instance can be reused between evaluations.
         """
-        self.imp = np.nonzero(
-            self.data.impurity_radiation.f_nd_impurity_electrons > 1.0e-30
-        )[0]
+        self.imp = select_active_impurity_indices(
+            self.data.impurity_radiation.f_nd_impurity_electrons
+        )
 
         self.pden_impurity_radiation_profile = np.zeros(
             self.data.physics.n_plasma_profile_elements
@@ -501,7 +666,7 @@ class ImpurityRadiation:
                     data=self.data,
                 )
                 # 1e-6 converts from W/m³ to MW/m³
-                pden_vol_avg_mw = 1.0e-6 * calculate_vol_avg_of_profile(
+                pden_vol_avg_mw = calculate_vol_avg_radiation_mw(
                     profile_x=self.plasma_profile.neprofile.profile_x,
                     profile_y=pden_profile,
                     profile_dx=self.plasma_profile.neprofile.profile_dx,
@@ -544,39 +709,15 @@ class ImpurityRadiation:
 
     def calculate_radiation_core_edge_profiles(self) -> None:
         """Calculate the impurity radiation specified core and edge profiles"""
-        # Create the reduced core radiation profile based on the full impurity
-        # radiation profile and the core reduction factor.
-        self.pden_impurity_core_rad_reduced_profile = (
-            self.pden_impurity_radiation_profile
-            * (
-                create_f_rad_core_profile(
-                    rho=self.plasma_profile.neprofile.profile_x,
-                    radius_plasma_core_norm=self.data.impurity_radiation.radius_plasma_core_norm,
-                    f_p_plasma_core_rad_reduction=self.data.impurity_radiation.f_p_plasma_core_rad_reduction,
-                )
-            )
-        )
-
-        # Create the full core radiation profile without any reduction factor.
-        self.pden_impurity_core_rad_profile = self.pden_impurity_radiation_profile * (
-            create_f_rad_core_profile(
-                rho=self.plasma_profile.neprofile.profile_x,
-                radius_plasma_core_norm=self.data.impurity_radiation.radius_plasma_core_norm,
-                f_p_plasma_core_rad_reduction=1.0,
-            )
-        )
-
-        # Calculate the edge radiation profile based on the full impurity radiation
-        # profile and the edge region.
-        fradedge_profile = np.zeros_like(self.plasma_profile.neprofile.profile_x)
-        fradedge_profile[
-            (
-                self.plasma_profile.neprofile.profile_x
-                >= self.data.impurity_radiation.radius_plasma_core_norm
-            )
-        ] = 1.0
-        self.pden_impurity_rad_edge_profile = (
-            self.pden_impurity_radiation_profile * fradedge_profile
+        (
+            self.pden_impurity_core_rad_reduced_profile,
+            self.pden_impurity_core_rad_profile,
+            self.pden_impurity_rad_edge_profile,
+        ) = calculate_core_edge_radiation_profiles(
+            pden_impurity_radiation_profile=self.pden_impurity_radiation_profile,
+            rho=self.plasma_profile.neprofile.profile_x,
+            radius_plasma_core_norm=self.data.impurity_radiation.radius_plasma_core_norm,
+            f_p_plasma_core_rad_reduction=self.data.impurity_radiation.f_p_plasma_core_rad_reduction,
         )
 
     def calculate_vol_avg_radiation_loss_profiles(self) -> None:
@@ -590,9 +731,7 @@ class ImpurityRadiation:
             volume averaged radiation.
 
         """
-        # 1e-6 converts from W/m³ to MW/m³
-
-        self.pden_impurity_rad_total_vol_avg_mw = 1.0e-6 * calculate_vol_avg_of_profile(
+        self.pden_impurity_rad_total_vol_avg_mw = calculate_vol_avg_radiation_mw(
             profile_x=self.plasma_profile.neprofile.profile_x,
             profile_y=self.pden_impurity_radiation_profile,
             profile_dx=self.plasma_profile.neprofile.profile_dx,
@@ -600,18 +739,15 @@ class ImpurityRadiation:
 
         # This volume average is still over the full plasma volume even though its
         # just for the core
-        self.pden_impurity_core_rad_reduced_vol_avg_mw = (
-            1.0e-6
-            * calculate_vol_avg_of_profile(
-                profile_x=self.plasma_profile.neprofile.profile_x,
-                profile_y=self.pden_impurity_core_rad_reduced_profile,
-                profile_dx=self.plasma_profile.neprofile.profile_dx,
-            )
+        self.pden_impurity_core_rad_reduced_vol_avg_mw = calculate_vol_avg_radiation_mw(
+            profile_x=self.plasma_profile.neprofile.profile_x,
+            profile_y=self.pden_impurity_core_rad_reduced_profile,
+            profile_dx=self.plasma_profile.neprofile.profile_dx,
         )
 
         # This volume average is still over the full plasma volume even though its
         # just for the core
-        self.pden_impurity_core_rad_vol_avg_mw = 1.0e-6 * calculate_vol_avg_of_profile(
+        self.pden_impurity_core_rad_vol_avg_mw = calculate_vol_avg_radiation_mw(
             profile_x=self.plasma_profile.neprofile.profile_x,
             profile_y=self.pden_impurity_core_rad_profile,
             profile_dx=self.plasma_profile.neprofile.profile_dx,
@@ -619,18 +755,16 @@ class ImpurityRadiation:
 
         # This volume average is still over the full plasma volume even though its
         # just for the edge
-        self.pden_impurity_rad_edge_vol_avg_mw = 1.0e-6 * calculate_vol_avg_of_profile(
+        self.pden_impurity_rad_edge_vol_avg_mw = calculate_vol_avg_radiation_mw(
             profile_x=self.plasma_profile.neprofile.profile_x,
             profile_y=self.pden_impurity_rad_edge_profile,
             profile_dx=self.plasma_profile.neprofile.profile_dx,
         )
 
-        if not np.isclose(
-            self.pden_impurity_rad_edge_vol_avg_mw
-            + self.pden_impurity_core_rad_vol_avg_mw,
-            self.pden_impurity_rad_total_vol_avg_mw,
-            rtol=1.0e-9,
-            atol=1.0e-12,
+        if not is_core_edge_total_consistent(
+            pden_core_vol_avg_mw=self.pden_impurity_core_rad_vol_avg_mw,
+            pden_edge_vol_avg_mw=self.pden_impurity_rad_edge_vol_avg_mw,
+            pden_total_vol_avg_mw=self.pden_impurity_rad_total_vol_avg_mw,
         ):
             raise ProcessValueError(
                 "The sum of core and edge impurity radiation does not match the total "
