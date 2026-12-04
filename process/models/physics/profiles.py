@@ -2,6 +2,11 @@
 
 This module provides abstract base classes and implementations for creating
 and managing plasma profiles such as temperature and density distributions.
+
+Numerical calculations are implemented as module-level kernels that receive
+resolved numerical operands only. Model selection (``IntEnum`` conversion and
+``match``/``if`` dispatch) and state effects (writes, logging, exceptions) remain
+in the adapter methods of the profile classes.
 """
 
 import logging
@@ -82,7 +87,7 @@ class Profile(Model, ABC):
 
 
         """
-        self.profile_x /= max(self.profile_x)
+        self.profile_x[...] = normalised_profile_x(self.profile_x)
 
     def calculate_profile_dx(self) -> None:
         """Calculates the differential between points in the profile.
@@ -91,8 +96,8 @@ class Profile(Model, ABC):
         dividing the maximum x value in the profile by the difference in size between
         the points. The result is stored in the `profile_dx` attribute.
         """
-        self.profile_dx = max(self.profile_x) / (
-            self.data.physics.n_plasma_profile_elements - 1
+        self.profile_dx = profile_spacing(
+            self.profile_x, self.data.physics.n_plasma_profile_elements
         )
 
     @abstractmethod
@@ -108,8 +113,8 @@ class Profile(Model, ABC):
         rule provided by the scipy.integrate.simpson() function. The integral is stored
         in the `profile_integ` attribute.
         """
-        self.profile_integ = sp.integrate.simpson(
-            self.profile_y, x=self.profile_x, dx=self.profile_dx
+        self.profile_integ = profile_integral(
+            self.profile_y, self.profile_x, self.profile_dx
         )
 
 
@@ -137,6 +142,299 @@ class DensityProfilePedestalType(IntEnum):
     def description(self):
         """The description of the plasma profile shape."""
         return self._description_
+
+
+def normalised_profile_x(profile_x: np.ndarray) -> np.ndarray:
+    """Normalise a profile x-grid by its maximum value.
+
+    Parameters
+    ----------
+    profile_x :
+        The x-values of the profile (unnormalised) [dimensionless].
+
+    Returns
+    -------
+    :
+        A new array equal to ``profile_x / max(profile_x)``.
+    """
+    return profile_x / max(profile_x)
+
+
+def profile_spacing(profile_x: np.ndarray, n_profile_elements: int) -> float:
+    """Calculate the uniform spacing between profile points.
+
+    Parameters
+    ----------
+    profile_x :
+        The normalised x-values of the profile [dimensionless].
+    n_profile_elements :
+        The number of points in the profile.
+
+    Returns
+    -------
+    :
+        The spacing ``max(profile_x) / (n_profile_elements - 1)`` [dimensionless].
+    """
+    return max(profile_x) / (n_profile_elements - 1)
+
+
+def profile_integral(
+    profile_y: np.ndarray, profile_x: np.ndarray, profile_dx: float
+) -> float:
+    """Integrate a profile using Simpson's rule.
+
+    Parameters
+    ----------
+    profile_y :
+        The y-values of the profile.
+    profile_x :
+        The x-values of the profile.
+    profile_dx :
+        The spacing between consecutive x-values in the profile.
+
+    Returns
+    -------
+    :
+        The integral of ``profile_y`` over ``profile_x``.
+    """
+    return sp.integrate.simpson(profile_y, x=profile_x, dx=profile_dx)
+
+
+def density_parabolic_profile_y(
+    rho: np.ndarray, nd_on_axis: float, alphan: float
+) -> np.ndarray:
+    """Calculate a parabolic electron density profile.
+
+    Parameters
+    ----------
+    rho :
+        Normalised minor radius (ρ) vector.
+    nd_on_axis :
+        Central number density (n₀) [m⁻³].
+    alphan :
+        Density peaking parameter (αₙ).
+
+    Returns
+    -------
+    :
+        Electron density at each ρ position [m⁻³].
+    """  # noqa: RUF002
+    return nd_on_axis * (1 - rho**2) ** alphan
+
+
+def density_pedestal_profile_y(
+    rho: np.ndarray,
+    radius_plasma_pedestal_density_norm: float,
+    nd_on_axis: float,
+    nd_pedestal: float,
+    nd_separatrix: float,
+    alphan: float,
+) -> np.ndarray:
+    """Calculate a pedestalised electron density profile.
+
+    Parameters
+    ----------
+    rho :
+        Normalised minor radius (ρ) vector.
+    radius_plasma_pedestal_density_norm :
+        Normalised minor radius pedestal position (ρₙ,pedestal).
+    nd_on_axis :
+        Central number density (n₀) [m⁻³].
+    nd_pedestal :
+        Pedestal density (n_pedestal) [m⁻³].
+    nd_separatrix :
+        Separatrix density (n_sep) [m⁻³].
+    alphan :
+        Density peaking parameter (αₙ).
+
+    Returns
+    -------
+    :
+        A new array of electron density at each ρ position [m⁻³].
+    """  # noqa: RUF002
+    profile_y = np.zeros(rho.shape)
+    rho_index = rho <= radius_plasma_pedestal_density_norm
+    profile_y[rho_index] = (
+        nd_pedestal
+        + (nd_on_axis - nd_pedestal)
+        * (1 - (rho[rho_index] / radius_plasma_pedestal_density_norm) ** 2) ** alphan
+    )
+    # Invert the rho_index
+    profile_y[~rho_index] = nd_separatrix + (nd_pedestal - nd_separatrix) * (
+        1 - rho[~rho_index]
+    ) / (1 - radius_plasma_pedestal_density_norm)
+    return profile_y
+
+
+def pedestal_density_on_axis(
+    radius_plasma_pedestal_density_norm: float,
+    nd_pedestal: float,
+    nd_separatrix: float,
+    nd_vol_average: float,
+    alphan: float,
+) -> float:
+    """Calculate the raw core density (n₀) of a pedestalised profile.
+
+    Parameters
+    ----------
+    radius_plasma_pedestal_density_norm :
+        Normalised minor radius pedestal position (ρₙ,pedestal).
+    nd_pedestal :
+        The pedestal density (n_pedestal) [m⁻³].
+    nd_separatrix :
+        The separatrix density (n_sep) [m⁻³].
+    nd_vol_average :
+        The volume averaged density (⟨n⟩) [m⁻³].
+    alphan :
+        The density peaking parameter (αₙ).
+
+    Returns
+    -------
+    :
+        The core on-axis density (n₀) [m⁻³], before any non-negativity fallback.
+    """
+    return (
+        1
+        / (3 * radius_plasma_pedestal_density_norm**2)
+        * (
+            3 * nd_vol_average * (1 + alphan)
+            + nd_separatrix
+            * (1 + alphan)
+            * (
+                -2
+                + radius_plasma_pedestal_density_norm
+                + radius_plasma_pedestal_density_norm**2
+            )
+            - nd_pedestal
+            * (
+                (1 + alphan) * (1 + radius_plasma_pedestal_density_norm)
+                + (alphan - 2) * radius_plasma_pedestal_density_norm**2
+            )
+        )
+    )
+
+
+def parabolic_density_on_axis(nd_vol_average: float, alphan: float) -> float:
+    """Calculate the raw core density (n₀) of a parabolic profile.
+
+    Parameters
+    ----------
+    nd_vol_average :
+        The volume averaged density (⟨n⟩) [m⁻³].
+    alphan :
+        The density peaking parameter (αₙ).
+
+    Returns
+    -------
+    :
+        The core on-axis density (n₀) [m⁻³], before any non-negativity fallback.
+    """
+    return nd_vol_average * (1.0 + alphan)
+
+
+def clip_negative_density_on_axis(nd_on_axis: float) -> tuple[float, bool]:
+    """Apply the non-negative fallback to a core density.
+
+    Parameters
+    ----------
+    nd_on_axis :
+        The raw core density (n₀) [m⁻³].
+
+    Returns
+    -------
+    :
+        A tuple ``(nd_on_axis, clamped)``. ``nd_on_axis`` is ``1.0e-6`` [m⁻³] when the
+        raw value is negative, otherwise the raw value. ``clamped`` is ``True`` when
+        the fallback was applied.
+    """
+    if nd_on_axis < 0.0:
+        return 1.0e-6, True
+    return nd_on_axis, False
+
+
+def _resolve_density_on_axis(nd_on_axis_raw: float) -> float:
+    """Apply the non-negative fallback to a core density and log when it is used.
+
+    Parameters
+    ----------
+    nd_on_axis_raw :
+        The raw core density (n₀) [m⁻³].
+
+    Returns
+    -------
+    :
+        The core density (n₀) [m⁻³] after the fallback.
+    """
+    nd_on_axis, clamped = clip_negative_density_on_axis(nd_on_axis_raw)
+    if clamped:
+        # Allows solver to continue and
+        # warns the user to raise the lower bound on nd_plasma_electrons_vol_avg
+        # if the run did not converge
+        logger.error(
+            "nd_on_axis is going negative when solving. Please raise the value of "
+            "nd_plasma_electrons_vol_avg (⟨nₑ⟩) and/or its lower limit."
+        )
+    return nd_on_axis
+
+
+def greenwald_fraction_from_density(nd: float, nd_greenwald_limit: float) -> float:
+    """Convert a density to a fraction of the Greenwald density limit.
+
+    Parameters
+    ----------
+    nd :
+        Density [m⁻³].
+    nd_greenwald_limit :
+        Greenwald density limit [m⁻³].
+
+    Returns
+    -------
+    :
+        Fraction of the Greenwald density limit [dimensionless].
+    """
+    return nd / nd_greenwald_limit
+
+
+def density_from_greenwald_fraction(
+    greenwald_fraction: float, nd_greenwald_limit: float
+) -> float:
+    """Convert a fraction of the Greenwald density limit to a density.
+
+    Parameters
+    ----------
+    greenwald_fraction :
+        Fraction of the Greenwald density limit [dimensionless].
+    nd_greenwald_limit :
+        Greenwald density limit [m⁻³].
+
+    Returns
+    -------
+    :
+        Density [m⁻³].
+    """
+    return greenwald_fraction * nd_greenwald_limit
+
+
+def ion_density_on_axis(
+    nd_ions_total_vol_avg: float, nd_electrons_vol_avg: float, nd_electron_on_axis: float
+) -> float:
+    """Scale the electron core density to the total ion core density.
+
+    Parameters
+    ----------
+    nd_ions_total_vol_avg :
+        Volume averaged total ion density (⟨nᵢ⟩) [m⁻³].
+    nd_electrons_vol_avg :
+        Volume averaged electron density (⟨nₑ⟩) [m⁻³].
+    nd_electron_on_axis :
+        Central electron density (n₀,ₑ) [m⁻³].
+
+    Returns
+    -------
+    :
+        Central total ion density [m⁻³].
+    """
+    return nd_ions_total_vol_avg / nd_electrons_vol_avg * nd_electron_on_axis
 
 
 class ElectronDensityProfile(Profile):
@@ -190,7 +488,7 @@ class ElectronDensityProfile(Profile):
             PlasmaProfileShapeType(self.data.physics.i_plasma_pedestal)
             == PlasmaProfileShapeType.PARABOLIC_PROFILE
         ):
-            self.profile_y = nd_on_axis * (1 - rho**2) ** alphan
+            self.profile_y = density_parabolic_profile_y(rho, nd_on_axis, alphan)
 
         # Input checks
 
@@ -201,16 +499,15 @@ class ElectronDensityProfile(Profile):
                 nd_pedestal,
                 nd_on_axis,
             )
-        rho_index = rho <= radius_plasma_pedestal_density_norm
-        self.profile_y[rho_index] = (
-            nd_pedestal
-            + (nd_on_axis - nd_pedestal)
-            * (1 - (rho[rho_index] / radius_plasma_pedestal_density_norm) ** 2) ** alphan
+        # Written in place; this overwrites the parabolic values on the parabolic path.
+        self.profile_y[...] = density_pedestal_profile_y(
+            rho,
+            radius_plasma_pedestal_density_norm,
+            nd_on_axis,
+            nd_pedestal,
+            nd_separatrix,
+            alphan,
         )
-        # Invert the rho_index
-        self.profile_y[~rho_index] = nd_separatrix + (nd_pedestal - nd_separatrix) * (
-            1 - rho[~rho_index]
-        ) / (1 - radius_plasma_pedestal_density_norm)
 
     @staticmethod
     def calculate_pedestal_profile_on_axis_density(
@@ -240,36 +537,15 @@ class ElectronDensityProfile(Profile):
         :
             The core on-axis density (n₀) [m⁻³].
         """
-        nd_on_axis = (
-            1
-            / (3 * radius_plasma_pedestal_density_norm**2)
-            * (
-                3 * nd_vol_average * (1 + alphan)
-                + nd_separatrix
-                * (1 + alphan)
-                * (
-                    -2
-                    + radius_plasma_pedestal_density_norm
-                    + radius_plasma_pedestal_density_norm**2
-                )
-                - nd_pedestal
-                * (
-                    (1 + alphan) * (1 + radius_plasma_pedestal_density_norm)
-                    + (alphan - 2) * radius_plasma_pedestal_density_norm**2
-                )
+        return _resolve_density_on_axis(
+            pedestal_density_on_axis(
+                radius_plasma_pedestal_density_norm=radius_plasma_pedestal_density_norm,
+                nd_pedestal=nd_pedestal,
+                nd_separatrix=nd_separatrix,
+                nd_vol_average=nd_vol_average,
+                alphan=alphan,
             )
         )
-
-        if nd_on_axis < 0.0:
-            # Allows solver to continue and
-            # warns the user to raise the lower bound on nd_plasma_electrons_vol_avg
-            # if the run did not converge
-            logger.error(
-                "nd_on_axis is going negative when solving. Please raise the value of "
-                "nd_plasma_electrons_vol_avg (⟨nₑ⟩) and/or its lower limit."
-            )
-            nd_on_axis = 1.0e-6
-        return nd_on_axis
 
     @staticmethod
     def calculate_parabolic_profile_on_axis_density(
@@ -289,18 +565,9 @@ class ElectronDensityProfile(Profile):
         :
             The core on-axis density (n₀) [m⁻³].
         """
-        nd_on_axis = nd_vol_average * (1.0 + alphan)
-
-        if nd_on_axis < 0.0:
-            # Allows solver to continue and
-            # warns the user to raise the lower bound on nd_plasma_electrons_vol_avg
-            # if the run did not converge
-            logger.error(
-                "nd_on_axis is going negative when solving. Please raise the value of "
-                "nd_plasma_electrons_vol_avg (⟨nₑ⟩) and/or its lower limit."
-            )
-            nd_on_axis = 1.0e-6
-        return nd_on_axis
+        return _resolve_density_on_axis(
+            parabolic_density_on_axis(nd_vol_average=nd_vol_average, alphan=alphan)
+        )
 
     def set_pedestal_and_separatrix_values(self):
         """Sets the pedestal and separatrix density values based on the user input
@@ -310,39 +577,35 @@ class ElectronDensityProfile(Profile):
             self.data.physics.i_nd_plasma_pedestal_separatrix
         ):
             case DensityProfilePedestalType.USER_INPUT:
-                self.data.physics.f_nd_plasma_pedestal_greenwald = (
-                    self.data.physics.nd_plasma_pedestal_electron
-                    / (
-                        PlasmaDensityLimit.calculate_greenwald_density_limit(
-                            c_plasma=self.data.physics.plasma_current,
-                            rminor=self.data.physics.rminor,
-                        )
-                    )
+                self.data.physics.f_nd_plasma_pedestal_greenwald = greenwald_fraction_from_density(  # noqa: E501
+                    nd=self.data.physics.nd_plasma_pedestal_electron,
+                    nd_greenwald_limit=PlasmaDensityLimit.calculate_greenwald_density_limit(
+                        c_plasma=self.data.physics.plasma_current,
+                        rminor=self.data.physics.rminor,
+                    ),
                 )
 
-                self.data.physics.f_nd_plasma_separatrix_greenwald = (
-                    self.data.physics.nd_plasma_separatrix_electron
-                    / (
-                        PlasmaDensityLimit.calculate_greenwald_density_limit(
-                            c_plasma=self.data.physics.plasma_current,
-                            rminor=self.data.physics.rminor,
-                        )
-                    )
+                self.data.physics.f_nd_plasma_separatrix_greenwald = greenwald_fraction_from_density(  # noqa: E501
+                    nd=self.data.physics.nd_plasma_separatrix_electron,
+                    nd_greenwald_limit=PlasmaDensityLimit.calculate_greenwald_density_limit(
+                        c_plasma=self.data.physics.plasma_current,
+                        rminor=self.data.physics.rminor,
+                    ),
                 )
             case DensityProfilePedestalType.GREENWALD_FRACTION:
-                self.data.physics.nd_plasma_pedestal_electron = (
-                    self.data.physics.f_nd_plasma_pedestal_greenwald
-                    * PlasmaDensityLimit.calculate_greenwald_density_limit(
+                self.data.physics.nd_plasma_pedestal_electron = density_from_greenwald_fraction(  # noqa: E501
+                    greenwald_fraction=self.data.physics.f_nd_plasma_pedestal_greenwald,
+                    nd_greenwald_limit=PlasmaDensityLimit.calculate_greenwald_density_limit(
                         c_plasma=self.data.physics.plasma_current,
                         rminor=self.data.physics.rminor,
-                    )
+                    ),
                 )
-                self.data.physics.nd_plasma_separatrix_electron = (
-                    self.data.physics.f_nd_plasma_separatrix_greenwald
-                    * PlasmaDensityLimit.calculate_greenwald_density_limit(
+                self.data.physics.nd_plasma_separatrix_electron = density_from_greenwald_fraction(  # noqa: E501
+                    greenwald_fraction=self.data.physics.f_nd_plasma_separatrix_greenwald,
+                    nd_greenwald_limit=PlasmaDensityLimit.calculate_greenwald_density_limit(
                         c_plasma=self.data.physics.plasma_current,
                         rminor=self.data.physics.rminor,
-                    )
+                    ),
                 )
 
     def set_physics_variables(self):
@@ -366,11 +629,163 @@ class ElectronDensityProfile(Profile):
                     nd_vol_average=self.data.physics.nd_plasma_electrons_vol_avg,
                     alphan=self.data.physics.alphan,
                 )
-        self.data.physics.nd_plasma_ions_on_axis = (
-            self.data.physics.nd_plasma_ions_total_vol_avg
-            / self.data.physics.nd_plasma_electrons_vol_avg
-            * self.data.physics.nd_plasma_electron_on_axis
+        self.data.physics.nd_plasma_ions_on_axis = ion_density_on_axis(
+            nd_ions_total_vol_avg=self.data.physics.nd_plasma_ions_total_vol_avg,
+            nd_electrons_vol_avg=self.data.physics.nd_plasma_electrons_vol_avg,
+            nd_electron_on_axis=self.data.physics.nd_plasma_electron_on_axis,
         )
+
+
+def temp_parabolic_profile_y(
+    rho: np.ndarray, temp_on_axis_kev: float, alphat: float
+) -> np.ndarray:
+    """Calculate a parabolic electron temperature profile.
+
+    Parameters
+    ----------
+    rho :
+        Normalised minor radius (ρ) vector.
+    temp_on_axis_kev :
+        Central on-axis temperature (T₀) [keV].
+    alphat :
+        Temperature peaking parameter (αₜ).
+
+    Returns
+    -------
+    :
+        Electron temperature at each ρ position [keV], floored at ``1e-8`` [keV].
+    """  # noqa: RUF002
+    # profile values of 0 cause divide by 0 errors so ensure the profile value
+    # is at least 1e-8
+    # which is small enough that it won't make a difference to any calculations
+    return np.maximum(temp_on_axis_kev * (1 - rho**2) ** alphat, 1e-8)
+
+
+def temp_pedestal_profile_y(
+    rho: np.ndarray,
+    radius_plasma_pedestal_temp_norm: float,
+    temp_on_axis_kev: float,
+    temp_pedestal_kev: float,
+    temp_separatrix_kev: float,
+    alphat: float,
+    tbeta: float,
+) -> np.ndarray:
+    """Calculate a pedestalised electron temperature profile.
+
+    Parameters
+    ----------
+    rho :
+        Normalised minor radius (ρ) vector.
+    radius_plasma_pedestal_temp_norm :
+        Normalised minor radius pedestal position (ρₜ,pedestal).
+    temp_on_axis_kev :
+        Central on-axis temperature (T₀) [keV].
+    temp_pedestal_kev :
+        Pedestal temperature (T_pedestal) [keV].
+    temp_separatrix_kev :
+        Separatrix temperature (T_separatrix) [keV].
+    alphat :
+        Temperature peaking parameter (αₜ).
+    tbeta :
+        Second temperature exponent (βₜ).
+
+    Returns
+    -------
+    :
+        A new array of electron temperature at each ρ position [keV].
+    """  # noqa: RUF002
+    profile_y = np.zeros(rho.shape)
+    rho_index = rho <= radius_plasma_pedestal_temp_norm
+    profile_y[rho_index] = (
+        temp_pedestal_kev
+        + (temp_on_axis_kev - temp_pedestal_kev)
+        * (1 - (rho[rho_index] / radius_plasma_pedestal_temp_norm) ** tbeta) ** alphat
+    )
+    profile_y[~rho_index] = temp_separatrix_kev + (
+        temp_pedestal_kev - temp_separatrix_kev
+    ) * (1 - rho[~rho_index]) / (1 - radius_plasma_pedestal_temp_norm)
+    return profile_y
+
+
+def pedestal_temperature_on_axis(
+    radius_plasma_pedestal_temp_norm: float,
+    temp_pedestal_kev: float,
+    temp_separatrix_kev: float,
+    temp_vol_avg_kev: float,
+    alphat: float,
+    tbeta: float,
+) -> float:
+    """Calculate the core on-axis temperature (T₀) of a pedestalised profile.
+
+    Parameters
+    ----------
+    radius_plasma_pedestal_temp_norm :
+        Normalised minor radius pedestal position (ρₜ,pedestal).
+    temp_pedestal_kev :
+        Pedestal temperature (T_pedestal) [keV].
+    temp_separatrix_kev :
+        Separatrix temperature (T_separatrix) [keV].
+    temp_vol_avg_kev :
+        Volume average temperature (⟨T⟩) [keV].
+    alphat :
+        Temperature peaking parameter (αₜ).
+    tbeta :
+        Second temperature exponent (βₜ).
+
+    Returns
+    -------
+    :
+        The core on-axis temperature (T₀) [keV]
+
+    """
+    #  Calculate core temperature
+
+    return temp_pedestal_kev + (
+        (
+            tbeta
+            * (
+                3 * temp_vol_avg_kev
+                + temp_separatrix_kev
+                * (
+                    -2.0
+                    + radius_plasma_pedestal_temp_norm
+                    + radius_plasma_pedestal_temp_norm**2
+                )
+                - temp_pedestal_kev
+                * (
+                    1
+                    + radius_plasma_pedestal_temp_norm
+                    + radius_plasma_pedestal_temp_norm**2
+                )
+            )
+        )
+        / (
+            6
+            * radius_plasma_pedestal_temp_norm**2
+            * sp.special.beta(1 + alphat, 2 / tbeta)
+        )
+    )
+
+
+def parabolic_temperature_on_axis(temp_vol_avg_kev: float, alphat: float) -> float:
+    """Calculate the core on-axis temperature (T₀) of a parabolic profile.
+
+    Parameters
+    ----------
+    temp_vol_avg_kev :
+        Volume average temperature (⟨T⟩) [keV].
+    alphat :
+        Temperature peaking parameter (αₜ).
+
+    Returns
+    -------
+    :
+        The core on-axis temperature (T₀) [keV]
+
+    """
+    #  Calculate core temperature
+
+    return temp_vol_avg_kev * (1.0 + alphat)
 
 
 class ElectronTemperatureProfile(Profile):
@@ -434,10 +849,7 @@ class ElectronTemperatureProfile(Profile):
             PlasmaProfileShapeType(self.data.physics.i_plasma_pedestal)
             == PlasmaProfileShapeType.PARABOLIC_PROFILE
         ):
-            # profile values of 0 cause divide by 0 errors so ensure the profile value
-            # is at least 1e-8
-            # which is small enough that it won't make a difference to any calculations
-            self.profile_y = np.maximum(temp_on_axis_kev * (1 - rho**2) ** alphat, 1e-8)
+            self.profile_y = temp_parabolic_profile_y(rho, temp_on_axis_kev, alphat)
             return
 
         if temp_on_axis_kev < temp_pedestal_kev:
@@ -448,16 +860,16 @@ class ElectronTemperatureProfile(Profile):
                 temp_on_axis_kev,
             )
 
-        rho_index = rho <= radius_plasma_pedestal_temp_norm
-        self.profile_y[rho_index] = (
-            temp_pedestal_kev
-            + (temp_on_axis_kev - temp_pedestal_kev)
-            * (1 - (rho[rho_index] / radius_plasma_pedestal_temp_norm) ** tbeta)
-            ** alphat
+        # Written in place so that the values remain visible before the check below.
+        self.profile_y[...] = temp_pedestal_profile_y(
+            rho,
+            radius_plasma_pedestal_temp_norm,
+            temp_on_axis_kev,
+            temp_pedestal_kev,
+            temp_separatrix_kev,
+            alphat,
+            tbeta,
         )
-        self.profile_y[~rho_index] = temp_separatrix_kev + (
-            temp_pedestal_kev - temp_separatrix_kev
-        ) * (1 - rho[~rho_index]) / (1 - radius_plasma_pedestal_temp_norm)
 
         # Check for any negative temperature in profile: always fatal in
         # later models eventually
@@ -496,32 +908,13 @@ class ElectronTemperatureProfile(Profile):
             The core on-axis temperature (T₀) [keV]
 
         """
-        #  Calculate core temperature
-
-        return temp_pedestal_kev + (
-            (
-                tbeta
-                * (
-                    3 * temp_vol_avg_kev
-                    + temp_separatrix_kev
-                    * (
-                        -2.0
-                        + radius_plasma_pedestal_temp_norm
-                        + radius_plasma_pedestal_temp_norm**2
-                    )
-                    - temp_pedestal_kev
-                    * (
-                        1
-                        + radius_plasma_pedestal_temp_norm
-                        + radius_plasma_pedestal_temp_norm**2
-                    )
-                )
-            )
-            / (
-                6
-                * radius_plasma_pedestal_temp_norm**2
-                * sp.special.beta(1 + alphat, 2 / tbeta)
-            )
+        return pedestal_temperature_on_axis(
+            radius_plasma_pedestal_temp_norm=radius_plasma_pedestal_temp_norm,
+            temp_pedestal_kev=temp_pedestal_kev,
+            temp_separatrix_kev=temp_separatrix_kev,
+            temp_vol_avg_kev=temp_vol_avg_kev,
+            alphat=alphat,
+            tbeta=tbeta,
         )
 
     @staticmethod
@@ -543,9 +936,9 @@ class ElectronTemperatureProfile(Profile):
             The core on-axis temperature (T₀) [keV]
 
         """
-        #  Calculate core temperature
-
-        return temp_vol_avg_kev * (1.0 + alphat)
+        return parabolic_temperature_on_axis(
+            temp_vol_avg_kev=temp_vol_avg_kev, alphat=alphat
+        )
 
     def set_physics_variables(self):
         """Calculates and sets physics variables required for the temperature profile."""
@@ -619,6 +1012,46 @@ def calculate_vol_avg_of_profile(
     )
 
 
+def scale_ion_temperature(
+    f_temp_plasma_ion_electron: float, temp_electron_kev: float
+) -> float:
+    """Scale an electron temperature to the ion temperature.
+
+    Parameters
+    ----------
+    f_temp_plasma_ion_electron :
+        Ion-to-electron volume-averaged temperature ratio [dimensionless].
+    temp_electron_kev :
+        Electron temperature [keV].
+
+    Returns
+    -------
+    :
+        Ion temperature [keV].
+    """
+    return f_temp_plasma_ion_electron * temp_electron_kev
+
+
+def ion_temperature_profile_y(
+    electron_profile_y: np.ndarray, f_temp_plasma_ion_electron: float
+) -> np.ndarray:
+    """Scale an electron temperature profile to the ion temperature profile.
+
+    Parameters
+    ----------
+    electron_profile_y :
+        Electron temperature at each radial point [keV].
+    f_temp_plasma_ion_electron :
+        Ion-to-electron volume-averaged temperature ratio [dimensionless].
+
+    Returns
+    -------
+    :
+        A new array of ion temperature at each radial point [keV].
+    """
+    return electron_profile_y * f_temp_plasma_ion_electron
+
+
 class IonTemperatureProfile(Profile):
     """Ion temperature (Tᵢ) profile class. Represents the same profile shape as an
     [`ElectronTemperatureProfile`]
@@ -644,27 +1077,27 @@ class IonTemperatureProfile(Profile):
         self.calculate_profile_y()
         self.integrate_profile_y()
 
-        self.data.physics.temp_plasma_ion_on_axis_kev = (
-            self.data.physics.f_temp_plasma_ion_electron
-            * self.data.physics.temp_plasma_electron_on_axis_kev
+        self.data.physics.temp_plasma_ion_on_axis_kev = scale_ion_temperature(
+            f_temp_plasma_ion_electron=self.data.physics.f_temp_plasma_ion_electron,
+            temp_electron_kev=self.data.physics.temp_plasma_electron_on_axis_kev,
         )
 
-        self.data.physics.temp_plasma_pedestal_ion_kev = (
-            self.data.physics.f_temp_plasma_ion_electron
-            * self.data.physics.temp_plasma_pedestal_electron_kev
+        self.data.physics.temp_plasma_pedestal_ion_kev = scale_ion_temperature(
+            f_temp_plasma_ion_electron=self.data.physics.f_temp_plasma_ion_electron,
+            temp_electron_kev=self.data.physics.temp_plasma_pedestal_electron_kev,
         )
-        self.data.physics.temp_plasma_separatrix_ion_kev = (
-            self.data.physics.f_temp_plasma_ion_electron
-            * self.data.physics.temp_plasma_separatrix_electron_kev
+        self.data.physics.temp_plasma_separatrix_ion_kev = scale_ion_temperature(
+            f_temp_plasma_ion_electron=self.data.physics.f_temp_plasma_ion_electron,
+            temp_electron_kev=self.data.physics.temp_plasma_separatrix_electron_kev,
         )
 
     def calculate_profile_y(self):
         """Calculate the ion temperature profile based on the electron temperature
         profile and the ion-to-electron volume-averaged temperature ratio.
         """
-        self.profile_y = (
-            self.electron_temperature_profile.profile_y
-            * self.data.physics.f_temp_plasma_ion_electron
+        self.profile_y = ion_temperature_profile_y(
+            electron_profile_y=self.electron_temperature_profile.profile_y,
+            f_temp_plasma_ion_electron=self.data.physics.f_temp_plasma_ion_electron,
         )
 
 
