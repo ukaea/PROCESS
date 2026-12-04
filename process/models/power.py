@@ -1183,9 +1183,7 @@ def _pulse_power_profiles(
 
 def _constant_load_profile(n_steps: int, load_mw: float) -> np.ndarray:
     """Represent a steady electrical demand as a negative load [MW]."""
-    profile = np.zeros(n_steps)
-    profile[:] = -load_mw
-    return profile
+    return np.full(n_steps, -load_mw, dtype=np.float64)
 
 
 def _burn_phase_profile(n_steps: int, power_mw: float) -> np.ndarray:

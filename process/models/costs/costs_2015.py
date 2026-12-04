@@ -1,6 +1,8 @@
 """Module containing cost 2015 routines"""
 
 import logging
+from functools import reduce
+from operator import add
 
 import numpy as np
 
@@ -39,75 +41,13 @@ def _buildings(
     e_tf_magnetic_stored_total_gj: float,
     p_plant_primary_heat_mw: float,
     p_plant_secondary_heat_mw: float,
-) -> tuple[tuple[str, ...], list[float], list[float], list[float], list[float]]:
+) -> tuple[tuple[str, ...], np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
     """Building costs for rows 0-8 (labels, kref, k, cref, cost).
 
     Buildings use a unit cost per volume with exponent 1.
     PROCESS Costs Paper (M. Kovari, J. Morris)
     """
-    s_cref = _zeros(9)
-    s_k = _zeros(9)
-    s_kref = _zeros(9)
-    s_cost = _zeros(9)
-
-    # Power plant admin buildings cost ($)
-    s_cref[0] = 129000.0e0 * light_build_cost_per_vol
-    s_cost[0] = cost_factor * s_cref[0]
-
-    # Tokamak complex excluding hot cell cost ($)
-    s_cref[1] = 1100000.0e0 * tok_build_cost_per_vol
-    # ITER cryostat volume (m^3)
-    s_k[1] = (np.pi * r_cryostat_inboard**2) * 2.0e0 * z_cryostat_half_inside
-    s_kref[1] = 18712.0e0
-    s_cost[1] = cost_factor * s_cref[1] * (s_k[1] / s_kref[1])
-
-    # Neutral beam buildings cost ($)
-    s_cref[2] = 28000.0e0 * light_build_cost_per_vol
-    # Scale with neutral beam wall plug power (MW)
-    s_k[2] = pwpnb
-    s_kref[2] = 120.0e0
-    s_cost[2] = cost_factor * s_cref[2] * (s_k[2] / s_kref[2])
-
-    # Cryoplant buildings cost ($)
-    s_cref[3] = 130000.0e0 * light_build_cost_per_vol
-    # Scale with the total heat load on the cryoplant at ~4.5K (kW)
-    s_k[3] = helpow / 1.0e3
-    s_kref[3] = 61.0e0
-    s_cost[3] = cost_factor * s_cref[3] * (s_k[3] / s_kref[3])
-
-    # PF Coil winding building cost ($)
-    s_cref[4] = 190000.0e0 * light_build_cost_per_vol
-    # Scale with the radius of the largest PF coil squared (m^2)
-    s_k[4] = r_pf_coil_outer_max**2
-    s_kref[4] = 12.4e0**2
-    s_cost[4] = cost_factor * s_cref[4] * (s_k[4] / s_kref[4])
-
-    # Magnet power supplies and related buildings cost ($)
-    s_cref[5] = 110000.0e0 * light_build_cost_per_vol
-    # Scale with TF current per coil (MA)
-    s_k[5] = (c_tf_total / n_tf_coils) / 1.0e6
-    s_kref[5] = 9.1e0
-    s_cost[5] = cost_factor * s_cref[5] * (s_k[5] / s_kref[5])
-
-    # Magnet discharge buildings cost ($)
-    s_cref[6] = 35000.0e0 * light_build_cost_per_vol
-    # Scale with total stored energy in TF coils (GJ)
-    s_k[6] = e_tf_magnetic_stored_total_gj
-    s_kref[6] = 41.0e0
-    s_cost[6] = cost_factor * s_cref[6] * (s_k[6] / s_kref[6])
-
-    # Heat removal system buildings cost ($)
-    s_cref[7] = 51000.0e0 * light_build_cost_per_vol
-    # Scale with total thermal power removed from the core (MW)
-    s_k[7] = p_plant_primary_heat_mw + p_plant_secondary_heat_mw
-    s_kref[7] = 880.0e0
-    s_cost[7] = cost_factor * s_cref[7] * (s_k[7] / s_kref[7])
-
-    # Total cost of buildings ($)
-    s_cost[8] = 0.0e0
-    for j in range(8):
-        s_cost[8] += s_cost[j]
-
+    # Labels are report metadata, not outputs to include in a traced calculation.
     labels = (
         "Admin Buildings",
         "Tokamak Complex (excluding hot cell)",
@@ -119,6 +59,47 @@ def _buildings(
         "Heat removal system buildings",
         "Total cost of buildings",
     )
+    # Reference costs ($), in label order. The subtotal has no reference cost.
+    s_cref = np.asarray(
+        (
+            129000.0e0 * light_build_cost_per_vol,
+            1100000.0e0 * tok_build_cost_per_vol,
+            28000.0e0 * light_build_cost_per_vol,
+            130000.0e0 * light_build_cost_per_vol,
+            190000.0e0 * light_build_cost_per_vol,
+            110000.0e0 * light_build_cost_per_vol,
+            35000.0e0 * light_build_cost_per_vol,
+            51000.0e0 * light_build_cost_per_vol,
+            0.0,
+        ),
+        dtype=np.float64,
+    )
+    # Actual scaling keys and corresponding ITER reference values.
+    s_k = np.asarray(
+        (
+            0.0,  # Admin buildings use a fixed cost.
+            (np.pi * r_cryostat_inboard**2) * 2.0e0 * z_cryostat_half_inside,  # m^3
+            pwpnb,  # Neutral beam wall plug power (MW)
+            helpow / 1.0e3,  # Cryoplant heat load at ~4.5 K (kW)
+            r_pf_coil_outer_max**2,  # Largest PF coil radius squared (m^2)
+            (c_tf_total / n_tf_coils) / 1.0e6,  # TF current per coil (MA)
+            e_tf_magnetic_stored_total_gj,
+            p_plant_primary_heat_mw + p_plant_secondary_heat_mw,
+            0.0,
+        ),
+        dtype=np.float64,
+    )
+    s_kref = np.asarray(
+        (0.0, 18712.0, 120.0, 61.0, 12.4**2, 9.1, 41.0, 880.0, 0.0), dtype=np.float64
+    )
+
+    fixed_cost = cost_factor * s_cref[:1]
+    scaled_costs = cost_factor * s_cref[1:8] * (s_k[1:8] / s_kref[1:8])
+    costs = np.concatenate((fixed_cost, scaled_costs))
+    # Sum left to right to preserve the account's floating-point order.
+    subtotal = reduce(add, costs, 0.0)
+    s_cost = np.concatenate((costs, np.asarray((subtotal,))))
+
     return labels, s_kref, s_k, s_cref, s_cost
 
 
@@ -756,11 +737,6 @@ def _remaining_subsystems_part2(
 # adapter so it retains its prior value (e.g. "not used" rows 14 / 29 / 38 /
 # 39 / 41, subtotals, and the TF winding slot). Kernels return full per-block
 # arrays; the adapter commits only the listed slots.
-_BLD_LABELS = tuple(range(9))
-_BLD_CREFS = tuple(range(8))
-_BLD_KS = tuple(range(1, 8))
-_BLD_KREFS = tuple(range(1, 8))
-_BLD_COSTS = tuple(range(9))
 _LND_LABELS = tuple(range(9, 13))
 _LND_CREFS = tuple(range(9, 12))
 _LND_KS = tuple(range(9, 12))
@@ -1076,18 +1052,13 @@ class Costs2015(Model):
             self.data.heat_transport.p_plant_secondary_heat_mw,
         )
         c2015 = self.data.costs_2015
-        for i in range(9):
-            c2015.s_cost_factor[i] = factor
-        for i in _BLD_LABELS:
-            c2015.s_label[i] = labels[i]
-        for i in _BLD_CREFS:
-            c2015.s_cref[i] = s_cref[i]
-        for i in _BLD_KS:
-            c2015.s_k[i] = s_k[i]
-        for i in _BLD_KREFS:
-            c2015.s_kref[i] = s_kref[i]
-        for i in _BLD_COSTS:
-            c2015.s_cost[i] = s_cost[i]
+        c2015.s_cost_factor[:9] = factor
+        c2015.s_label[:9] = labels
+        # Rows without reference data retain their previous state.
+        c2015.s_cref[:8] = s_cref[:8]
+        c2015.s_k[1:8] = s_k[1:8]
+        c2015.s_kref[1:8] = s_kref[1:8]
+        c2015.s_cost[:9] = s_cost
 
     def calc_land_costs(self):
         """Function to calculate the cost of land for the power plant

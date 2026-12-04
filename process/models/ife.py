@@ -938,7 +938,9 @@ def clipped_material_volume(volume, fractions):
     numpy.ndarray, shape (n_materials,)
         Non-negative material volumes (m3).
     """
-    return np.array([max(0.0, volume * fraction) for fraction in fractions])
+    material_volumes = volume * np.asarray(fractions)
+    # Match max(0.0, value), including NaN and negative zero.
+    return np.where(material_volumes > 0.0, material_volumes, 0.0).astype(np.float64)
 
 
 def clipped_region_material_volumes(volumes, fractions):
@@ -956,11 +958,8 @@ def clipped_region_material_volumes(volumes, fractions):
     numpy.ndarray, shape (3, n_materials)
         Non-negative material volumes (m3).
     """
-    out = np.empty(fractions.shape)
-    for i in range(fractions.shape[1]):
-        for j in range(3):
-            out[j, i] = max(0.0, volumes[j] * fractions[j, i])
-    return out
+    material_volumes = np.asarray(volumes)[:, None] * fractions
+    return np.where(material_volumes > 0.0, material_volumes, 0.0).astype(np.float64)
 
 
 class IFE(Model):

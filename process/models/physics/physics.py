@@ -494,10 +494,25 @@ def _impurity_ion_density(impurity_fraction: float, electron_density: float) -> 
 
 
 def _effective_charge_contribution(
-    impurity_fraction: float, mean_ion_charge: float
-) -> float:
+    impurity_fraction: float, mean_ion_charge: float | np.ndarray
+) -> float | np.ndarray:
     """Return the impurity contribution to effective charge."""
     return impurity_fraction * mean_ion_charge**2
+
+
+def _effective_charge_profile(
+    impurity_fractions: np.ndarray, charge_profiles: np.ndarray, profile_dtype: np.dtype
+) -> np.ndarray:
+    """Reduce species-by-radius charge profiles using a fixed output dtype."""
+    effective_charge = np.zeros(charge_profiles.shape[1], dtype=profile_dtype)
+    for imp, charge_profile in enumerate(charge_profiles):
+        # Preserve species order and rounding to the profile dtype at each addition.
+        effective_charge = np.asarray(
+            effective_charge
+            + _effective_charge_contribution(impurity_fractions[imp], charge_profile),
+            dtype=profile_dtype,
+        )
+    return effective_charge
 
 
 def _power_imbalance(power_in: float, power_out: float) -> float:
@@ -2429,35 +2444,24 @@ class Physics(Model):
 
     def calculate_effective_charge_ionisation_profiles(self):
         """Calculate the effective charge profiles for ionisation calculations."""
-        # Calculate the effective charge (zeff) profile across the plasma
-        # Returns an array of zeff at each radial point
-        zeff_profile = np.zeros_like(self.plasma_profile.teprofile.profile_y)
-        for i in range(len(zeff_profile)):
-            zeff_profile[i] = 0.0
-            for imp in range(N_ION_SPECIES):
-                zeff_profile[i] += _effective_charge_contribution(
-                    self.data.impurity_radiation.f_nd_impurity_electrons[imp],
-                    impurity_radiation.calculate_average_charge_at_temp(
-                        imp,
-                        np.array([self.plasma_profile.teprofile.profile_y[i]]),
-                        self.data,
-                    ).squeeze(),
-                )
-        self.data.physics.n_charge_plasma_effective_profile = zeff_profile
-
-        # Assign the charge profiles of each species
-        n_impurities = N_ION_SPECIES
         te_profile = self.plasma_profile.teprofile.profile_y
-        n_points = len(te_profile)
-        # Create a 2D array: (n_impurities, n_points)
-        charge_profiles = np.zeros((n_impurities, n_points))
-        for imp in range(n_impurities):
-            for i in range(n_points):
-                charge_profiles[imp, i] = (
+        charge_profiles = np.zeros((N_ION_SPECIES, len(te_profile)))
+        if te_profile.size:
+            # The interpolation wrapper reads PROCESS tables and calls Numba.
+            for imp in range(N_ION_SPECIES):
+                charge_profiles[imp] = (
                     impurity_radiation.calculate_average_charge_at_temp(
-                        imp, np.array([te_profile[i]]), self.data
-                    ).squeeze()
+                        imp, te_profile, self.data
+                    )
                 )
+            zeff_profile = _effective_charge_profile(
+                self.data.impurity_radiation.f_nd_impurity_electrons,
+                charge_profiles,
+                te_profile.dtype,
+            )
+        else:
+            zeff_profile = np.zeros_like(te_profile)
+        self.data.physics.n_charge_plasma_effective_profile = zeff_profile
         self.data.impurity_radiation.n_charge_impurity_profile = charge_profiles
 
     def outplas(self):

@@ -71,14 +71,20 @@ def _ife_layer_cost(
     ``fwmatm`` contains masses in kg for three sections (rows). The fixed
     columns 0, 1, 3 and 4 are steel, carbon, Li2O and concrete.
     """
+    material_columns = np.asarray((0, 1, 3, 4))
+    steel, carbon, lithium_oxide, concrete = (
+        fwmatm[0, material_columns]
+        + fwmatm[1, material_columns]
+        + fwmatm[2, material_columns]
+    )
     return (
         1.0e-6
         * safety_factor
         * (
-            ucblss * (fwmatm[0, 0] + fwmatm[1, 0] + fwmatm[2, 0])
-            + uccarb * (fwmatm[0, 1] + fwmatm[1, 1] + fwmatm[2, 1])
-            + ucblli2o * (fwmatm[0, 3] + fwmatm[1, 3] + fwmatm[2, 3])
-            + ucconc * (fwmatm[0, 4] + fwmatm[1, 4] + fwmatm[2, 4])
+            ucblss * steel
+            + uccarb * carbon
+            + ucblli2o * lithium_oxide
+            + ucconc * concrete
         )
     )
 
@@ -129,10 +135,21 @@ def _tf_case_cost(m_tf_coil_case: float, uccase: float, n_tf_coils: float) -> fl
 
 def _pf_winding_length(n_coils: int, radii: np.ndarray, turns: np.ndarray) -> float:
     """Return total PF winding length in metres from coil radii and turn counts."""
-    length = 0.0
-    for i in range(n_coils):
-        length += 2.0 * np.pi * radii[i] * turns[i]
-    return length
+    if n_coils <= 0:
+        return 0.0
+    first_missing_coil = min(len(radii), len(turns))
+    if n_coils > first_missing_coil:
+        # Preserve the indexing error instead of silently truncating the slices.
+        _ = radii[first_missing_coil], turns[first_missing_coil]
+    # Resolve the active shape on the host before entering the array kernel.
+    return _active_pf_winding_length(radii[:n_coils], turns[:n_coils])
+
+
+def _active_pf_winding_length(radii: np.ndarray, turns: np.ndarray) -> float:
+    """Return winding length in metres for matching nonempty active-coil arrays."""
+    coil_lengths = 2.0 * np.pi * radii * turns
+    # Accumulate in coil order rather than using a pairwise sum.
+    return np.cumsum(coil_lengths)[-1]
 
 
 def _pf_count_excluding_cs(n_cs_pf_coils: int) -> int:
