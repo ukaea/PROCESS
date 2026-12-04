@@ -8,6 +8,63 @@ import numpy as np
 from process.models.geometry.parameterisations import RectangleGeometry
 
 
+def _pf_coil_outline(
+    r: float, z: float, dr: float, dz: float
+) -> tuple[list[float], list[float]]:
+    """Calculate the closed rectangular outline of one PF coil.
+
+    Parameters
+    ----------
+    r:
+        radius of the pf coil [m]
+    z:
+        vertical position of the pf coil [m]
+    dr:
+        radial thickness of the pf coil [m]
+    dz:
+        vertical thickness of the pf coil [m]
+
+    Returns
+    -------
+    :
+        tuple ``(r_row, z_row)`` of the five outline points in order
+        ``([r_1, r_1, r_2, r_2, r_1], [z_1, z_2, z_2, z_1, z_1])``,
+        each a fresh list of Python floats. Negative thicknesses are
+        neither sorted nor absolute-valued, so the outline may be
+        reversed.
+    """
+    r_1 = float(r) - 0.5 * float(dr)
+    z_1 = float(z) - 0.5 * float(dz)
+    z_2 = float(z) + 0.5 * float(dz)
+    r_2 = float(r) + 0.5 * float(dr)
+    return [r_1, r_1, r_2, r_2, r_1], [z_1, z_2, z_2, z_1, z_1]
+
+
+def _central_coil_geometry(
+    dr_cs_bore: float, dr_cs: float, ohdz: float
+) -> RectangleGeometry:
+    """Build the rectangle used to plot the central coil.
+
+    Parameters
+    ----------
+    dr_cs_bore:
+        central solenoid inboard radius [m]; passed through unchanged
+    dr_cs:
+        central solenoid thickness [m]; passed through unchanged
+    ohdz:
+        central solenoid vertical thickness [m]; passed through
+        unchanged and only divided by 2, not float()-coerced
+
+    Returns
+    -------
+    :
+        ``RectangleGeometry`` anchored at ``(dr_cs_bore, -ohdz / 2)``
+    """
+    return RectangleGeometry(
+        anchor_x=dr_cs_bore, anchor_z=(-ohdz / 2), width=dr_cs, height=ohdz
+    )
+
+
 def pfcoil_geometry(
     coils_r: list[float],
     coils_z: list[float],
@@ -47,15 +104,16 @@ def pfcoil_geometry(
     r_points = []
     z_points = []
     for i in range(len(coils_r)):
-        r_1 = float(coils_r[i]) - 0.5 * float(coils_dr[i])
-        z_1 = float(coils_z[i]) - 0.5 * float(coils_dz[i])
-        z_2 = float(coils_z[i]) + 0.5 * float(coils_dz[i])
-        r_2 = float(coils_r[i]) + 0.5 * float(coils_dr[i])
-        r_points.append([r_1, r_1, r_2, r_2, r_1])
-        z_points.append([z_1, z_2, z_2, z_1, z_1])
+        # Resolve the coil operands in the baseline's evaluation order so a
+        # short list or non-coercible value fails at the same point.
+        r_i = coils_r[i]
+        dr_i = coils_dr[i]
+        z_i = coils_z[i]
+        dz_i = coils_dz[i]
+        r_row, z_row = _pf_coil_outline(r_i, z_i, dr_i, dz_i)
+        r_points.append(r_row)
+        z_points.append(z_row)
 
-    central_coil = RectangleGeometry(
-        anchor_x=dr_cs_bore, anchor_z=(-ohdz / 2), width=dr_cs, height=ohdz
-    )
+    central_coil = _central_coil_geometry(dr_cs_bore, dr_cs, ohdz)
 
     return r_points, z_points, central_coil
