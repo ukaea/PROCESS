@@ -15,7 +15,12 @@ from process.core.exceptions import ProcessValueError
 from process.core.model import Model
 from process.data_structure.blanket_variables import BlktModelTypes
 from process.data_structure.pfcoil_variables import NGC2, CSUseModel, PFConductorModel
-from process.models.pulse import PulseTimings
+from process.models.pulse import (
+    PulseTimings,
+    _pf_bus_area,
+    _pf_bus_length,
+    _pf_bus_resistance,
+)
 
 
 @unique
@@ -109,11 +114,6 @@ def _tf_stored_energy_per_coil_mj(
 ) -> float:
     """Calculate tf stored energy per coil mj."""
     return e_tf_magnetic_stored_total_gj / n_tf_coils * 1.0e3
-
-
-def _pf_bus_length(rmajor: float) -> float:
-    """Calculate pf bus length."""
-    return 8.0e0 * rmajor + 140.0e0
 
 
 def _pf_circuit_count(n_pf_cs_plasma_circuits: float) -> float:
@@ -519,16 +519,6 @@ def _pf_coil_resistance(
         * n_pf_coil_turns**2
         * n_pf_coils_in_group
     )
-
-
-def _pf_bus_area(c_peak_a: float) -> float:
-    """Calculate aluminium bus area [cm2] at 100 A/cm2."""
-    return abs(c_peak_a) / 100.0e0
-
-
-def _pf_bus_resistance(rhopfbus: float, pfbusl: float, area_cm2: float) -> float:
-    """Calculate bus resistance [ohm]; resistivity includes the legacy factor."""
-    return rhopfbus * pfbusl / (area_cm2 / 10000)
 
 
 def _pf_circuit_resistance(coil_ohm: float, bus_ohm: float) -> float:

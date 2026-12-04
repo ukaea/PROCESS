@@ -6,6 +6,42 @@ reactor components
 import numpy as np
 
 
+def assemble_four_arc_outline(
+    rs_blocks: tuple[np.ndarray, ...], zs_blocks: tuple[np.ndarray, ...]
+) -> tuple[np.ndarray, np.ndarray]:
+    """Join four poloidal arcs into fresh radial and vertical outlines [m].
+
+    Each tuple contains one-dimensional arrays in lower inboard, lower outboard,
+    upper outboard, upper inboard order. Reverse the second and fourth arcs so
+    the vertices follow the boundary. Keep both endpoints of each arc.
+    """
+    rs_li, rs_lo, rs_uo, rs_ui = rs_blocks
+    zs_li, zs_lo, zs_uo, zs_ui = zs_blocks
+    rs = np.concatenate([rs_li, rs_lo[::-1], rs_uo, rs_ui[::-1]])
+    zs = np.concatenate([zs_li, zs_lo[::-1], zs_uo, zs_ui[::-1]])
+    return rs, zs
+
+
+def reflect_lower_two_arc_outline(
+    rs_lower_outboard: np.ndarray,
+    zs_lower_outboard: np.ndarray,
+    rs_lower_inboard: np.ndarray,
+    zs_lower_inboard: np.ndarray,
+) -> tuple[np.ndarray, np.ndarray]:
+    """Assemble a closed poloidal outline from two lower arcs [m].
+
+    Join the one-dimensional outboard arc to the reversed inboard arc. Return
+    fresh arrays traversing that lower outline in reverse, followed by its
+    reflection across the midplane in forward order.
+    """
+    rs_lower = np.concatenate([rs_lower_outboard, rs_lower_inboard[::-1]])
+    zs_lower = np.concatenate([zs_lower_outboard, zs_lower_inboard[::-1]])
+    zs_upper = -1 * zs_lower
+    rs = np.concatenate([rs_lower[::-1], rs_lower])
+    zs = np.concatenate([zs_lower[::-1], zs_upper])
+    return rs, zs
+
+
 def dh_vertices(
     r0: float, a: float, triang: float, kap: float
 ) -> tuple[np.ndarray, np.ndarray]:
@@ -98,6 +134,66 @@ def dhgap_vertices(
     zs4 = kap2 * a2 * np.sin(angs)
 
     return rs1, rs2, rs3, rs4, zs1, zs2, zs3, zs4
+
+
+def gapped_half_sections(
+    inpt: float,
+    outpt: float,
+    inthk: float,
+    outthk: float,
+    toppt: float,
+    topthk: float,
+    triang: float,
+) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
+    """Join the gapped D-section arcs; return R and Z outboard, then inboard.
+
+    Use the same dimensions as ``dhgap_vertices``. Reverse each inner arc to
+    join it to its outer arc, then flip the joined inboard Z coordinates.
+    """
+    rs1, rs2, rs3, rs4, zs1, zs2, zs3, zs4 = dhgap_vertices(
+        inpt, outpt, inthk, outthk, toppt, topthk, triang
+    )
+    return (
+        np.concatenate([rs1, rs2[::-1]]),
+        np.concatenate([zs1, zs2[::-1]]),
+        np.concatenate([rs3, rs4[::-1]]),
+        -np.concatenate([zs3, zs4[::-1]]),
+    )
+
+
+def assemble_gapped_single_null_outline(
+    rs_blocks: tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray],
+    zs_blocks: tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray],
+) -> tuple[np.ndarray, np.ndarray]:
+    """Join upper outboard, lower inboard, upper inboard, and lower outboard.
+
+    Pass the arc blocks in that order for R and Z, in metres. Reverse the
+    final two blocks, unlike the ungapped four-arc outline.
+    """
+    rs_uo, rs_li, rs_ui, rs_lo = rs_blocks
+    zs_uo, zs_li, zs_ui, zs_lo = zs_blocks
+    return (
+        np.concatenate([rs_uo, rs_li, rs_ui[::-1], rs_lo[::-1]]),
+        np.concatenate([zs_uo, zs_li, zs_ui[::-1], zs_lo[::-1]]),
+    )
+
+
+def assemble_gapped_double_null_outlines(
+    upper: tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray],
+    lower: tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray],
+) -> tuple[list[np.ndarray], list[np.ndarray]]:
+    """Join each upper section to its reversed lower section.
+
+    Each argument contains R and Z outboard, then R and Z inboard, in metres.
+    Return the R and Z lists, each with outboard then inboard outlines.
+    """
+    rs_uo, zs_uo, rs_ui, zs_ui = upper
+    rs_lo, zs_lo, rs_li, zs_li = lower
+    rs_outboard = np.concatenate([rs_uo, rs_lo[::-1]])
+    rs_inboard = np.concatenate([rs_ui, rs_li[::-1]])
+    zs_outboard = np.concatenate([zs_uo, zs_lo[::-1]])
+    zs_inboard = np.concatenate([zs_ui, zs_li[::-1]])
+    return [rs_outboard, rs_inboard], [zs_outboard, zs_inboard]
 
 
 def ellips_fill_vertices(

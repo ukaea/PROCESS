@@ -1420,6 +1420,19 @@ def calculate_croco_cable_geometry(
     return geometry
 
 
+def cable_critical_current_density(
+    j_crit_sc: float, f_copper: float, f_void: float
+) -> float:
+    """Convert superconducting-area critical current density to a cable basis.
+
+    Both current densities are in A/m². ``f_copper`` is the copper fraction of
+    the conductor area; ``f_void`` is the non-conductor (e.g. helium) fraction
+    of the cable area. Do not use this conversion for a material fit that
+    already reports current density on a cable basis.
+    """
+    return j_crit_sc * (1.0 - f_copper) * (1.0 - f_void)
+
+
 def _current_density_margin(
     j_superconductor_critical: float, j_superconductor: float
 ) -> float:

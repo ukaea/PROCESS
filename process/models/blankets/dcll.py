@@ -8,6 +8,15 @@ from process.models.engineering.ivc_functions import (
     calculate_pipe_bend_radius,
     pumping_powers_as_fractions,
 )
+from process.models.engineering.ivc_functions import (
+    first_wall_radiation_power_mw as _fw_radiation_power,
+)
+from process.models.engineering.ivc_functions import (
+    first_wall_surface_loads_mw as _fw_surface_heat_fluxes,
+)
+from process.models.engineering.ivc_functions import (
+    hcd_radiation_power_mw as _neutronics_hcd,
+)
 from process.models.engineering.pumping import pipe_hydraulic_diameter
 from process.models.power import PumpingPowerModelTypes
 
@@ -103,87 +112,6 @@ def _nuclear_power(
         p_blkt_nuclear_heat_total_mw,
         p_blkt_multiplication_mw,
     )
-
-
-def _neutronics_hcd(p_plasma_rad_mw: float, f_a_fw_outboard_hcd: float) -> float:
-    """Calculate radiation power incident on the HCD apparatus.
-
-    Parameters
-    ----------
-    p_plasma_rad_mw : float
-        Total plasma radiation power (MW).
-    f_a_fw_outboard_hcd : float
-        Fraction of outboard first wall area covered by HCD and diagnostics.
-
-    Returns
-    -------
-    float
-        Radiation power incident on HCD apparatus (MW).
-    """
-    # Radiation power incident on HCD apparatus (MW)
-    return p_plasma_rad_mw * f_a_fw_outboard_hcd
-
-
-def _fw_radiation_power(
-    p_plasma_rad_mw: float, p_div_rad_total_mw: float, p_fw_hcd_rad_total_mw: float
-) -> float:
-    """Calculate radiation power incident on the first wall.
-
-    Parameters
-    ----------
-    p_plasma_rad_mw : float
-        Total plasma radiation power (MW).
-    p_div_rad_total_mw : float
-        Radiation power into the divertor (MW).
-    p_fw_hcd_rad_total_mw : float
-        Radiation power incident on HCD apparatus (MW).
-
-    Returns
-    -------
-    float
-        Radiation power incident on first wall (MW).
-    """
-    # Radiation power incident on first wall (MW)
-    return p_plasma_rad_mw - p_div_rad_total_mw - p_fw_hcd_rad_total_mw
-
-
-def _fw_surface_heat_fluxes(
-    p_fw_rad_total_mw: float,
-    a_fw_outboard: float,
-    a_fw_total: float,
-    p_beam_orbit_loss_mw: float,
-    p_fw_alpha_mw: float,
-) -> tuple[float, float]:
-    """Calculate first wall surface heat fluxes.
-
-    Parameters
-    ----------
-    p_fw_rad_total_mw : float
-        Radiation power incident on first wall (MW).
-    a_fw_outboard : float
-        Outboard first wall area (m2).
-    a_fw_total : float
-        Total first wall area (m2).
-    p_beam_orbit_loss_mw : float
-        Beam orbit loss power (MW).
-    p_fw_alpha_mw : float
-        First wall alpha power (MW).
-
-    Returns
-    -------
-    tuple[float, float]
-        (psurffwo, psurffwi), all in MW.
-    """
-    # Surface heat flux on first wall (MW)
-    # All of the fast particle losses go to the outer wall.
-    psurffwo = (
-        p_fw_rad_total_mw * a_fw_outboard / a_fw_total
-        + p_beam_orbit_loss_mw
-        + p_fw_alpha_mw
-    )
-    psurffwi = p_fw_rad_total_mw * (1 - a_fw_outboard / a_fw_total)
-
-    return psurffwo, psurffwi
 
 
 def _dcll_masses_volumes(
@@ -726,8 +654,7 @@ class DCLL(InboardBlanket, OutboardBlanket):
             p_fw_hcd_rad_total_mw=self.data.fwbs.p_fw_hcd_rad_total_mw,
         )
 
-        # Surface heat flux on first wall (MW)
-        # All of the fast particle losses go to the outer wall.
+        # Outboard and inboard first-wall surface power loads (MW)
         (psurffwo, psurffwi) = _fw_surface_heat_fluxes(
             p_fw_rad_total_mw=self.data.fwbs.p_fw_rad_total_mw,
             a_fw_outboard=self.data.first_wall.a_fw_outboard,

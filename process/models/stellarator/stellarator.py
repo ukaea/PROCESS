@@ -17,6 +17,9 @@ from process.core.model import Model
 from process.data_structure.physics_variables import PlasmaIgnitionModel
 from process.models.engineering.pumping import CoolantType
 from process.models.physics.physics import Physics, rether
+from process.models.physics.physics import (
+    _normalized_gyroradius as _stellarator_rho_star,
+)
 from process.models.power import PumpingPowerModelTypes
 from process.models.stellarator.build import st_build
 from process.models.stellarator.coils.calculate import st_coil
@@ -511,47 +514,6 @@ def _stellarator_beta(
         * thermal_density_weighted_sum
         / b_plasma_total**2
     )
-
-
-def _stellarator_rho_star(
-    m_ions_total_amu: float,
-    e_plasma_beta: float,
-    vol_plasma: float,
-    nd_plasma_electron_line: float,
-    b_plasma_toroidal_on_axis: float,
-    eps: float,
-    rmajor: float,
-) -> float:
-    """Normalized ion Larmor radius (dimensionless).
-
-    Parameters
-    ----------
-    m_ions_total_amu:
-        Total ion mass (amu).
-    e_plasma_beta:
-        Plasma energy (J).
-    vol_plasma:
-        Plasma volume (m3).
-    nd_plasma_electron_line:
-        Line-averaged electron density (1/m3).
-    b_plasma_toroidal_on_axis:
-        On-axis toroidal magnetic field (T).
-    eps:
-        Inverse aspect ratio (dimensionless).
-    rmajor:
-        Plasma major radius (m).
-
-    Returns
-    -------
-    Normalized ion Larmor radius (dimensionless).
-    """
-    return np.sqrt(
-        2.0e0
-        * constants.PROTON_MASS
-        * m_ions_total_amu
-        * e_plasma_beta
-        / (3.0e0 * vol_plasma * nd_plasma_electron_line)
-    ) / (constants.ELECTRON_CHARGE * b_plasma_toroidal_on_axis * eps * rmajor)
 
 
 def _fusion_power_totals(

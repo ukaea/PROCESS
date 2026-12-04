@@ -746,6 +746,17 @@ def gnielinski_heat_transfer_coefficient_kernel(
     return heat_transfer_coefficient, reynolds, pr, f
 
 
+def reynolds_number_from_diameter(
+    density: float, speed: float, diameter: float, mu: float
+) -> float:
+    """Return the coolant Reynolds number based on hydraulic diameter.
+
+    Supply density in kg/m³, speed in m/s, diameter in m, and dynamic
+    viscosity in Pa·s.
+    """
+    return density * speed * diameter / mu
+
+
 def calculate_reynolds_number(
     den_coolant: float, vel_coolant: float, radius_channel: float, visc_coolant: float
 ) -> float:
@@ -768,11 +779,10 @@ def calculate_reynolds_number(
         Reynolds number (Re).
 
     """
-    # Calculate pipe diameter (m)
     diameter = 2 * radius_channel
-
-    # Calculate Reynolds number
-    return den_coolant * vel_coolant * diameter / visc_coolant
+    return reynolds_number_from_diameter(
+        den_coolant, vel_coolant, diameter, visc_coolant
+    )
 
 
 def elbow_coeff(

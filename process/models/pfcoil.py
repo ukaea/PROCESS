@@ -35,6 +35,9 @@ from process.models.engineering.materials import (
 )
 from process.models.pulse import PulseTimings
 from process.models.superconductors import SuperconductorMaterial, SuperconductorModel
+from process.models.superconductors import (
+    cable_critical_current_density as j_crit_cable_frac,
+)
 from process.models.tfcoil.base import TFCoilShapeModel
 
 if TYPE_CHECKING:
@@ -4964,14 +4967,6 @@ def superconpf(
     ProcessValueError
         If i_pf_superconductor not a valid SuperconductorModel
     """
-
-    def j_crit_cable_frac(j_crit_sc, fcu, fhe):
-        """
-        j_crit_cable = j_crit_sc *
-        non-copper fraction of conductor * conductor fraction of cable
-        """
-        return j_crit_sc * (1.0e0 - fcu) * (1.0e0 - fhe)
-
     match SuperconductorModel(isumat):
         case SuperconductorModel.ITER_NB3SN:
             # ITER Nb3Sn critical surface parameterization

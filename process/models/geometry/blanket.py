@@ -5,7 +5,12 @@ Calculate radial and vertical coordinates for the geometry of the blanket
 import numpy as np
 
 from process.models.geometry.parameterisations import ArbitraryGeometry
-from process.models.geometry.utils import dh_vertices, dhgap_vertices
+from process.models.geometry.utils import (
+    assemble_gapped_double_null_outlines,
+    assemble_gapped_single_null_outline,
+    dh_vertices,
+    gapped_half_sections,
+)
 
 
 def blanket_geometry_single_null(
@@ -84,18 +89,10 @@ def blanket_geometry_single_null(
         )
     )
 
-    rs = np.concatenate([
-        rs_upper_outboard,
-        rs_lower_inboard,
-        rs_upper_inboard[::-1],
-        rs_lower_outboard[::-1],
-    ])
-    zs = np.concatenate([
-        zs_upper_outboard,
-        zs_lower_inboard,
-        zs_upper_inboard[::-1],
-        zs_lower_outboard[::-1],
-    ])
+    rs, zs = assemble_gapped_single_null_outline(
+        (rs_upper_outboard, rs_lower_inboard, rs_upper_inboard, rs_lower_outboard),
+        (zs_upper_outboard, zs_lower_inboard, zs_upper_inboard, zs_lower_outboard),
+    )
 
     return ArbitraryGeometry(rs=rs, zs=zs)
 
@@ -138,7 +135,7 @@ def blanket_geometry_lower(
         Z coordinates for the inboard of the blanket geometry below the midplane
     """
     # Lower blanket
-    rs1, rs2, rs3, rs4, zs1, zs2, zs3, zs4 = dhgap_vertices(
+    return gapped_half_sections(
         c_shldith,
         c_blnkoth,
         dr_blkt_inboard,
@@ -147,14 +144,6 @@ def blanket_geometry_lower(
         -dz_blkt_upper,
         triang,
     )
-    # outboard radial and vertical coordinates
-    rs_lower_outboard = np.concatenate([rs1, rs2[::-1]])
-    zs_lower_outboard = np.concatenate([zs1, zs2[::-1]])
-    # inboard radial and vertical coordinates
-    rs_lower_inboard = np.concatenate([rs3, rs4[::-1]])
-    zs_lower_inboard = -np.concatenate([zs3, zs4[::-1]])
-
-    return rs_lower_outboard, zs_lower_outboard, rs_lower_inboard, zs_lower_inboard
 
 
 def blanket_geometry_double_null(
@@ -222,11 +211,9 @@ def blanket_geometry_double_null(
             divgap=divgap,
         )
     )
-    rs_1 = np.concatenate([rs_upper_outboard, rs_lower_outboard[::-1]])
-    rs_2 = np.concatenate([rs_upper_inboard, rs_lower_inboard[::-1]])
-    zs_1 = np.concatenate([zs_upper_outboard, zs_lower_outboard[::-1]])
-    zs_2 = np.concatenate([zs_upper_inboard, zs_lower_inboard[::-1]])
-    rs = [rs_1, rs_2]
-    zs = [zs_1, zs_2]
+    rs, zs = assemble_gapped_double_null_outlines(
+        (rs_upper_outboard, zs_upper_outboard, rs_upper_inboard, zs_upper_inboard),
+        (rs_lower_outboard, zs_lower_outboard, rs_lower_inboard, zs_lower_inboard),
+    )
 
     return ArbitraryGeometry(rs=rs, zs=zs)

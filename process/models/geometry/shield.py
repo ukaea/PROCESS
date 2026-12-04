@@ -5,7 +5,11 @@ Calculate radial and vertical coordinates for the geometry of the shield
 import numpy as np
 
 from process.models.geometry.parameterisations import ArbitraryGeometry
-from process.models.geometry.utils import dh_vertices
+from process.models.geometry.utils import (
+    assemble_four_arc_outline,
+    dh_vertices,
+    reflect_lower_two_arc_outline,
+)
 
 
 def _shield_section_vertices(
@@ -73,19 +77,10 @@ def _shield_single_null_geometry(
         vertical outline (200,) float64 [m]
     )
     """
-    rs = np.concatenate([
-        rs_lower_inboard,
-        rs_lower_outboard[::-1],
-        rs_upper_outboard,
-        rs_upper_inboard[::-1],
-    ])
-    zs = np.concatenate([
-        zs_lower_inboard,
-        zs_lower_outboard[::-1],
-        zs_upper_outboard,
-        zs_upper_inboard[::-1],
-    ])
-    return rs, zs
+    return assemble_four_arc_outline(
+        (rs_lower_inboard, rs_lower_outboard, rs_upper_outboard, rs_upper_inboard),
+        (zs_lower_inboard, zs_lower_outboard, zs_upper_outboard, zs_upper_inboard),
+    )
 
 
 def _shield_double_null_geometry(
@@ -114,17 +109,9 @@ def _shield_double_null_geometry(
         vertical outline (200,) float64 [m]
     )
     """
-    rs_lower = np.concatenate([rs_lower_outboard, rs_lower_inboard[::-1]])
-    zs_lower = np.concatenate([zs_lower_outboard, zs_lower_inboard[::-1]])
-
-    # Upper shield
-    rs_upper = rs_lower
-    zs_upper = -1 * zs_lower
-
-    rs = np.concatenate([rs_lower[::-1], rs_upper])
-    zs = np.concatenate([zs_lower[::-1], zs_upper])
-
-    return rs, zs
+    return reflect_lower_two_arc_outline(
+        rs_lower_outboard, zs_lower_outboard, rs_lower_inboard, zs_lower_inboard
+    )
 
 
 def shield_geometry_single_null(

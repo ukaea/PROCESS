@@ -29,6 +29,12 @@ from process.models.physics.current_drive import (
     CurrentDriveModel,
 )
 from process.models.physics.exhaust import calculate_brunner_divertor_power_splits
+from process.models.physics.plasma_profiles import (
+    _parabolic_density_weighted_temperature_factor as _parabolic_profile_factor,
+)
+from process.models.physics.plasma_profiles import (
+    _thermal_pressure_vol_avg_pa as _density_weighted_thermal_pressure,
+)
 from process.models.physics.profiles import (
     DensityProfilePedestalType,
     PlasmaProfileShapeType,
@@ -765,11 +771,6 @@ def _iron_argon_fraction(
 ) -> float:
     """Return the total iron and argon density fraction."""
     return f_nd_iron_electrons + f_nd_argon_electrons
-
-
-def _parabolic_profile_factor(alphan: float, alphat: float) -> float:
-    """Return the first-call parabolic-profile correction."""
-    return (1.0 + alphan) * (1.0 + alphat) / (1.0 + alphan + alphat)
 
 
 def _alpha_electron_energy_fraction(
@@ -4598,19 +4599,6 @@ def _fast_particle_beta_fraction(
 ) -> float:
     """Return the ratio of fast-particle beta to thermal beta."""
     return (beta_fast_alpha + beta_beam) / beta_thermal_vol_avg
-
-
-def _density_weighted_thermal_pressure(
-    nd_plasma_electrons_vol_avg: float,
-    temp_plasma_electron_density_weighted_kev: float,
-    nd_plasma_ions_total_vol_avg: float,
-    temp_plasma_ion_density_weighted_kev: float,
-) -> float:
-    """Return density-weighted thermal pressure (Pa)."""
-    return constants.KILOELECTRON_VOLT * (
-        nd_plasma_electrons_vol_avg * temp_plasma_electron_density_weighted_kev
-        + nd_plasma_ions_total_vol_avg * temp_plasma_ion_density_weighted_kev
-    )
 
 
 class PlasmaBeta(Model):

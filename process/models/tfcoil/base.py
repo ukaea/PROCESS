@@ -25,6 +25,9 @@ from process.models.engineering.materials import (
     calculate_tresca_stress,
     calculate_von_mises_stress,
 )
+from process.models.engineering.pumping import (
+    reynolds_number_from_diameter as _coolant_reynolds,
+)
 
 if TYPE_CHECKING:
     import numpy.typing as npt
@@ -3600,11 +3603,6 @@ def _coolant_rise(outlet: float, inlet: float) -> float:
 def _average_coolant_temp(inlet: float, rise: float) -> float:
     """Return mean coolant temperature [K]."""
     return inlet + 0.5e0 * rise
-
-
-def _coolant_reynolds(density: float, speed: float, diameter: float, mu: float) -> float:
-    """Return coolant Reynolds number."""
-    return density * speed * diameter / mu
 
 
 def _coolant_heat_transfer(

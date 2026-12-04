@@ -11,6 +11,9 @@ from process.core.exceptions import ProcessValueError
 from process.models.blankets.blanket_library import InboardBlanket, OutboardBlanket
 from process.models.engineering.ivc_functions import (
     calculate_pipe_bend_radius,
+    first_wall_radiation_power_mw,
+    first_wall_surface_loads_mw,
+    hcd_radiation_power_mw,
     pumping_powers_as_fractions,
 )
 from process.models.engineering.pumping import CoolantType, pipe_hydraulic_diameter
@@ -949,48 +952,20 @@ def _fw_radiation_split_mw(p_plasma_rad_mw, p_div_rad_total_mw, f_a_fw_outboard_
     tuple[float, float]
         Radiation power incident on the HCD apparatus [MW] and on the first wall [MW].
     """
-    # Radiation power incident on HCD apparatus (MW)
-    p_fw_hcd_rad_total_mw = p_plasma_rad_mw * f_a_fw_outboard_hcd
-
-    # Radiation power incident on first wall (MW)
-    p_fw_rad_total_mw = p_plasma_rad_mw - p_div_rad_total_mw - p_fw_hcd_rad_total_mw
-
+    p_fw_hcd_rad_total_mw = hcd_radiation_power_mw(p_plasma_rad_mw, f_a_fw_outboard_hcd)
+    p_fw_rad_total_mw = first_wall_radiation_power_mw(
+        p_plasma_rad_mw, p_div_rad_total_mw, p_fw_hcd_rad_total_mw
+    )
     return p_fw_hcd_rad_total_mw, p_fw_rad_total_mw
 
 
 def _surface_heat_fluxes_mw(
     p_fw_rad_total_mw, a_fw_outboard, a_fw_total, p_beam_orbit_loss_mw, p_fw_alpha_mw
 ):
-    """Surface heat loads on the outboard and inboard first wall [MW].
-
-    Parameters
-    ----------
-    p_fw_rad_total_mw :
-        Radiation power incident on the first wall [MW].
-    a_fw_outboard :
-        Outboard first wall area [m^2].
-    a_fw_total :
-        Total first wall area [m^2].
-    p_beam_orbit_loss_mw :
-        Beam orbit loss power [MW].
-    p_fw_alpha_mw :
-        Alpha particle power incident on the first wall [MW].
-
-    Returns
-    -------
-    tuple[float, float]
-        Outboard surface heat flux [MW] and inboard surface heat flux [MW].
-    """
-    # Surface heat flux on first wall (outboard and inboard) (MW)
-    # All of the fast particle losses go to the outer wall.
-    psurffwo = (
-        p_fw_rad_total_mw * a_fw_outboard / a_fw_total
-        + p_beam_orbit_loss_mw
-        + p_fw_alpha_mw
+    """Forward the HCPB kernel entry point for surface power loads [MW]."""
+    return first_wall_surface_loads_mw(
+        p_fw_rad_total_mw, a_fw_outboard, a_fw_total, p_beam_orbit_loss_mw, p_fw_alpha_mw
     )
-    psurffwi = p_fw_rad_total_mw * (1 - a_fw_outboard / a_fw_total)
-
-    return psurffwo, psurffwi
 
 
 def _shld_coolant_pump_mw(
@@ -2201,7 +2176,7 @@ class CCFE_HCPB(OutboardBlanket, InboardBlanket):
                 outlet_saturated_fluid_properties.temperature - 20.0
             )  # in K
 
-        # Surface heat flux on first wall (outboard and inboard) (MW)
+        # Outboard and inboard first-wall surface power loads (MW)
         (self.data.fwbs.psurffwo, self.data.fwbs.psurffwi) = _surface_heat_fluxes_mw(
             self.data.fwbs.p_fw_rad_total_mw,
             self.data.first_wall.a_fw_outboard,
