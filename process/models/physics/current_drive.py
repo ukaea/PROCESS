@@ -16,6 +16,773 @@ from process.models.physics.plasma_profiles import PlasmaProfile
 logger = logging.getLogger(__name__)
 
 
+def _etanb2(
+    m_beam_amu: float,
+    alphan: float,
+    alphat: float,
+    aspect: float,
+    nd_plasma_electrons_vol_avg: float,
+    nd_plasma_electron_line: float,
+    e_beam_kev: float,
+    f_radius_beam_tangency_rmajor: float,
+    fshine: float,
+    rmajor: float,
+    rminor: float,
+    temp_plasma_electron_density_weighted_kev: float,
+    zeff: float,
+) -> float:
+    """Calculate neutral beam current drive efficiency.
+
+    Routine to find neutral beam current drive efficiency using the ITER 1990
+    formulation, plus correction terms outlined in Culham Report AEA FUS 172.
+    This routine calculates the current drive efficiency in A/W of a neutral beam
+    system, based on the 1990 ITER model, plus correction terms outlined in
+    Culham Report AEA FUS 172.
+
+    Parameters
+    ----------
+    m_beam_amu : float
+        Beam ion mass [amu]
+    alphan : float
+        Density profile factor [-]
+    alphat : float
+        Temperature profile factor [-]
+    aspect : float
+        Aspect ratio [-]
+    nd_plasma_electrons_vol_avg : float
+        Volume averaged electron density [m⁻³]
+    nd_plasma_electron_line : float
+        Line averaged electron density [m⁻³]
+    e_beam_kev : float
+        Neutral beam energy [keV]
+    f_radius_beam_tangency_rmajor : float
+        R_tangent / R_major for neutral beam injection [-]
+    fshine : float
+        Shine-through fraction of beam [-]
+    rmajor : float
+        Plasma major radius [m]
+    rminor : float
+        Plasma minor radius [m]
+    temp_plasma_electron_density_weighted_kev : float
+        Density weighted average electron temperature [keV]
+    zeff : float
+        Plasma effective charge [-]
+
+    Returns
+    -------
+    float
+        Current drive efficiency (A/W)
+
+
+    Raises
+    ------
+    ProcessValueError
+        If the beam tangency radius is greater than the plasma major radius,
+        which would lead to an imminent negative square root argument and the
+        NBI missing the plasma completely.
+
+    References
+    ----------
+    [1] AEA FUS 172: Physics Assessment for the European Reactor Study
+
+    [2] ITER Physics Design Guidelines: 1989 [IPDG89], N. A. Uckan et al,
+
+    [3] ITER Documentation Series No.10, IAEA/ITER/DS/10, IAEA, Vienna, 1990
+    """
+    #  Charge of beam ions
+    zbeam = 1.0
+
+    #  Fitting factor (IPDG89)
+    bbd = 1.0
+
+    #  Volume averaged electron density (10**20 m**-3)
+    dene20 = nd_plasma_electrons_vol_avg / 1e20
+
+    #  Line averaged electron density (10**20 m**-3)
+    dnla20 = nd_plasma_electron_line / 1e20
+
+    #  Critical energy (MeV) (power to electrons = power to ions) (IPDG89)
+    #  N.B. temp_plasma_electron_density_weighted_kev is in keV
+    ecrit = 0.01 * m_beam_amu * temp_plasma_electron_density_weighted_kev
+
+    #  Beam energy in MeV
+    ebmev = e_beam_kev / 1e3
+
+    #  x and y coefficients of function J0(x,y) (IPDG89)
+    xjs = ebmev / (bbd * ecrit)
+    xj = np.sqrt(xjs)
+
+    yj = 0.8 * zeff / m_beam_amu
+
+    #  Fitting function J0(x,y)
+    j0 = xjs / (4.0 + 3.0 * yj + xjs * (xj + 1.39 + 0.61 * yj**0.7))
+
+    #  Effective inverse aspect ratio, with a limit on its maximum value
+    epseff = min(0.2, (0.5 / aspect))
+
+    #  Reduction in the reverse electron current
+    #  due to neoclassical effects
+    gfac = (1.55 + 0.85 / zeff) * np.sqrt(epseff) - (0.2 + 1.55 / zeff) * epseff
+
+    # Reduction in the net beam driven current
+    #  due to the reverse electron current
+    ffac = 1.0 - (zbeam / zeff) * (1.0 - gfac)
+
+    #  Normalisation to allow results to be valid for
+    #  non-ITER plasma size and density:
+    #  Line averaged electron density (10**20 m**-3) normalised to ITER
+    nnorm = 1.0
+
+    #  Distance along beam to plasma centre
+    r = max(rmajor, rmajor * f_radius_beam_tangency_rmajor)
+    eps1 = rminor / r
+
+    if (1.0 + eps1) < f_radius_beam_tangency_rmajor:
+        raise ProcessValueError(
+            "Imminent negative square root argument; NBI will miss plasma completely",
+            eps=eps1,
+            f_radius_beam_tangency_rmajor=f_radius_beam_tangency_rmajor,
+        )
+
+    d = rmajor * np.sqrt((1.0 + eps1) ** 2 - f_radius_beam_tangency_rmajor**2)
+
+    # Distance along beam to plasma centre for ITER
+    # assuming a tangency radius equal to the major radius
+    epsitr = 2.15 / 6.0
+    dnorm = 6.0 * np.sqrt(2.0 * epsitr + epsitr**2)
+
+    #  Normalisation to beam energy (assumes a simplified formula for
+    #  the beam stopping cross-section)
+    ebnorm = ebmev * ((nnorm * dnorm) / (dnla20 * d)) ** (1.0 / 0.78)
+
+    #  A_bd fitting coefficient, after normalisation with ebnorm
+    abd = (
+        0.107
+        * (1.0 - 0.35 * alphan + 0.14 * alphan**2)
+        * (1.0 - 0.21 * alphat)
+        * (1.0 - 0.2 * ebnorm + 0.09 * ebnorm**2)
+    )
+
+    #  Normalised current drive efficiency (A/W m**-2) (IPDG89)
+    gamnb = (
+        5.0
+        * abd
+        * 0.1
+        * temp_plasma_electron_density_weighted_kev
+        * (1.0 - fshine)
+        * f_radius_beam_tangency_rmajor
+        * j0
+        / 0.2
+        * ffac
+    )
+
+    #  Current drive efficiency (A/W)
+    return gamnb / (dene20 * rmajor)
+
+
+def _etanb(
+    m_beam_amu: float,
+    alphan: float,
+    alphat: float,
+    aspect: float,
+    nd_plasma_electrons_vol_avg: float,
+    ebeam: float,
+    rmajor: float,
+    temp_plasma_electron_density_weighted_kev: float,
+    zeff: float,
+) -> float:
+    """Routine to find neutral beam current drive efficiency
+    using the ITER 1990 formulation
+
+    Parameters
+    ----------
+    m_beam_amu:
+        beam ion mass [amu]
+    alphan:
+        density profile factor [-]
+    alphat:
+        temperature profile factor [-]
+    aspect:
+        aspect ratio [-]
+    nd_plasma_electrons_vol_avg:
+        volume averaged electron density [m⁻³]
+    ebeam:
+        neutral beam energy [keV]
+    rmajor:
+        plasma major radius [m]
+    temp_plasma_electron_density_weighted_kev:
+        density weighted average electron temp. [keV]
+    zeff:
+        plasma effective charge [-]
+
+
+    Returns
+    -------
+    float
+        neutral beam current drive efficiency [A/W]
+
+    Notes
+    -----
+    This routine calculates the current drive efficiency of
+    a neutral beam system, based on the 1990 ITER model [1]
+
+    References
+    ----------
+    [1] ITER Physics Design Guidelines: 1989 [IPDG89], N. A. Uckan et al,
+    ITER Documentation Series No.10, IAEA/ITER/DS/10, IAEA, Vienna, 1990
+
+    """
+    zbeam = 1.0
+    bbd = 1.0
+
+    dene20 = 1e-20 * nd_plasma_electrons_vol_avg
+
+    # Ratio of E_beam/E_crit
+    xjs = ebeam / (bbd * 10.0 * m_beam_amu * temp_plasma_electron_density_weighted_kev)
+    xj = np.sqrt(xjs)
+
+    yj = 0.8 * zeff / m_beam_amu
+
+    rjfunc = xjs / (4.0 + 3.0 * yj + xjs * (xj + 1.39 + 0.61 * yj**0.7))
+
+    epseff = 0.5 / aspect
+    gfac = (1.55 + 0.85 / zeff) * np.sqrt(epseff) - (0.2 + 1.55 / zeff) * epseff
+    ffac = 1.0 / zbeam - (1.0 - gfac) / zeff
+
+    abd = (
+        0.107
+        * (1.0 - 0.35 * alphan + 0.14 * alphan**2)
+        * (1.0 - 0.21 * alphat)
+        * (1.0 - 0.2e-3 * ebeam + 0.09e-6 * ebeam**2)
+    )
+
+    return (
+        abd
+        * (5.0 / rmajor)
+        * (0.1 * temp_plasma_electron_density_weighted_kev / dene20)
+        * rjfunc
+        / 0.2
+        * ffac
+    )
+
+
+def _sigbeam(
+    eb: float, te: float, ne: float, rnhe: float, rnc: float, rno: float, rnfe: float
+) -> float:
+    """Calculates the stopping cross-section for a hydrogen
+           beam in a fusion plasma
+
+    Parameters
+    ----------
+    eb:
+        beam energy [keV/amu]
+    te:
+        electron temperature [keV]
+    ne:
+        electron density [10²⁰m⁻³]
+    rnhe:
+        alpha density / ne [-]
+    rnc:
+        carbon density /ne [-]
+    rno:
+        oxygen density /ne [-]
+    rnfe:
+        iron density /ne [-]
+
+
+    Returns
+    -------
+    float
+        stopping cross-section [m²]
+
+    Notes
+    -----
+    This function calculates the stopping cross-section [m²]
+    for a hydrogen beam in a fusion plasma.
+
+    References
+    ----------
+    [1] Janev, Boley and Post, Nuclear Fusion 29 (1989) 2125
+    """
+    a = np.array([
+        [[4.4, -2.49e-2], [7.46e-2, 2.27e-3], [3.16e-3, -2.78e-5]],
+        [[2.3e-1, -1.15e-2], [-2.55e-3, -6.2e-4], [1.32e-3, 3.38e-5]],
+    ])
+
+    b = np.array([
+        [
+            [[-2.36, -1.49, -1.41, -1.03], [0.185, -0.0154, -4.08e-4, 0.106]],
+            [[-0.25, -0.119, -0.108, -0.0558], [-0.0381, -0.015, -0.0138, -3.72e-3]],
+        ],
+        [
+            [[0.849, 0.518, 0.477, 0.322], [-0.0478, 7.18e-3, 1.57e-3, -0.0375]],
+            [[0.0677, 0.0292, 0.0259, 0.0124], [0.0105, 3.66e-3, 3.33e-3, 8.61e-4]],
+        ],
+        [
+            [[-0.0588, -0.0336, -0.0305, -0.0187], [4.34e-3, 3.41e-4, 7.35e-4, 3.53e-3]],
+            [
+                [-4.48e-3, -1.79e-3, -1.57e-3, -7.43e-4],
+                [-6.76e-4, -2.04e-4, -1.86e-4, -5.12e-5],
+            ],
+        ],
+    ])
+
+    z = np.array([2.0, 6.0, 8.0, 26.0])
+    nn = np.array([rnhe, rnc, rno, rnfe])
+
+    nen = ne * 1e-19
+
+    s1 = 0.0
+    for k in range(2):
+        for j in range(3):
+            for i in range(2):
+                s1 += (
+                    a[i, j, k]
+                    * (np.log(eb)) ** i
+                    * (np.log(nen)) ** j
+                    * (np.log(te)) ** k
+                )
+
+    sz = 0.0
+    for l_ in range(4):
+        for k in range(2):
+            for j in range(2):
+                for i in range(3):
+                    sz += (
+                        b[i, j, k, l_]
+                        * (np.log(eb)) ** i
+                        * (np.log(nen)) ** j
+                        * (np.log(te)) ** k
+                        * nn[l_]
+                        * z[l_]
+                        * (z[l_] - 1.0)
+                    )
+
+    return max(1e-20 * (np.exp(s1) / eb * (1.0 + sz)), 1e-23)
+
+
+def _xlmbdabi(mb: float, mth: float, eb: float, t: float, nelec: float) -> float:
+    """Calculates the Coulomb logarithm for ion-ion collisions
+
+    This function calculates the Coulomb logarithm for ion-ion
+    collisions where the relative velocity may be large compared
+    with the background ('mt') thermal velocity.
+
+    Parameters
+    ----------
+    mb:
+        mass of fast particle [units of proton mass]
+    mth:
+        mass of background ions [units of proton mass]
+    eb:
+        energy of fast particle [keV]
+    t:
+        density weighted average electron temp. [keV]
+    nelec:
+        volume averaged electron density [m⁻³]
+
+    Returns
+    -------
+    float
+        Coulomb logarithm for ion-ion collisions [-]
+
+    References
+    ----------
+    [1] Mikkelson and Singer, Nuc Tech/Fus, 4, 237 (1983)
+
+    """
+    x1 = (t / 10.0) * (eb / 1000.0) * mb / (nelec / 1e20)
+    x2 = mth / (mth + mb)
+
+    return 23.7 + np.log(x2 * np.sqrt(x1))
+
+
+def _electron_cyclotron_fenstermacher(
+    temp_plasma_electron_density_weighted_kev: float,
+    rmajor: float,
+    dene20: float,
+    dlamee: float,
+) -> float:
+    """Routine to calculate Fenstermacher Electron Cyclotron heating efficiency.
+
+    Parameters
+    ----------
+    temp_plasma_electron_density_weighted_kev: float
+        Density weighted average electron temperature [keV].
+    rmajor: float
+        Major radius of the plasma [m].
+    dene20: float
+        Volume averaged electron density [10²⁰ m⁻³].
+    dlamee: float
+        Electron collision frequency [s⁻¹].
+
+    Returns
+    -------
+    float
+        The calculated electron cyclotron heating efficiency [A/W].
+
+    References
+    ----------
+    [1] T.C. Hender et al., 'Physics Assessment of the European Reactor Study',
+    AEA FUS 172, 1992.
+    """
+    return (0.21e0 * temp_plasma_electron_density_weighted_kev) / (
+        rmajor * dene20 * dlamee
+    )
+
+
+def _legend(zlocal, arg):
+    """Calculate Legendre function and its derivative.
+
+    Calculates the Legendre function `palpha` of argument `arg` and order
+    `alpha = -0.5 + i sqrt(xisq)`, and its derivative `palphap`.
+
+    This Legendre function is a conical function using the series in `xisq`
+    given in Abramowitz and Stegun. The derivative is calculated from the
+    derivative of this series.
+
+    The derivatives were checked by calculating `palpha` for neighbouring
+    arguments. The calculation of `palpha` for zero argument was checked by
+    comparison with the expression `palpha(0) = 1/sqrt(pi) * cos(pi*alpha/2)
+    * gam1 / gam2` (Abramowitz and Stegun, eqn 8.6.1). Here `gam1` and
+    `gam2` are the Gamma functions of arguments `0.5*(1+alpha)` and
+    `0.5*(2+alpha)` respectively. See Abramowitz and Stegun, equation 8.12.1
+
+    Parameters
+    ----------
+    zlocal : float
+        Local plasma effective charge
+    arg : float
+        Argument of Legendre function
+
+    Returns
+    -------
+    palpha : float
+        Value of Legendre function
+    palphap : float
+        Derivative of Legendre function
+
+    Raises
+    ------
+    ProcessValueError
+        If the argument is outside the valid range for the Legendre function.
+    ProcessError
+        If the solution does not converge within the maximum number of iterations.
+
+    """
+    if abs(arg) > (1.0e0 + 1.0e-10):
+        raise ProcessValueError("Invalid argument", arg=arg)
+
+    arg2 = min(arg, (1.0e0 - 1.0e-10))
+    sinsq = 0.5e0 * (1.0e0 - arg2)
+    xisq = 0.25e0 * (32.0e0 * zlocal / (zlocal + 1.0e0) - 1.0e0)
+    palpha = 1.0e0
+    pold = 1.0e0
+    pterm = 1.0e0
+    palphap = 0.0e0
+    poldp = 0.0e0
+
+    for n in range(10000):
+        #  Check for convergence every 20 iterations
+
+        if (n > 1) and ((n % 20) == 1):
+            term1 = 1.0e-10 * max(abs(pold), abs(palpha))
+            term2 = 1.0e-10 * max(abs(poldp), abs(palphap))
+
+            if (abs(pold - palpha) < term1) and (abs(poldp - palphap) < term2):
+                return palpha, palphap
+
+            pold = palpha
+            poldp = palphap
+
+        pterm = (
+            pterm * (4.0e0 * xisq + (2.0e0 * n - 1.0e0) ** 2) / (2.0e0 * n) ** 2 * sinsq
+        )
+        palpha += pterm
+        palphap -= n * pterm / (1.0e0 - arg2)
+    raise ProcessError("legend: Solution has not converged")
+
+
+def _ion_cyclotron_ipdg89(
+    temp_plasma_electron_density_weighted_kev: float,
+    zeff: float,
+    rmajor: float,
+    dene20: float,
+) -> float:
+    """Routine to calculate IPDG89 Ion Cyclotron heating efficiency.
+
+    This function computes the ion cyclotron heating efficiency based on
+    the electron temperature, effective charge, major radius, and electron density.
+
+    Parameters
+    ----------
+    temp_plasma_electron_density_weighted_kev: float
+        Density weighted average electron temperature [keV].
+    zeff: float
+        Plasma effective charge [-]
+    rmajor: float
+        Major radius of the plasma [m].
+    dene20: float
+        Volume averaged electron density [10²⁰ m⁻³].
+
+    Returns
+    -------
+    float
+        The calculated ion cyclotron heating efficiency [A/W].
+
+    Notes
+    -----
+    - The 0.1 term is to convert the temperature into 10 keV units
+    - The original formula is for the normalised current drive efficiency hence the
+      addition of the density and majro radius terms to get back to an  absolute
+      value
+
+    References
+    ----------
+    [1] N.A. Uckan and ITER Physics Group, 'ITER Physics Design Guidelines: 1989',
+    https://inis.iaea.org/collection/NCLCollectionStore/_Public/21/068/21068960.pdf
+
+    [2] T.C. Hender et al., 'Physics Assessment of the European Reactor Study',
+    AEA FUS 172, 1992.
+    """
+    return (
+        (0.63e0 * 0.1e0 * temp_plasma_electron_density_weighted_kev) / (2.0e0 + zeff)
+    ) / (rmajor * dene20)
+
+
+def _electron_bernstein_freethy(
+    te: float,
+    rmajor: float,
+    dene20: float,
+    b_plasma_toroidal_on_axis: float,
+    n_ecrh_harmonic: int,
+    xi_ebw: float,
+) -> float:
+    """Calculate the Electron Bernstein Wave (EBW) current drive efficiency using
+       the Freethy model.
+
+    This function computes the EBW current drive efficiency based on the electron
+    temperature, major radius, electron density, magnetic field, harmonic number,
+    and scaling factor.
+
+    Parameters
+    ----------
+    te: float
+        Volume averaged electron temperature [keV].
+    rmajor: float
+        Major radius of the plasma [m].
+    dene20: float
+        Volume averaged electron density [10²⁰ m⁻³].
+    b_plasma_toroidal_on_axis: float
+        Toroidal magnetic field [T].
+    n_ecrh_harmonic: int
+        Cyclotron harmonic number (fundamental used as default).
+    xi_ebw: float
+        Scaling factor for EBW efficiency.
+
+    Returns
+    -------
+    float
+        The calculated absolute EBW current drive efficiency [A/W].
+
+    Notes
+    -----
+    - EBWs can only couple to plasma if the cyclotron harmonic is above the plasma
+      density cut-off.
+    - The density factor accounts for this behavior.
+
+    References
+    ----------
+    [1] Freethy, S., PROCESS issue #1262.
+    """
+    # Normalised current drive efficiency gamma
+    eta_cd_norm = (xi_ebw / 32.7e0) * te
+
+    # Absolute current drive efficiency
+    eta_cd = eta_cd_norm / (dene20 * rmajor)
+
+    # EBWs can only couple to plasma if cyclotron harmonic is above plasma
+    # density cut-off; this behavior is captured in the following function: constant
+    # 'a' controls sharpness of transition
+    a = 0.1e0
+
+    fc = (
+        1.0e0
+        / (2.0e0 * np.pi)
+        * n_ecrh_harmonic
+        * constants.ELECTRON_CHARGE
+        * b_plasma_toroidal_on_axis
+        / constants.ELECTRON_MASS
+    )
+
+    fp = (
+        1.0e0
+        / (2.0e0 * np.pi)
+        * np.sqrt(
+            dene20
+            * 1.0e20
+            * constants.ELECTRON_CHARGE**2
+            / (constants.ELECTRON_MASS * constants.EPSILON0)
+        )
+    )
+
+    density_factor = 0.5e0 * (1.0e0 + np.tanh((2.0e0 / a) * ((fp - fc) / fp - a)))
+
+    return eta_cd * density_factor
+
+
+def _lower_hybrid_fenstermacher(te: float, rmajor: float, dene20: float) -> float:
+    """Calculate the lower hybrid frequency using the Fenstermacher formula.
+    This function computes the lower hybrid frequency based on the electron
+    temperature, major radius, and electron density.
+
+    Parameters
+    ----------
+    te: float
+        Volume averaged electron temperature [keV].
+    rmajor: float
+        Major radius of the plasma [m].
+    dene20: float
+        Volume averaged electron density [10²⁰ m⁻³].
+
+    Returns
+    -------
+    float
+        The calculated absolute current drive efficiency [A/W].
+
+    Notes
+    -----
+    - This formula was originally in the Oak RidgeSystems Code, attributed to
+    Fenstermacher and is used in the AEA FUS 172 report.
+
+    References
+    ----------
+    [1] T.C. Hender et al., 'Physics Assessment of the European Reactor Study',
+    AEA FUS 172, 1992.
+
+    [2] R.L.Reid et al, Oak Ridge Report ORNL/FEDC-87-7, 1988
+    """
+    return (0.36e0 * (1.0e0 + (te / 25.0e0) ** 1.16e0)) / (rmajor * dene20)
+
+
+def _lower_hybrid_ehst(
+    te: float, beta: float, rmajor: float, dene20: float, zeff: float
+) -> float:
+    """Calculate the Lower Hybrid current drive efficiency using the Ehst model.
+
+    This function computes the current drive efficiency based on the electron
+    temperature, beta, major radius, electron density, and effective charge.
+
+    Parameters
+    ----------
+    te: float
+        Volume averaged electron temperature [keV].
+    beta: float
+        Plasma beta value (ratio of plasma pressure to magnetic pressure) [-]
+    rmajor: float
+        Major radius of the plasma [m].
+    dene20: float
+        Volume averaged electron density [10²⁰ m⁻³].
+    zeff: float
+        Plasma effective charge [-]
+
+    Returns
+    -------
+    float
+        The calculated absolute current drive efficiency [A/W].
+
+
+    References
+    ----------
+    [1] Ehst, D.A., and Karney, C.F.F., "Lower Hybrid Current Drive in Tokamaks",
+    Nuclear Fusion, 31(10), 1933-1949, 1991.
+    """
+    return (
+        ((te**0.77 * (0.034 + 0.196 * beta)) / (rmajor * dene20))
+        * (
+            32.0 / (5.0 + zeff)
+            + 2.0
+            + (12.0 * (6.0 + zeff)) / (5.0 + zeff) / (3.0 + zeff)
+            + 3.76 / zeff
+        )
+        / 12.507
+    )
+
+
+def _calculate_normalised_current_drive_efficiency(
+    eta_cd_hcd: float, nd_plasma_electrons_vol_avg: float, rmajor: float
+) -> float:
+    """Calculate the normalised current drive efficiency, η_cd_norm.
+
+    This function computes the normalised current drive efficiency based on
+    the absolute current drive efficiency, average electron density, and
+    major radius.
+
+    Parameters
+    ----------
+    eta_cd_hcd:
+        Absolute current drive efficiency in A/W.
+    nd_plasma_electrons_vol_avg:
+        Volume averaged electron density in m⁻³.
+    rmajor:
+        Major radius of the plasma in meters.
+
+    Returns
+    -------
+    float
+        The calculated normalised current drive efficiency in 10²⁰ A / Wm².
+
+    """
+    return eta_cd_hcd * (nd_plasma_electrons_vol_avg * rmajor) * 1.0e-20
+
+
+def _calculate_dimensionless_current_drive_efficiency(
+    eta_cd_hcd: float,
+    nd_plasma_electrons_vol_avg: float,
+    rmajor: float,
+    temp_plasma_electron_vol_avg_kev: float,
+) -> float:
+    """Calculate the dimensionless current drive efficiency, ζ.
+
+    This function computes the dimensionless current drive efficiency
+    based on the average electron density, major radius, and electron temperature.
+
+    Parameters
+    ----------
+    nd_plasma_electrons_vol_avg:
+        Volume averaged electron density in m^-3.
+    rmajor:
+        Major radius of the plasma in meters.
+    temp_plasma_electron_vol_avg_kev:
+        Volume averaged electron temperature in keV.
+    eta_cd_hcd
+        Absolute current drive efficiency in A/W.
+
+    Returns
+    -------
+    float
+        The calculated dimensionless current drive efficiency.
+
+    References
+    ----------
+    - E. Poli et al., “Electron-cyclotron-current-drive efficiency in DEMO plasmas,”
+        Nuclear Fusion, vol. 53, no. 1, pp. 013011-013011, Dec. 2012,
+        doi: https://doi.org/10.1088/0029-5515/53/1/013011.
+    - T. C. Luce et al., “Generation of Localized Noninductive Current by Electron
+      Cyclotron Waves on the DIII-D Tokamak,” Physical Review Letters, vol. 83,
+      no. 22, pp. 4550-4553, Nov. 1999,
+      doi: https://doi.org/10.1103/physrevlett.83.4550.
+    """
+    return (
+        (constants.ELECTRON_CHARGE**3 / constants.EPSILON0**2)
+        * (
+            (nd_plasma_electrons_vol_avg * rmajor)
+            / (temp_plasma_electron_vol_avg_kev * constants.KILOELECTRON_VOLT)
+        )
+        * eta_cd_hcd
+    )
+
+
 @unique
 class CurrentDriveMethodType(IntEnum):
     """Enum for heating and current drive method types"""
@@ -110,6 +877,340 @@ class CurrentDriveModel(IntEnum):
         return self._full_name_
 
 
+def _beam_path_length(
+    rmajor: float, eps: float, f_radius_beam_tangency_rmajor: float
+) -> float:
+    """Calculate the neutral beam path length to the plasma centre [m].
+
+    Raises
+    ------
+    ProcessValueError
+        If the beam tangency radius exceeds the plasma outer edge, which would lead
+        to an imminent negative square root argument.
+    """
+    if (1.0 + eps) < f_radius_beam_tangency_rmajor:
+        raise ProcessValueError(
+            "Imminent negative square root argument; NBI will miss plasma completely",
+            eps=eps,
+            f_radius_beam_tangency_rmajor=f_radius_beam_tangency_rmajor,
+        )
+    return rmajor * np.sqrt((1.0 + eps) ** 2 - f_radius_beam_tangency_rmajor**2)
+
+
+def _beam_decay_lengths(dpath: float, density: float, sigstop: float) -> float:
+    """Number of beam decay lengths to the plasma centre [-]."""
+    return dpath * density * sigstop
+
+
+def _beam_shine_through_fraction(dpath: float, density: float, sigstop: float) -> float:
+    """Shine-through fraction of the neutral beam, floored at 1e-20 [-]."""
+    fshine = np.exp(-2.0 * dpath * density * sigstop)
+    return max(fshine, 1e-20)
+
+
+def _nb_power_partition(
+    p_total_injected_mw: float,
+    f_p_beam_shine_through: float,
+    f_p_beam_orbit_loss: float,
+    f_p_beam_injected_ions: float,
+) -> tuple[float, float, float, float, float]:
+    """Partition neutral beam power into shine-through, orbit loss, coupled, ion and
+    electron components [MW].
+
+    Returns
+    -------
+    tuple
+        (shine-through [MW], first orbit loss [MW], power coupled to plasma [MW],
+        power to ions [MW], power to electrons [MW])
+    """
+    p_shine_through_mw = p_total_injected_mw * f_p_beam_shine_through
+    p_orbit_loss_mw = f_p_beam_orbit_loss * (p_total_injected_mw - p_shine_through_mw)
+    p_coupled_mw = p_total_injected_mw - p_shine_through_mw - p_orbit_loss_mw
+    p_ions_mw = p_coupled_mw * f_p_beam_injected_ions
+    p_electrons_mw = p_coupled_mw * (1.0e0 - f_p_beam_injected_ions)
+    return p_shine_through_mw, p_orbit_loss_mw, p_coupled_mw, p_ions_mw, p_electrons_mw
+
+
+def _cfnbi_ion_fraction(
+    afast: float,
+    efast: float,
+    te: float,
+    ne: float,
+    n_charge_plasma_effective_mass_weighted_vol_avg: float,
+    xlmbda: float,
+) -> float:
+    """Fraction of fast particle energy coupled to the ions [-].
+
+    Notes
+    -----
+    This routine calculates the fast particle energy coupled to the ions in the
+    neutral beam system.
+    """
+    atmdt = 2.5
+    c = 3.0e8
+    me = constants.ELECTRON_MASS
+
+    xlmbdai = _xlmbdabi(afast, atmdt, efast, te, ne)
+    sumln = n_charge_plasma_effective_mass_weighted_vol_avg * xlmbdai / xlmbda
+    xlnrat = (3.0e0 * np.sqrt(np.pi) / 4.0e0 * me / constants.PROTON_MASS * sumln) ** (
+        2.0e0 / 3.0e0
+    )
+    ve = c * np.sqrt(2.0e0 * te / 511.0e0)
+
+    ecritfi = (
+        afast
+        * constants.PROTON_MASS
+        * ve
+        * ve
+        * xlnrat
+        / (2.0e0 * constants.ELECTRON_CHARGE * 1.0e3)
+    )
+
+    x = np.sqrt(efast / ecritfi)
+    t1 = np.log((x * x - x + 1.0e0) / ((x + 1.0e0) ** 2))
+    thx = (2.0e0 * x - 1.0e0) / np.sqrt(3.0e0)
+    t2 = 2.0e0 * np.sqrt(3.0e0) * (np.arctan(thx) + np.pi / 6.0e0)
+
+    return (t1 + t2) / (3.0e0 * x * x)
+
+
+def _ecrh_coulomb_logarithm(dlocal: float, tlocal: float) -> float:
+    """Coulomb logarithm for ion-electron collisions [-]."""
+    return 15.2e0 - 0.5e0 * np.log(dlocal) + np.log(tlocal)
+
+
+def _ecrh_lams(epsloc: float) -> float:
+    """Legendre argument lambda_s for the local inverse aspect ratio [-]."""
+    return np.sqrt(2.0e0 * epsloc / (1.0e0 + epsloc))
+
+
+def _eccdef_efficiency(
+    tlocal: float,
+    epsloc: float,
+    zlocal: float,
+    cosang: float,
+    coulog: float,
+    legend_lam: tuple[float, float],
+    palphas: float,
+) -> float:
+    """Normalised ECCD efficiency at one poloidal angle [A/W m^-2], given the
+    Legendre function value and derivative at lambda = 1 (``legend_lam``) and the
+    value at lambda_s (``palphas``).
+
+    Raises
+    ------
+    ProcessValueError
+        If the calculated normalised current drive efficiency is negative.
+    """
+    mcsq = constants.ELECTRON_MASS * 2.9979e8**2 / (1.0e3 * constants.ELECTRON_VOLT)
+    f = 16.0e0 * (tlocal / mcsq) ** 2
+    fp = 16.0e0 * tlocal / mcsq
+
+    palpha, palphap = legend_lam
+    lam = 1.0e0
+    lams = _ecrh_lams(epsloc)
+
+    h = -4.0e0 * lam / (zlocal + 5.0e0) * (1.0e0 - lams * palpha / (lam * palphas))
+    hp = -4.0e0 / (zlocal + 5.0e0) * (1.0e0 - lams * palphap / palphas)
+
+    facm = 1.5e0
+    y = mcsq / (2.0e0 * tlocal) * (1.0e0 + epsloc * cosang)
+
+    ecgam = (
+        -7.8e0
+        * facm
+        * np.sqrt((1.0e0 + epsloc) / (1.0e0 - epsloc))
+        / coulog
+        * (h * fp - 0.5e0 * y * f * hp)
+    )
+
+    if ecgam < 0.0e0:
+        raise ProcessValueError("Negative normalised current drive efficiency")
+    return ecgam
+
+
+def _culecd_efficiency(
+    ecgam1: float,
+    ecgam2: float,
+    ecgam3: float,
+    ecgam4: float,
+    dlocal: float,
+    rmajor: float,
+) -> float:
+    """Current drive efficiency [A/W] averaged over four poloidal angles."""
+    ecgam = 0.25e0 * (ecgam1 + ecgam2 + ecgam3 + ecgam4)
+    return ecgam / (dlocal * rmajor)
+
+
+def _ecrh_freethy_eta_cd(te: float, zeff: float, rmajor: float, nd: float) -> float:
+    """Freethy ECCD efficiency before plasma coupling is applied [A/W]."""
+    xi_CD = 0.18e0  # Tuned to the results of a GRAY study
+    xi_CD *= 4.8e0 / (2 + zeff)  # Zeff correction
+    return xi_CD * te / (3.27e0 * rmajor * (nd / 1.0e19))
+
+
+def _ecrh_freethy_frequencies(b_plasma_toroidal_on_axis: float, nd: float):
+    """Cyclotron and plasma frequencies [Hz] as a (fc, fp) tuple."""
+    fc = (
+        1
+        / (2 * np.pi)
+        * constants.ELECTRON_CHARGE
+        * b_plasma_toroidal_on_axis
+        / constants.ELECTRON_MASS
+    )
+    fp = (
+        1
+        / (2 * np.pi)
+        * np.sqrt(
+            (nd)
+            * constants.ELECTRON_CHARGE**2
+            / (constants.ELECTRON_MASS * constants.EPSILON0)
+        )
+    )
+    return fc, fp
+
+
+def _ecrh_x_mode_cutoff(n_ecrh_harmonic: int, fc: float, fp: float) -> float:
+    """X-mode cut-off frequency [Hz]."""
+    return 0.5 * (fc + np.sqrt(n_ecrh_harmonic * fc**2 + 4 * fp**2))
+
+
+def _ecrh_freethy_coupling(
+    eta_cd: float, n_ecrh_harmonic: int, fc: float, fp: float, f_cutoff: float
+) -> float:
+    """Apply the plasma coupling factor to the Freethy ECCD efficiency [A/W]."""
+    a = 0.1  # Controls sharpness of the transition
+    cutoff_factor = 0.5 * (
+        1 + np.tanh((2 / a) * ((n_ecrh_harmonic * fc - f_cutoff) / fp - a))
+    )
+    return eta_cd * cutoff_factor
+
+
+def _lh_drfind(temp_plasma_electron_on_axis_kev: float) -> float:
+    """Correction to the parallel refractive index, bounded to [0.1, 0.7]."""
+    return min(0.7e0, max(0.1e0, 12.5e0 / temp_plasma_electron_on_axis_kev))
+
+
+def _lh_newton_step(
+    rat0: float, g0: float, g1: float, g2: float, r1: float, r2: float
+) -> float:
+    """One Newton-Raphson update of the LH penetration radius ratio, bounded to
+    [0.0001, 0.9999].
+    """
+    dgdr = (g2 - g1) / (r2 - r1)
+    rat1 = rat0 - g0 / dgdr
+    rat1 = max(0.0001e0, rat1)
+    return min(0.9999e0, rat1)
+
+
+def _lh_energy_residual(
+    dlocal: float,
+    tlocal: float,
+    rratio: float,
+    drfind: float,
+    b_plasma_toroidal_on_axis: float,
+    rmajor: float,
+    rminor: float,
+) -> float:
+    """Difference between the two electron energy expressions of AEA FUS 172 [keV]."""
+    blocal = b_plasma_toroidal_on_axis * rmajor / (rmajor - rratio * rminor)
+
+    frac = np.sqrt(dlocal) / blocal
+    nplacc = frac + np.sqrt(1.0e0 + frac * frac)
+
+    refind = nplacc + drfind
+
+    e1 = 511.0e0 * (np.sqrt(1.0e0 + 1.0e0 / (refind * refind)) - 1.0e0)
+    e2 = 7.0e0 * tlocal
+
+    return e1 - e2
+
+
+def _lh_normalised_efficiency(
+    dlocal: float,
+    tlocal: float,
+    rpenet: float,
+    rmajor: float,
+    b_plasma_toroidal_on_axis: float,
+    n_charge_plasma_effective_vol_avg: float,
+) -> float:
+    """Culham lower hybrid current drive efficiency [A/W].
+
+    Raises
+    ------
+    ProcessValueError
+        If the normalised LH efficiency is negative.
+    """
+    epslh = rpenet / rmajor
+
+    blocal = b_plasma_toroidal_on_axis * rmajor / (rmajor - rpenet)
+
+    frac = np.sqrt(dlocal) / blocal
+    nplacc = frac + np.sqrt(1.0e0 + frac * frac)
+
+    x = 24.0e0 / (nplacc * np.sqrt(tlocal))
+
+    term01 = 6.1e0 / (nplacc * nplacc * (n_charge_plasma_effective_vol_avg + 5.0e0))
+    term02 = 1.0e0 + (tlocal / 25.0e0) ** 1.16e0
+    term03 = epslh**0.77e0 * np.sqrt(12.25e0 + x * x)
+    term04 = 3.5e0 * epslh**0.77e0 + x
+
+    if term03 > term04:
+        raise ProcessValueError(
+            "Normalised LH efficiency < 0; use a different value of i_hcd_primary",
+            term03=term03,
+            term04=term04,
+        )
+
+    gamlh = term01 * term02 * (1.0e0 - term03 / term04)
+
+    return gamlh / ((0.1e0 * dlocal) * rmajor)
+
+
+def _driven_current_a(eta_cd_hcd: float, p_hcd_injected_mw: float) -> float:
+    """Current driven by a heating system [A]."""
+    return eta_cd_hcd * p_hcd_injected_mw * 1.0e6
+
+
+def _plasma_current_fraction(c_hcd_driven: float, plasma_current: float) -> float:
+    """Fraction of the plasma current driven by a heating system [-]."""
+    return c_hcd_driven / plasma_current
+
+
+def _primary_injected_power_mw(
+    f_c_plasma_auxiliary: float,
+    f_c_plasma_hcd_secondary: float,
+    plasma_current: float,
+    eta_cd_hcd_primary: float,
+) -> float:
+    """Power injected by the primary system to drive its share of the current [MW]."""
+    return (
+        1.0e-6
+        * (f_c_plasma_auxiliary - f_c_plasma_hcd_secondary)
+        * plasma_current
+        / eta_cd_hcd_primary
+    )
+
+
+def _injector_wall_plug_power_mw(
+    p_hcd_injected_mw: float, p_hcd_extra_heat_mw: float, eta_injector_wall_plug: float
+) -> float:
+    """Wall plug power for an injected heating system [MW]."""
+    return (p_hcd_injected_mw + p_hcd_extra_heat_mw) / eta_injector_wall_plug
+
+
+def _total_wall_plug_power_mw(p_total_injected_mw: float, eta_injector_wall_plug: float):
+    """Wall plug power for an accumulated injected total [MW]."""
+    return p_total_injected_mw / eta_injector_wall_plug
+
+
+def _beam_current_a(
+    p_hcd_injected_mw: float, p_hcd_extra_heat_mw: float, e_beam_kev: float
+) -> float:
+    """Neutral beam current [A]."""
+    return 1.0e-3 * ((p_hcd_injected_mw + p_hcd_extra_heat_mw) * 1.0e6) / e_beam_kev
+
+
 class NeutralBeam(Model):
     """Class for calculating neutral beam current drive parameters"""
 
@@ -149,25 +1250,14 @@ class NeutralBeam(Model):
         ITER Physics Design Guidelines: 1989 [IPDG89], N. A. Uckan et al,
         ITER Documentation Series No.10, IAEA/ITER/DS/10, IAEA, Vienna, 1990
         """
-        # Check argument sanity
-        if (
-            1 + self.data.physics.eps
-        ) < self.data.current_drive.f_radius_beam_tangency_rmajor:
-            raise ProcessValueError(
-                "Imminent negative square root argument; NBI will miss plasma "
-                "completely",
-                eps=self.data.physics.eps,
-                f_radius_beam_tangency_rmajor=self.data.current_drive.f_radius_beam_tangency_rmajor,
-            )
-
-        # Calculate beam path length to centre
-        dpath = self.data.physics.rmajor * np.sqrt(
-            (1.0 + self.data.physics.eps) ** 2
-            - self.data.current_drive.f_radius_beam_tangency_rmajor**2
+        dpath = _beam_path_length(
+            self.data.physics.rmajor,
+            self.data.physics.eps,
+            self.data.current_drive.f_radius_beam_tangency_rmajor,
         )
 
         # Calculate beam stopping cross-section
-        sigstop = self.sigbeam(
+        sigstop = _sigbeam(
             eb=self.data.current_drive.e_beam_kev / self.data.physics.m_beam_amu,
             te=self.data.physics.temp_plasma_electron_vol_avg_kev,
             ne=self.data.physics.nd_plasma_electrons_vol_avg,
@@ -178,15 +1268,14 @@ class NeutralBeam(Model):
         )
 
         # Calculate number of decay lengths to centre
-        self.data.current_drive.n_beam_decay_lengths_core = (
-            dpath * self.data.physics.nd_plasma_electrons_vol_avg * sigstop
+        self.data.current_drive.n_beam_decay_lengths_core = _beam_decay_lengths(
+            dpath, self.data.physics.nd_plasma_electrons_vol_avg, sigstop
         )
 
         # Shine-through fraction of beam
-        fshine = np.exp(
-            -2.0 * dpath * self.data.physics.nd_plasma_electrons_vol_avg * sigstop
+        fshine = _beam_shine_through_fraction(
+            dpath, self.data.physics.nd_plasma_electrons_vol_avg, sigstop
         )
-        fshine = max(fshine, 1e-20)
 
         # Power split to ions / electrons
         f_p_beam_injected_ions = self.cfnbi(
@@ -199,7 +1288,7 @@ class NeutralBeam(Model):
         )
 
         # Current drive efficiency
-        effnbss = self.data.current_drive.f_radius_beam_tangency_rmajor * self.etanb(
+        effnbss = self.data.current_drive.f_radius_beam_tangency_rmajor * _etanb(
             m_beam_amu=self.data.physics.m_beam_amu,
             alphan=self.data.physics.alphan,
             alphat=self.data.physics.alphat,
@@ -243,26 +1332,15 @@ class NeutralBeam(Model):
         ----------
         [1] AEA FUS 172: Physics Assessment for the European Reactor Study
         """
-        if (
-            1.0e0 + self.data.physics.eps
-        ) < self.data.current_drive.f_radius_beam_tangency_rmajor:
-            raise ProcessValueError(
-                "Imminent negative square root argument; NBI will miss plasma "
-                "completely",
-                eps=self.data.physics.eps,
-                f_radius_beam_tangency_rmajor=self.data.current_drive.f_radius_beam_tangency_rmajor,
-            )
-
-        #  Calculate beam path length to centre
-
-        dpath = self.data.physics.rmajor * np.sqrt(
-            (1.0e0 + self.data.physics.eps) ** 2
-            - self.data.current_drive.f_radius_beam_tangency_rmajor**2
+        dpath = _beam_path_length(
+            self.data.physics.rmajor,
+            self.data.physics.eps,
+            self.data.current_drive.f_radius_beam_tangency_rmajor,
         )
 
         #  Calculate beam stopping cross-section
 
-        sigstop = self.sigbeam(
+        sigstop = _sigbeam(
             eb=self.data.current_drive.e_beam_kev / self.data.physics.m_beam_amu,
             te=self.data.physics.temp_plasma_electron_vol_avg_kev,
             ne=self.data.physics.nd_plasma_electrons_vol_avg,
@@ -274,16 +1352,15 @@ class NeutralBeam(Model):
 
         #  Calculate number of decay lengths to centre
 
-        self.data.current_drive.n_beam_decay_lengths_core = (
-            dpath * self.data.physics.nd_plasma_electron_line * sigstop
+        self.data.current_drive.n_beam_decay_lengths_core = _beam_decay_lengths(
+            dpath, self.data.physics.nd_plasma_electron_line, sigstop
         )
 
         #  Shine-through fraction of beam
 
-        fshine = np.exp(
-            -2.0e0 * dpath * self.data.physics.nd_plasma_electron_line * sigstop
+        fshine = _beam_shine_through_fraction(
+            dpath, self.data.physics.nd_plasma_electron_line, sigstop
         )
-        fshine = max(fshine, 1.0e-20)
 
         #  Power split to ions / electrons
 
@@ -298,7 +1375,7 @@ class NeutralBeam(Model):
 
         #  Current drive efficiency
 
-        effnbss = self.etanb2(
+        effnbss = _etanb2(
             m_beam_amu=self.data.physics.m_beam_amu,
             alphan=self.data.physics.alphan,
             alphat=self.data.physics.alphat,
@@ -316,358 +1393,7 @@ class NeutralBeam(Model):
 
         return effnbss, f_p_beam_injected_ions, fshine
 
-    @staticmethod
-    def etanb2(
-        m_beam_amu: float,
-        alphan: float,
-        alphat: float,
-        aspect: float,
-        nd_plasma_electrons_vol_avg: float,
-        nd_plasma_electron_line: float,
-        e_beam_kev: float,
-        f_radius_beam_tangency_rmajor: float,
-        fshine: float,
-        rmajor: float,
-        rminor: float,
-        temp_plasma_electron_density_weighted_kev: float,
-        zeff: float,
-    ) -> float:
-        """Calculate neutral beam current drive efficiency.
-
-        Routine to find neutral beam current drive efficiency using the ITER 1990
-        formulation, plus correction terms outlined in Culham Report AEA FUS 172.
-        This routine calculates the current drive efficiency in A/W of a neutral beam
-        system, based on the 1990 ITER model, plus correction terms outlined in
-        Culham Report AEA FUS 172.
-
-        Parameters
-        ----------
-        m_beam_amu : float
-            Beam ion mass [amu]
-        alphan : float
-            Density profile factor [-]
-        alphat : float
-            Temperature profile factor [-]
-        aspect : float
-            Aspect ratio [-]
-        nd_plasma_electrons_vol_avg : float
-            Volume averaged electron density [m⁻³]
-        nd_plasma_electron_line : float
-            Line averaged electron density [m⁻³]
-        e_beam_kev : float
-            Neutral beam energy [keV]
-        f_radius_beam_tangency_rmajor : float
-            R_tangent / R_major for neutral beam injection [-]
-        fshine : float
-            Shine-through fraction of beam [-]
-        rmajor : float
-            Plasma major radius [m]
-        rminor : float
-            Plasma minor radius [m]
-        temp_plasma_electron_density_weighted_kev : float
-            Density weighted average electron temperature [keV]
-        zeff : float
-            Plasma effective charge [-]
-
-        Returns
-        -------
-        float
-            Current drive efficiency (A/W)
-
-
-        Raises
-        ------
-        ProcessValueError
-            If the beam tangency radius is greater than the plasma major radius,
-            which would lead to an imminent negative square root argument and the
-            NBI missing the plasma completely.
-
-        References
-        ----------
-        [1] AEA FUS 172: Physics Assessment for the European Reactor Study
-
-        [2] ITER Physics Design Guidelines: 1989 [IPDG89], N. A. Uckan et al,
-
-        [3] ITER Documentation Series No.10, IAEA/ITER/DS/10, IAEA, Vienna, 1990
-        """
-        #  Charge of beam ions
-        zbeam = 1.0
-
-        #  Fitting factor (IPDG89)
-        bbd = 1.0
-
-        #  Volume averaged electron density (10**20 m**-3)
-        dene20 = nd_plasma_electrons_vol_avg / 1e20
-
-        #  Line averaged electron density (10**20 m**-3)
-        dnla20 = nd_plasma_electron_line / 1e20
-
-        #  Critical energy (MeV) (power to electrons = power to ions) (IPDG89)
-        #  N.B. temp_plasma_electron_density_weighted_kev is in keV
-        ecrit = 0.01 * m_beam_amu * temp_plasma_electron_density_weighted_kev
-
-        #  Beam energy in MeV
-        ebmev = e_beam_kev / 1e3
-
-        #  x and y coefficients of function J0(x,y) (IPDG89)
-        xjs = ebmev / (bbd * ecrit)
-        xj = np.sqrt(xjs)
-
-        yj = 0.8 * zeff / m_beam_amu
-
-        #  Fitting function J0(x,y)
-        j0 = xjs / (4.0 + 3.0 * yj + xjs * (xj + 1.39 + 0.61 * yj**0.7))
-
-        #  Effective inverse aspect ratio, with a limit on its maximum value
-        epseff = min(0.2, (0.5 / aspect))
-
-        #  Reduction in the reverse electron current
-        #  due to neoclassical effects
-        gfac = (1.55 + 0.85 / zeff) * np.sqrt(epseff) - (0.2 + 1.55 / zeff) * epseff
-
-        # Reduction in the net beam driven current
-        #  due to the reverse electron current
-        ffac = 1.0 - (zbeam / zeff) * (1.0 - gfac)
-
-        #  Normalisation to allow results to be valid for
-        #  non-ITER plasma size and density:
-        #  Line averaged electron density (10**20 m**-3) normalised to ITER
-        nnorm = 1.0
-
-        #  Distance along beam to plasma centre
-        r = max(rmajor, rmajor * f_radius_beam_tangency_rmajor)
-        eps1 = rminor / r
-
-        if (1.0 + eps1) < f_radius_beam_tangency_rmajor:
-            raise ProcessValueError(
-                "Imminent negative square root argument; NBI will miss plasma "
-                "completely",
-                eps=eps1,
-                f_radius_beam_tangency_rmajor=f_radius_beam_tangency_rmajor,
-            )
-
-        d = rmajor * np.sqrt((1.0 + eps1) ** 2 - f_radius_beam_tangency_rmajor**2)
-
-        # Distance along beam to plasma centre for ITER
-        # assuming a tangency radius equal to the major radius
-        epsitr = 2.15 / 6.0
-        dnorm = 6.0 * np.sqrt(2.0 * epsitr + epsitr**2)
-
-        #  Normalisation to beam energy (assumes a simplified formula for
-        #  the beam stopping cross-section)
-        ebnorm = ebmev * ((nnorm * dnorm) / (dnla20 * d)) ** (1.0 / 0.78)
-
-        #  A_bd fitting coefficient, after normalisation with ebnorm
-        abd = (
-            0.107
-            * (1.0 - 0.35 * alphan + 0.14 * alphan**2)
-            * (1.0 - 0.21 * alphat)
-            * (1.0 - 0.2 * ebnorm + 0.09 * ebnorm**2)
-        )
-
-        #  Normalised current drive efficiency (A/W m**-2) (IPDG89)
-        gamnb = (
-            5.0
-            * abd
-            * 0.1
-            * temp_plasma_electron_density_weighted_kev
-            * (1.0 - fshine)
-            * f_radius_beam_tangency_rmajor
-            * j0
-            / 0.2
-            * ffac
-        )
-
-        #  Current drive efficiency (A/W)
-        return gamnb / (dene20 * rmajor)
-
-    @staticmethod
-    def etanb(
-        m_beam_amu: float,
-        alphan: float,
-        alphat: float,
-        aspect: float,
-        nd_plasma_electrons_vol_avg: float,
-        ebeam: float,
-        rmajor: float,
-        temp_plasma_electron_density_weighted_kev: float,
-        zeff: float,
-    ) -> float:
-        """Routine to find neutral beam current drive efficiency
-        using the ITER 1990 formulation
-
-        Parameters
-        ----------
-        m_beam_amu:
-            beam ion mass [amu]
-        alphan:
-            density profile factor [-]
-        alphat:
-            temperature profile factor [-]
-        aspect:
-            aspect ratio [-]
-        nd_plasma_electrons_vol_avg:
-            volume averaged electron density [m⁻³]
-        ebeam:
-            neutral beam energy [keV]
-        rmajor:
-            plasma major radius [m]
-        temp_plasma_electron_density_weighted_kev:
-            density weighted average electron temp. [keV]
-        zeff:
-            plasma effective charge [-]
-
-
-        Returns
-        -------
-        float
-            neutral beam current drive efficiency [A/W]
-
-        Notes
-        -----
-        This routine calculates the current drive efficiency of
-        a neutral beam system, based on the 1990 ITER model [1]
-
-        References
-        ----------
-        [1] ITER Physics Design Guidelines: 1989 [IPDG89], N. A. Uckan et al,
-        ITER Documentation Series No.10, IAEA/ITER/DS/10, IAEA, Vienna, 1990
-
-        """
-        zbeam = 1.0
-        bbd = 1.0
-
-        dene20 = 1e-20 * nd_plasma_electrons_vol_avg
-
-        # Ratio of E_beam/E_crit
-        xjs = ebeam / (
-            bbd * 10.0 * m_beam_amu * temp_plasma_electron_density_weighted_kev
-        )
-        xj = np.sqrt(xjs)
-
-        yj = 0.8 * zeff / m_beam_amu
-
-        rjfunc = xjs / (4.0 + 3.0 * yj + xjs * (xj + 1.39 + 0.61 * yj**0.7))
-
-        epseff = 0.5 / aspect
-        gfac = (1.55 + 0.85 / zeff) * np.sqrt(epseff) - (0.2 + 1.55 / zeff) * epseff
-        ffac = 1.0 / zbeam - (1.0 - gfac) / zeff
-
-        abd = (
-            0.107
-            * (1.0 - 0.35 * alphan + 0.14 * alphan**2)
-            * (1.0 - 0.21 * alphat)
-            * (1.0 - 0.2e-3 * ebeam + 0.09e-6 * ebeam**2)
-        )
-
-        return (
-            abd
-            * (5.0 / rmajor)
-            * (0.1 * temp_plasma_electron_density_weighted_kev / dene20)
-            * rjfunc
-            / 0.2
-            * ffac
-        )
-
-    @staticmethod
-    def sigbeam(
-        eb: float, te: float, ne: float, rnhe: float, rnc: float, rno: float, rnfe: float
-    ) -> float:
-        """Calculates the stopping cross-section for a hydrogen
-               beam in a fusion plasma
-
-        Parameters
-        ----------
-        eb:
-            beam energy [keV/amu]
-        te:
-            electron temperature [keV]
-        ne:
-            electron density [10²⁰m⁻³]
-        rnhe:
-            alpha density / ne [-]
-        rnc:
-            carbon density /ne [-]
-        rno:
-            oxygen density /ne [-]
-        rnfe:
-            iron density /ne [-]
-
-
-        Returns
-        -------
-        float
-            stopping cross-section [m²]
-
-        Notes
-        -----
-        This function calculates the stopping cross-section [m²]
-        for a hydrogen beam in a fusion plasma.
-
-        References
-        ----------
-        [1] Janev, Boley and Post, Nuclear Fusion 29 (1989) 2125
-        """
-        a = np.array([
-            [[4.4, -2.49e-2], [7.46e-2, 2.27e-3], [3.16e-3, -2.78e-5]],
-            [[2.3e-1, -1.15e-2], [-2.55e-3, -6.2e-4], [1.32e-3, 3.38e-5]],
-        ])
-
-        b = np.array([
-            [
-                [[-2.36, -1.49, -1.41, -1.03], [0.185, -0.0154, -4.08e-4, 0.106]],
-                [[-0.25, -0.119, -0.108, -0.0558], [-0.0381, -0.015, -0.0138, -3.72e-3]],
-            ],
-            [
-                [[0.849, 0.518, 0.477, 0.322], [-0.0478, 7.18e-3, 1.57e-3, -0.0375]],
-                [[0.0677, 0.0292, 0.0259, 0.0124], [0.0105, 3.66e-3, 3.33e-3, 8.61e-4]],
-            ],
-            [
-                [
-                    [-0.0588, -0.0336, -0.0305, -0.0187],
-                    [4.34e-3, 3.41e-4, 7.35e-4, 3.53e-3],
-                ],
-                [
-                    [-4.48e-3, -1.79e-3, -1.57e-3, -7.43e-4],
-                    [-6.76e-4, -2.04e-4, -1.86e-4, -5.12e-5],
-                ],
-            ],
-        ])
-
-        z = np.array([2.0, 6.0, 8.0, 26.0])
-        nn = np.array([rnhe, rnc, rno, rnfe])
-
-        nen = ne * 1e-19
-
-        s1 = 0.0
-        for k in range(2):
-            for j in range(3):
-                for i in range(2):
-                    s1 += (
-                        a[i, j, k]
-                        * (np.log(eb)) ** i
-                        * (np.log(nen)) ** j
-                        * (np.log(te)) ** k
-                    )
-
-        sz = 0.0
-        for l_ in range(4):
-            for k in range(2):
-                for j in range(2):
-                    for i in range(3):
-                        sz += (
-                            b[i, j, k, l_]
-                            * (np.log(eb)) ** i
-                            * (np.log(nen)) ** j
-                            * (np.log(te)) ** k
-                            * nn[l_]
-                            * z[l_]
-                            * (z[l_] - 1.0)
-                        )
-
-        return max(1e-20 * (np.exp(s1) / eb * (1.0 + sz)), 1e-23)
-
-    def cfnbi(
+    def cfnbi(  # noqa: PLR6301  # instance interface kept for callers
         self,
         afast: float,
         efast: float,
@@ -704,78 +1430,17 @@ class NeutralBeam(Model):
         This routine calculates the fast particle energy coupled to
         the ions in the neutral beam system.
         """
-        # atmd = 2.0
-        atmdt = 2.5
-        # atmt = 3.0
-        c = 3.0e8
-        me = constants.ELECTRON_MASS
-        # zd = 1.0
-        # zt = 1.0
-
-        # xlbd = self.xlmbdabi(afast, atmd, efast, te, ne)
-        # xlbt = self.xlmbdabi(afast, atmt, efast, te, ne)
-
-        # sum = nd * zd * zd * xlbd / atmd + nt * zt * zt * xlbt / atmt
-        # ecritfix = 16.0e0 * te * afast * (sum / (ne * xlmbda)) ** (2.0e0 / 3.0e0)
-
-        xlmbdai = self.xlmbdabi(afast, atmdt, efast, te, ne)
-        sumln = n_charge_plasma_effective_mass_weighted_vol_avg * xlmbdai / xlmbda
-        xlnrat = (
-            3.0e0 * np.sqrt(np.pi) / 4.0e0 * me / constants.PROTON_MASS * sumln
-        ) ** (2.0e0 / 3.0e0)
-        ve = c * np.sqrt(2.0e0 * te / 511.0e0)
-
-        ecritfi = (
-            afast
-            * constants.PROTON_MASS
-            * ve
-            * ve
-            * xlnrat
-            / (2.0e0 * constants.ELECTRON_CHARGE * 1.0e3)
+        return _cfnbi_ion_fraction(
+            afast, efast, te, ne, n_charge_plasma_effective_mass_weighted_vol_avg, xlmbda
         )
 
-        x = np.sqrt(efast / ecritfi)
-        t1 = np.log((x * x - x + 1.0e0) / ((x + 1.0e0) ** 2))
-        thx = (2.0e0 * x - 1.0e0) / np.sqrt(3.0e0)
-        t2 = 2.0e0 * np.sqrt(3.0e0) * (np.arctan(thx) + np.pi / 6.0e0)
+    etanb2 = staticmethod(_etanb2)
 
-        return (t1 + t2) / (3.0e0 * x * x)
+    etanb = staticmethod(_etanb)
 
-    @staticmethod
-    def xlmbdabi(mb: float, mth: float, eb: float, t: float, nelec: float) -> float:
-        """Calculates the Coulomb logarithm for ion-ion collisions
+    sigbeam = staticmethod(_sigbeam)
 
-        This function calculates the Coulomb logarithm for ion-ion
-        collisions where the relative velocity may be large compared
-        with the background ('mt') thermal velocity.
-
-        Parameters
-        ----------
-        mb:
-            mass of fast particle [units of proton mass]
-        mth:
-            mass of background ions [units of proton mass]
-        eb:
-            energy of fast particle [keV]
-        t:
-            density weighted average electron temp. [keV]
-        nelec:
-            volume averaged electron density [m⁻³]
-
-        Returns
-        -------
-        float
-            Coulomb logarithm for ion-ion collisions [-]
-
-        References
-        ----------
-        [1] Mikkelson and Singer, Nuc Tech/Fus, 4, 237 (1983)
-
-        """
-        x1 = (t / 10.0) * (eb / 1000.0) * mb / (nelec / 1e20)
-        x2 = mth / (mth + mb)
-
-        return 23.7 + np.log(x2 * np.sqrt(x1))
+    xlmbdabi = staticmethod(_xlmbdabi)
 
 
 class ElectronCyclotron(Model):
@@ -838,7 +1503,7 @@ class ElectronCyclotron(Model):
 
         #  Coulomb logarithm for ion-electron collisions
         #  (From J. A. Wesson, 'Tokamaks', Clarendon Press, Oxford, p.293)
-        coulog = 15.2e0 - 0.5e0 * np.log(dlocal) + np.log(tlocal)
+        coulog = _ecrh_coulomb_logarithm(dlocal, tlocal)
 
         #  Calculate normalised current drive efficiency at four different
         #  poloidal angles, and average.
@@ -853,11 +1518,10 @@ class ElectronCyclotron(Model):
         cosang = -1.0e0
         ecgam4 = self.eccdef(tlocal, epsloc, zlocal, cosang, coulog)
 
-        #  Normalised current drive efficiency (A/W m**-2)
-        ecgam = 0.25e0 * (ecgam1 + ecgam2 + ecgam3 + ecgam4)
-
         #  Current drive efficiency (A/W)
-        return ecgam / (dlocal * self.data.physics.rmajor)
+        return _culecd_efficiency(
+            ecgam1, ecgam2, ecgam3, ecgam4, dlocal, self.data.physics.rmajor
+        )
 
     def eccdef(
         self, tlocal: float, epsloc: float, zlocal: float, cosang: float, coulog: float
@@ -875,7 +1539,6 @@ class ElectronCyclotron(Model):
         The answer ECGAM is the normalised efficiency nIR/P with n the
         local density in 10²⁰ /m³, I the driven current in MA,
         R the major radius in metres, and P the absorbed power in MWatts.
-
 
 
         Parameters
@@ -910,16 +1573,6 @@ class ElectronCyclotron(Model):
 
         [3]ITER Documentation Series No.10, IAEA/ITER/DS/10, IAEA, Vienna, 1990
         """
-        mcsq = (
-            constants.ELECTRON_MASS * 2.9979e8**2 / (1.0e3 * constants.ELECTRON_VOLT)
-        )  # keV
-        f = 16.0e0 * (tlocal / mcsq) ** 2
-
-        #  fp is the derivative of f with respect to gamma, the relativistic
-        #  factor, taken equal to 1 + 2T/(m c²)
-
-        fp = 16.0e0 * tlocal / mcsq
-
         #  lam is IPDG89's lambda. LEGEND calculates the Legendre function of
         #  order alpha and argument lam, palpha, and its derivative, palphap.
         #  Here alpha satisfies alpha(alpha+1) = -8/(1+zlocal). alpha is of the
@@ -928,66 +1581,11 @@ class ElectronCyclotron(Model):
         lam = 1.0e0
         palpha, palphap = self.legend(zlocal, lam)
 
-        lams = np.sqrt(2.0e0 * epsloc / (1.0e0 + epsloc))
+        lams = _ecrh_lams(epsloc)
         palphas, _ = self.legend(zlocal, lams)
 
-        #  hp is the derivative of IPDG89's h function with respect to lam
-
-        h = -4.0e0 * lam / (zlocal + 5.0e0) * (1.0e0 - lams * palpha / (lam * palphas))
-        hp = -4.0e0 / (zlocal + 5.0e0) * (1.0e0 - lams * palphap / palphas)
-
-        #  facm is IPDG89's momentum conserving factor
-
-        facm = 1.5e0
-        y = mcsq / (2.0e0 * tlocal) * (1.0e0 + epsloc * cosang)
-
-        #  We take the negative of the IPDG89 expression to get a positive
-        #  number
-
-        ecgam = (
-            -7.8e0
-            * facm
-            * np.sqrt((1.0e0 + epsloc) / (1.0e0 - epsloc))
-            / coulog
-            * (h * fp - 0.5e0 * y * f * hp)
-        )
-
-        if ecgam < 0.0e0:
-            raise ProcessValueError("Negative normalised current drive efficiency")
-        return ecgam
-
-    @staticmethod
-    def electron_cyclotron_fenstermacher(
-        temp_plasma_electron_density_weighted_kev: float,
-        rmajor: float,
-        dene20: float,
-        dlamee: float,
-    ) -> float:
-        """Routine to calculate Fenstermacher Electron Cyclotron heating efficiency.
-
-        Parameters
-        ----------
-        temp_plasma_electron_density_weighted_kev: float
-            Density weighted average electron temperature [keV].
-        rmajor: float
-            Major radius of the plasma [m].
-        dene20: float
-            Volume averaged electron density [10²⁰ m⁻³].
-        dlamee: float
-            Electron collision frequency [s⁻¹].
-
-        Returns
-        -------
-        float
-            The calculated electron cyclotron heating efficiency [A/W].
-
-        References
-        ----------
-        [1] T.C. Hender et al., 'Physics Assessment of the European Reactor Study',
-        AEA FUS 172, 1992.
-        """
-        return (0.21e0 * temp_plasma_electron_density_weighted_kev) / (
-            rmajor * dene20 * dlamee
+        return _eccdef_efficiency(
+            tlocal, epsloc, zlocal, cosang, coulog, (palpha, palphap), palphas
         )
 
     @staticmethod
@@ -1044,124 +1642,25 @@ class ElectronCyclotron(Model):
         ----------
         [1] Freethy, S., PROCESS issue #2994.
         """
-        # Cyclotron frequency
-        fc = (
-            1
-            / (2 * np.pi)
-            * constants.ELECTRON_CHARGE
-            * b_plasma_toroidal_on_axis
-            / constants.ELECTRON_MASS
+        eta_cd = _ecrh_freethy_eta_cd(te, zeff, rmajor, nd_plasma_electrons_vol_avg)
+        fc, fp = _ecrh_freethy_frequencies(
+            b_plasma_toroidal_on_axis, nd_plasma_electrons_vol_avg
         )
 
-        # Plasma frequency
-        fp = (
-            1
-            / (2 * np.pi)
-            * np.sqrt(
-                (nd_plasma_electrons_vol_avg)
-                * constants.ELECTRON_CHARGE**2
-                / (constants.ELECTRON_MASS * constants.EPSILON0)
-            )
-        )
-
-        # Scaling factor for ECCD efficiency
-        xi_CD = 0.18e0  # Tuned to the results of a GRAY study
-        xi_CD *= 4.8e0 / (2 + zeff)  # Zeff correction
-
-        # ECCD efficiency
-        eta_cd = xi_CD * te / (3.27e0 * rmajor * (nd_plasma_electrons_vol_avg / 1.0e19))
-
-        # Determine the cut-off frequency based on wave mode
+        # Resolve the wave-mode switch to a cut-off frequency before the
+        # numerical coupling kernel is called
         if i_ecrh_wave_mode == 0:  # O-mode case
             f_cutoff = fp
         elif i_ecrh_wave_mode == 1:  # X-mode case
-            f_cutoff = 0.5 * (fc + np.sqrt(n_ecrh_harmonic * fc**2 + 4 * fp**2))
+            f_cutoff = _ecrh_x_mode_cutoff(n_ecrh_harmonic, fc, fp)
         else:
             raise ValueError("Invalid wave mode. Use 0 for O-mode or 1 for X-mode.")
 
-        # Plasma coupling factor
-        a = 0.1  # Controls sharpness of the transition
-        cutoff_factor = 0.5 * (
-            1 + np.tanh((2 / a) * ((n_ecrh_harmonic * fc - f_cutoff) / fp - a))
-        )
+        return _ecrh_freethy_coupling(eta_cd, n_ecrh_harmonic, fc, fp, f_cutoff)
 
-        # Final ECCD efficiency
-        return eta_cd * cutoff_factor
+    electron_cyclotron_fenstermacher = staticmethod(_electron_cyclotron_fenstermacher)
 
-    @staticmethod
-    def legend(zlocal, arg):
-        """Calculate Legendre function and its derivative.
-
-        Calculates the Legendre function `palpha` of argument `arg` and order
-        `alpha = -0.5 + i sqrt(xisq)`, and its derivative `palphap`.
-
-        This Legendre function is a conical function using the series in `xisq`
-        given in Abramowitz and Stegun. The derivative is calculated from the
-        derivative of this series.
-
-        The derivatives were checked by calculating `palpha` for neighbouring
-        arguments. The calculation of `palpha` for zero argument was checked by
-        comparison with the expression `palpha(0) = 1/sqrt(pi) * cos(pi*alpha/2)
-        * gam1 / gam2` (Abramowitz and Stegun, eqn 8.6.1). Here `gam1` and
-        `gam2` are the Gamma functions of arguments `0.5*(1+alpha)` and
-        `0.5*(2+alpha)` respectively. See Abramowitz and Stegun, equation 8.12.1
-
-        Parameters
-        ----------
-        zlocal : float
-            Local plasma effective charge
-        arg : float
-            Argument of Legendre function
-
-        Returns
-        -------
-        palpha : float
-            Value of Legendre function
-        palphap : float
-            Derivative of Legendre function
-
-        Raises
-        ------
-        ProcessValueError
-            If the argument is outside the valid range for the Legendre function.
-        ProcessError
-            If the solution does not converge within the maximum number of iterations.
-
-        """
-        if abs(arg) > (1.0e0 + 1.0e-10):
-            raise ProcessValueError("Invalid argument", arg=arg)
-
-        arg2 = min(arg, (1.0e0 - 1.0e-10))
-        sinsq = 0.5e0 * (1.0e0 - arg2)
-        xisq = 0.25e0 * (32.0e0 * zlocal / (zlocal + 1.0e0) - 1.0e0)
-        palpha = 1.0e0
-        pold = 1.0e0
-        pterm = 1.0e0
-        palphap = 0.0e0
-        poldp = 0.0e0
-
-        for n in range(10000):
-            #  Check for convergence every 20 iterations
-
-            if (n > 1) and ((n % 20) == 1):
-                term1 = 1.0e-10 * max(abs(pold), abs(palpha))
-                term2 = 1.0e-10 * max(abs(poldp), abs(palphap))
-
-                if (abs(pold - palpha) < term1) and (abs(poldp - palphap) < term2):
-                    return palpha, palphap
-
-                pold = palpha
-                poldp = palphap
-
-            pterm = (
-                pterm
-                * (4.0e0 * xisq + (2.0e0 * n - 1.0e0) ** 2)
-                / (2.0e0 * n) ** 2
-                * sinsq
-            )
-            palpha += pterm
-            palphap -= n * pterm / (1.0e0 - arg2)
-        raise ProcessError("legend: Solution has not converged")
+    legend = staticmethod(_legend)
 
 
 class IonCyclotron:
@@ -1171,52 +1670,7 @@ class IonCyclotron:
         self.outfile = constants.NOUT
         self.plasma_profile = plasma_profile
 
-    @staticmethod
-    def ion_cyclotron_ipdg89(
-        temp_plasma_electron_density_weighted_kev: float,
-        zeff: float,
-        rmajor: float,
-        dene20: float,
-    ) -> float:
-        """Routine to calculate IPDG89 Ion Cyclotron heating efficiency.
-
-        This function computes the ion cyclotron heating efficiency based on
-        the electron temperature, effective charge, major radius, and electron density.
-
-        Parameters
-        ----------
-        temp_plasma_electron_density_weighted_kev: float
-            Density weighted average electron temperature [keV].
-        zeff: float
-            Plasma effective charge [-]
-        rmajor: float
-            Major radius of the plasma [m].
-        dene20: float
-            Volume averaged electron density [10²⁰ m⁻³].
-
-        Returns
-        -------
-        float
-            The calculated ion cyclotron heating efficiency [A/W].
-
-        Notes
-        -----
-        - The 0.1 term is to convert the temperature into 10 keV units
-        - The original formula is for the normalised current drive efficiency hence the
-          addition of the density and majro radius terms to get back to an  absolute
-          value
-
-        References
-        ----------
-        [1] N.A. Uckan and ITER Physics Group, 'ITER Physics Design Guidelines: 1989',
-        https://inis.iaea.org/collection/NCLCollectionStore/_Public/21/068/21068960.pdf
-
-        [2] T.C. Hender et al., 'Physics Assessment of the European Reactor Study',
-        AEA FUS 172, 1992.
-        """
-        return (
-            (0.63e0 * 0.1e0 * temp_plasma_electron_density_weighted_kev) / (2.0e0 + zeff)
-        ) / (rmajor * dene20)
+    ion_cyclotron_ipdg89 = staticmethod(_ion_cyclotron_ipdg89)
 
 
 class ElectronBernstein:
@@ -1226,86 +1680,7 @@ class ElectronBernstein:
         self.outfile = constants.NOUT
         self.plasma_profile = plasma_profile
 
-    @staticmethod
-    def electron_bernstein_freethy(
-        te: float,
-        rmajor: float,
-        dene20: float,
-        b_plasma_toroidal_on_axis: float,
-        n_ecrh_harmonic: int,
-        xi_ebw: float,
-    ) -> float:
-        """Calculate the Electron Bernstein Wave (EBW) current drive efficiency using
-           the Freethy model.
-
-        This function computes the EBW current drive efficiency based on the electron
-        temperature, major radius, electron density, magnetic field, harmonic number,
-        and scaling factor.
-
-        Parameters
-        ----------
-        te: float
-            Volume averaged electron temperature [keV].
-        rmajor: float
-            Major radius of the plasma [m].
-        dene20: float
-            Volume averaged electron density [10²⁰ m⁻³].
-        b_plasma_toroidal_on_axis: float
-            Toroidal magnetic field [T].
-        n_ecrh_harmonic: int
-            Cyclotron harmonic number (fundamental used as default).
-        xi_ebw: float
-            Scaling factor for EBW efficiency.
-
-        Returns
-        -------
-        float
-            The calculated absolute EBW current drive efficiency [A/W].
-
-        Notes
-        -----
-        - EBWs can only couple to plasma if the cyclotron harmonic is above the plasma
-          density cut-off.
-        - The density factor accounts for this behavior.
-
-        References
-        ----------
-        [1] Freethy, S., PROCESS issue #1262.
-        """
-        # Normalised current drive efficiency gamma
-        eta_cd_norm = (xi_ebw / 32.7e0) * te
-
-        # Absolute current drive efficiency
-        eta_cd = eta_cd_norm / (dene20 * rmajor)
-
-        # EBWs can only couple to plasma if cyclotron harmonic is above plasma
-        # density cut-off; this behavior is captured in the following function: constant
-        # 'a' controls sharpness of transition
-        a = 0.1e0
-
-        fc = (
-            1.0e0
-            / (2.0e0 * np.pi)
-            * n_ecrh_harmonic
-            * constants.ELECTRON_CHARGE
-            * b_plasma_toroidal_on_axis
-            / constants.ELECTRON_MASS
-        )
-
-        fp = (
-            1.0e0
-            / (2.0e0 * np.pi)
-            * np.sqrt(
-                dene20
-                * 1.0e20
-                * constants.ELECTRON_CHARGE**2
-                / (constants.ELECTRON_MASS * constants.EPSILON0)
-            )
-        )
-
-        density_factor = 0.5e0 * (1.0e0 + np.tanh((2.0e0 / a) * ((fp - fc) / fp - a)))
-
-        return eta_cd * density_factor
+    electron_bernstein_freethy = staticmethod(_electron_bernstein_freethy)
 
 
 class LowerHybrid(Model):
@@ -1368,46 +1743,15 @@ class LowerHybrid(Model):
             self.data.physics.alphat,
             self.data.physics.tbeta,
         )
-        blocal = (
-            self.data.physics.b_plasma_toroidal_on_axis
-            * self.data.physics.rmajor
-            / (self.data.physics.rmajor - rpenet)
-        )  # Calculated on inboard side
 
-        # Parallel refractive index needed for plasma access
-
-        frac = np.sqrt(dlocal) / blocal
-        nplacc = frac + np.sqrt(1.0e0 + frac * frac)
-
-        # Local inverse aspect ratio
-
-        epslh = rpenet / self.data.physics.rmajor
-
-        # LH normalised efficiency (A/W m**-2)
-
-        x = 24.0e0 / (nplacc * np.sqrt(tlocal))
-
-        term01 = 6.1e0 / (
-            nplacc
-            * nplacc
-            * (self.data.physics.n_charge_plasma_effective_vol_avg + 5.0e0)
+        return _lh_normalised_efficiency(
+            dlocal,
+            tlocal,
+            rpenet,
+            self.data.physics.rmajor,
+            self.data.physics.b_plasma_toroidal_on_axis,
+            self.data.physics.n_charge_plasma_effective_vol_avg,
         )
-        term02 = 1.0e0 + (tlocal / 25.0e0) ** 1.16e0
-        term03 = epslh**0.77e0 * np.sqrt(12.25e0 + x * x)
-        term04 = 3.5e0 * epslh**0.77e0 + x
-
-        if term03 > term04:
-            raise ProcessValueError(
-                "Normalised LH efficiency < 0; use a different value of i_hcd_primary",
-                term03=term03,
-                term04=term04,
-            )
-
-        gamlh = term01 * term02 * (1.0e0 - term03 / term04)
-
-        # Current drive efficiency (A/W)
-
-        return gamlh / ((0.1e0 * dlocal) * self.data.physics.rmajor)
 
     def lhrad(self) -> float:
         """Routine to calculate Lower Hybrid wave absorption radius [m].
@@ -1423,10 +1767,7 @@ class LowerHybrid(Model):
         [1] AEA FUS 172: Physics Assessment for the European Reactor Study, 1992.
         """
         #  Correction to refractive index (kept within valid bounds)
-        drfind = min(
-            0.7e0,
-            max(0.1e0, 12.5e0 / self.data.physics.temp_plasma_electron_on_axis_kev),
-        )
+        drfind = _lh_drfind(self.data.physics.temp_plasma_electron_on_axis_kev)
 
         #  Use Newton-Raphson method to establish the correct minor radius
         #  ratio. g is calculated as a function of r / r_minor, where g is
@@ -1450,18 +1791,9 @@ class LowerHybrid(Model):
             g1 = self.lheval(drfind, r1)
             g2 = self.lheval(drfind, r2)
 
-            #  Calculate gradient of g with respect to minor radius ratio
+            #  New approximation, bounded
 
-            dgdr = (g2 - g1) / (r2 - r1)
-
-            #  New approximation
-
-            rat1 = rat0 - g0 / dgdr
-
-            #  Force this approximation to lie within bounds
-
-            rat1 = max(0.0001e0, rat1)
-            rat1 = min(0.9999e0, rat1)
+            rat1 = _lh_newton_step(rat0, g0, g1, g2, r1, r2)
 
             if abs(g0) <= 0.01e0:
                 break
@@ -1524,112 +1856,19 @@ class LowerHybrid(Model):
             self.data.physics.tbeta,
         )
 
-        #  Local toroidal field (evaluated at the inboard region of the flux surface)
-
-        blocal = (
-            self.data.physics.b_plasma_toroidal_on_axis
-            * self.data.physics.rmajor
-            / (self.data.physics.rmajor - rratio * self.data.physics.rminor)
+        return _lh_energy_residual(
+            dlocal,
+            tlocal,
+            rratio,
+            drfind,
+            self.data.physics.b_plasma_toroidal_on_axis,
+            self.data.physics.rmajor,
+            self.data.physics.rminor,
         )
 
-        #  Parallel refractive index needed for plasma access
+    lower_hybrid_fenstermacher = staticmethod(_lower_hybrid_fenstermacher)
 
-        frac = np.sqrt(dlocal) / blocal
-        nplacc = frac + np.sqrt(1.0e0 + frac * frac)
-
-        #  Total parallel refractive index
-
-        refind = nplacc + drfind
-
-        #  First equation for electron energy E
-
-        e1 = 511.0e0 * (np.sqrt(1.0e0 + 1.0e0 / (refind * refind)) - 1.0e0)
-
-        #  Second equation for E
-
-        e2 = 7.0e0 * tlocal
-
-        #  Difference
-
-        return e1 - e2
-
-    @staticmethod
-    def lower_hybrid_fenstermacher(te: float, rmajor: float, dene20: float) -> float:
-        """Calculate the lower hybrid frequency using the Fenstermacher formula.
-        This function computes the lower hybrid frequency based on the electron
-        temperature, major radius, and electron density.
-
-        Parameters
-        ----------
-        te: float
-            Volume averaged electron temperature [keV].
-        rmajor: float
-            Major radius of the plasma [m].
-        dene20: float
-            Volume averaged electron density [10²⁰ m⁻³].
-
-        Returns
-        -------
-        float
-            The calculated absolute current drive efficiency [A/W].
-
-        Notes
-        -----
-        - This formula was originally in the Oak RidgeSystems Code, attributed to
-        Fenstermacher and is used in the AEA FUS 172 report.
-
-        References
-        ----------
-        [1] T.C. Hender et al., 'Physics Assessment of the European Reactor Study',
-        AEA FUS 172, 1992.
-
-        [2] R.L.Reid et al, Oak Ridge Report ORNL/FEDC-87-7, 1988
-        """
-        return (0.36e0 * (1.0e0 + (te / 25.0e0) ** 1.16e0)) / (rmajor * dene20)
-
-    @staticmethod
-    def lower_hybrid_ehst(
-        te: float, beta: float, rmajor: float, dene20: float, zeff: float
-    ) -> float:
-        """Calculate the Lower Hybrid current drive efficiency using the Ehst model.
-
-        This function computes the current drive efficiency based on the electron
-        temperature, beta, major radius, electron density, and effective charge.
-
-        Parameters
-        ----------
-        te: float
-            Volume averaged electron temperature [keV].
-        beta: float
-            Plasma beta value (ratio of plasma pressure to magnetic pressure) [-]
-        rmajor: float
-            Major radius of the plasma [m].
-        dene20: float
-            Volume averaged electron density [10²⁰ m⁻³].
-        zeff: float
-            Plasma effective charge [-]
-
-        Returns
-        -------
-        float
-            The calculated absolute current drive efficiency [A/W].
-
-
-        References
-        ----------
-        [1] Ehst, D.A., and Karney, C.F.F., "Lower Hybrid Current Drive in Tokamaks",
-        Nuclear Fusion, 31(10), 1933-1949, 1991.
-        """
-        return (
-            ((te**0.77 * (0.034 + 0.196 * beta)) / (rmajor * dene20))
-            * (
-                32.0 / (5.0 + zeff)
-                + 2.0
-                + (12.0 * (6.0 + zeff)) / (5.0 + zeff) / (3.0 + zeff)
-                + 3.76 / zeff
-            )
-            / 12.507
-        )
+    lower_hybrid_ehst = staticmethod(_lower_hybrid_ehst)
 
 
 class CurrentDrive(Model):
@@ -1668,37 +1907,38 @@ class CurrentDrive(Model):
         ProcessValueError
             If an invalid current drive switch is encountered.
         """
-        self.data.current_drive.p_hcd_ecrh_injected_total_mw = 0.0e0
-        self.data.current_drive.p_hcd_beam_injected_total_mw = 0.0e0
-        self.data.current_drive.p_hcd_lowhyb_injected_total_mw = 0.0e0
-        self.data.current_drive.p_hcd_icrh_injected_total_mw = 0.0e0
-        self.data.current_drive.p_hcd_ebw_injected_total_mw = 0.0e0
-        self.data.current_drive.c_beam_total = 0.0e0
-        self.data.current_drive.p_beam_orbit_loss_mw = 0.0e0
+        cd = self.data.current_drive
+        ht = self.data.heat_transport
+        ph = self.data.physics
+
+        cd.p_hcd_ecrh_injected_total_mw = 0.0e0
+        cd.p_hcd_beam_injected_total_mw = 0.0e0
+        cd.p_hcd_lowhyb_injected_total_mw = 0.0e0
+        cd.p_hcd_icrh_injected_total_mw = 0.0e0
+        cd.p_hcd_ebw_injected_total_mw = 0.0e0
+        cd.c_beam_total = 0.0e0
+        cd.p_beam_orbit_loss_mw = 0.0e0
 
         p_hcd_primary_ions_mw = 0.0
         p_hcd_primary_electrons_mw = 0.0
         p_hcd_secondary_electrons_mw = 0.0
         p_hcd_secondary_ions_mw = 0.0
 
-        primary_cdm = CurrentDriveModel(self.data.current_drive.i_hcd_primary)
-        secondary_cdm = CurrentDriveModel(self.data.current_drive.i_hcd_secondary)
+        primary_cdm = CurrentDriveModel(cd.i_hcd_primary)
+        secondary_cdm = CurrentDriveModel(cd.i_hcd_secondary)
 
         # To stop issues with input file we force
         # zero secondary heating if no injection method
-        if (
-            CurrentDriveModel(self.data.current_drive.i_hcd_secondary)
-            == CurrentDriveModel.NO_CURRENT_DRIVE
-        ):
-            self.data.current_drive.p_hcd_secondary_extra_heat_mw = 0.0
+        if CurrentDriveModel(cd.i_hcd_secondary) == CurrentDriveModel.NO_CURRENT_DRIVE:
+            cd.p_hcd_secondary_extra_heat_mw = 0.0
 
         # i_hcd_calculations |  switch for current drive calculation
         # = 0   |  turned off
         # = 1   |  turned on
 
-        if self.data.current_drive.i_hcd_calculations != 0:
+        if cd.i_hcd_calculations != 0:
             # Put electron density in desired units (10^-20 m-3)
-            dene20 = self.data.physics.nd_plasma_electrons_vol_avg * 1.0e-20
+            dene20 = ph.nd_plasma_electrons_vol_avg * 1.0e-20
 
             # Calculate current drive efficiencies
             # ==============================================================
@@ -1708,76 +1948,65 @@ class CurrentDrive(Model):
             hcd_models = {
                 1: lambda: (
                     self.lower_hybrid.lower_hybrid_fenstermacher(
-                        self.data.physics.temp_plasma_electron_vol_avg_kev,
-                        self.data.physics.rmajor,
-                        dene20,
+                        ph.temp_plasma_electron_vol_avg_kev, ph.rmajor, dene20
                     )
-                    * self.data.current_drive.feffcd
+                    * cd.feffcd
                 ),
                 2: lambda: (
                     self.ion_cyclotron.ion_cyclotron_ipdg89(
-                        temp_plasma_electron_density_weighted_kev=self.data.physics.temp_plasma_electron_density_weighted_kev,
-                        zeff=self.data.physics.n_charge_plasma_effective_vol_avg,
-                        rmajor=self.data.physics.rmajor,
+                        temp_plasma_electron_density_weighted_kev=ph.temp_plasma_electron_density_weighted_kev,
+                        zeff=ph.n_charge_plasma_effective_vol_avg,
+                        rmajor=ph.rmajor,
                         dene20=dene20,
                     )
-                    * self.data.current_drive.feffcd
+                    * cd.feffcd
                 ),
                 3: lambda: (
                     self.electron_cyclotron.electron_cyclotron_fenstermacher(
-                        temp_plasma_electron_density_weighted_kev=self.data.physics.temp_plasma_electron_density_weighted_kev,
-                        rmajor=self.data.physics.rmajor,
+                        temp_plasma_electron_density_weighted_kev=ph.temp_plasma_electron_density_weighted_kev,
+                        rmajor=ph.rmajor,
                         dene20=dene20,
-                        dlamee=self.data.physics.dlamee,
+                        dlamee=ph.dlamee,
                     )
-                    * self.data.current_drive.feffcd
+                    * cd.feffcd
                 ),
                 4: lambda: (
                     self.lower_hybrid.lower_hybrid_ehst(
-                        te=self.data.physics.temp_plasma_electron_vol_avg_kev,
-                        beta=self.data.physics.beta_total_vol_avg,
-                        rmajor=self.data.physics.rmajor,
+                        te=ph.temp_plasma_electron_vol_avg_kev,
+                        beta=ph.beta_total_vol_avg,
+                        rmajor=ph.rmajor,
                         dene20=dene20,
-                        zeff=self.data.physics.n_charge_plasma_effective_vol_avg,
+                        zeff=ph.n_charge_plasma_effective_vol_avg,
                     )
-                    * self.data.current_drive.feffcd
+                    * cd.feffcd
                 ),
-                5: lambda: (
-                    self.neutral_beam.iternb()[0] * self.data.current_drive.feffcd
-                ),
-                6: lambda: self.lower_hybrid.cullhy() * self.data.current_drive.feffcd,
-                7: lambda: (
-                    self.electron_cyclotron.culecd() * self.data.current_drive.feffcd
-                ),
-                8: lambda: (
-                    self.neutral_beam.culnbi()[0] * self.data.current_drive.feffcd
-                ),
-                10: lambda: (
-                    self.data.current_drive.eta_cd_norm_ecrh
-                    / (dene20 * self.data.physics.rmajor)
-                ),
+                5: lambda: self.neutral_beam.iternb()[0] * cd.feffcd,
+                6: lambda: self.lower_hybrid.cullhy() * cd.feffcd,
+                7: lambda: self.electron_cyclotron.culecd() * cd.feffcd,
+                8: lambda: self.neutral_beam.culnbi()[0] * cd.feffcd,
+                10: lambda: cd.eta_cd_norm_ecrh / (dene20 * ph.rmajor),
                 12: lambda: (
                     self.electron_bernstein.electron_bernstein_freethy(
-                        te=self.data.physics.temp_plasma_electron_vol_avg_kev,
-                        rmajor=self.data.physics.rmajor,
+                        te=ph.temp_plasma_electron_vol_avg_kev,
+                        rmajor=ph.rmajor,
                         dene20=dene20,
-                        b_plasma_toroidal_on_axis=self.data.physics.b_plasma_toroidal_on_axis,
-                        n_ecrh_harmonic=self.data.current_drive.n_ecrh_harmonic,
-                        xi_ebw=self.data.current_drive.xi_ebw,
+                        b_plasma_toroidal_on_axis=ph.b_plasma_toroidal_on_axis,
+                        n_ecrh_harmonic=cd.n_ecrh_harmonic,
+                        xi_ebw=cd.xi_ebw,
                     )
-                    * self.data.current_drive.feffcd
+                    * cd.feffcd
                 ),
                 13: lambda: (
                     self.electron_cyclotron.electron_cyclotron_freethy(
-                        te=self.data.physics.temp_plasma_electron_vol_avg_kev,
-                        zeff=self.data.physics.n_charge_plasma_effective_vol_avg,
-                        rmajor=self.data.physics.rmajor,
-                        nd_plasma_electrons_vol_avg=self.data.physics.nd_plasma_electrons_vol_avg,
-                        b_plasma_toroidal_on_axis=self.data.physics.b_plasma_toroidal_on_axis,
-                        n_ecrh_harmonic=self.data.current_drive.n_ecrh_harmonic,
-                        i_ecrh_wave_mode=self.data.current_drive.i_ecrh_wave_mode,
+                        te=ph.temp_plasma_electron_vol_avg_kev,
+                        zeff=ph.n_charge_plasma_effective_vol_avg,
+                        rmajor=ph.rmajor,
+                        nd_plasma_electrons_vol_avg=ph.nd_plasma_electrons_vol_avg,
+                        b_plasma_toroidal_on_axis=ph.b_plasma_toroidal_on_axis,
+                        n_ecrh_harmonic=cd.n_ecrh_harmonic,
+                        i_ecrh_wave_mode=cd.i_ecrh_wave_mode,
                     )
-                    * self.data.current_drive.feffcd
+                    * cd.feffcd
                 ),
             }
 
@@ -1785,29 +2014,25 @@ class CurrentDrive(Model):
             if secondary_cdm.method == CurrentDriveMethodType.NEUTRAL_BEAM:
                 _, f_p_beam_injected_ions, f_p_beam_shine_through = (
                     self.neutral_beam.iternb()
-                    if CurrentDriveModel(self.data.current_drive.i_hcd_secondary)
+                    if CurrentDriveModel(cd.i_hcd_secondary)
                     == CurrentDriveModel.ITER_NEUTRAL_BEAM
                     else self.neutral_beam.culnbi()
                 )
-                self.data.current_drive.f_p_beam_injected_ions = f_p_beam_injected_ions
-                self.data.current_drive.f_p_beam_shine_through = f_p_beam_shine_through
+                cd.f_p_beam_injected_ions = f_p_beam_injected_ions
+                cd.f_p_beam_shine_through = f_p_beam_shine_through
 
             # Calculate eta_cd_hcd_secondary based on the selected model
-            if self.data.current_drive.i_hcd_secondary in hcd_models:
-                self.data.current_drive.eta_cd_hcd_secondary = hcd_models[
-                    self.data.current_drive.i_hcd_secondary
-                ]()
-            elif self.data.current_drive.i_hcd_secondary != 0:
+            if cd.i_hcd_secondary in hcd_models:
+                cd.eta_cd_hcd_secondary = hcd_models[cd.i_hcd_secondary]()
+            elif cd.i_hcd_secondary != 0:
                 raise ProcessValueError(
                     f"Current drive switch is invalid: "
                     f"{self.data.current_drive.i_hcd_secondary = }"
                 )
 
             # Calculate eta_cd_hcd_primary based on the selected model
-            if self.data.current_drive.i_hcd_primary in hcd_models:
-                self.data.current_drive.eta_cd_hcd_primary = hcd_models[
-                    self.data.current_drive.i_hcd_primary
-                ]()
+            if cd.i_hcd_primary in hcd_models:
+                cd.eta_cd_hcd_primary = hcd_models[cd.i_hcd_primary]()
             else:
                 raise ProcessValueError(
                     f"Current drive switch is invalid: "
@@ -1816,73 +2041,68 @@ class CurrentDrive(Model):
 
             # Calculate the normalised current drive efficieny for the primary
             # heating method
-            self.data.current_drive.eta_cd_norm_hcd_primary = self.calculate_normalised_current_drive_efficiency(  # noqa: E501
-                eta_cd_hcd=self.data.current_drive.eta_cd_hcd_primary,
-                nd_plasma_electrons_vol_avg=self.data.physics.nd_plasma_electrons_vol_avg,
-                rmajor=self.data.physics.rmajor,
+            cd.eta_cd_norm_hcd_primary = _calculate_normalised_current_drive_efficiency(
+                eta_cd_hcd=cd.eta_cd_hcd_primary,
+                nd_plasma_electrons_vol_avg=ph.nd_plasma_electrons_vol_avg,
+                rmajor=ph.rmajor,
             )
             # Calculate the normalised current drive efficieny for the secondary
             # heating method
-            self.data.current_drive.eta_cd_norm_hcd_secondary = self.calculate_normalised_current_drive_efficiency(  # noqa: E501
-                eta_cd_hcd=self.data.current_drive.eta_cd_hcd_secondary,
-                nd_plasma_electrons_vol_avg=self.data.physics.nd_plasma_electrons_vol_avg,
-                rmajor=self.data.physics.rmajor,
+            cd.eta_cd_norm_hcd_secondary = (
+                _calculate_normalised_current_drive_efficiency(
+                    eta_cd_hcd=cd.eta_cd_hcd_secondary,
+                    nd_plasma_electrons_vol_avg=ph.nd_plasma_electrons_vol_avg,
+                    rmajor=ph.rmajor,
+                )
             )
 
             # Calculate the driven current for the secondary heating method
-            self.data.current_drive.c_hcd_secondary_driven = (
-                self.data.current_drive.eta_cd_hcd_secondary
-                * self.data.current_drive.p_hcd_secondary_injected_mw
-                * 1.0e6
+            cd.c_hcd_secondary_driven = _driven_current_a(
+                cd.eta_cd_hcd_secondary, cd.p_hcd_secondary_injected_mw
             )
             # Calculate the fraction of the plasma current driven by the secondary
             # heating method
-            self.data.current_drive.f_c_plasma_hcd_secondary = (
-                self.data.current_drive.c_hcd_secondary_driven
-                / self.data.physics.plasma_current
+            cd.f_c_plasma_hcd_secondary = _plasma_current_fraction(
+                cd.c_hcd_secondary_driven, ph.plasma_current
             )
 
             # Calculate the injected power for the primary heating method
-            self.data.current_drive.p_hcd_primary_injected_mw = (
-                1.0e-6
-                * (
-                    self.data.physics.f_c_plasma_auxiliary
-                    - self.data.current_drive.f_c_plasma_hcd_secondary
-                )
-                * self.data.physics.plasma_current
-                / self.data.current_drive.eta_cd_hcd_primary
+            cd.p_hcd_primary_injected_mw = _primary_injected_power_mw(
+                ph.f_c_plasma_auxiliary,
+                cd.f_c_plasma_hcd_secondary,
+                ph.plasma_current,
+                cd.eta_cd_hcd_primary,
             )
 
             # Calculate the driven current for the primary heating method
-            self.data.current_drive.c_hcd_primary_driven = (
-                self.data.current_drive.eta_cd_hcd_primary
-                * self.data.current_drive.p_hcd_primary_injected_mw
-                * 1.0e6
+            cd.c_hcd_primary_driven = _driven_current_a(
+                cd.eta_cd_hcd_primary, cd.p_hcd_primary_injected_mw
             )
             # Calculate the fraction of the plasma current driven by the primary
             # heating method
-            self.data.current_drive.f_c_plasma_hcd_primary = (
-                self.data.current_drive.c_hcd_primary_driven
-                / self.data.physics.plasma_current
+            cd.f_c_plasma_hcd_primary = _plasma_current_fraction(
+                cd.c_hcd_primary_driven, ph.plasma_current
             )
 
             # Calculate the dimensionless current drive efficiency for
             # the primary heating method (ζ)
-            self.data.current_drive.eta_cd_dimensionless_hcd_primary = self.calculate_dimensionless_current_drive_efficiency(  # noqa: E501
-                eta_cd_hcd=self.data.current_drive.eta_cd_hcd_primary,
-                nd_plasma_electrons_vol_avg=self.data.physics.nd_plasma_electrons_vol_avg,
-                rmajor=self.data.physics.rmajor,
-                temp_plasma_electron_vol_avg_kev=self.data.physics.temp_plasma_electron_vol_avg_kev,
+            cd.eta_cd_dimensionless_hcd_primary = (
+                _calculate_dimensionless_current_drive_efficiency(
+                    eta_cd_hcd=cd.eta_cd_hcd_primary,
+                    nd_plasma_electrons_vol_avg=ph.nd_plasma_electrons_vol_avg,
+                    rmajor=ph.rmajor,
+                    temp_plasma_electron_vol_avg_kev=ph.temp_plasma_electron_vol_avg_kev,
+                )
             )
 
-            if self.data.current_drive.p_hcd_secondary_injected_mw > 0.0:
+            if cd.p_hcd_secondary_injected_mw > 0.0:
                 # Calculate the dimensionless current drive efficiency for the secondary
                 # heating method (ζ)
-                self.data.current_drive.eta_cd_dimensionless_hcd_secondary = self.calculate_dimensionless_current_drive_efficiency(  # noqa: E501
-                    nd_plasma_electrons_vol_avg=self.data.physics.nd_plasma_electrons_vol_avg,
-                    rmajor=self.data.physics.rmajor,
-                    temp_plasma_electron_vol_avg_kev=self.data.physics.temp_plasma_electron_vol_avg_kev,
-                    eta_cd_hcd=self.data.current_drive.eta_cd_hcd_secondary,
+                cd.eta_cd_dimensionless_hcd_secondary = _calculate_dimensionless_current_drive_efficiency(  # noqa: E501
+                    nd_plasma_electrons_vol_avg=ph.nd_plasma_electrons_vol_avg,
+                    rmajor=ph.rmajor,
+                    temp_plasma_electron_vol_avg_kev=ph.temp_plasma_electron_vol_avg_kev,
+                    eta_cd_hcd=cd.eta_cd_hcd_secondary,
                 )
 
             # ===========================================================
@@ -1895,24 +2115,23 @@ class CurrentDrive(Model):
                 case CurrentDriveMethodType.LOWER_HYBRID:
                     # Injected power
                     p_hcd_secondary_electrons_mw = (
-                        self.data.current_drive.p_hcd_secondary_injected_mw
-                        + self.data.current_drive.p_hcd_secondary_extra_heat_mw
+                        cd.p_hcd_secondary_injected_mw + cd.p_hcd_secondary_extra_heat_mw
                     )
 
                     # Wall plug power
-                    self.data.heat_transport.p_hcd_secondary_electric_mw = (
-                        self.data.current_drive.p_hcd_secondary_injected_mw
-                        + self.data.current_drive.p_hcd_secondary_extra_heat_mw
-                    ) / self.data.current_drive.eta_lowhyb_injector_wall_plug
-
-                    # Wall plug to injector efficiency
-                    self.data.current_drive.eta_hcd_secondary_injector_wall_plug = (
-                        self.data.current_drive.eta_lowhyb_injector_wall_plug
+                    ht.p_hcd_secondary_electric_mw = _injector_wall_plug_power_mw(
+                        cd.p_hcd_secondary_injected_mw,
+                        cd.p_hcd_secondary_extra_heat_mw,
+                        cd.eta_lowhyb_injector_wall_plug,
                     )
 
-                    self.data.current_drive.p_hcd_lowhyb_injected_total_mw += (
-                        self.data.current_drive.p_hcd_secondary_injected_mw
-                        + self.data.current_drive.p_hcd_secondary_extra_heat_mw
+                    # Wall plug to injector efficiency
+                    cd.eta_hcd_secondary_injector_wall_plug = (
+                        cd.eta_lowhyb_injector_wall_plug
+                    )
+
+                    cd.p_hcd_lowhyb_injected_total_mw += (
+                        cd.p_hcd_secondary_injected_mw + cd.p_hcd_secondary_extra_heat_mw
                     )
 
                 # ==========================================================
@@ -1921,24 +2140,23 @@ class CurrentDrive(Model):
                 case CurrentDriveMethodType.ION_CYCLOTRON:
                     # Injected power
                     p_hcd_secondary_ions_mw = (
-                        self.data.current_drive.p_hcd_secondary_injected_mw
-                        + self.data.current_drive.p_hcd_secondary_extra_heat_mw
+                        cd.p_hcd_secondary_injected_mw + cd.p_hcd_secondary_extra_heat_mw
                     )
 
                     # Wall plug power
-                    self.data.heat_transport.p_hcd_secondary_electric_mw = (
-                        self.data.current_drive.p_hcd_secondary_injected_mw
-                        + self.data.current_drive.p_hcd_secondary_extra_heat_mw
-                    ) / self.data.current_drive.eta_icrh_injector_wall_plug
-
-                    # Wall plug to injector efficiency
-                    self.data.current_drive.eta_hcd_secondary_injector_wall_plug = (
-                        self.data.current_drive.eta_icrh_injector_wall_plug
+                    ht.p_hcd_secondary_electric_mw = _injector_wall_plug_power_mw(
+                        cd.p_hcd_secondary_injected_mw,
+                        cd.p_hcd_secondary_extra_heat_mw,
+                        cd.eta_icrh_injector_wall_plug,
                     )
 
-                    self.data.current_drive.p_hcd_icrh_injected_total_mw += (
-                        self.data.current_drive.p_hcd_secondary_injected_mw
-                        + self.data.current_drive.p_hcd_secondary_extra_heat_mw
+                    # Wall plug to injector efficiency
+                    cd.eta_hcd_secondary_injector_wall_plug = (
+                        cd.eta_icrh_injector_wall_plug
+                    )
+
+                    cd.p_hcd_icrh_injected_total_mw += (
+                        cd.p_hcd_secondary_injected_mw + cd.p_hcd_secondary_extra_heat_mw
                     )
 
                 # ==========================================================
@@ -1947,24 +2165,23 @@ class CurrentDrive(Model):
                 case CurrentDriveMethodType.ELECTRON_CYCLOTRON:
                     # Injected power
                     p_hcd_secondary_electrons_mw = (
-                        self.data.current_drive.p_hcd_secondary_injected_mw
-                        + self.data.current_drive.p_hcd_secondary_extra_heat_mw
+                        cd.p_hcd_secondary_injected_mw + cd.p_hcd_secondary_extra_heat_mw
                     )
 
                     # Wall plug power
-                    self.data.heat_transport.p_hcd_secondary_electric_mw = (
-                        self.data.current_drive.p_hcd_secondary_injected_mw
-                        + self.data.current_drive.p_hcd_secondary_extra_heat_mw
-                    ) / self.data.current_drive.eta_ecrh_injector_wall_plug
-
-                    # Wall plug to injector efficiency
-                    self.data.current_drive.eta_hcd_secondary_injector_wall_plug = (
-                        self.data.current_drive.eta_ecrh_injector_wall_plug
+                    ht.p_hcd_secondary_electric_mw = _injector_wall_plug_power_mw(
+                        cd.p_hcd_secondary_injected_mw,
+                        cd.p_hcd_secondary_extra_heat_mw,
+                        cd.eta_ecrh_injector_wall_plug,
                     )
 
-                    self.data.current_drive.p_hcd_ecrh_injected_total_mw += (
-                        self.data.current_drive.p_hcd_secondary_injected_mw
-                        + self.data.current_drive.p_hcd_secondary_extra_heat_mw
+                    # Wall plug to injector efficiency
+                    cd.eta_hcd_secondary_injector_wall_plug = (
+                        cd.eta_ecrh_injector_wall_plug
+                    )
+
+                    cd.p_hcd_ecrh_injected_total_mw += (
+                        cd.p_hcd_secondary_injected_mw + cd.p_hcd_secondary_extra_heat_mw
                     )
 
                 # ==========================================================
@@ -1973,24 +2190,23 @@ class CurrentDrive(Model):
                 case CurrentDriveMethodType.ELECTRON_BERNSTEIN:
                     # Injected power
                     p_hcd_secondary_electrons_mw = (
-                        self.data.current_drive.p_hcd_secondary_injected_mw
-                        + self.data.current_drive.p_hcd_secondary_extra_heat_mw
+                        cd.p_hcd_secondary_injected_mw + cd.p_hcd_secondary_extra_heat_mw
                     )
 
                     # Wall plug power
-                    self.data.heat_transport.p_hcd_secondary_electric_mw = (
-                        self.data.current_drive.p_hcd_secondary_injected_mw
-                        + self.data.current_drive.p_hcd_secondary_extra_heat_mw
-                    ) / self.data.current_drive.eta_ebw_injector_wall_plug
-
-                    # Wall plug to injector efficiency
-                    self.data.current_drive.eta_hcd_secondary_injector_wall_plug = (
-                        self.data.current_drive.eta_ebw_injector_wall_plug
+                    ht.p_hcd_secondary_electric_mw = _injector_wall_plug_power_mw(
+                        cd.p_hcd_secondary_injected_mw,
+                        cd.p_hcd_secondary_extra_heat_mw,
+                        cd.eta_ebw_injector_wall_plug,
                     )
 
-                    self.data.current_drive.p_hcd_ebw_injected_total_mw += (
-                        self.data.current_drive.p_hcd_secondary_injected_mw
-                        + self.data.current_drive.p_hcd_secondary_extra_heat_mw
+                    # Wall plug to injector efficiency
+                    cd.eta_hcd_secondary_injector_wall_plug = (
+                        cd.eta_ebw_injector_wall_plug
+                    )
+
+                    cd.p_hcd_ebw_injected_total_mw += (
+                        cd.p_hcd_secondary_injected_mw + cd.p_hcd_secondary_extra_heat_mw
                     )
 
                 # ==========================================================
@@ -2002,75 +2218,46 @@ class CurrentDrive(Model):
                     # This includes a second order term in
                     # shinethrough*(first orbit loss)
 
-                    self.data.current_drive.f_p_beam_orbit_loss = min(
-                        0.999, self.data.current_drive.f_p_beam_orbit_loss
+                    cd.f_p_beam_orbit_loss = min(
+                        0.999, cd.f_p_beam_orbit_loss
                     )  # Should never be needed
 
-                    # Shinethrough power (atoms that are not ionised) [MW]:
-                    self.data.current_drive.p_beam_shine_through_mw = (
-                        self.data.current_drive.p_hcd_secondary_injected_mw
-                        + self.data.current_drive.p_hcd_secondary_extra_heat_mw
-                    ) * (self.data.current_drive.f_p_beam_shine_through)
-
-                    # First orbit loss
-                    self.data.current_drive.p_beam_orbit_loss_mw = (
-                        self.data.current_drive.f_p_beam_orbit_loss
-                        * (
-                            self.data.current_drive.p_hcd_secondary_injected_mw
-                            + self.data.current_drive.p_hcd_secondary_extra_heat_mw
-                            - self.data.current_drive.p_beam_shine_through_mw
-                        )
+                    # Shinethrough, first orbit loss, coupled power and ion / electron
+                    # split of the beam power [MW]
+                    (
+                        cd.p_beam_shine_through_mw,
+                        cd.p_beam_orbit_loss_mw,
+                        cd.p_beam_plasma_coupled_mw,
+                        p_hcd_secondary_ions_mw,
+                        p_hcd_secondary_electrons_mw,
+                    ) = _nb_power_partition(
+                        cd.p_hcd_secondary_injected_mw
+                        + cd.p_hcd_secondary_extra_heat_mw,
+                        cd.f_p_beam_shine_through,
+                        cd.f_p_beam_orbit_loss,
+                        cd.f_p_beam_injected_ions,
                     )
 
-                    # Power deposited
-                    self.data.current_drive.p_beam_plasma_coupled_mw = (
-                        self.data.current_drive.p_hcd_secondary_injected_mw
-                        + self.data.current_drive.p_hcd_secondary_extra_heat_mw
-                        - self.data.current_drive.p_beam_shine_through_mw
-                        - self.data.current_drive.p_beam_orbit_loss_mw
-                    )
-
-                    p_hcd_secondary_ions_mw = (
-                        self.data.current_drive.p_beam_plasma_coupled_mw
-                        * self.data.current_drive.f_p_beam_injected_ions
-                    )
-
-                    p_hcd_secondary_electrons_mw = (
-                        self.data.current_drive.p_beam_plasma_coupled_mw
-                        * (1.0e0 - self.data.current_drive.f_p_beam_injected_ions)
-                    )
-
-                    self.data.current_drive.pwpnb = (
-                        (
-                            self.data.current_drive.p_hcd_secondary_injected_mw
-                            + self.data.current_drive.p_hcd_secondary_extra_heat_mw
-                        )
-                        / self.data.current_drive.eta_beam_injector_wall_plug
+                    cd.pwpnb = _injector_wall_plug_power_mw(
+                        cd.p_hcd_secondary_injected_mw,
+                        cd.p_hcd_secondary_extra_heat_mw,
+                        cd.eta_beam_injector_wall_plug,
                     )  # neutral beam wall plug power
 
-                    self.data.heat_transport.p_hcd_secondary_electric_mw = (
-                        self.data.current_drive.pwpnb
+                    ht.p_hcd_secondary_electric_mw = cd.pwpnb
+
+                    cd.eta_hcd_secondary_injector_wall_plug = (
+                        cd.eta_beam_injector_wall_plug
                     )
 
-                    self.data.current_drive.eta_hcd_secondary_injector_wall_plug = (
-                        self.data.current_drive.eta_beam_injector_wall_plug
-                    )
-
-                    self.data.current_drive.c_beam_total = (
-                        1.0e-3
-                        * (
-                            (
-                                self.data.current_drive.p_hcd_secondary_injected_mw
-                                + self.data.current_drive.p_hcd_secondary_extra_heat_mw
-                            )
-                            * 1.0e6
-                        )
-                        / self.data.current_drive.e_beam_kev
+                    cd.c_beam_total = _beam_current_a(
+                        cd.p_hcd_secondary_injected_mw,
+                        cd.p_hcd_secondary_extra_heat_mw,
+                        cd.e_beam_kev,
                     )  # Neutral beam current (A)
 
-                    self.data.current_drive.p_hcd_beam_injected_total_mw += (
-                        self.data.current_drive.p_hcd_secondary_injected_mw
-                        + self.data.current_drive.p_hcd_secondary_extra_heat_mw
+                    cd.p_hcd_beam_injected_total_mw += (
+                        cd.p_hcd_secondary_injected_mw + cd.p_hcd_secondary_extra_heat_mw
                     )
 
             # ==========================================================
@@ -2079,30 +2266,29 @@ class CurrentDrive(Model):
             match primary_cdm.method:
                 case CurrentDriveMethodType.LOWER_HYBRID:
                     p_hcd_primary_electrons_mw = (
-                        self.data.current_drive.p_hcd_primary_injected_mw
-                        + self.data.current_drive.p_hcd_primary_extra_heat_mw
+                        cd.p_hcd_primary_injected_mw + cd.p_hcd_primary_extra_heat_mw
                     )
 
-                    self.data.current_drive.p_hcd_lowhyb_injected_total_mw += (
-                        self.data.current_drive.p_hcd_primary_injected_mw
-                        + self.data.current_drive.p_hcd_primary_extra_heat_mw
+                    cd.p_hcd_lowhyb_injected_total_mw += (
+                        cd.p_hcd_primary_injected_mw + cd.p_hcd_primary_extra_heat_mw
                     )
 
                     # Wall plug power
-                    self.data.heat_transport.p_hcd_primary_electric_mw = (
-                        self.data.current_drive.p_hcd_primary_injected_mw
-                        + self.data.current_drive.p_hcd_primary_extra_heat_mw
-                    ) / self.data.current_drive.eta_lowhyb_injector_wall_plug
+                    ht.p_hcd_primary_electric_mw = _injector_wall_plug_power_mw(
+                        cd.p_hcd_primary_injected_mw,
+                        cd.p_hcd_primary_extra_heat_mw,
+                        cd.eta_lowhyb_injector_wall_plug,
+                    )
 
                     # Wall plug to injector efficiency
-                    self.data.current_drive.eta_hcd_primary_injector_wall_plug = (
-                        self.data.current_drive.eta_lowhyb_injector_wall_plug
+                    cd.eta_hcd_primary_injector_wall_plug = (
+                        cd.eta_lowhyb_injector_wall_plug
                     )
 
                     # Wall plug power
-                    self.data.current_drive.p_hcd_lowhyb_electric_mw = (
-                        self.data.current_drive.p_hcd_lowhyb_injected_total_mw
-                        / self.data.current_drive.eta_lowhyb_injector_wall_plug
+                    cd.p_hcd_lowhyb_electric_mw = _total_wall_plug_power_mw(
+                        cd.p_hcd_lowhyb_injected_total_mw,
+                        cd.eta_lowhyb_injector_wall_plug,
                     )
 
                 # ===========================================================
@@ -2110,30 +2296,28 @@ class CurrentDrive(Model):
                 # Ion cyclotron cases
                 case CurrentDriveMethodType.ION_CYCLOTRON:
                     p_hcd_primary_ions_mw = (
-                        self.data.current_drive.p_hcd_primary_injected_mw
-                        + self.data.current_drive.p_hcd_primary_extra_heat_mw
+                        cd.p_hcd_primary_injected_mw + cd.p_hcd_primary_extra_heat_mw
                     )
 
                     # Wall plug power
-                    self.data.heat_transport.p_hcd_primary_electric_mw = (
-                        self.data.current_drive.p_hcd_primary_injected_mw
-                        + self.data.current_drive.p_hcd_primary_extra_heat_mw
-                    ) / self.data.current_drive.eta_icrh_injector_wall_plug
+                    ht.p_hcd_primary_electric_mw = _injector_wall_plug_power_mw(
+                        cd.p_hcd_primary_injected_mw,
+                        cd.p_hcd_primary_extra_heat_mw,
+                        cd.eta_icrh_injector_wall_plug,
+                    )
 
                     # Wall plug to injector efficiency
-                    self.data.current_drive.eta_hcd_primary_injector_wall_plug = (
-                        self.data.current_drive.eta_icrh_injector_wall_plug
+                    cd.eta_hcd_primary_injector_wall_plug = (
+                        cd.eta_icrh_injector_wall_plug
                     )
 
-                    self.data.current_drive.p_hcd_icrh_injected_total_mw += (
-                        self.data.current_drive.p_hcd_primary_injected_mw
-                        + self.data.current_drive.p_hcd_primary_extra_heat_mw
+                    cd.p_hcd_icrh_injected_total_mw += (
+                        cd.p_hcd_primary_injected_mw + cd.p_hcd_primary_extra_heat_mw
                     )
 
                     # Wall plug power
-                    self.data.current_drive.p_hcd_icrh_electric_mw = (
-                        self.data.current_drive.p_hcd_icrh_injected_total_mw
-                        / self.data.current_drive.eta_icrh_injector_wall_plug
+                    cd.p_hcd_icrh_electric_mw = _total_wall_plug_power_mw(
+                        cd.p_hcd_icrh_injected_total_mw, cd.eta_icrh_injector_wall_plug
                     )
 
                 # ===========================================================
@@ -2141,29 +2325,27 @@ class CurrentDrive(Model):
                 # Electron cyclotron cases
                 case CurrentDriveMethodType.ELECTRON_CYCLOTRON:
                     p_hcd_primary_electrons_mw = (
-                        self.data.current_drive.p_hcd_primary_injected_mw
-                        + self.data.current_drive.p_hcd_primary_extra_heat_mw
+                        cd.p_hcd_primary_injected_mw + cd.p_hcd_primary_extra_heat_mw
                     )
 
                     # Wall plug to injector efficiency
-                    self.data.heat_transport.p_hcd_primary_electric_mw = (
-                        self.data.current_drive.p_hcd_primary_injected_mw
-                        + self.data.current_drive.p_hcd_primary_extra_heat_mw
-                    ) / self.data.current_drive.eta_ecrh_injector_wall_plug
-
-                    self.data.current_drive.eta_hcd_primary_injector_wall_plug = (
-                        self.data.current_drive.eta_ecrh_injector_wall_plug
+                    ht.p_hcd_primary_electric_mw = _injector_wall_plug_power_mw(
+                        cd.p_hcd_primary_injected_mw,
+                        cd.p_hcd_primary_extra_heat_mw,
+                        cd.eta_ecrh_injector_wall_plug,
                     )
 
-                    self.data.current_drive.p_hcd_ecrh_injected_total_mw += (
-                        self.data.current_drive.p_hcd_primary_injected_mw
-                        + self.data.current_drive.p_hcd_primary_extra_heat_mw
+                    cd.eta_hcd_primary_injector_wall_plug = (
+                        cd.eta_ecrh_injector_wall_plug
+                    )
+
+                    cd.p_hcd_ecrh_injected_total_mw += (
+                        cd.p_hcd_primary_injected_mw + cd.p_hcd_primary_extra_heat_mw
                     )
 
                     # Wall plug power
-                    self.data.current_drive.p_hcd_ecrh_electric_mw = (
-                        self.data.current_drive.p_hcd_ecrh_injected_total_mw
-                        / self.data.current_drive.eta_ecrh_injector_wall_plug
+                    cd.p_hcd_ecrh_electric_mw = _total_wall_plug_power_mw(
+                        cd.p_hcd_ecrh_injected_total_mw, cd.eta_ecrh_injector_wall_plug
                     )
 
                 # ===========================================================
@@ -2171,29 +2353,25 @@ class CurrentDrive(Model):
                 # Electron bernstein cases
                 case CurrentDriveMethodType.ELECTRON_BERNSTEIN:
                     p_hcd_primary_electrons_mw = (
-                        self.data.current_drive.p_ebw_injected_mw
-                        + self.data.current_drive.p_hcd_primary_extra_heat_mw
+                        cd.p_ebw_injected_mw + cd.p_hcd_primary_extra_heat_mw
                     )
 
                     # Wall plug to injector efficiency
-                    self.data.heat_transport.p_hcd_primary_electric_mw = (
-                        self.data.current_drive.p_hcd_primary_injected_mw
-                        + self.data.current_drive.p_hcd_primary_extra_heat_mw
-                    ) / self.data.current_drive.eta_ebw_injector_wall_plug
-
-                    self.data.current_drive.eta_hcd_primary_injector_wall_plug = (
-                        self.data.current_drive.eta_ebw_injector_wall_plug
+                    ht.p_hcd_primary_electric_mw = _injector_wall_plug_power_mw(
+                        cd.p_hcd_primary_injected_mw,
+                        cd.p_hcd_primary_extra_heat_mw,
+                        cd.eta_ebw_injector_wall_plug,
                     )
 
-                    self.data.current_drive.p_hcd_ebw_injected_total_mw += (
-                        self.data.current_drive.p_hcd_primary_injected_mw
-                        + self.data.current_drive.p_hcd_primary_extra_heat_mw
+                    cd.eta_hcd_primary_injector_wall_plug = cd.eta_ebw_injector_wall_plug
+
+                    cd.p_hcd_ebw_injected_total_mw += (
+                        cd.p_hcd_primary_injected_mw + cd.p_hcd_primary_extra_heat_mw
                     )
 
                     # Wall plug power
-                    self.data.current_drive.p_hcd_ebw_electric_mw = (
-                        self.data.current_drive.p_ebw_injected_mw
-                        / self.data.current_drive.eta_ebw_injector_wall_plug
+                    cd.p_hcd_ebw_electric_mw = _total_wall_plug_power_mw(
+                        cd.p_ebw_injected_mw, cd.eta_ebw_injector_wall_plug
                     )
 
                 # ===========================================================
@@ -2204,185 +2382,86 @@ class CurrentDrive(Model):
                     # not thermalised) [MW]:
                     # This includes a second order term in
                     # shinethrough*(first orbit loss)
-                    self.data.current_drive.f_p_beam_orbit_loss = min(
-                        0.999, self.data.current_drive.f_p_beam_orbit_loss
+                    cd.f_p_beam_orbit_loss = min(
+                        0.999, cd.f_p_beam_orbit_loss
                     )  # Should never be needed
 
-                    # Shinethrough power (atoms that are not ionised) [MW]:
-                    self.data.current_drive.p_beam_shine_through_mw = (
-                        self.data.current_drive.p_hcd_primary_injected_mw
-                        + self.data.current_drive.p_hcd_primary_extra_heat_mw
-                    ) * (self.data.current_drive.f_p_beam_shine_through)
-
-                    # First orbit loss
-                    self.data.current_drive.p_beam_orbit_loss_mw = (
-                        self.data.current_drive.f_p_beam_orbit_loss
-                        * (
-                            self.data.current_drive.p_hcd_primary_injected_mw
-                            + self.data.current_drive.p_hcd_primary_extra_heat_mw
-                            - self.data.current_drive.p_beam_shine_through_mw
-                        )
+                    # Shinethrough, first orbit loss, coupled power and ion / electron
+                    # split of the beam power [MW]
+                    (
+                        cd.p_beam_shine_through_mw,
+                        cd.p_beam_orbit_loss_mw,
+                        cd.p_beam_plasma_coupled_mw,
+                        p_hcd_primary_ions_mw,
+                        p_hcd_primary_electrons_mw,
+                    ) = _nb_power_partition(
+                        cd.p_hcd_primary_injected_mw + cd.p_hcd_primary_extra_heat_mw,
+                        cd.f_p_beam_shine_through,
+                        cd.f_p_beam_orbit_loss,
+                        cd.f_p_beam_injected_ions,
                     )
 
-                    # Power deposited
-                    self.data.current_drive.p_beam_plasma_coupled_mw = (
-                        self.data.current_drive.p_hcd_primary_injected_mw
-                        + self.data.current_drive.p_hcd_primary_extra_heat_mw
-                        - self.data.current_drive.p_beam_shine_through_mw
-                        - self.data.current_drive.p_beam_orbit_loss_mw
+                    cd.pwpnb = _injector_wall_plug_power_mw(
+                        cd.p_hcd_primary_injected_mw,
+                        cd.p_hcd_primary_extra_heat_mw,
+                        cd.eta_beam_injector_wall_plug,
                     )
-
-                    p_hcd_primary_ions_mw = (
-                        self.data.current_drive.p_beam_plasma_coupled_mw
-                        * self.data.current_drive.f_p_beam_injected_ions
-                    )
-                    p_hcd_primary_electrons_mw = (
-                        self.data.current_drive.p_beam_plasma_coupled_mw
-                        * (1.0e0 - self.data.current_drive.f_p_beam_injected_ions)
-                    )
-
-                    self.data.current_drive.pwpnb = (
-                        self.data.current_drive.p_hcd_primary_injected_mw
-                        + self.data.current_drive.p_hcd_primary_extra_heat_mw
-                    ) / self.data.current_drive.eta_beam_injector_wall_plug
 
                     # Neutral beam wall plug power
-                    self.data.heat_transport.p_hcd_primary_electric_mw = (
-                        self.data.current_drive.pwpnb
-                    )
-                    self.data.current_drive.eta_hcd_primary_injector_wall_plug = (
-                        self.data.current_drive.eta_beam_injector_wall_plug
+                    ht.p_hcd_primary_electric_mw = cd.pwpnb
+                    cd.eta_hcd_primary_injector_wall_plug = (
+                        cd.eta_beam_injector_wall_plug
                     )
 
-                    self.data.current_drive.c_beam_total = (
-                        1.0e-3
-                        * (
-                            (
-                                self.data.current_drive.p_hcd_primary_injected_mw
-                                + self.data.current_drive.p_hcd_primary_extra_heat_mw
-                            )
-                            * 1.0e6
-                        )
-                        / self.data.current_drive.e_beam_kev
+                    cd.c_beam_total = _beam_current_a(
+                        cd.p_hcd_primary_injected_mw,
+                        cd.p_hcd_primary_extra_heat_mw,
+                        cd.e_beam_kev,
                     )  # Neutral beam current (A)
 
-                    self.data.current_drive.p_hcd_beam_injected_total_mw += (
-                        self.data.current_drive.p_hcd_primary_injected_mw
-                        + self.data.current_drive.p_hcd_primary_extra_heat_mw
+                    cd.p_hcd_beam_injected_total_mw += (
+                        cd.p_hcd_primary_injected_mw + cd.p_hcd_primary_extra_heat_mw
                     )
 
             # ===========================================================
 
             # Total injected power that contributed to heating
-            self.data.current_drive.p_hcd_injected_total_mw = (
-                self.data.current_drive.p_hcd_primary_injected_mw
-                + self.data.current_drive.p_hcd_primary_extra_heat_mw
-                + self.data.current_drive.p_hcd_secondary_injected_mw
-                + self.data.current_drive.p_hcd_secondary_extra_heat_mw
+            cd.p_hcd_injected_total_mw = (
+                cd.p_hcd_primary_injected_mw
+                + cd.p_hcd_primary_extra_heat_mw
+                + cd.p_hcd_secondary_injected_mw
+                + cd.p_hcd_secondary_extra_heat_mw
             )
 
             # Total injected power that contributed to current drive
-            self.data.current_drive.p_hcd_injected_current_total_mw = (
-                self.data.current_drive.p_hcd_primary_injected_mw
-                + self.data.current_drive.p_hcd_secondary_injected_mw
+            cd.p_hcd_injected_current_total_mw = (
+                cd.p_hcd_primary_injected_mw + cd.p_hcd_secondary_injected_mw
             )
 
             # Total injected power given to electrons
-            self.data.current_drive.p_hcd_injected_electrons_mw = (
+            cd.p_hcd_injected_electrons_mw = (
                 p_hcd_primary_electrons_mw + p_hcd_secondary_electrons_mw
             )
 
             # Total injected power given to ions
-            self.data.current_drive.p_hcd_injected_ions_mw = (
-                p_hcd_primary_ions_mw + p_hcd_secondary_ions_mw
-            )
+            cd.p_hcd_injected_ions_mw = p_hcd_primary_ions_mw + p_hcd_secondary_ions_mw
 
             # Total wall plug power for all heating systems
-            self.data.heat_transport.p_hcd_electric_total_mw = (
-                self.data.heat_transport.p_hcd_primary_electric_mw
-                + self.data.heat_transport.p_hcd_secondary_electric_mw
+            ht.p_hcd_electric_total_mw = (
+                ht.p_hcd_primary_electric_mw + ht.p_hcd_secondary_electric_mw
             )
 
             # Reset injected power to zero for ignited plasma (fudge)
-            if (
-                PlasmaIgnitionModel(self.data.physics.i_plasma_ignited)
-                == PlasmaIgnitionModel.IGNITED
-            ):
-                self.data.heat_transport.p_hcd_electric_total_mw = 0.0e0
+            if PlasmaIgnitionModel(ph.i_plasma_ignited) == PlasmaIgnitionModel.IGNITED:
+                ht.p_hcd_electric_total_mw = 0.0e0
 
-    @staticmethod
-    def calculate_normalised_current_drive_efficiency(
-        eta_cd_hcd: float, nd_plasma_electrons_vol_avg: float, rmajor: float
-    ) -> float:
-        """Calculate the normalised current drive efficiency, η_cd_norm.
+    calculate_normalised_current_drive_efficiency = staticmethod(
+        _calculate_normalised_current_drive_efficiency
+    )
 
-        This function computes the normalised current drive efficiency based on
-        the absolute current drive efficiency, average electron density, and
-        major radius.
-
-        Parameters
-        ----------
-        eta_cd_hcd:
-            Absolute current drive efficiency in A/W.
-        nd_plasma_electrons_vol_avg:
-            Volume averaged electron density in m⁻³.
-        rmajor:
-            Major radius of the plasma in meters.
-
-        Returns
-        -------
-        float
-            The calculated normalised current drive efficiency in 10²⁰ A / Wm².
-
-        """
-        return eta_cd_hcd * (nd_plasma_electrons_vol_avg * rmajor) * 1.0e-20
-
-    @staticmethod
-    def calculate_dimensionless_current_drive_efficiency(
-        eta_cd_hcd: float,
-        nd_plasma_electrons_vol_avg: float,
-        rmajor: float,
-        temp_plasma_electron_vol_avg_kev: float,
-    ) -> float:
-        """Calculate the dimensionless current drive efficiency, ζ.
-
-        This function computes the dimensionless current drive efficiency
-        based on the average electron density, major radius, and electron temperature.
-
-        Parameters
-        ----------
-        nd_plasma_electrons_vol_avg:
-            Volume averaged electron density in m^-3.
-        rmajor:
-            Major radius of the plasma in meters.
-        temp_plasma_electron_vol_avg_kev:
-            Volume averaged electron temperature in keV.
-        eta_cd_hcd
-            Absolute current drive efficiency in A/W.
-
-        Returns
-        -------
-        float
-            The calculated dimensionless current drive efficiency.
-
-        References
-        ----------
-        - E. Poli et al., “Electron-cyclotron-current-drive efficiency in DEMO plasmas,”
-            Nuclear Fusion, vol. 53, no. 1, pp. 013011-013011, Dec. 2012,
-            doi: https://doi.org/10.1088/0029-5515/53/1/013011.
-        - T. C. Luce et al., “Generation of Localized Noninductive Current by Electron
-          Cyclotron Waves on the DIII-D Tokamak,” Physical Review Letters, vol. 83,
-          no. 22, pp. 4550-4553, Nov. 1999,
-          doi: https://doi.org/10.1103/physrevlett.83.4550.
-        """
-        return (
-            (constants.ELECTRON_CHARGE**3 / constants.EPSILON0**2)
-            * (
-                (nd_plasma_electrons_vol_avg * rmajor)
-                / (temp_plasma_electron_vol_avg_kev * constants.KILOELECTRON_VOLT)
-            )
-            * eta_cd_hcd
-        )
+    calculate_dimensionless_current_drive_efficiency = staticmethod(
+        _calculate_dimensionless_current_drive_efficiency
+    )
 
     def output(self):
         """Output the current drive information to the output file.
