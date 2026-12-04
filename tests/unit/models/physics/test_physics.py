@@ -412,7 +412,7 @@ class BootstrapFractionSauterParam(NamedTuple):
             radius_plasma_pedestal_temp_norm=0.9400000000000001,
             alphat=1.45,
             n_plasma_profile_elements=501,
-            expected_bfs=0.3515249373328729,
+            expected_bfs=0.35062716554980505,
         ),
     ],
 )
@@ -466,6 +466,9 @@ def test_bootstrap_fraction_sauter(bootstrapfractionsauterparam, monkeypatch, ph
         )
 
     physics.plasma_profile.run()
+    monkeypatch.setattr(
+        physics.data.physics, "triang95", physics.data.physics.triang / 1.5
+    )
     sauter = physics.plasma_bootstrap_current.sauter_bootstrap
     sauter_result = sauter.bootstrap_fraction_sauter(
         a_plasma_poloidal=physics.data.physics.a_plasma_poloidal,
@@ -547,6 +550,8 @@ def test_bootstrap_fraction_sauter(bootstrapfractionsauterparam, monkeypatch, ph
         physics.data.physics.kappa95,
         physics.data.physics.triang,
         physics.data.physics.triang95,
+        shift=sauter_result.shafranov_shift[1:-1],
+        shift_derivative=sauter_result.shafranov_shift_derivative[1:-1],
     )
     annulus_areas = 2 * np.pi * np.mean(jacobian, axis=1) * np.diff(roa)[1:]
     assert physics.data.current_drive.f_c_plasma_bootstrap == pytest.approx(
@@ -715,7 +720,11 @@ def test_sauter_density_floor_preserves_results(physics):
 @pytest.mark.parametrize("kappa", [1.0, 1.8, 3.0])
 @pytest.mark.parametrize(("q0", "q95"), [(1.0, 3.0), (1.0, 20.0), (1e4, 2e4)])
 @pytest.mark.parametrize("rmajor", [3.0, 6.0])
-def test_sauter_elliptical_surfaces(physics, kappa, q0, q95, rmajor):
+def test_sauter_elliptical_surfaces(physics, kappa, q0, q95, rmajor, monkeypatch):
+    monkeypatch.setattr(
+        "process.models.physics.bootstrap_current.estimate_shafranov_shift",
+        lambda x, *_args: (np.zeros_like(x), np.zeros_like(x)),
+    )
     sauter = physics.plasma_bootstrap_current.sauter_bootstrap
     roa = np.linspace(0.0, 1.0, 21)
     kwargs = {

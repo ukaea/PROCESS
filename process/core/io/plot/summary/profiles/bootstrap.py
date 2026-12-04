@@ -5,6 +5,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 import numpy as np
+from scipy.interpolate import CubicHermiteSpline
 
 from process.core.io.plot.summary.plasma.physics import plot_plasma
 from process.core.io.plot.summary.profiles.misc import profiles_with_pedestal
@@ -179,7 +180,7 @@ def plot_sauter_bootstrap_summary(fig: plt.Figure, mfile: MFile, scan: int):
     triangularity_profile.set_ylabel(r"Triangularity $\delta$")
     triangularity_profile.grid(True)
 
-    geometry = fig.add_subplot(grid[:, 2], aspect="equal")
+    geometry = fig.add_subplot(grid[:3, 2], aspect="equal")
     plot_plasma(geometry, mfile, scan, colour_scheme=1)
     for index, boundary in enumerate(geometry.lines):
         boundary.set_label("PROCESS plasma outline" if index == 0 else "_nolegend_")
@@ -200,6 +201,9 @@ def plot_sauter_bootstrap_summary(fig: plt.Figure, mfile: MFile, scan: int):
         0.975,
         1.0,
     ])
+    shift_profile = CubicHermiteSpline(
+        rho, sauter_params.shafranov_shift, sauter_params.shafranov_shift_derivative
+    )
     surface_r, surface_z, _, _ = miller_surface_geometry(
         radii,
         theta,
@@ -209,6 +213,8 @@ def plot_sauter_bootstrap_summary(fig: plt.Figure, mfile: MFile, scan: int):
         kappa95,
         triang,
         triang95,
+        shift=shift_profile(radii),
+        shift_derivative=shift_profile(radii, 1),
     )
     for index, (r, z) in enumerate(zip(surface_r, surface_z, strict=True)):
         geometry.plot(
@@ -217,12 +223,22 @@ def plot_sauter_bootstrap_summary(fig: plt.Figure, mfile: MFile, scan: int):
             color="tab:blue",
             label="Assumed Miller surfaces" if index == 0 else "_nolegend_",
         )
-    geometry.plot(rmajor, 0, "k+", label="Centre")
+    geometry.plot(
+        rmajor + sauter_params.shafranov_shift[0], 0, "k+", label="Magnetic axis"
+    )
     geometry.set_xlabel("$R$ [m]")
     geometry.set_ylabel("$Z$ [m]")
     geometry.set_title("Assumed Miller flux surfaces")
     geometry.grid(True)
     geometry.legend(fontsize="small", loc="best")
+
+    shift_axis = fig.add_subplot(grid[3, 2])
+    shift_axis.plot(rho, sauter_params.shafranov_shift)
+    shift_axis.set_xlabel("Normalized Radius $r/a$")
+    shift_axis.set_ylabel("Shift [m]")
+    shift_axis.set_title("Shafranov shift")
+    shift_axis.grid(True)
+
     fig.suptitle("Sauter Model Graphs")
     fig.tight_layout(rect=(0, 0, 1, 0.95))
     for axis in (
@@ -234,6 +250,7 @@ def plot_sauter_bootstrap_summary(fig: plt.Figure, mfile: MFile, scan: int):
         q_profile,
         elongation_profile,
         triangularity_profile,
+        shift_axis,
     ):
         axis.set_position(axis.get_position().translated(0, 0.015))
     geometry.set_position(geometry.get_position().translated(-0.008, 0))

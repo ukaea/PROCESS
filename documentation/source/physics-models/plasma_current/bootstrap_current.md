@@ -257,7 +257,7 @@ Writing $x=r/a$, where $a$ is the horizontal minor radius, the assumed
 surfaces are
 
 $$
-R=R_0+ax\cos[\theta+\arcsin(\delta(x))\sin\theta],
+R=R_0+\Delta(x)+ax\cos[\theta+\arcsin(\delta(x))\sin\theta],
 \qquad Z=ax\kappa(x)\sin\theta.
 $$
 
@@ -269,9 +269,41 @@ and $(0,0)$, $(0.95,\delta_{95})$, $(1,\delta_{\rm edge})$ for triangularity.
 The identification of the 95%-flux surface with $x=0.95$ is an approximation,
 not an equilibrium-derived mapping. The outer surface matches the specified
 minor radius, elongation and triangularity, but generally not PROCESS's
-separately calculated poloidal area or plasma outline. Squareness and magnetic
-axis shifts are not represented. The Sauter model graphs page plots these
-shape profiles alongside the assumed flux surfaces.
+separately calculated poloidal area or plasma outline. Squareness is not
+represented. The Sauter model graphs page plots these shape profiles, the
+shifted flux surfaces and the estimated shift profile.
+
+#### Approximate Shafranov shift
+
+The centre of each surface is shifted by $\Delta(x)$, estimated from the
+[large-aspect-ratio circular equilibrium shift equation](https://magnetohydrodynamics.physics.wisc.edu/lecture11.html).
+For this estimate only, the cylindrical poloidal field is approximated by
+
+$$
+B_{\theta,\rm cyl}(x)=\frac{\mu_0 |I_p|}{2\pi a}\,
+\frac{x q(1)}{q(x)}.
+$$
+
+This uses the assumed $q$ profile for its radial variation and the total
+plasma current to set its edge value; it is not the local poloidal field
+calculated for the Miller surfaces. With $p(x)$ the electron plus ion thermal
+pressure profiles used by the bootstrap model, the estimate is
+
+$$
+\frac{d\Delta}{dx}=-\frac{a^2}{R_0x B_{\theta,\rm cyl}^2(x)}
+\left[
+4\mu_0\int_0^x t[p(t)-p(x)]\,dt
++\int_0^x t B_{\theta,\rm cyl}^2(t)\,dt
+\right],
+\qquad \Delta(1)=0,\quad \frac{d\Delta}{dx}(0)=0.
+$$
+
+The integrals are evaluated numerically on the profile grid. Thus the
+boundary remains fixed and the magnetic axis is at $R_0+\Delta(0)$. This is
+a circular, large-aspect-ratio estimate applied to shaped Miller surfaces,
+not a self-consistent equilibrium; it may be unreliable for spherical
+tokamaks, strong shaping or large shifts. Fast-particle pressure is omitted.
+Non-nested sampled surfaces are rejected.
 
 #### Radial coordinate and profiles
 
@@ -341,6 +373,9 @@ B^2=\frac{F^2+(d\psi/dx)^2|\nabla x|^2}{R^2},\qquad
 \frac{dA}{dx}=\int_0^{2\pi}J_2\,d\theta.
 $$
 
+Here $B_0$ retains PROCESS's reference field at $R_0$; the field at the shifted
+magnetic axis is $F/[R_0+\Delta(0)]$.
+
 By the chain rule, Sauter's bootstrap contribution is
 $J_{\rm bs}=\langle j_\parallel B\rangle_{\rm bs}=-F\mathcal P_x/(d\psi/dx)$.
 The model assumes $j_\parallel/B$ is constant on each surface, and obtains
@@ -366,7 +401,7 @@ also evaluated for reporting when another bootstrap model is selected.
 
 The output profile is the cross-sectional average of the toroidal component
 of the parallel bootstrap current, not a local current density. The model
-does not account for perpendicular currents or axis shifts. The existing
+does not account for perpendicular currents. The existing
 default ASTRA trapped-fraction fit does not depend on triangularity, even
 though triangularity affects the geometry and projection. The trapped-fraction
 and collisionality fits use the physical minor radius. The assumed geometry,

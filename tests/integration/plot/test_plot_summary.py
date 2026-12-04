@@ -9,6 +9,7 @@ import pytest
 from process.core.io.mfile import MFile
 from process.core.io.plot.cli import plot_summary_cli
 from process.core.io.plot.summary.profiles.bootstrap import plot_sauter_bootstrap_summary
+from process.models.physics.bootstrap_current import SauterBootstrapCurrent
 from process.models.physics.flux_surface_geometry import miller_shape_profiles
 
 
@@ -47,10 +48,21 @@ def test_input_file_cwd(temp_data_cwd, mfile_name, cli_runner):
     assert (temp_data_cwd / "MFILE.DAT.SUMMARY.pdf").exists()
 
 
-def test_sauter_miller_surfaces_in_summary(temp_data, mfile_name):
+def test_sauter_miller_surfaces_in_summary(temp_data, mfile_name, monkeypatch):
     """The plotted Miller edge uses the stored edge shape and minor radius."""
     mfile = MFile(filename=str(temp_data / mfile_name))
     fig = plt.figure(figsize=(12, 9))
+    results = []
+    original = SauterBootstrapCurrent.bootstrap_fraction_sauter
+
+    def capture_result(self, *args, **kwargs):
+        result = original(self, *args, **kwargs)
+        results.append(result)
+        return result
+
+    monkeypatch.setattr(
+        SauterBootstrapCurrent, "bootstrap_fraction_sauter", capture_result
+    )
     try:
         plot_sauter_bootstrap_summary(fig, mfile, 1)
         geometry = next(
@@ -64,7 +76,10 @@ def test_sauter_miller_surfaces_in_summary(temp_data, mfile_name):
             if line.get_linestyle() == "-" and line.get_marker() == "None"
         ]
         np.testing.assert_allclose(
-            [(line.get_xdata()[0] - major) / minor for line in surfaces],
+            [
+                (line.get_xdata()[0] - line.get_xdata()[180]) / (2 * minor)
+                for line in surfaces
+            ],
             [
                 0.125,
                 0.25,
@@ -73,14 +88,29 @@ def test_sauter_miller_surfaces_in_summary(temp_data, mfile_name):
                 0.625,
                 0.75,
                 0.875,
-                0.9,
-                0.925,
-                0.95,
                 0.975,
                 1.0,
             ],
         )
         assert len({line.get_color() for line in surfaces}) == 1
+        centres = [
+            (line.get_xdata()[0] + line.get_xdata()[180]) / 2 for line in surfaces
+        ]
+        assert np.all(np.diff(centres) < 0)
+        axis = next(
+            line for line in geometry.lines if line.get_label() == "Magnetic axis"
+        )
+        shift_axis = next(ax for ax in fig.axes if ax.get_title() == "Shafranov shift")
+        (shift_line,) = shift_axis.lines
+        x_shift, y_shift = shift_line.get_data()
+        q_axis = next(ax for ax in fig.axes if ax.get_ylabel() == "Safety Factor")
+        np.testing.assert_array_equal(x_shift, q_axis.lines[0].get_xdata())
+        np.testing.assert_array_equal(y_shift, results[0].shafranov_shift)
+        assert shift_axis.get_position().y1 < geometry.get_position().y0
+        assert y_shift[0] == pytest.approx(axis.get_xdata()[0] - major)
+        assert y_shift[-1] == pytest.approx(0.0, abs=1e-14)
+        assert axis.get_xdata()[0] > centres[0]
+        assert centres[-1] == pytest.approx(major)
         r, z = surfaces[-1].get_data()
         np.testing.assert_allclose(
             r[[0, 90, 180]],

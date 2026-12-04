@@ -1,9 +1,74 @@
 """Miller flux-surface geometry for the Sauter bootstrap calculation."""
 
 import numpy as np
+from scipy.integrate import cumulative_simpson
 from scipy.interpolate import PchipInterpolator
 
+from process.core import constants
 from process.core.exceptions import ProcessValueError
+
+
+def estimate_shafranov_shift(
+    x: np.ndarray,
+    pressure: np.ndarray,
+    q: np.ndarray,
+    rmajor: float,
+    rminor: float,
+    plasma_current: float,
+) -> tuple[np.ndarray, np.ndarray]:
+    """Estimate a fixed-boundary shift using circular large-aspect-ratio equilibrium.
+
+    Returns the shift and its derivative with respect to normalized radius.
+
+    Raises
+    ------
+    ProcessValueError
+        If the input profiles or plasma parameters are invalid.
+    """
+    if (
+        x.ndim != 1
+        or x.size < 3
+        or pressure.shape != x.shape
+        or q.shape != x.shape
+        or not np.all(np.isfinite(x))
+        or x[0] != 0
+        or x[-1] != 1
+        or np.any(np.diff(x) <= 0)
+        or not np.all(np.isfinite(pressure))
+        or np.any(pressure < 0)
+        or not np.all(np.isfinite(q))
+        or np.any(q <= 0)
+        or not np.isfinite(rmajor)
+        or rmajor <= 0
+        or not np.isfinite(rminor)
+        or rminor <= 0
+        or not np.isfinite(plasma_current)
+        or plasma_current == 0
+    ):
+        raise ProcessValueError("Invalid inputs to Shafranov shift estimate")
+
+    edge_field = constants.RMU0 * abs(plasma_current) / (2 * np.pi * rminor)
+    poloidal_field = edge_field * x * q[-1] / q
+    pressure_integral = cumulative_simpson(x * pressure, x=x, initial=0)
+    field_integral = cumulative_simpson(x * poloidal_field**2, x=x, initial=0)
+    # Near the axis, p is quadratic in radius and B_theta is linear.
+    pressure_integral[1] = x[1] ** 2 * (pressure[0] + pressure[1]) / 4
+    field_integral[1] = x[1] ** 2 * poloidal_field[1] ** 2 / 4
+    derivative = np.zeros(x.shape, dtype=float)
+    derivative[1:] = (
+        -(rminor**2)
+        / rmajor
+        * (
+            4 * constants.RMU0 * (pressure_integral[1:] - x[1:] ** 2 * pressure[1:] / 2)
+            + field_integral[1:]
+        )
+        / (x[1:] * poloidal_field[1:] ** 2)
+    )
+    integrated = cumulative_simpson(derivative, x=x, initial=0)
+    shift = integrated - integrated[-1]
+    if not np.all(np.isfinite(shift)) or not np.all(np.isfinite(derivative)):
+        raise ProcessValueError("Shafranov shift estimate is not finite")
+    return shift, derivative
 
 
 def miller_shape_profiles(
@@ -42,6 +107,9 @@ def miller_surface_geometry(
     kappa95: float,
     triang: float,
     triang95: float,
+    *,
+    shift: float | np.ndarray = 0.0,
+    shift_derivative: float | np.ndarray = 0.0,
 ) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
     """Return coordinates, Jacobian and squared radial gradient for Miller surfaces.
 
@@ -59,6 +127,10 @@ def miller_surface_geometry(
         or theta.ndim != 1
         or theta.size == 0
         or np.any(~np.isfinite(theta))
+        or np.any(~np.isfinite(shift))
+        or np.any(~np.isfinite(shift_derivative))
+        or np.asarray(shift).shape not in {(), x.shape}
+        or np.asarray(shift_derivative).shape not in {(), x.shape}
     ):
         raise ProcessValueError(
             "Miller surfaces require 0 < rminor < rmajor, positive radii "
@@ -70,9 +142,9 @@ def miller_surface_geometry(
     theta = theta[None, :]
     sin_theta = np.sin(theta)
     angle = theta + np.arcsin(delta) * sin_theta
-    r = rmajor + rminor * x * np.cos(angle)
+    r = rmajor + np.asarray(shift)[..., None] + rminor * x * np.cos(angle)
     z = rminor * x * k * sin_theta
-    dr_dx = rminor * (
+    dr_dx = np.asarray(shift_derivative)[..., None] + rminor * (
         np.cos(angle) - x * np.sin(angle) * ddelta * sin_theta / np.sqrt(1 - delta**2)
     )
     dr_dt = -rminor * x * np.sin(angle) * (1 + np.arcsin(delta) * np.cos(theta))

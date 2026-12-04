@@ -18,6 +18,7 @@ from process.core import process_output as po
 from process.core.exceptions import ProcessValueError
 from process.core.model import Model
 from process.models.physics.flux_surface_geometry import (
+    estimate_shafranov_shift,
     miller_shape_profiles,
     miller_surface_geometry,
 )
@@ -1492,6 +1493,10 @@ class SauterBootstrapCurrentParams:
     "Inverse aspect ratio (ε) [-]"
     sqrt_inverse_aspect: float | np.ndarray
     "Square root of inverse aspect ratio (√ε) [-]"
+    shafranov_shift: np.ndarray
+    "Estimated surface-centre shift [m]"
+    shafranov_shift_derivative: np.ndarray
+    "Derivative of the estimated shift with respect to r/a [m]"
 
 
 class SauterBootstrapCurrent(Model):
@@ -1668,6 +1673,13 @@ class SauterBootstrapCurrent(Model):
                 q95=q95,
             )
         inverse_q = 1 / q_profile
+        pressure_profile = constants.KILOELECTRON_VOLT * (
+            nd_plasma_electron_profile * temp_plasma_electron_profile_kev
+            + nd_plasma_ions_total_profile * temp_plasma_ion_profile_kev
+        )
+        shift, shift_derivative = estimate_shafranov_shift(
+            roa, pressure_profile, q_profile, rmajor, rminor, plasma_current
+        )
         # Create new array of average main ion charge
         zmain = np.full_like(inverse_q, 1.0 + f_plasma_fuel_helium3)
 
@@ -1679,10 +1691,28 @@ class SauterBootstrapCurrent(Model):
         previous = radial_elements - 1
         theta = 2 * np.pi * np.arange(256) / 256
         major_radius, _, jacobian, gradient_squared = miller_surface_geometry(
-            roa[previous], theta, rmajor, rminor, kappa, kappa95, triang, triang95
+            roa[previous],
+            theta,
+            rmajor,
+            rminor,
+            kappa,
+            kappa95,
+            triang,
+            triang95,
+            shift=shift[previous],
+            shift_derivative=shift_derivative[previous],
         )
         miller_surface_geometry(
-            np.array([1.0]), theta, rmajor, rminor, kappa, kappa95, triang, triang95
+            np.array([1.0]),
+            theta,
+            rmajor,
+            rminor,
+            kappa,
+            kappa95,
+            triang,
+            triang95,
+            shift=shift[-1],
+            shift_derivative=shift_derivative[-1],
         )
         area_derivative = 2 * np.pi * np.mean(jacobian, axis=1)
         da = area_derivative * np.diff(roa)[previous]
@@ -1820,6 +1850,8 @@ class SauterBootstrapCurrent(Model):
             q_profile=1 / inverse_q,
             inverse_aspect=inverse_aspect,
             sqrt_inverse_aspect=sqrt_inverse_aspect,
+            shafranov_shift=shift,
+            shafranov_shift_derivative=shift_derivative,
         )
 
     @staticmethod
