@@ -12,6 +12,7 @@ from process.data_structure.physics_variables import (
     ConfinementTimeModel,
     PlasmaIgnitionModel,
 )
+from process.models.physics.flux_surface_geometry import miller_surface_geometry
 from process.models.physics.impurity_radiation import initialise_imprad
 from process.models.physics.physics import (
     DetailedPhysics,
@@ -411,7 +412,7 @@ class BootstrapFractionSauterParam(NamedTuple):
             radius_plasma_pedestal_temp_norm=0.9400000000000001,
             alphat=1.45,
             n_plasma_profile_elements=501,
-            expected_bfs=0.3790845895596959,
+            expected_bfs=0.3515249373328729,
         ),
     ],
 )
@@ -471,6 +472,9 @@ def test_bootstrap_fraction_sauter(bootstrapfractionsauterparam, monkeypatch, ph
         rminor=physics.data.physics.rminor,
         rmajor=physics.data.physics.rmajor,
         triang=physics.data.physics.triang,
+        triang95=physics.data.physics.triang95,
+        kappa=physics.data.physics.kappa,
+        kappa95=physics.data.physics.kappa95,
         n_charge_plasma_effective_vol_avg=(
             physics.data.physics.n_charge_plasma_effective_vol_avg
         ),
@@ -533,11 +537,18 @@ def test_bootstrap_fraction_sauter(bootstrapfractionsauterparam, monkeypatch, ph
         sauter_result.j_bootstrap,
     )
 
-    full_r_area = (
-        np.sqrt(physics.data.physics.a_plasma_poloidal / np.pi)
-        * physics.plasma_profile.neprofile.profile_x
+    roa = physics.plasma_profile.neprofile.profile_x
+    _, _, jacobian, _ = miller_surface_geometry(
+        roa[1:-1],
+        2 * np.pi * np.arange(256) / 256,
+        physics.data.physics.rmajor,
+        physics.data.physics.rminor,
+        physics.data.physics.kappa,
+        physics.data.physics.kappa95,
+        physics.data.physics.triang,
+        physics.data.physics.triang95,
     )
-    annulus_areas = 2 * np.pi * full_r_area[1:-1] * np.diff(full_r_area)[1:]
+    annulus_areas = 2 * np.pi * np.mean(jacobian, axis=1) * np.diff(roa)[1:]
     assert physics.data.current_drive.f_c_plasma_bootstrap == pytest.approx(
         1.5
         * np.sum(annulus_areas * sauter_result.j_bootstrap)
@@ -594,6 +605,9 @@ def test_sauter_uses_effective_charge_for_electron_collisionality(physics, zeff)
         rminor=1.0,
         rmajor=6.0,
         triang=0.0,
+        triang95=0.0,
+        kappa=1.0,
+        kappa95=1.0,
         n_charge_plasma_effective_vol_avg=zeff,
         nd_plasma_electron_profile=ne,
         roa=roa,
@@ -662,6 +676,9 @@ def test_sauter_density_floor_preserves_results(physics):
         "rminor": 1.0,
         "rmajor": 6.0,
         "triang": 0.0,
+        "triang95": 0.0,
+        "kappa": 1.0,
+        "kappa95": 1.0,
         "n_charge_plasma_effective_vol_avg": 2.0,
         "nd_plasma_electron_profile": np.array([5e19, 3e19, 2e13, 0.0, 0.0]),
         "roa": np.linspace(0.0, 1.0, 5),
@@ -706,6 +723,9 @@ def test_sauter_elliptical_surfaces(physics, kappa, q0, q95, rmajor):
         "rminor": 2.0,
         "rmajor": rmajor,
         "triang": 0.0,
+        "triang95": 0.0,
+        "kappa": kappa,
+        "kappa95": kappa,
         "n_charge_plasma_effective_vol_avg": 2.0,
         "nd_plasma_electron_profile": 1e20 * (1.0 - 0.5 * roa**2),
         "roa": roa,
@@ -807,7 +827,7 @@ def test_sauter_elliptical_surfaces(physics, kappa, q0, q95, rmajor):
         for invalid in (0.0, -1.0, np.nan, np.inf):
             with pytest.raises(ProcessValueError, match=r"safety factors.*positive"):
                 sauter.bootstrap_fraction_sauter(**{**kwargs, parameter: invalid})
-    with pytest.raises(ProcessValueError, match=r"safety factor profile.*positive"):
+    with pytest.raises(ProcessValueError, match="r_horizontal < rmajor"):
         sauter.bootstrap_fraction_sauter(**{
             **kwargs,
             "q0": 3.0,

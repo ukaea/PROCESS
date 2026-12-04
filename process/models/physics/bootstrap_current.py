@@ -17,6 +17,7 @@ from process.core import constants
 from process.core import process_output as po
 from process.core.exceptions import ProcessValueError
 from process.core.model import Model
+from process.models.physics.flux_surface_geometry import miller_surface_geometry
 
 if TYPE_CHECKING:
     from process.models.physics.plasma_profiles import PlasmaProfile
@@ -599,6 +600,9 @@ class PlasmaBootstrapCurrent(Model):
             rminor=self.data.physics.rminor,
             rmajor=self.data.physics.rmajor,
             triang=self.data.physics.triang,
+            triang95=self.data.physics.triang95,
+            kappa=self.data.physics.kappa,
+            kappa95=self.data.physics.kappa95,
             n_charge_plasma_effective_vol_avg=self.data.physics.n_charge_plasma_effective_vol_avg,
             nd_plasma_electron_profile=self.plasma_profile.neprofile.profile_y,
             roa=self.plasma_profile.neprofile.profile_x,
@@ -1513,7 +1517,7 @@ class SauterBootstrapCurrent(Model):
     def output(self):
         """SauterBootstrapCurrent model doesn't have any output"""
 
-    def bootstrap_fraction_sauter(
+    def bootstrap_fraction_sauter(  # noqa: PLR0917
         self,
         a_plasma_poloidal: float,
         rminor: float,
@@ -1532,6 +1536,9 @@ class SauterBootstrapCurrent(Model):
         f_plasma_fuel_helium3: float,
         b_plasma_toroidal_on_axis: float,
         plasma_current: float,
+        kappa: float,
+        kappa95: float,
+        triang95: float,
     ) -> SauterBootstrapCurrentParams:
         """Calculate the bootstrap current fraction from the Sauter et al scaling.
 
@@ -1562,7 +1569,7 @@ class SauterBootstrapCurrent(Model):
         q0:
             The central safety factor [-].
         q95:
-            The edge safety factor at 95% of the minor radius [-].
+            Safety-factor input; sets q at r/a = 1 in the assumed profile [-].
         m_ions_total_amu:
             The total ion mass in atomic mass units (amu) [-]. Retained for
             compatibility; the Sauter collisionality formula does not depend on it.
@@ -1572,6 +1579,10 @@ class SauterBootstrapCurrent(Model):
             The toroidal magnetic field on the plasma axis (B₀) [T].
         plasma_current:
             The total plasma current (I_p) [A].
+        kappa, kappa95:
+            Elongation at the plasma edge and at the assumed r/a = 0.95 surface.
+        triang95:
+            Triangularity at the assumed r/a = 0.95 surface.
 
         Returns
         -------
@@ -1582,7 +1593,7 @@ class SauterBootstrapCurrent(Model):
         ------
         ProcessValueError
             If the collisionality inputs are not positive and finite, or the
-            safety factor or elliptical-surface geometry is invalid.
+            safety factor or Miller-surface geometry is invalid.
 
         Notes
         -----
@@ -1596,31 +1607,28 @@ class SauterBootstrapCurrent(Model):
         """
         if not np.isfinite(a_plasma_poloidal) or a_plasma_poloidal <= 0:
             raise ProcessValueError(
-                "Sauter elliptical surfaces require a finite, positive plasma area",
+                "Sauter surfaces require a finite, positive plasma area",
                 a_plasma_poloidal=a_plasma_poloidal,
             )
 
         if not np.isfinite(rminor) or rminor <= 0:
             raise ProcessValueError(
-                "Sauter elliptical surfaces require a finite, positive minor radius",
+                "Sauter surfaces require a finite, positive minor radius",
                 rminor=rminor,
             )
-        kappa_effective = a_plasma_poloidal / (np.pi * rminor**2)
         r_horizontal = rminor * roa
-        # Area-equivalent radius keeps the existing annulus areas and gradients.
-        r_area = np.sqrt(a_plasma_poloidal / np.pi) * roa
 
         if (
             not np.isfinite(rmajor)
             or rmajor <= 0
-            or not np.isfinite(kappa_effective)
-            or kappa_effective <= 0
             or not np.all(np.isfinite(r_horizontal))
             or np.any(r_horizontal < 0)
             or np.any(r_horizontal >= rmajor)
+            or np.any(roa > 1)
+            or np.any(np.diff(roa) <= 0)
         ):
             raise ProcessValueError(
-                "Sauter elliptical surfaces require 0 <= r_horizontal < rmajor "
+                "Sauter surfaces require 0 <= r_horizontal < rmajor "
                 "and a finite, positive rmajor",
                 rmajor=rmajor,
                 rminor=rminor,
@@ -1665,18 +1673,25 @@ class SauterBootstrapCurrent(Model):
         # @ j == 1
         radial_elements = np.arange(2, len(nd_plasma_electron_profile))
 
-        # Annulus area for self-similar ellipses.
-        dr_area = r_area[radial_elements] - r_area[radial_elements - 1]
-        da = 2 * np.pi * r_area[radial_elements - 1] * dr_area
+        previous = radial_elements - 1
+        theta = 2 * np.pi * np.arange(256) / 256
+        major_radius, _, jacobian, gradient_squared = miller_surface_geometry(
+            roa[previous], theta, rmajor, rminor, kappa, kappa95, triang, triang95
+        )
+        miller_surface_geometry(
+            np.array([1.0]), theta, rmajor, rminor, kappa, kappa95, triang, triang95
+        )
+        area_derivative = 2 * np.pi * np.mean(jacobian, axis=1)
+        da = area_derivative * np.diff(roa)[previous]
 
         # Create the partial derivatives using numpy gradient (central differences)
-        dlogte_dr_area = np.gradient(np.log(temp_plasma_electron_profile_kev), r_area)[
+        dlogte_dx = np.gradient(np.log(temp_plasma_electron_profile_kev), roa)[
             radial_elements - 1
         ]
-        dlogti_dr_area = np.gradient(np.log(temp_plasma_ion_profile_kev), r_area)[
+        dlogti_dx = np.gradient(np.log(temp_plasma_ion_profile_kev), roa)[
             radial_elements - 1
         ]
-        dlogne_dr_area = np.gradient(np.log(nd_plasma_electron_profile), r_area)[
+        dlogne_dx = np.gradient(np.log(nd_plasma_electron_profile), roa)[
             radial_elements - 1
         ]
 
@@ -1736,7 +1751,6 @@ class SauterBootstrapCurrent(Model):
             normalised_ion_collisionality=normalised_ion_collisionality,
         )
 
-        previous = radial_elements - 1
         ne_mid = 0.5 * (
             nd_plasma_electron_profile[radial_elements]
             + nd_plasma_electron_profile[previous]
@@ -1758,35 +1772,31 @@ class SauterBootstrapCurrent(Model):
         pressure_ion = constants.KILOELECTRON_VOLT * ni_mid * ti_mid
         pressure_total = pressure_electron + pressure_ion
 
-        # Effective field, not the local field on an elliptical flux surface.
-        field_scale = b_plasma_toroidal_on_axis * r_area[previous] / rmajor
-        poloidal_field_effective = field_scale * inverse_q[previous]
-
         # Ion density follows the electron density, so both share this gradient.
-        density_gradient_term = pressure_total * l31_coefficient * dlogne_dr_area
+        density_gradient_term = pressure_total * l31_coefficient * dlogne_dx
         electron_temperature_term = (
-            pressure_electron * (l31_coefficient + l32_coefficient) * dlogte_dr_area
+            pressure_electron * (l31_coefficient + l32_coefficient) * dlogte_dx
         )
         ion_temperature_term = (
-            pressure_ion * (l31_coefficient + l34_coefficient * alpha) * dlogti_dr_area
+            pressure_ion * (l31_coefficient + l34_coefficient * alpha) * dlogti_dx
         )
 
+        flux_function = rmajor * b_plasma_toroidal_on_axis
+        mean_j_over_r = np.mean(jacobian / major_radius, axis=1)
+        flux_derivative = flux_function * inverse_q[previous] * mean_j_over_r
+        b_squared = (
+            flux_function**2 + flux_derivative[:, None] ** 2 * gradient_squared
+        ) / major_radius**2
+        surface_b_squared = np.sum(jacobian * major_radius * b_squared, axis=1) / np.sum(
+            jacobian * major_radius, axis=1
+        )
+        area_b_phi = flux_function * mean_j_over_r / np.mean(jacobian, axis=1)
         j_bootstrap_toroidal = (
-            -(density_gradient_term + electron_temperature_term + ion_temperature_term)
-            / poloidal_field_effective
-        )  # A/m2
-
-        # Elliptical surfaces with j_parallel / B constant on each surface.
-        epsilon_horizontal = r_horizontal[previous] / rmajor
-        geometry_root = np.sqrt(1.0 - epsilon_horizontal**2)
-        field_pitch_scale = (
-            kappa_effective * epsilon_horizontal * inverse_q[previous] / geometry_root
-        )
-        shape_average = (1.0 + geometry_root / kappa_effective**2) / (
-            1.0 + geometry_root
-        )
-        j_bootstrap_toroidal *= geometry_root / (
-            1.0 + field_pitch_scale**2 * shape_average
+            -flux_function
+            / flux_derivative
+            * (density_gradient_term + electron_temperature_term + ion_temperature_term)
+            * area_b_phi
+            / surface_b_squared
         )
 
         return SauterBootstrapCurrentParams(

@@ -248,28 +248,36 @@ coefficients with the approximate geometry and profiles described below.
 The model is selected with `i_bootstrap_current = 4`.
 
 PROCESS starts with Sauter's flux-surface-averaged parallel current, assumes
-an elliptical geometry to relate flux to radius, and approximates its
-toroidal component. It then integrates that component over the plasma
-cross-section to estimate the bootstrap current fraction.
+Miller flux surfaces to relate flux to radius, and approximates its toroidal
+component. It integrates that component over the plasma cross-section.
 
 #### Assumed flux-surface shape
 
-The model assumes concentric, self-similar elliptical flux surfaces with
-horizontal minor radius $r=ax$, where $a$ is the plasma minor radius and
-$x=r/a$. Their effective elongation is
-$\kappa_{\rm eff}=A_{\rm plasma}/(\pi a^2)$, where $A_{\rm plasma}$ is the
-supplied total poloidal cross-sectional area. The outer ellipse therefore
-matches both that area and the horizontal minor radius, but not necessarily
-the actual elongation, triangularity or squareness. The inner surfaces are
-assumed to have the same elongation as the outer ellipse; their shapes are
-not calculated from a plasma equilibrium.
+Writing $x=r/a$, where $a$ is the horizontal minor radius, the assumed
+surfaces are
+
+$$
+R=R_0+ax\cos[\theta+\arcsin(\delta(x))\sin\theta],
+\qquad Z=ax\kappa(x)\sin\theta.
+$$
+
+Following the shape-profile approach used in
+[D0FUS](https://d0fus.readthedocs.io/en/latest/theory/derivations/plasma/flux_surface_geometry.html),
+PROCESS uses piecewise cubic Hermite interpolation (PCHIP) through the points
+$(0,\kappa_{95})$, $(0.95,\kappa_{95})$, $(1,\kappa_{\rm edge})$ for elongation
+and $(0,0)$, $(0.95,\delta_{95})$, $(1,\delta_{\rm edge})$ for triangularity.
+The identification of the 95%-flux surface with $x=0.95$ is an approximation,
+not an equilibrium-derived mapping. The outer surface matches the specified
+minor radius, elongation and triangularity, but generally not PROCESS's
+separately calculated poloidal area or plasma outline. Squareness and magnetic
+axis shifts are not represented. The Sauter model graphs page plots these
+shape profiles alongside the assumed flux surfaces.
 
 #### Radial coordinate and profiles
 
-The area-equivalent radius $\rho=\sqrt{A_{\rm plasma}/\pi}\,x
-=\sqrt{\kappa_{\rm eff}}\,r$ (`r_area` in the code) is used for profile
-gradients and the elliptical annulus area $dA=2\pi\rho\,d\rho$. The supplied
-area can come from any PROCESS plasma geometry model.
+Profile gradients are taken with respect to the normalized horizontal minor
+radius $x$. The supplied PROCESS area is checked for validity but is not used
+to set the Miller surface area.
 
 PROCESS assumes $q(x)=q_0+(q_{95}-q_0)x^2$ and a flat $Z_{\rm eff}$
 profile. The input $q_{95}$ therefore sets the value of this assumed profile
@@ -287,8 +295,10 @@ throughout the profiles used in the logarithmic gradients.
 The calculation uses `numpy.gradient` on the full radial grid. Coefficients
 and gradients are evaluated at indices $1,\ldots,N-2$; pressures are products
 of the neighbouring density and temperature means at indices $j$ and $j+1$.
-The annular sum uses $2\pi\rho_j(\rho_{j+1}-\rho_j)$ at those same indices.
-It omits the central interval between indices 0 and 1.
+The annular sum uses $(dA/dx)_j(x_{j+1}-x_j)$ at those same indices and omits
+the central interval between indices 0 and 1. This is a first-order radial
+quadrature; results should be checked for radial convergence, particularly
+where the shape profiles vary rapidly near $x=0.95$.
 
 #### Sauter's starting expression
 
@@ -302,7 +312,7 @@ $$
 
 The paper gives a flux-surface-averaged parallel current, including an ohmic
 term. PROCESS calculates only the bootstrap contribution and approximates the
-toroidal component of the parallel current using elliptical flux surfaces.
+toroidal component of the parallel current using the assumed Miller surfaces.
 The erratum also restores a missing ion-pressure factor in the paper's
 preceding pressure-form expression[^5].
 
@@ -310,146 +320,64 @@ preceding pressure-form expression[^5].
 
 The PROCESS approximation is
 
+Let $\mathcal P_x$ be the pressure-gradient bracket
+
 $$
-j_{\rm bs}=-\frac{G(r,q,\kappa_{\rm eff})}{B_{p,\rm eff}}
-\left[
-p_{\rm total}\mathcal L_{31}\frac{\partial\ln n_e}{\partial\rho}
-+p_e(\mathcal L_{31}+\mathcal L_{32})\frac{\partial\ln T_e}{\partial\rho}
-+p_i(\mathcal L_{31}+\alpha\mathcal L_{34})\frac{\partial\ln T_i}{\partial\rho}
-\right],
+\mathcal P_x =
+p_{\rm total}\mathcal L_{31}\frac{\partial\ln n_e}{\partial x}
++p_e(\mathcal L_{31}+\mathcal L_{32})\frac{\partial\ln T_e}{\partial x}
++p_i(\mathcal L_{31}+\alpha\mathcal L_{34})\frac{\partial\ln T_i}{\partial x}.
+$$
+
+Define $J_2=R_x Z_\theta-R_\theta Z_x$, and
+$|\nabla x|^2=(R_\theta^2+Z_\theta^2)/J_2^2$. Assuming
+$F=R_0B_0$, $B_\phi=F/R$, and poloidal flux per radian $\psi$, the assumed
+safety factor gives
+
+$$
+\frac{d\psi}{dx}=\frac{F}{q}\frac{1}{2\pi}
+\int_0^{2\pi}\frac{J_2}{R}\,d\theta,\qquad
+B^2=\frac{F^2+(d\psi/dx)^2|\nabla x|^2}{R^2},\qquad
+\frac{dA}{dx}=\int_0^{2\pi}J_2\,d\theta.
+$$
+
+By the chain rule, Sauter's bootstrap contribution is
+$J_{\rm bs}=\langle j_\parallel B\rangle_{\rm bs}=-F\mathcal P_x/(d\psi/dx)$.
+The model assumes $j_\parallel/B$ is constant on each surface, and obtains
+the cross-sectional average of the toroidal component as
+
+$$
+\overline{j_{\phi,\parallel}}_A =
+J_{\rm bs}\frac{\overline{B_\phi}_A}{\langle B^2\rangle},
 \qquad
-\frac{I_{\rm bs}}{I_p}\simeq\frac{\sum_j 2\pi\rho_j\Delta\rho_j j_{{\rm bs},j}}{I_p}.
+\frac{I_{\rm bs}}{I_p}\simeq
+\frac{\sum_j (dA/dx)_j\Delta x_j\,\overline{j_{\phi,\parallel}}_{A,j}}{I_p}.
 $$
 
-Here $p_e$, $p_i$ and $p_{\rm total}$ are the approximated pressures
-described below. The effective field is $B_{p,\rm eff}=B_0\rho/(R_0q)$;
-it is a factor used in the conversion from Sauter's flux-coordinate expression,
-not the local poloidal field on a flux surface. PROCESS does not simply divide
-$\langle j_\parallel B\rangle$ by this field. The conversion and the role of
-$G$ are described below. No poloidal-field regularisation is applied. The input
-safety factors $q_0$ and $q_{95}$ and the resulting $q$ profile must be positive
-and finite.
-
-#### Concentric elliptical surfaces and magnetic fields
-
-The toroidal component of the parallel bootstrap current is approximated
-using concentric ellipses with constant $\kappa_{\rm eff}$. The calculation
-requires finite, positive area, minor radius and major radius, and
-$0 \leq r < R_0$ throughout the supplied grid. PROCESS evaluates the Sauter
-scaling for reporting even when another bootstrap model is selected, so these
-conditions apply in that case as well.
-
-Write $R=R_0+r\cos\theta$ and $Z=\kappa_{\rm eff}r\sin\theta$. Assume
-$B_\phi=F/R$, $B_p=K|\nabla r|/R$, $F=R_0B_0$ and $K=d\psi/dr$, with
-$\psi$ the poloidal flux per radian. The toroidal field follows the same
-$1/R$ dependence as `b_plasma_toroidal_profile`, but is used analytically
-around each surface; the midplane profile array is not an input. On an ellipse,
-
-$$
-|\nabla r|^2=\cos^2\theta+\frac{\sin^2\theta}{\kappa_{\rm eff}^2},
-\qquad
-K=\frac{F\kappa_{\rm eff}r}{q\sqrt{R_0^2-r^2}}.
-$$
-
-Thus $B_p/B_\phi$ varies with poloidal angle when $\kappa_{\rm eff}\ne 1$.
-
-#### Flux-surface averaging and toroidal projection
-
-The model assumes $j_\parallel/B$ is constant on each surface in order to
-convert Sauter's $J=\langle j_\parallel B\rangle$ into the poloidal-angle
-average of the parallel current's toroidal component:
-
-$$
-\overline{j_{\phi,\parallel}} =
-J\,\frac{\overline{B_\phi}}{\langle B^2\rangle}.
-$$
-
-Here the flux-surface average $\langle\cdot\rangle$ is weighted by $R$;
-the bar denotes an unweighted poloidal-angle average, as appropriate for
-integrating current through the elliptical cross-section. Define
-
-$$
-s=\sqrt{1-(r/R_0)^2},\qquad
-H=\frac{1+s/\kappa_{\rm eff}^2}{1+s},
-$$
-
-#### Converting from flux to radial gradients
-
-To convert the original formula, denote the pressure-gradient
-bracket in the PROCESS expression above by $\mathcal P_\rho$. For the
-bootstrap contribution, identify Sauter's $I(\psi)$ with the assumed
-$F=R_0B_0$ and apply the chain rule:
-
-$$
-J_{\rm bs}=\left\langle j_\parallel B\right\rangle_{\rm bs}
-=-\frac{F}{d\psi/d\rho}\,\mathcal P_\rho.
-$$
-
-The assumed $q$ profile and elliptical geometry give
-
-$$
-\frac{d\psi}{d\rho}
-=\frac{K}{\sqrt{\kappa_{\rm eff}}}
-=\frac{R_0B_{p,\rm eff}}{s},
-\qquad
-J_{\rm bs}=-\frac{B_0s}{B_{p,\rm eff}}\,\mathcal P_\rho.
-$$
-
-Thus $B_{p,\rm eff}$ is a convenient way to express the flux-gradient
-conversion in terms of $B_0$, $\rho$ and $q$. It is not a divisor applied
-directly to Sauter's surface-averaged parallel current.
-
-#### Combining the geometry and projection factors
-
-Under the assumed $j_\parallel/B$ distribution, the projection factor is
-
-$$
-\frac{\overline{B_\phi}}{\langle B^2\rangle}
-=\frac{1}{B_0\left(1+H
-\left[\kappa_{\rm eff}r/(qR_0s)\right]^2\right)}.
-$$
-
-Combining it with the flux-gradient conversion gives
-
-$$
-G(r,q,\kappa_{\rm eff})=
-\frac{s}{1+H\left[\kappa_{\rm eff}r/(qR_0s)\right]^2}.
-$$
-
-Multiplying $J_{\rm bs}$ by the projection factor cancels $B_0$ and gives
-$\overline{j_{\phi,\parallel}}=-G\mathcal P_\rho/B_{p,\rm eff}$.
-The numerator $s$ in $G$ comes from converting the flux gradient; the
-denominator comes from the field geometry and toroidal projection.
-
-#### Circular-surface limit
-
-For $\kappa_{\rm eff}=1$, the ellipses become concentric circles:
-$R=R_0+r\cos\theta$ and $Z=r\sin\theta$. In this case $\rho=r$, $H=1$,
-and the geometric factor reduces to the circular expression
-
-$$
-G(r,q,1)=\frac{\sqrt{1-(r/R_0)^2}}
-{1+\left[r/(q\sqrt{R_0^2-r^2})\right]^2}.
-$$
+The flux-surface average is weighted by $R J_2$ and the cross-sectional
+average by $J_2$. The angular integrals use 256 uniformly spaced points.
+This is a current-projection approximation, not a local equilibrium solution;
+no poloidal-field regularisation is applied. Positive, finite safety factors
+and valid nested surfaces at the sampled radii and angles are required; sampling
+does not prove nesting everywhere. Sauter is
+also evaluated for reporting when another bootstrap model is selected.
 
 #### Scope and limitations
 
-The output profile is the unweighted poloidal-angle average of the toroidal
-component of the parallel bootstrap current, not a local current density.
-This model does not account for perpendicular currents, triangularity in the
-elliptical geometry, axis shifts, or radial changes in shape. The default
-trapped-fraction fit does not depend on triangularity; that fit and the
-collisionality fits use the physical minor radius. It is a geometric
-approximation, not an equilibrium-validated correction; the fields and pressure
-are not required to satisfy an equilibrium solution. The elliptical geometry
-changes the previously calculated Sauter current and fraction.
+The output profile is the cross-sectional average of the toroidal component
+of the parallel bootstrap current, not a local current density. The model
+does not account for perpendicular currents or axis shifts. The existing
+default ASTRA trapped-fraction fit does not depend on triangularity, even
+though triangularity affects the geometry and projection. The trapped-fraction
+and collisionality fits use the physical minor radius. The assumed geometry,
+fields and pressure are not required to satisfy an equilibrium solution.
 
 !!! warning "Validity of the Sauter Bootstrap Scaling"
 
     The Sauter coefficients are fitted for general axisymmetric equilibria,
     but PROCESS does not calculate the flux-surface geometry needed to evaluate
     the paper's expression exactly. Its trapped-fraction fit, profile assumptions,
-    area-equivalent integration and current-density approximation are described here
+    Miller geometry, numerical integration and current-density approximation are described here
     separately from the paper's formulas.
 
 -----------
