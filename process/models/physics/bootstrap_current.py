@@ -17,7 +17,10 @@ from process.core import constants
 from process.core import process_output as po
 from process.core.exceptions import ProcessValueError
 from process.core.model import Model
-from process.models.physics.flux_surface_geometry import miller_surface_geometry
+from process.models.physics.flux_surface_geometry import (
+    miller_shape_profiles,
+    miller_surface_geometry,
+)
 
 if TYPE_CHECKING:
     from process.models.physics.plasma_profiles import PlasmaProfile
@@ -1696,9 +1699,12 @@ class SauterBootstrapCurrent(Model):
         ]
 
         # Calculate trapped particle fraction
+        _, _, triangularity_profile, _ = miller_shape_profiles(
+            roa[previous], kappa, kappa95, triang, triang95
+        )
         f_trapped_particles = self._trapped_particle_fraction_sauter(
             radial_elements=radial_elements,
-            triang=triang,
+            triang=triangularity_profile,
             sqrt_inverse_aspect=sqrt_inverse_aspect,
         )
 
@@ -2541,7 +2547,7 @@ class SauterBootstrapCurrent(Model):
     @nb.njit(cache=True)
     def _trapped_particle_fraction_sauter(
         radial_elements: np.ndarray,
-        triang: float,
+        triang: float | np.ndarray,
         sqrt_inverse_aspect: np.ndarray,
         fit: int = 0,
     ) -> np.ndarray:
@@ -2553,7 +2559,8 @@ class SauterBootstrapCurrent(Model):
         radial_elements:
             Radial element index in range 1 to nr.
         triang:
-            Plasma triangularity.
+            Plasma triangularity, either a scalar or local values aligned with
+            ``radial_elements``.
         sqrt_inverse_aspect:
             Square root of the inverse of the local aspect ratio.
         fit:
@@ -2568,7 +2575,7 @@ class SauterBootstrapCurrent(Model):
         Raises
         ------
         ProcessValueError
-            If fit is not 0, 1, or 2.
+            If fit is not 0, 1, or 2, or the inputs to fit 2 are outside its domain.
 
         Notes
         -----
@@ -2619,6 +2626,16 @@ class SauterBootstrapCurrent(Model):
             # Includes correction for triangularity
 
             epseff = 0.67 * (1.0 - 1.4 * triang * np.abs(triang)) * eps
+            if (
+                np.any(~np.isfinite(epseff))
+                or np.any(epseff < 0)
+                or np.any(~np.isfinite(eps))
+                or np.any(eps >= 1)
+            ):
+                raise ProcessValueError(
+                    "Sauter 2016 trapped fraction requires non-negative effective "
+                    "inverse aspect ratio and finite inverse aspect ratio below one"
+                )
 
             return 1.0 - (
                 ((1.0 - epseff) / (1.0 + 2.0 * np.sqrt(epseff)))

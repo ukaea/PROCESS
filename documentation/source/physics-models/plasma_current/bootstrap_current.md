@@ -405,8 +405,8 @@ f_t=1-\frac{(1-\epsilon)^2}
 {(1+1.46\sqrt{\epsilon})\sqrt{1-\epsilon^2}}.
 $$
 
-The optional `fit=2` uses the 2016 geometric fit[^16], including triangularity
-$\delta$:
+The optional `fit=2` uses the 2016 geometric fit[^16], including the local
+triangularity $\delta(x)$ evaluated at the same radial points as $\epsilon$:
 
 $$
 \epsilon_{\rm eff}=0.67(1-1.4\delta|\delta|)\epsilon,\qquad
