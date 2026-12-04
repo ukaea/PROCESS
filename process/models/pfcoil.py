@@ -63,6 +63,110 @@ class PFLocationTypes(IntEnum):
     """PF coil is generally placed"""
 
 
+def _pf_above_cs_radius(r_cs_middle: float, dr_pf_cs_middle_offset: float) -> float:
+    """Return the PF radius (m) at the specified offset from the CS centre."""
+    return r_cs_middle + dr_pf_cs_middle_offset
+
+
+def _pf_above_cs_height(
+    z_tf_inside_half: float, dr_tf_inboard: float, z_cs_coil_upper: float, sign: float
+) -> float:
+    """Return the signed height (m) of a PF coil stacked above the CS."""
+    return sign * (
+        z_cs_coil_upper
+        + 0.1e0
+        + 0.5e0 * ((z_tf_inside_half - z_cs_coil_upper) + dr_tf_inboard + 0.1e0)
+    )
+
+
+def _pf_above_tf_radius(
+    rmajor: float, rpf2: float, triang: float, rminor: float
+) -> float:
+    """Return the radius (m) of a PF coil above the TF coil."""
+    return rmajor + rpf2 * triang * rminor
+
+
+def _pf_above_tf_height(z_tf_top: float) -> float:
+    """Return the PF height (m) above the upper TF leg."""
+    return z_tf_top + 0.86e0
+
+
+def _pf_below_tf_height(z_tf_top: float, dz_tf_upper_lower_midplane: float) -> float:
+    """Return the PF height (m) below the lower TF leg."""
+    return -1.0e0 * (z_tf_top - dz_tf_upper_lower_midplane + 0.86e0)
+
+
+def _pf_st_height(z_tf_inside_half: float, z_reference: float, sign: float) -> float:
+    """Return the signed PF height (m) relative to the TF bore."""
+    return (z_tf_inside_half - z_reference) * sign
+
+
+def _pf_reference_height(rminor: float, z_reference: float, sign: float) -> float:
+    """Return the signed PF height (m) as a multiple of minor radius."""
+    return rminor * z_reference * sign
+
+
+def _pf_reference_radius(rminor: float, r_reference: float, rmajor: float) -> float:
+    """Return the PF radius (m) relative to the plasma centre."""
+    return rminor * r_reference + rmajor
+
+
+def _pf_tf_curve_radius(r_midplane: float, z_coil: float) -> float:
+    """Return the radius (m) of a PF coil following the TF curve."""
+    return math.sqrt(r_midplane**2 - z_coil**2)
+
+
+def _required_vertical_field(
+    plasma_current: float,
+    rmajor: float,
+    aspect: float,
+    beta_poloidal_vol_avg: float,
+    ind_plasma_internal_norm: float,
+) -> float:
+    """Calculate the equilibrium vertical field required at the plasma (T)."""
+    return (
+        -1.0e-7
+        * plasma_current
+        / rmajor
+        * (
+            math.log(8.0e0 * aspect)
+            + beta_poloidal_vol_avg
+            + (ind_plasma_internal_norm / 2.0e0)
+            - 1.5e0
+        )
+    )
+
+
+def _solve_pf_group_currents(
+    n_pf_groups_max: int,
+    n_pf_coil_groups: int,
+    nrws: int,
+    gmat: np.ndarray,
+    bvec: np.ndarray,
+) -> np.ndarray:
+    """Solve the field constraints by SVD for the group currents (A)."""
+    cur_pf_group_equilibrium = np.zeros(n_pf_groups_max)
+    work2 = np.zeros(n_pf_groups_max)
+
+    umat, sigma, vmat = svd(gmat)
+
+    for i in range(n_pf_coil_groups):
+        work2[i] = 0.0e0
+        for j in range(nrws):
+            work2[i] += umat[j, i] * bvec[j]
+
+    # Compute currents
+    for i in range(n_pf_coil_groups):
+        zvec = 0.0e0
+        for j in range(n_pf_coil_groups):
+            if sigma[j] > 1.0e-10:
+                zvec = work2[j] / sigma[j]
+
+            cur_pf_group_equilibrium[i] += vmat[j, i] * zvec
+
+    return cur_pf_group_equilibrium
+
+
 class PFCoil(Model):
     """Calculate poloidal field coil system parameters."""
 
@@ -442,16 +546,12 @@ class PFCoil(Model):
                             )
 
                 # Vertical field (T)
-                self.data.physics.b_plasma_vertical_required = (
-                    -1.0e-7
-                    * self.data.physics.plasma_current
-                    / self.data.physics.rmajor
-                    * (
-                        math.log(8.0e0 * self.data.physics.aspect)
-                        + self.data.physics.beta_poloidal_vol_avg
-                        + (self.data.physics.ind_plasma_internal_norm / 2.0e0)
-                        - 1.5e0
-                    )
+                self.data.physics.b_plasma_vertical_required = _required_vertical_field(
+                    self.data.physics.plasma_current,
+                    self.data.physics.rmajor,
+                    self.data.physics.aspect,
+                    self.data.physics.beta_poloidal_vol_avg,
+                    self.data.physics.ind_plasma_internal_norm,
                 )
 
             else:
@@ -577,16 +677,12 @@ class PFCoil(Model):
 
                 # Added physics.ind_plasma_internal_norm term correctly -- RK 07/12
 
-                bzin[0] = (
-                    -1.0e-7
-                    * self.data.physics.plasma_current
-                    / self.data.physics.rmajor
-                    * (
-                        math.log(8.0e0 * self.data.physics.aspect)
-                        + self.data.physics.beta_poloidal_vol_avg
-                        + (self.data.physics.ind_plasma_internal_norm / 2.0e0)
-                        - 1.5e0
-                    )
+                bzin[0] = _required_vertical_field(
+                    self.data.physics.plasma_current,
+                    self.data.physics.rmajor,
+                    self.data.physics.aspect,
+                    self.data.physics.beta_poloidal_vol_avg,
+                    self.data.physics.ind_plasma_internal_norm,
                 )
 
                 self.data.physics.b_plasma_vertical_required = bzin[0]
@@ -1197,20 +1293,13 @@ class PFCoil(Model):
         ))
 
         for coil in range(n_pf_coils_in_group[n_pf_group]):
-            # Positions PF coil directly above centre of CS with offset from
-            # dr_pf_cs_middle_offset
-            r_pf_coil_middle_group_array[n_pf_group, coil] = (
-                r_cs_middle + dr_pf_cs_middle_offset
+            # Position the coil directly above/below the CS with a radial offset.
+            r_pf_coil_middle_group_array[n_pf_group, coil] = _pf_above_cs_radius(
+                r_cs_middle, dr_pf_cs_middle_offset
             )
-
-            # Z coordinate of coil enforced so as not
-            # to occupy the same space as the Central Solenoid
-            # Set sign: +1 for coil 0, -1 for coil 1
             sign = 1.0 if coil == 0 else -1.0
-            z_pf_coil_middle_group_array[n_pf_group, coil] = sign * (
-                z_cs_coil_upper
-                + 0.1e0
-                + 0.5e0 * ((z_tf_inside_half - z_cs_coil_upper) + dr_tf_inboard + 0.1e0)
+            z_pf_coil_middle_group_array[n_pf_group, coil] = _pf_above_cs_height(
+                z_tf_inside_half, dr_tf_inboard, z_cs_coil_upper, sign
             )
         return r_pf_coil_middle_group_array, z_pf_coil_middle_group_array
 
@@ -1280,22 +1369,23 @@ class PFCoil(Model):
 
         for coil in range(n_pf_coils_in_group[n_pf_group]):
             # Place PF coils at radius determined by rmajor, triang and rminor
-            r_pf_coil_middle_group_array[n_pf_group, coil] = (
-                rmajor + rpf2 * triang * rminor
+            r_pf_coil_middle_group_array[n_pf_group, coil] = _pf_above_tf_radius(
+                rmajor, rpf2, triang, rminor
             )
 
-            # Set sign: +1 for coil 0, -1 for coil 1
-            sign = 1.0 if coil == 0 else -1.0
             if itart == 1 and itartpf == 0:
-                z_pf_coil_middle_group_array[n_pf_group, coil] = (
-                    z_tf_inside_half - zref[n_pf_group]
-                ) * sign
-            elif top_bottom == 1:  # this coil is above midplane
-                z_pf_coil_middle_group_array[n_pf_group, coil] = z_tf_top + 0.86e0
+                sign = 1.0 if coil == 0 else -1.0
+                z_pf_coil_middle_group_array[n_pf_group, coil] = _pf_st_height(
+                    z_tf_inside_half, zref[n_pf_group], sign
+                )
+            elif top_bottom == 1:
+                z_pf_coil_middle_group_array[n_pf_group, coil] = _pf_above_tf_height(
+                    z_tf_top
+                )
                 top_bottom = -1
-            else:  # this coil is below midplane
-                z_pf_coil_middle_group_array[n_pf_group, coil] = -1.0e0 * (
-                    z_tf_top - dz_tf_upper_lower_midplane + 0.86e0
+            else:
+                z_pf_coil_middle_group_array[n_pf_group, coil] = _pf_below_tf_height(
+                    z_tf_top, dz_tf_upper_lower_midplane
                 )
                 top_bottom = 1
 
@@ -1354,8 +1444,8 @@ class PFCoil(Model):
         for coil in range(n_pf_coils_in_group[n_pf_group]):
             sign = 1.0 if coil == 0 else -1.0
 
-            z_pf_coil_middle_group_array[n_pf_group, coil] = (
-                rminor * zref[n_pf_group] * sign
+            z_pf_coil_middle_group_array[n_pf_group, coil] = _pf_reference_height(
+                rminor, zref[n_pf_group], sign
             )
             # Coil radius is constant / stacked for picture frame TF or
             # if placement switch is set
@@ -1366,9 +1456,9 @@ class PFCoil(Model):
                 r_pf_coil_middle_group_array[n_pf_group, coil] = r_pf_outside_tf_midplane
             else:
                 # Coil radius follows TF coil curve for TF (D-shape)
-                r_pf_coil_middle_group_array[n_pf_group, coil] = math.sqrt(
-                    r_pf_outside_tf_midplane**2
-                    - z_pf_coil_middle_group_array[n_pf_group, coil] ** 2
+                r_pf_coil_middle_group_array[n_pf_group, coil] = _pf_tf_curve_radius(
+                    r_pf_outside_tf_midplane,
+                    z_pf_coil_middle_group_array[n_pf_group, coil],
                 )
                 if np.isinf(r_pf_coil_middle_group_array[n_pf_group, coil]):
                     logger.error(
@@ -1424,12 +1514,12 @@ class PFCoil(Model):
             sign: float = 1.0 if coil == 0 else -1.0
 
             # Place as mutiples of minor radius from the midplane
-            z_pf_coil_middle_group_array[n_pf_group, coil] = (
-                rminor * zref[n_pf_group] * sign
+            z_pf_coil_middle_group_array[n_pf_group, coil] = _pf_reference_height(
+                rminor, zref[n_pf_group], sign
             )
             # Place as multiples of minor radius from the plasma centre
-            r_pf_coil_middle_group_array[n_pf_group, coil] = (
-                rminor * rref[n_pf_group] + rmajor
+            r_pf_coil_middle_group_array[n_pf_group, coil] = _pf_reference_radius(
+                rminor, rref[n_pf_group], rmajor
             )
         return (r_pf_coil_middle_group_array, z_pf_coil_middle_group_array)
 
@@ -1633,26 +1723,9 @@ class PFCoil(Model):
             solution vector of coil currents
             in each group (A) (cur_pf_group_equilibrium), rest are work arrays
         """
-        cur_pf_group_equilibrium = np.zeros(n_pf_groups_max)
-        work2 = np.zeros(n_pf_groups_max)
-
-        umat, sigma, vmat = svd(gmat)
-
-        for i in range(n_pf_coil_groups):
-            work2[i] = 0.0e0
-            for j in range(nrws):
-                work2[i] += umat[j, i] * bvec[j]
-
-        # Compute currents
-        for i in range(n_pf_coil_groups):
-            zvec = 0.0e0
-            for j in range(n_pf_coil_groups):
-                if sigma[j] > 1.0e-10:
-                    zvec = work2[j] / sigma[j]
-
-                cur_pf_group_equilibrium[i] += vmat[j, i] * zvec
-
-        return cur_pf_group_equilibrium
+        return _solve_pf_group_currents(
+            n_pf_groups_max, n_pf_coil_groups, nrws, gmat, bvec
+        )
 
     def vsec(self):
         """Calculation of volt-second capability of PF system.
