@@ -253,6 +253,9 @@ component. It integrates that component over the plasma cross-section.
 
 #### Assumed flux-surface shape
 
+See [Miller flux-surface geometry](../flux_surfaces/flux_surface_geometry.md) for the geometry
+module, its inputs, numerical implementation and limitations.
+
 Writing $x=r/a$, where $a$ is the horizontal minor radius, the assumed
 surfaces are
 

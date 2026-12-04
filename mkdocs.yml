@@ -39,6 +39,8 @@ nav:
           - Plasma:
               - Overview: physics-models/plasma_overview.md
               - Geometry: physics-models/plasma_geometry.md
+              - Flux Surfaces:
+                  - Miller Geometry: physics-models/flux_surfaces/flux_surface_geometry.md
               - Profiles:
                   - Overview: physics-models/profiles/plasma_profiles.md
                   - Density Profile: physics-models/profiles/plasma_density_profile.md
