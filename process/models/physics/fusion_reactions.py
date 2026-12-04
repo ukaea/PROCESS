@@ -117,6 +117,204 @@ class FusionYieldDensities:
         return self
 
 
+def _deuterium_branching_trit_ratio(ion_temperature: float) -> float:
+    """Ratio of tritium-producing to 3He-producing D-D reactions.
+
+    Fit to the R-matrix branching ratio for ion temperatures between 0.5 and
+    200 keV (deviation from the R-matrix result below 0.5%).
+
+    Parameters
+    ----------
+    ion_temperature :
+        Volume-averaged ion temperature (keV).
+
+    Returns
+    -------
+    :
+        D-D branching ratio for tritium-producing reactions.
+
+    References
+    ----------
+    [1] H.-S. Bosch and G. M. Hale, “Improved formulas for fusion cross-sections
+    and thermal reactivities,” Nuclear Fusion, vol. 32, no. 4, pp. 611-631,
+    Apr. 1992, doi: https://doi.org/10.1088/0029-5515/32/4/i07.
+    """
+    # Divide by 2 to get the branching ratio for the D-D reaction that produces
+    # tritium as the output is just the ratio of the two normalized cross sections
+    return (
+        1.02934
+        - 8.3264e-3 * ion_temperature
+        + 1.7631e-4 * ion_temperature**2
+        - 1.8201e-6 * ion_temperature**3
+        + 6.9855e-9 * ion_temperature**4
+    ) / 2.0
+
+
+def _fusion_rate_density_profile(
+    sigma_v_profile: np.ndarray,
+    f_fuel_first: float,
+    f_fuel_second: float,
+    ne_profile: np.ndarray,
+    nd_fuel_ions_vol_avg: float,
+    nd_electrons_vol_avg: float,
+) -> np.ndarray:
+    """Local fusion reaction rate density profile for one reaction [reactions/m³/s].
+
+    Parameters
+    ----------
+    sigma_v_profile :
+        Velocity-space average reactivity profile 〈σv〉 [m³/s].
+    f_fuel_first :
+        Fraction of the first fuel species.
+    f_fuel_second :
+        Fraction of the second fuel species.
+    ne_profile :
+        Electron density profile [m⁻³].
+    nd_fuel_ions_vol_avg :
+        Volume-averaged fuel ion density [m⁻³].
+    nd_electrons_vol_avg :
+        Volume-averaged electron density [m⁻³].
+
+    Returns
+    -------
+    :
+        Fusion reaction rate density profile [reactions/m³/s].
+    """  # noqa: RUF002
+    return (
+        sigma_v_profile
+        * f_fuel_first
+        * f_fuel_second
+        * (ne_profile * (nd_fuel_ions_vol_avg / nd_electrons_vol_avg)) ** 2
+    )
+
+
+def _dt_power_densities(fusden_dt_vol_avg: float) -> tuple[float, float, float]:
+    """Volume-averaged D-T fusion power densities [MW/m³].
+
+    Returns
+    -------
+    :
+        Total D-T power density, alpha power density and neutron power density.
+    """
+    # Reaction energy in MegaJoules [MJ]
+    e_reaction_mj = constants.D_T_ENERGY / 1.0e6
+
+    # Volume-averaged power density for the D-T reaction [MW/m³]
+    pden_dt_vol_avg_mw = fusden_dt_vol_avg * e_reaction_mj
+
+    # Alpha particle gets approximately 20% of the fusion power
+    pden_alpha_vol_avg_mw = (1.0 - constants.DT_NEUTRON_ENERGY_FRACTION) * (
+        pden_dt_vol_avg_mw
+    )
+    pden_neutron_vol_avg_mw = constants.DT_NEUTRON_ENERGY_FRACTION * pden_dt_vol_avg_mw
+
+    return pden_dt_vol_avg_mw, pden_alpha_vol_avg_mw, pden_neutron_vol_avg_mw
+
+
+def _dhe3_power_densities(fusden_dhe3_vol_avg: float) -> tuple[float, float, float]:
+    """Volume-averaged D-3He fusion power densities [MW/m³].
+
+    Returns
+    -------
+    :
+        Total D-3He power density, alpha power density and non-alpha charged
+        (proton) power density.
+    """
+    # Reaction energy in MegaJoules [MJ]
+    e_reaction_mj = constants.D_HELIUM_ENERGY / 1.0e6
+
+    # Calculate the fusion power density produced [MW/m³]
+    pden_dhe3_vol_avg_mw = fusden_dhe3_vol_avg * e_reaction_mj
+
+    # Alpha particle gets approximately 20% of the fusion power
+    pden_alpha_vol_avg_mw = (1.0 - constants.DHELIUM_PROTON_ENERGY_FRACTION) * (
+        pden_dhe3_vol_avg_mw
+    )
+    pden_non_alpha_charged_mw = (
+        constants.DHELIUM_PROTON_ENERGY_FRACTION * pden_dhe3_vol_avg_mw
+    )
+
+    return pden_dhe3_vol_avg_mw, pden_alpha_vol_avg_mw, pden_non_alpha_charged_mw
+
+
+def _dd_helion_power_densities(
+    fusden_dd_helion_vol_avg: float, f_dd_branching_trit: float
+) -> tuple[float, float, float]:
+    """Volume-averaged D-D (3He + n branch) fusion power densities [MW/m³].
+
+    Returns
+    -------
+    :
+        D-D (3He branch) power density, non-alpha charged power density and
+        neutron power density.
+    """
+    # Reaction energy in MegaJoules [MJ]
+    e_reaction_mj = constants.DD_HELIUM_ENERGY / 1.0e6
+
+    # The power density is scaled by the branching ratio to simulate the different
+    # product pathways
+    pden_dd_helion_vol_avg_mw = (
+        fusden_dd_helion_vol_avg * e_reaction_mj * (1.0 - f_dd_branching_trit)
+    )
+
+    # Neutron particle gets approximately 75% of the fusion power
+    pden_non_alpha_charged_vol_avg_mw = (1.0 - constants.DD_NEUTRON_ENERGY_FRACTION) * (
+        pden_dd_helion_vol_avg_mw
+    )
+    pden_neutron_vol_avg_mw = (
+        constants.DD_NEUTRON_ENERGY_FRACTION * pden_dd_helion_vol_avg_mw
+    )
+
+    return (
+        pden_dd_helion_vol_avg_mw,
+        pden_non_alpha_charged_vol_avg_mw,
+        pden_neutron_vol_avg_mw,
+    )
+
+
+def _dd_triton_power_densities(
+    fusden_dd_triton_vol_avg: float, f_dd_branching_trit: float
+) -> tuple[float, float]:
+    """Volume-averaged D-D (T + p branch) fusion power and proton rate densities.
+
+    Returns
+    -------
+    :
+        D-D (triton branch) power density [MW/m³] and proton (fusion) rate
+        density [reactions/m³/s].
+    """
+    # Reaction energy in MegaJoules [MJ]
+    e_reaction_mj = constants.DD_TRITON_ENERGY / 1.0e6
+
+    # The power density is scaled by the branching ratio to simulate the different
+    # product pathways
+    pden_dd_triton_vol_avg_mw = (
+        fusden_dd_triton_vol_avg * e_reaction_mj * f_dd_branching_trit
+    )
+
+    # Fusion rate density [reactions/m³/s], also the proton production rate
+    fusion_rate_density = pden_dd_triton_vol_avg_mw / e_reaction_mj
+
+    return pden_dd_triton_vol_avg_mw, fusion_rate_density
+
+
+def _beam_neutron_and_dt_power(p_beam_alpha_mw: float) -> tuple[float, float]:
+    """Beam-target neutron and D-T fusion powers from the alpha power [MW].
+
+    Returns
+    -------
+    :
+        Neutron power and D-T fusion power from beam-target fusion [MW].
+    """
+    p_beam_neutron_mw = p_beam_alpha_mw * (
+        constants.DT_NEUTRON_ENERGY_FRACTION
+        / (1.0 - constants.DT_NEUTRON_ENERGY_FRACTION)
+    )
+    p_beam_dt_mw = p_beam_alpha_mw * (1.0 / (1.0 - constants.DT_NEUTRON_ENERGY_FRACTION))
+
+    return p_beam_neutron_mw, p_beam_dt_mw
+
+
 class PlasmaReactions(Model):
     """Calculate the fusion reaction rate for each reaction case (DT, DHE3, DD1, DD2).
 
@@ -202,15 +400,7 @@ class PlasmaReactions(Model):
         and thermal reactivities,” Nuclear Fusion, vol. 32, no. 4, pp. 611-631,
         Apr. 1992, doi: https://doi.org/10.1088/0029-5515/32/4/i07.
         """
-        # Divide by 2 to get the branching ratio for the D-D reaction that produces
-        # tritium as the output is just the ratio of the two normalized cross sections
-        self.f_dd_branching_trit = (
-            1.02934
-            - 8.3264e-3 * ion_temperature
-            + 1.7631e-4 * ion_temperature**2
-            - 1.8201e-6 * ion_temperature**3
-            + 6.9855e-9 * ion_temperature**4
-        ) / 2.0
+        self.f_dd_branching_trit = _deuterium_branching_trit_ratio(ion_temperature)
 
     def dt_reaction(self):
         """D + T --> 4He + n reaction
@@ -244,17 +434,14 @@ class PlasmaReactions(Model):
 
         # Full fusion reaction rate density profile for the D-T reaction [reactions/m³/s]
         self.data.physics.fusden_plasma_dt_profile = fusden_plasma_dt_profile = (
-            sigma_v_profile
-            * self.data.physics.f_plasma_fuel_deuterium
-            * self.data.physics.f_plasma_fuel_tritium
-            * (
-                self.plasma_profile.neprofile.profile_y
-                * (
-                    self.data.physics.nd_plasma_fuel_ions_vol_avg
-                    / self.data.physics.nd_plasma_electrons_vol_avg
-                )
+            _fusion_rate_density_profile(
+                sigma_v_profile,
+                self.data.physics.f_plasma_fuel_deuterium,
+                self.data.physics.f_plasma_fuel_tritium,
+                self.plasma_profile.neprofile.profile_y,
+                self.data.physics.nd_plasma_fuel_ions_vol_avg,
+                self.data.physics.nd_plasma_electrons_vol_avg,
             )
-            ** 2
         )
 
         # Volume-averaged fusion reaction rate for the D-T reaction [reactions/m³/s]
@@ -264,19 +451,8 @@ class PlasmaReactions(Model):
             profile_dx=self.plasma_profile.neprofile.profile_dx,
         )
 
-        # Reaction energy in MegaJoules [MJ]
-        e_reaction_mj = constants.D_T_ENERGY / 1.0e6
-
-        # Volume-averaged power density for the D-T reaction [MW/m³]
-        pden_dt_vol_avg_mw = fusden_dt_vol_avg * e_reaction_mj
-
-        # Power densities for different particles [MW/m³]
-        # Alpha particle gets approximately 20% of the fusion power
-        pden_alpha_vol_avg_mw = (
-            1.0 - constants.DT_NEUTRON_ENERGY_FRACTION
-        ) * pden_dt_vol_avg_mw
-        pden_neutron_vol_avg_mw = (
-            constants.DT_NEUTRON_ENERGY_FRACTION * pden_dt_vol_avg_mw
+        (pden_dt_vol_avg_mw, pden_alpha_vol_avg_mw, pden_neutron_vol_avg_mw) = (
+            _dt_power_densities(fusden_dt_vol_avg)
         )
 
         # Update the cumulative D-T power density
@@ -314,17 +490,14 @@ class PlasmaReactions(Model):
 
         # Full fusion reaction rate profile for the D-3He reaction [reactions/m³/s]
         self.data.physics.fusden_plasma_dhe3_profile = fusden_plasma_dhe3_profile = (
-            sigma_v_profile
-            * self.data.physics.f_plasma_fuel_deuterium
-            * self.data.physics.f_plasma_fuel_helium3
-            * (
-                self.plasma_profile.neprofile.profile_y
-                * (
-                    self.data.physics.nd_plasma_fuel_ions_vol_avg
-                    / self.data.physics.nd_plasma_electrons_vol_avg
-                )
+            _fusion_rate_density_profile(
+                sigma_v_profile,
+                self.data.physics.f_plasma_fuel_deuterium,
+                self.data.physics.f_plasma_fuel_helium3,
+                self.plasma_profile.neprofile.profile_y,
+                self.data.physics.nd_plasma_fuel_ions_vol_avg,
+                self.data.physics.nd_plasma_electrons_vol_avg,
             )
-            ** 2
         )
 
         # Volume-averaged fusion reaction rate for the D-3He reaction [reactions/m³/s]
@@ -334,19 +507,8 @@ class PlasmaReactions(Model):
             profile_dx=self.plasma_profile.neprofile.profile_dx,
         )
 
-        # Reaction energy in MegaJoules [MJ]
-        e_reaction_mj = constants.D_HELIUM_ENERGY / 1.0e6
-
-        # Calculate the fusion power density produced [MW/m³]
-        pden_dhe3_vol_avg_mw = fusden_dhe3_vol_avg * e_reaction_mj
-
-        # Power densities for different particles [MW/m³]
-        # Alpha particle gets approximately 20% of the fusion power
-        pden_alpha_vol_avg_mw = (
-            1.0 - constants.DHELIUM_PROTON_ENERGY_FRACTION
-        ) * pden_dhe3_vol_avg_mw
-        pden_non_alpha_charged_mw = (
-            constants.DHELIUM_PROTON_ENERGY_FRACTION * pden_dhe3_vol_avg_mw
+        (pden_dhe3_vol_avg_mw, pden_alpha_vol_avg_mw, pden_non_alpha_charged_mw) = (
+            _dhe3_power_densities(fusden_dhe3_vol_avg)
         )
 
         # Update the cumulative D-3He power density
@@ -388,18 +550,13 @@ class PlasmaReactions(Model):
         # reaction [reactions/m³/s]
         self.data.physics.fusden_plasma_dd_helion_profile = (
             fusden_plasma_dd_helion_profile
-        ) = (
-            sigma_v_profile
-            * self.data.physics.f_plasma_fuel_deuterium
-            * self.data.physics.f_plasma_fuel_deuterium
-            * (
-                self.plasma_profile.neprofile.profile_y
-                * (
-                    self.data.physics.nd_plasma_fuel_ions_vol_avg
-                    / self.data.physics.nd_plasma_electrons_vol_avg
-                )
-            )
-            ** 2
+        ) = _fusion_rate_density_profile(
+            sigma_v_profile,
+            self.data.physics.f_plasma_fuel_deuterium,
+            self.data.physics.f_plasma_fuel_deuterium,
+            self.plasma_profile.neprofile.profile_y,
+            self.data.physics.nd_plasma_fuel_ions_vol_avg,
+            self.data.physics.nd_plasma_electrons_vol_avg,
         )
 
         # Volume-averaged fusion reaction rate for the D-D -> 3He + n
@@ -410,23 +567,12 @@ class PlasmaReactions(Model):
             profile_dx=self.plasma_profile.neprofile.profile_dx,
         )
 
-        # Reaction energy in MegaJoules [MJ]
-        e_reaction_mj = constants.DD_HELIUM_ENERGY / 1.0e6
-
-        # Calculate the fusion power density produced [MW/m³]
-        # The power density is scaled by the branching ratio to simulate the different
-        # product pathways
-        pden_dd_helion_vol_avg_mw = (
-            fusden_dd_helion_vol_avg * e_reaction_mj * (1.0 - self.f_dd_branching_trit)
-        )
-
-        # Power densities for different particles [MW/m³]
-        # Neutron particle gets approximately 75% of the fusion power
-        pden_non_alpha_charged_vol_avg_mw = (
-            1.0 - constants.DD_NEUTRON_ENERGY_FRACTION
-        ) * pden_dd_helion_vol_avg_mw
-        pden_neutron_vol_avg_mw = (
-            constants.DD_NEUTRON_ENERGY_FRACTION * pden_dd_helion_vol_avg_mw
+        (
+            pden_dd_helion_vol_avg_mw,
+            pden_non_alpha_charged_vol_avg_mw,
+            pden_neutron_vol_avg_mw,
+        ) = _dd_helion_power_densities(
+            fusden_dd_helion_vol_avg, self.f_dd_branching_trit
         )
 
         # Update the cumulative D-D power density
@@ -466,18 +612,13 @@ class PlasmaReactions(Model):
         # [reactions/m³/s]
         self.data.physics.fusden_plasma_dd_triton_profile = (
             fusden_plasma_dd_triton_profile
-        ) = (
-            sigma_v_profile
-            * self.data.physics.f_plasma_fuel_deuterium
-            * self.data.physics.f_plasma_fuel_deuterium
-            * (
-                self.plasma_profile.neprofile.profile_y
-                * (
-                    self.data.physics.nd_plasma_fuel_ions_vol_avg
-                    / self.data.physics.nd_plasma_electrons_vol_avg
-                )
-            )
-            ** 2
+        ) = _fusion_rate_density_profile(
+            sigma_v_profile,
+            self.data.physics.f_plasma_fuel_deuterium,
+            self.data.physics.f_plasma_fuel_deuterium,
+            self.plasma_profile.neprofile.profile_y,
+            self.data.physics.nd_plasma_fuel_ions_vol_avg,
+            self.data.physics.nd_plasma_electrons_vol_avg,
         )
 
         # Volume-averaged fusion reaction rate density for the D-D -> T + p
@@ -488,18 +629,9 @@ class PlasmaReactions(Model):
             profile_dx=self.plasma_profile.neprofile.profile_dx,
         )
 
-        # Reaction energy in MegaJoules [MJ]
-        e_reaction_mj = constants.DD_TRITON_ENERGY / 1.0e6
-
-        # Calculate the fusion power density produced [MW/m³]
-        # The power density is scaled by the branching ratio to simulate the different
-        # product pathways
-        pden_dd_triton_vol_avg_mw = (
-            fusden_dd_triton_vol_avg * e_reaction_mj * self.f_dd_branching_trit
+        (pden_dd_triton_vol_avg_mw, fusion_rate_density) = _dd_triton_power_densities(
+            fusden_dd_triton_vol_avg, self.f_dd_branching_trit
         )
-
-        # Calculate the fusion rate density [reactions/m³/s]
-        fusion_rate_density = pden_dd_triton_vol_avg_mw / e_reaction_mj
 
         # Proton production rate [particles/m³/s]
         fusden_plasma_protons_vol_avg = fusion_rate_density
@@ -962,12 +1094,8 @@ class BeamReactions(Model):
             self.data.physics.n_charge_plasma_effective_mass_weighted_vol_avg,
         )
 
-        self.p_beam_neutron_mw = self.p_beam_alpha_mw * (
-            constants.DT_NEUTRON_ENERGY_FRACTION
-            / (1.0 - constants.DT_NEUTRON_ENERGY_FRACTION)
-        )
-        self.p_beam_dt_mw = self.p_beam_alpha_mw * (
-            1.0 / (1.0 - constants.DT_NEUTRON_ENERGY_FRACTION)
+        self.p_beam_neutron_mw, self.p_beam_dt_mw = _beam_neutron_and_dt_power(
+            self.p_beam_alpha_mw
         )
 
     def set_physics_variables(self):
