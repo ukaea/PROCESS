@@ -10,6 +10,288 @@ from process.data_structure.physics_variables import PlasmaConfinementTransition
 logger = logging.getLogger(__name__)
 
 
+def _iter1996_nominal(
+    dnla20: float, b_plasma_toroidal_on_axis: float, rmajor: float
+) -> float:
+    """Calculate the nominal ITER-1996 L-H transition power threshold."""
+    return 0.45 * dnla20**0.75 * b_plasma_toroidal_on_axis * rmajor**2
+
+
+def _iter1996_upper(
+    dnla20: float, b_plasma_toroidal_on_axis: float, rmajor: float
+) -> float:
+    """Calculate the upper variant ITER-1996 L-H transition power threshold."""
+    return 0.3960502816 * dnla20 * b_plasma_toroidal_on_axis * rmajor**2.5
+
+
+def _iter1996_lower(
+    dnla20: float, b_plasma_toroidal_on_axis: float, rmajor: float
+) -> float:
+    """Calculate the lower variant ITER-1996 L-H transition power threshold."""
+    return 0.5112987149 * dnla20**0.5 * b_plasma_toroidal_on_axis * rmajor**1.5
+
+
+def _snipes1997_iter(
+    dnla20: float, b_plasma_toroidal_on_axis: float, rmajor: float
+) -> float:
+    """Calculate the Snipes 1997 ITER L-H transition power threshold."""
+    return 0.65 * dnla20**0.93 * b_plasma_toroidal_on_axis**0.86 * rmajor**2.15
+
+
+def _snipes1997_kappa(
+    dnla20: float, b_plasma_toroidal_on_axis: float, rmajor: float, kappa: float
+) -> float:
+    """Calculate the Snipes 1997 ITER L-H threshold power with kappa factor."""
+    return (
+        0.42
+        * dnla20**0.80
+        * b_plasma_toroidal_on_axis**0.90
+        * rmajor**1.99
+        * kappa**0.76
+    )
+
+
+def _martin08_nominal(
+    dnla20: float,
+    b_plasma_toroidal_on_axis: float,
+    a_plasma_surface: float,
+    m_ions_total_amu: float,
+) -> float:
+    """Calculate the nominal Martin L-H transition power threshold."""
+    return (
+        0.0488
+        * dnla20**0.717
+        * b_plasma_toroidal_on_axis**0.803
+        * a_plasma_surface**0.941
+        * (2.0 / m_ions_total_amu)
+    )
+
+
+def _martin08_upper(
+    dnla20: float,
+    b_plasma_toroidal_on_axis: float,
+    a_plasma_surface: float,
+    m_ions_total_amu: float,
+) -> float:
+    """Calculate the upper Martin L-H transition power threshold."""
+    return (
+        0.05166240355
+        * dnla20**0.752
+        * b_plasma_toroidal_on_axis**0.835
+        * a_plasma_surface**0.96
+        * (2.0 / m_ions_total_amu)
+    )
+
+
+def _martin08_lower(
+    dnla20: float,
+    b_plasma_toroidal_on_axis: float,
+    a_plasma_surface: float,
+    m_ions_total_amu: float,
+) -> float:
+    """Calculate the lower Martin L-H transition power threshold."""
+    return (
+        0.04609619059
+        * dnla20**0.682
+        * b_plasma_toroidal_on_axis**0.771
+        * a_plasma_surface**0.922
+        * (2.0 / m_ions_total_amu)
+    )
+
+
+def _snipes2000_nominal(
+    dnla20: float,
+    b_plasma_toroidal_on_axis: float,
+    rmajor: float,
+    rminor: float,
+    m_ions_total_amu: float,
+) -> float:
+    """Calculate the nominal Snipes 2000 L-H transition power threshold."""
+    return (
+        1.42
+        * dnla20**0.58
+        * b_plasma_toroidal_on_axis**0.82
+        * rmajor
+        * rminor**0.81
+        * (2.0 / m_ions_total_amu)
+    )
+
+
+def _snipes2000_upper(
+    dnla20: float,
+    b_plasma_toroidal_on_axis: float,
+    rmajor: float,
+    rminor: float,
+    m_ions_total_amu: float,
+) -> float:
+    """Calculate the upper Snipes 2000 L-H transition power threshold."""
+    return (
+        1.547
+        * dnla20**0.615
+        * b_plasma_toroidal_on_axis**0.851
+        * rmajor**1.089
+        * rminor**0.876
+        * (2.0 / m_ions_total_amu)
+    )
+
+
+def _snipes2000_lower(
+    dnla20: float,
+    b_plasma_toroidal_on_axis: float,
+    rmajor: float,
+    rminor: float,
+    m_ions_total_amu: float,
+) -> float:
+    """Calculate the lower Snipes 2000 L-H transition power threshold."""
+    return (
+        1.293
+        * dnla20**0.545
+        * b_plasma_toroidal_on_axis**0.789
+        * rmajor**0.911
+        * rminor**0.744
+        * (2.0 / m_ions_total_amu)
+    )
+
+
+def _snipes2000_closed_divertor_nominal(
+    dnla20: float,
+    b_plasma_toroidal_on_axis: float,
+    rmajor: float,
+    m_ions_total_amu: float,
+) -> float:
+    """Calculate the nominal Snipes 2000 Closed Divertor L-H threshold power."""
+    return (
+        0.8
+        * dnla20**0.5
+        * b_plasma_toroidal_on_axis**0.53
+        * rmajor**1.51
+        * (2.0 / m_ions_total_amu)
+    )
+
+
+def _snipes2000_closed_divertor_upper(
+    dnla20: float,
+    b_plasma_toroidal_on_axis: float,
+    rmajor: float,
+    m_ions_total_amu: float,
+) -> float:
+    """Calculate the upper Snipes 2000 Closed Divertor L-H threshold power."""
+    return (
+        0.867
+        * dnla20**0.561
+        * b_plasma_toroidal_on_axis**0.588
+        * rmajor**1.587
+        * (2.0 / m_ions_total_amu)
+    )
+
+
+def _snipes2000_closed_divertor_lower(
+    dnla20: float,
+    b_plasma_toroidal_on_axis: float,
+    rmajor: float,
+    m_ions_total_amu: float,
+) -> float:
+    """Calculate the lower Snipes 2000 Closed Divertor L-H threshold power."""
+    return (
+        0.733
+        * dnla20**0.439
+        * b_plasma_toroidal_on_axis**0.472
+        * rmajor**1.433
+        * (2.0 / m_ions_total_amu)
+    )
+
+
+def _hubbard2012_nominal(plasma_current: float, dnla20: float) -> float:
+    """Calculate the nominal Hubbard 2012 L-I transition power threshold."""
+    return 2.11 * (plasma_current / 1e6) ** 0.94 * dnla20**0.65
+
+
+def _hubbard2012_upper(plasma_current: float, dnla20: float) -> float:
+    """Calculate the upper Hubbard 2012 L-I transition power threshold."""
+    return 2.11 * (plasma_current / 1e6) ** 1.18 * dnla20**0.83
+
+
+def _hubbard2012_lower(plasma_current: float, dnla20: float) -> float:
+    """Calculate the lower Hubbard 2012 L-I transition power threshold."""
+    return 2.11 * (plasma_current / 1e6) ** 0.7 * dnla20**0.47
+
+
+def _hubbard2017(
+    dnla20: float, a_plasma_surface: float, b_plasma_toroidal_on_axis: float
+) -> float:
+    """Calculate the Hubbard 2017 L-I transition power threshold."""
+    return 0.162 * dnla20 * a_plasma_surface * b_plasma_toroidal_on_axis**0.26
+
+
+def _martin08_aspect_nominal(
+    dnla20: float,
+    b_plasma_toroidal_on_axis: float,
+    a_plasma_surface: float,
+    m_ions_total_amu: float,
+    aspect: float,
+) -> float:
+    """Calculate the nominal Martin L-H threshold power with aspect ratio correction."""
+    if aspect <= 2.7:
+        aspect_correction = 0.098 * aspect / (1.0 - (2.0 / (1.0 + aspect)) ** 0.5)
+    else:
+        aspect_correction = 1.0
+
+    return (
+        0.0488
+        * dnla20**0.717
+        * b_plasma_toroidal_on_axis**0.803
+        * a_plasma_surface**0.941
+        * (2.0 / m_ions_total_amu)
+        * aspect_correction
+    )
+
+
+def _martin08_aspect_upper(
+    dnla20: float,
+    b_plasma_toroidal_on_axis: float,
+    a_plasma_surface: float,
+    m_ions_total_amu: float,
+    aspect: float,
+) -> float:
+    """Calculate the upper Martin L-H threshold power with aspect ratio correction."""
+    if aspect <= 2.7:
+        aspect_correction = 0.098 * aspect / (1.0 - (2.0 / (1.0 + aspect)) ** 0.5)
+    else:
+        aspect_correction = 1.0
+
+    return (
+        0.05166240355
+        * dnla20**0.752
+        * b_plasma_toroidal_on_axis**0.835
+        * a_plasma_surface**0.96
+        * (2.0 / m_ions_total_amu)
+        * aspect_correction
+    )
+
+
+def _martin08_aspect_lower(
+    dnla20: float,
+    b_plasma_toroidal_on_axis: float,
+    a_plasma_surface: float,
+    m_ions_total_amu: float,
+    aspect: float,
+) -> float:
+    """Calculate the lower Martin L-H threshold power with aspect ratio correction."""
+    if aspect <= 2.7:
+        aspect_correction = 0.098 * aspect / (1.0 - (2.0 / (1.0 + aspect)) ** 0.5)
+    else:
+        aspect_correction = 1.0
+
+    return (
+        0.04609619059
+        * dnla20**0.682
+        * b_plasma_toroidal_on_axis**0.771
+        * a_plasma_surface**0.922
+        * (2.0 / m_ions_total_amu)
+        * aspect_correction
+    )
+
+
 class PlasmaConfinementTransition(Model):
     """Class to calculate plasma L -> H and L -> I transition power thresholds."""
 
@@ -41,8 +323,8 @@ class PlasmaConfinementTransition(Model):
             self.data.physics.i_l_h_threshold - 1
         ]
 
+    @staticmethod
     def l_h_threshold_power(
-        self,
         nd_plasma_electron_line: float,
         b_plasma_toroidal_on_axis: float,
         rmajor: float,
@@ -90,7 +372,7 @@ class PlasmaConfinementTransition(Model):
         # Fit to 1996 H-mode power threshold database: nominal
 
         # i_l_h_threshold = 1
-        iterdd = self.calculate_iter1996_nominal(
+        iterdd = _iter1996_nominal(
             dnla20=dnla20,
             b_plasma_toroidal_on_axis=b_plasma_toroidal_on_axis,
             rmajor=rmajor,
@@ -98,7 +380,7 @@ class PlasmaConfinementTransition(Model):
 
         # Fit to 1996 H-mode power threshold database: upper bound
         # i_l_h_threshold = 2
-        iterdd_ub = self.calculate_iter1996_upper(
+        iterdd_ub = _iter1996_upper(
             dnla20=dnla20,
             b_plasma_toroidal_on_axis=b_plasma_toroidal_on_axis,
             rmajor=rmajor,
@@ -106,7 +388,7 @@ class PlasmaConfinementTransition(Model):
 
         # Fit to 1996 H-mode power threshold database: lower bound
         # i_l_h_threshold = 3
-        iterdd_lb = self.calculate_iter1996_lower(
+        iterdd_lb = _iter1996_lower(
             dnla20=dnla20,
             b_plasma_toroidal_on_axis=b_plasma_toroidal_on_axis,
             rmajor=rmajor,
@@ -117,14 +399,14 @@ class PlasmaConfinementTransition(Model):
         # Snipes 1997 ITER H-mode power threshold
 
         # i_l_h_threshold = 4
-        snipes_1997 = self.calculate_snipes1997_iter(
+        snipes_1997 = _snipes1997_iter(
             dnla20=dnla20,
             b_plasma_toroidal_on_axis=b_plasma_toroidal_on_axis,
             rmajor=rmajor,
         )
 
         # i_l_h_threshold = 5
-        snipes_1997_kappa = self.calculate_snipes1997_kappa(
+        snipes_1997_kappa = _snipes1997_kappa(
             dnla20=dnla20,
             b_plasma_toroidal_on_axis=b_plasma_toroidal_on_axis,
             rmajor=rmajor,
@@ -137,7 +419,7 @@ class PlasmaConfinementTransition(Model):
         # and 95% confidence limits
 
         # i_l_h_threshold = 6
-        martin_nominal = self.calculate_martin08_nominal(
+        martin_nominal = _martin08_nominal(
             dnla20=dnla20,
             b_plasma_toroidal_on_axis=b_plasma_toroidal_on_axis,
             a_plasma_surface=a_plasma_surface,
@@ -145,7 +427,7 @@ class PlasmaConfinementTransition(Model):
         )
 
         # i_l_h_threshold = 7
-        martin_ub = self.calculate_martin08_upper(
+        martin_ub = _martin08_upper(
             dnla20=dnla20,
             b_plasma_toroidal_on_axis=b_plasma_toroidal_on_axis,
             a_plasma_surface=a_plasma_surface,
@@ -153,7 +435,7 @@ class PlasmaConfinementTransition(Model):
         )
 
         # i_l_h_threshold = 8
-        martin_lb = self.calculate_martin08_lower(
+        martin_lb = _martin08_lower(
             dnla20=dnla20,
             b_plasma_toroidal_on_axis=b_plasma_toroidal_on_axis,
             a_plasma_surface=a_plasma_surface,
@@ -166,7 +448,7 @@ class PlasmaConfinementTransition(Model):
         # Nominal, upper and lower
 
         # i_l_h_threshold = 9
-        snipes_2000 = self.calculate_snipes2000_nominal(
+        snipes_2000 = _snipes2000_nominal(
             dnla20=dnla20,
             b_plasma_toroidal_on_axis=b_plasma_toroidal_on_axis,
             rmajor=rmajor,
@@ -175,7 +457,7 @@ class PlasmaConfinementTransition(Model):
         )
 
         # i_l_h_threshold = 10
-        snipes_2000_ub = self.calculate_snipes2000_upper(
+        snipes_2000_ub = _snipes2000_upper(
             dnla20=dnla20,
             b_plasma_toroidal_on_axis=b_plasma_toroidal_on_axis,
             rmajor=rmajor,
@@ -184,7 +466,7 @@ class PlasmaConfinementTransition(Model):
         )
 
         # i_l_h_threshold = 11
-        snipes_2000_lb = self.calculate_snipes2000_lower(
+        snipes_2000_lb = _snipes2000_lower(
             dnla20=dnla20,
             b_plasma_toroidal_on_axis=b_plasma_toroidal_on_axis,
             rmajor=rmajor,
@@ -198,7 +480,7 @@ class PlasmaConfinementTransition(Model):
         # Nominal, upper and lower
 
         # i_l_h_threshold = 12
-        snipes_2000_cd = self.calculate_snipes2000_closed_divertor_nominal(
+        snipes_2000_cd = _snipes2000_closed_divertor_nominal(
             dnla20=dnla20,
             b_plasma_toroidal_on_axis=b_plasma_toroidal_on_axis,
             rmajor=rmajor,
@@ -206,7 +488,7 @@ class PlasmaConfinementTransition(Model):
         )
 
         # i_l_h_threshold = 13
-        snipes_2000_cd_ub = self.calculate_snipes2000_closed_divertor_upper(
+        snipes_2000_cd_ub = _snipes2000_closed_divertor_upper(
             dnla20=dnla20,
             b_plasma_toroidal_on_axis=b_plasma_toroidal_on_axis,
             rmajor=rmajor,
@@ -214,7 +496,7 @@ class PlasmaConfinementTransition(Model):
         )
 
         # i_l_h_threshold = 14
-        snipes_2000_cd_lb = self.calculate_snipes2000_closed_divertor_lower(
+        snipes_2000_cd_lb = _snipes2000_closed_divertor_lower(
             dnla20=dnla20,
             b_plasma_toroidal_on_axis=b_plasma_toroidal_on_axis,
             rmajor=rmajor,
@@ -226,17 +508,15 @@ class PlasmaConfinementTransition(Model):
         # Hubbard et al. 2012 L-I threshold scaling
 
         # i_l_h_threshold = 15
-        hubbard_2012 = self.calculate_hubbard2012_nominal(
-            plasma_current=plasma_current, dnla20=dnla20
-        )
+        hubbard_2012 = _hubbard2012_nominal(plasma_current=plasma_current, dnla20=dnla20)
 
         # i_l_h_threshold = 16
-        hubbard_2012_lb = self.calculate_hubbard2012_lower(
+        hubbard_2012_lb = _hubbard2012_lower(
             plasma_current=plasma_current, dnla20=dnla20
         )
 
         # i_l_h_threshold = 17
-        hubbard_2012_ub = self.calculate_hubbard2012_upper(
+        hubbard_2012_ub = _hubbard2012_upper(
             plasma_current=plasma_current, dnla20=dnla20
         )
 
@@ -245,7 +525,7 @@ class PlasmaConfinementTransition(Model):
         # Hubbard et al. 2017 L-I threshold scaling
 
         # i_l_h_threshold = 18
-        hubbard_2017 = self.calculate_hubbard2017(
+        hubbard_2017 = _hubbard2017(
             dnla20=dnla20,
             a_plasma_surface=a_plasma_surface,
             b_plasma_toroidal_on_axis=b_plasma_toroidal_on_axis,
@@ -256,7 +536,7 @@ class PlasmaConfinementTransition(Model):
         # Aspect ratio corrected Martin et al (2008)
 
         # i_l_h_threshold = 19
-        martin_nominal_aspect = self.calculate_martin08_aspect_nominal(
+        martin_nominal_aspect = _martin08_aspect_nominal(
             dnla20=dnla20,
             b_plasma_toroidal_on_axis=b_plasma_toroidal_on_axis,
             a_plasma_surface=a_plasma_surface,
@@ -265,7 +545,7 @@ class PlasmaConfinementTransition(Model):
         )
 
         # i_l_h_threshold = 20
-        martin_ub_aspect = self.calculate_martin08_aspect_upper(
+        martin_ub_aspect = _martin08_aspect_upper(
             dnla20=dnla20,
             b_plasma_toroidal_on_axis=b_plasma_toroidal_on_axis,
             a_plasma_surface=a_plasma_surface,
@@ -274,7 +554,7 @@ class PlasmaConfinementTransition(Model):
         )
 
         # i_l_h_threshold = 21
-        martin_lb_aspect = self.calculate_martin08_aspect_lower(
+        martin_lb_aspect = _martin08_aspect_lower(
             dnla20=dnla20,
             b_plasma_toroidal_on_axis=b_plasma_toroidal_on_axis,
             a_plasma_surface=a_plasma_surface,
@@ -590,7 +870,7 @@ class PlasmaConfinementTransition(Model):
         Physics of Plasmas, vol. 4, no. 7, pp. 2642-2652, Jul. 1997,
         doi: https://doi.org/10.1063/1.872406.
         """
-        return 0.45 * dnla20**0.75 * b_plasma_toroidal_on_axis * rmajor**2
+        return _iter1996_nominal(dnla20, b_plasma_toroidal_on_axis, rmajor)
 
     @staticmethod
     def calculate_iter1996_upper(
@@ -622,7 +902,7 @@ class PlasmaConfinementTransition(Model):
         Physics of Plasmas, vol. 4, no. 7, pp. 2642-2652, Jul. 1997,
         doi: https://doi.org/10.1063/1.872406.
         """
-        return 0.3960502816 * dnla20 * b_plasma_toroidal_on_axis * rmajor**2.5
+        return _iter1996_upper(dnla20, b_plasma_toroidal_on_axis, rmajor)
 
     @staticmethod
     def calculate_iter1996_lower(
@@ -654,7 +934,7 @@ class PlasmaConfinementTransition(Model):
         Physics of Plasmas, vol. 4, no. 7, pp. 2642-2652, Jul. 1997,
         doi: https://doi.org/10.1063/1.872406.
         """
-        return 0.5112987149 * dnla20**0.5 * b_plasma_toroidal_on_axis * rmajor**1.5
+        return _iter1996_lower(dnla20, b_plasma_toroidal_on_axis, rmajor)
 
     @staticmethod
     def calculate_snipes1997_iter(
@@ -685,7 +965,7 @@ class PlasmaConfinementTransition(Model):
         url:https://library.ipp.mpg.de/EPS_24_Vol3_1997.pdf.
         *This is a conference poster*
         """
-        return 0.65 * dnla20**0.93 * b_plasma_toroidal_on_axis**0.86 * rmajor**2.15
+        return _snipes1997_iter(dnla20, b_plasma_toroidal_on_axis, rmajor)
 
     @staticmethod
     def calculate_snipes1997_kappa(
@@ -719,13 +999,7 @@ class PlasmaConfinementTransition(Model):
         url:https://library.ipp.mpg.de/EPS_24_Vol3_1997.pdf.
         *This is a conference poster*
         """
-        return (
-            0.42
-            * dnla20**0.80
-            * b_plasma_toroidal_on_axis**0.90
-            * rmajor**1.99
-            * kappa**0.76
-        )
+        return _snipes1997_kappa(dnla20, b_plasma_toroidal_on_axis, rmajor, kappa)
 
     @staticmethod
     def calculate_martin08_nominal(
@@ -769,12 +1043,8 @@ class PlasmaConfinementTransition(Model):
         Journal of Physics: Conference Series, vol. 123, p. 012033, Jul. 2008,
         doi: https://doi.org/10.1088/1742-6596/123/1/012033.
         """
-        return (
-            0.0488
-            * dnla20**0.717
-            * b_plasma_toroidal_on_axis**0.803
-            * a_plasma_surface**0.941
-            * (2.0 / m_ions_total_amu)
+        return _martin08_nominal(
+            dnla20, b_plasma_toroidal_on_axis, a_plasma_surface, m_ions_total_amu
         )
 
     @staticmethod
@@ -818,12 +1088,8 @@ class PlasmaConfinementTransition(Model):
         Journal of Physics: Conference Series, vol. 123, p. 012033, Jul. 2008,
         doi: https://doi.org/10.1088/1742-6596/123/1/012033.
         """
-        return (
-            0.05166240355
-            * dnla20**0.752
-            * b_plasma_toroidal_on_axis**0.835
-            * a_plasma_surface**0.96
-            * (2.0 / m_ions_total_amu)
+        return _martin08_upper(
+            dnla20, b_plasma_toroidal_on_axis, a_plasma_surface, m_ions_total_amu
         )
 
     @staticmethod
@@ -867,12 +1133,8 @@ class PlasmaConfinementTransition(Model):
         Journal of Physics: Conference Series, vol. 123, p. 012033, Jul. 2008,
         doi: https://doi.org/10.1088/1742-6596/123/1/012033.
         """
-        return (
-            0.04609619059
-            * dnla20**0.682
-            * b_plasma_toroidal_on_axis**0.771
-            * a_plasma_surface**0.922
-            * (2.0 / m_ions_total_amu)
+        return _martin08_lower(
+            dnla20, b_plasma_toroidal_on_axis, a_plasma_surface, m_ions_total_amu
         )
 
     @staticmethod
@@ -918,13 +1180,8 @@ class PlasmaConfinementTransition(Model):
         Plasma Physics and Controlled Fusion, vol. 42, no. 5A, pp. A299-A308,
         May 2000, doi: https://doi.org/10.1088/0741-3335/42/5a/336.
         """
-        return (
-            1.42
-            * dnla20**0.58
-            * b_plasma_toroidal_on_axis**0.82
-            * rmajor
-            * rminor**0.81
-            * (2.0 / m_ions_total_amu)
+        return _snipes2000_nominal(
+            dnla20, b_plasma_toroidal_on_axis, rmajor, rminor, m_ions_total_amu
         )
 
     @staticmethod
@@ -971,13 +1228,8 @@ class PlasmaConfinementTransition(Model):
         May 2000, doi: https://doi.org/10.1088/0741-3335/42/5a/336.
 
         """
-        return (
-            1.547
-            * dnla20**0.615
-            * b_plasma_toroidal_on_axis**0.851
-            * rmajor**1.089
-            * rminor**0.876
-            * (2.0 / m_ions_total_amu)
+        return _snipes2000_upper(
+            dnla20, b_plasma_toroidal_on_axis, rmajor, rminor, m_ions_total_amu
         )
 
     @staticmethod
@@ -1024,13 +1276,8 @@ class PlasmaConfinementTransition(Model):
         May 2000, doi: https://doi.org/10.1088/0741-3335/42/5a/336.
 
         """
-        return (
-            1.293
-            * dnla20**0.545
-            * b_plasma_toroidal_on_axis**0.789
-            * rmajor**0.911
-            * rminor**0.744
-            * (2.0 / m_ions_total_amu)
+        return _snipes2000_lower(
+            dnla20, b_plasma_toroidal_on_axis, rmajor, rminor, m_ions_total_amu
         )
 
     @staticmethod
@@ -1075,12 +1322,8 @@ class PlasmaConfinementTransition(Model):
         May 2000, doi: https://doi.org/10.1088/0741-3335/42/5a/336.
 
         """
-        return (
-            0.8
-            * dnla20**0.5
-            * b_plasma_toroidal_on_axis**0.53
-            * rmajor**1.51
-            * (2.0 / m_ions_total_amu)
+        return _snipes2000_closed_divertor_nominal(
+            dnla20, b_plasma_toroidal_on_axis, rmajor, m_ions_total_amu
         )
 
     @staticmethod
@@ -1125,12 +1368,8 @@ class PlasmaConfinementTransition(Model):
         May 2000, doi: https://doi.org/10.1088/0741-3335/42/5a/336.
 
         """
-        return (
-            0.867
-            * dnla20**0.561
-            * b_plasma_toroidal_on_axis**0.588
-            * rmajor**1.587
-            * (2.0 / m_ions_total_amu)
+        return _snipes2000_closed_divertor_upper(
+            dnla20, b_plasma_toroidal_on_axis, rmajor, m_ions_total_amu
         )
 
     @staticmethod
@@ -1175,12 +1414,8 @@ class PlasmaConfinementTransition(Model):
         May 2000, doi: https://doi.org/10.1088/0741-3335/42/5a/336.
 
         """
-        return (
-            0.733
-            * dnla20**0.439
-            * b_plasma_toroidal_on_axis**0.472
-            * rmajor**1.433
-            * (2.0 / m_ions_total_amu)
+        return _snipes2000_closed_divertor_lower(
+            dnla20, b_plasma_toroidal_on_axis, rmajor, m_ions_total_amu
         )
 
     @staticmethod
@@ -1207,7 +1442,7 @@ class PlasmaConfinementTransition(Model):
         doi: https://doi.org/10.1088/0029-5515/52/11/114009.
 
         """
-        return 2.11 * (plasma_current / 1e6) ** 0.94 * dnla20**0.65
+        return _hubbard2012_nominal(plasma_current, dnla20)
 
     @staticmethod
     def calculate_hubbard2012_upper(plasma_current: float, dnla20: float) -> float:
@@ -1233,7 +1468,7 @@ class PlasmaConfinementTransition(Model):
         doi: https://doi.org/10.1088/0029-5515/52/11/114009.
 
         """
-        return 2.11 * (plasma_current / 1e6) ** 1.18 * dnla20**0.83
+        return _hubbard2012_upper(plasma_current, dnla20)
 
     @staticmethod
     def calculate_hubbard2012_lower(plasma_current: float, dnla20: float) -> float:
@@ -1259,7 +1494,7 @@ class PlasmaConfinementTransition(Model):
         doi: https://doi.org/10.1088/0029-5515/52/11/114009.
 
         """
-        return 2.11 * (plasma_current / 1e6) ** 0.7 * dnla20**0.47
+        return _hubbard2012_lower(plasma_current, dnla20)
 
     @staticmethod
     def calculate_hubbard2017(
@@ -1292,7 +1527,7 @@ class PlasmaConfinementTransition(Model):
         p. 126039, Oct. 2017, doi: https://doi.org/10.1088/1741-4326/aa8570.
 
         """
-        return 0.162 * dnla20 * a_plasma_surface * b_plasma_toroidal_on_axis**0.26
+        return _hubbard2017(dnla20, a_plasma_surface, b_plasma_toroidal_on_axis)
 
     @staticmethod
     def calculate_martin08_aspect_nominal(
@@ -1348,18 +1583,8 @@ class PlasmaConfinementTransition(Model):
         Apr. 2004, doi: https://doi.org/10.1088/0741-3335/46/5a/024.
 
         """
-        if aspect <= 2.7:
-            aspect_correction = 0.098 * aspect / (1.0 - (2.0 / (1.0 + aspect)) ** 0.5)
-        else:
-            aspect_correction = 1.0
-
-        return (
-            0.0488
-            * dnla20**0.717
-            * b_plasma_toroidal_on_axis**0.803
-            * a_plasma_surface**0.941
-            * (2.0 / m_ions_total_amu)
-            * aspect_correction
+        return _martin08_aspect_nominal(
+            dnla20, b_plasma_toroidal_on_axis, a_plasma_surface, m_ions_total_amu, aspect
         )
 
     @staticmethod
@@ -1416,18 +1641,8 @@ class PlasmaConfinementTransition(Model):
         Apr. 2004, doi: https://doi.org/10.1088/0741-3335/46/5a/024.
 
         """
-        if aspect <= 2.7:
-            aspect_correction = 0.098 * aspect / (1.0 - (2.0 / (1.0 + aspect)) ** 0.5)
-        else:
-            aspect_correction = 1.0
-
-        return (
-            0.05166240355
-            * dnla20**0.752
-            * b_plasma_toroidal_on_axis**0.835
-            * a_plasma_surface**0.96
-            * (2.0 / m_ions_total_amu)
-            * aspect_correction
+        return _martin08_aspect_upper(
+            dnla20, b_plasma_toroidal_on_axis, a_plasma_surface, m_ions_total_amu, aspect
         )
 
     @staticmethod
@@ -1484,16 +1699,6 @@ class PlasmaConfinementTransition(Model):
         Apr. 2004, doi: https://doi.org/10.1088/0741-3335/46/5a/024.
 
         """
-        if aspect <= 2.7:
-            aspect_correction = 0.098 * aspect / (1.0 - (2.0 / (1.0 + aspect)) ** 0.5)
-        else:
-            aspect_correction = 1.0
-
-        return (
-            0.04609619059
-            * dnla20**0.682
-            * b_plasma_toroidal_on_axis**0.771
-            * a_plasma_surface**0.922
-            * (2.0 / m_ions_total_amu)
-            * aspect_correction
+        return _martin08_aspect_lower(
+            dnla20, b_plasma_toroidal_on_axis, a_plasma_surface, m_ions_total_amu, aspect
         )
