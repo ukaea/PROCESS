@@ -233,10 +233,12 @@ class PlasmaGeom(Model):
         xo = 0.0e0
 
         # Define plasma minor radius from major radius and aspect ratio
-        self.data.physics.rminor = self.data.physics.rmajor / self.data.physics.aspect
+        self.data.physics.rminor = minor_radius(
+            rmajor=self.data.physics.rmajor, aspect=self.data.physics.aspect
+        )
 
         # Define the inverse aspect ratio
-        self.data.physics.eps = 1.0e0 / self.data.physics.aspect
+        self.data.physics.eps = inverse_aspect_ratio(aspect=self.data.physics.aspect)
 
         # ======================================================================
 
@@ -247,77 +249,76 @@ class PlasmaGeom(Model):
                 #  ITER Physics Design Guidelines: 1989 (Uckan et al. 1990)
                 #  (close to previous estimate of (self.data.physics.kappa - 0.04) / 1.1
                 #  over a large self.data.physics.kappa range)
-
-                self.data.physics.kappa95 = self.data.physics.kappa / 1.12e0
-                self.data.physics.triang95 = self.data.physics.triang / 1.50e0
+                (self.data.physics.kappa95, self.data.physics.triang95) = (
+                    geometry_ipdg89_x_point(
+                        kappa=self.data.physics.kappa, triang=self.data.physics.triang
+                    )
+                )
 
             # ======================================================================
 
             case PlasmaGeometryModelType.STAR_FIESTA:
                 # ST scaling with self.data.physics.aspect ratio [STAR Code]
-                self.data.physics.q95_min = 3.0e0 * (
-                    1.0e0 + 2.6e0 * self.data.physics.eps**2.8e0
-                )
-
-                self.data.physics.kappa = 2.05e0 * (
-                    1.0e0 + 0.44e0 * self.data.physics.eps**2.1e0
-                )
-                self.data.physics.triang = 0.53e0 * (
-                    1.0e0 + 0.77e0 * self.data.physics.eps**3
-                )
-
                 # SIM 10/09/2020: Switched to FIESTA ST scaling  from IPDG89
-                self.data.physics.kappa95 = (
-                    self.data.physics.kappa - 0.39467e0
-                ) / 0.90698e0  # Fit to FIESTA (Issue #1086)
-                self.data.physics.triang95 = (
-                    self.data.physics.triang - 0.048306e0
-                ) / 1.3799e0
+                (
+                    self.data.physics.q95_min,
+                    self.data.physics.kappa,
+                    self.data.physics.triang,
+                    self.data.physics.kappa95,
+                    self.data.physics.triang95,
+                ) = geometry_star_fiesta(eps=self.data.physics.eps)
 
             # ======================================================================
 
             case PlasmaGeometryModelType.ZOHM_ITER_X_POINT:
                 # Zohm et al. ITER scaling for elongation, input self.data.physics.triang
-                self.data.physics.kappa = self.data.physics.fkzohm * min(
-                    2.0e0, 1.5e0 + 0.5e0 / (self.data.physics.aspect - 1.0e0)
-                )
-
                 # ITER Physics Design Guidelines: 1989 (Uckan et al. 1990)
-                self.data.physics.kappa95 = self.data.physics.kappa / 1.12e0
-                self.data.physics.triang95 = self.data.physics.triang / 1.50e0
+                (
+                    self.data.physics.kappa,
+                    self.data.physics.kappa95,
+                    self.data.physics.triang95,
+                ) = geometry_zohm_iter_x_point(
+                    fkzohm=self.data.physics.fkzohm,
+                    aspect=self.data.physics.aspect,
+                    triang=self.data.physics.triang,
+                )
 
             # ======================================================================
 
             case PlasmaGeometryModelType.ZOHM_ITER_95:
                 # Zohm et al. ITER scaling for elongation,
                 # input self.data.physics.triang95
-                self.data.physics.kappa = self.data.physics.fkzohm * min(
-                    2.0e0, 1.5e0 + 0.5e0 / (self.data.physics.aspect - 1.0e0)
-                )
-
                 # ITER Physics Design Guidelines: 1989 (Uckan et al. 1990)
-                self.data.physics.triang = 1.5e0 * self.data.physics.triang95
-
-                self.data.physics.kappa95 = self.data.physics.kappa / 1.12e0
+                (
+                    self.data.physics.kappa,
+                    self.data.physics.triang,
+                    self.data.physics.kappa95,
+                ) = geometry_zohm_iter_95(
+                    fkzohm=self.data.physics.fkzohm,
+                    aspect=self.data.physics.aspect,
+                    triang95=self.data.physics.triang95,
+                )
 
             # ======================================================================
 
             case PlasmaGeometryModelType.IPDG89_95:
                 # Use input kappa95, self.data.physics.triang95 values
                 # ITER Physics Design Guidelines: 1989 (Uckan et al. 1990)
-                self.data.physics.kappa = 1.12e0 * self.data.physics.kappa95
-                self.data.physics.triang = 1.5e0 * self.data.physics.triang95
+                (self.data.physics.kappa, self.data.physics.triang) = geometry_ipdg89_95(
+                    kappa95=self.data.physics.kappa95,
+                    triang95=self.data.physics.triang95,
+                )
 
             # ======================================================================
 
             case PlasmaGeometryModelType.MAST_DATA_95:
                 # Use input kappa95, self.data.physics.triang95 values
                 # Fit to MAST data (Issue #1086)
-                self.data.physics.kappa = (
-                    0.91300e0 * self.data.physics.kappa95 + 0.38654e0
-                )
-                self.data.physics.triang = (
-                    0.77394e0 * self.data.physics.triang95 + 0.18515e0
+                (self.data.physics.kappa, self.data.physics.triang) = (
+                    geometry_mast_data_95(
+                        kappa95=self.data.physics.kappa95,
+                        triang95=self.data.physics.triang95,
+                    )
                 )
 
             # ======================================================================
@@ -325,23 +326,22 @@ class PlasmaGeom(Model):
             case PlasmaGeometryModelType.MAST_DATA_X_POINT:
                 # Use input kappa, self.data.physics.triang values
                 # Fit to MAST data (Issue #1086)
-                self.data.physics.kappa95 = (
-                    self.data.physics.kappa - 0.38654e0
-                ) / 0.91300e0
-                self.data.physics.triang95 = (
-                    self.data.physics.triang - 0.18515e0
-                ) / 0.77394e0
+                (self.data.physics.kappa95, self.data.physics.triang95) = (
+                    geometry_mast_data_x_point(
+                        kappa=self.data.physics.kappa, triang=self.data.physics.triang
+                    )
+                )
 
             # ======================================================================
 
             case PlasmaGeometryModelType.FIESTA_RUNS_95:
                 # Use input kappa95, self.data.physics.triang95 values
                 # Fit to FIESTA (Issue #1086)
-                self.data.physics.kappa = (
-                    0.90698e0 * self.data.physics.kappa95 + 0.39467e0
-                )
-                self.data.physics.triang = (
-                    1.3799e0 * self.data.physics.triang95 + 0.048306e0
+                (self.data.physics.kappa, self.data.physics.triang) = (
+                    geometry_fiesta_runs_95(
+                        kappa95=self.data.physics.kappa95,
+                        triang95=self.data.physics.triang95,
+                    )
                 )
 
             # ======================================================================
@@ -349,12 +349,11 @@ class PlasmaGeom(Model):
             case PlasmaGeometryModelType.FIESTA_RUNS_X_POINT:
                 # Use input kappa, self.data.physics.triang values
                 # Fit to FIESTA (Issue #1086)
-                self.data.physics.kappa95 = (
-                    self.data.physics.kappa - 0.39467e0
-                ) / 0.90698e0
-                self.data.physics.triang95 = (
-                    self.data.physics.triang - 0.048306e0
-                ) / 1.3799e0
+                (self.data.physics.kappa95, self.data.physics.triang95) = (
+                    geometry_fiesta_runs_x_point(
+                        kappa=self.data.physics.kappa, triang=self.data.physics.triang
+                    )
+                )
 
             # ======================================================================
 
@@ -362,12 +361,15 @@ class PlasmaGeom(Model):
                 # Use input triang, self.data.physics.ind_plasma_internal_norm values
                 # self.data.physics.kappa found from self.data.physics.aspect ratio and
                 # plasma internal inductance li(3)
-                self.data.physics.kappa = (
-                    1.09e0 + 0.26e0 / self.data.physics.ind_plasma_internal_norm
-                ) * (1.5e0 / self.data.physics.aspect) ** 0.4e0
-
-                self.data.physics.kappa95 = self.data.physics.kappa / 1.12e0
-                self.data.physics.triang95 = self.data.physics.triang / 1.50e0
+                (
+                    self.data.physics.kappa,
+                    self.data.physics.kappa95,
+                    self.data.physics.triang95,
+                ) = geometry_inductance_scaling_x_point(
+                    ind_plasma_internal_norm=self.data.physics.ind_plasma_internal_norm,
+                    aspect=self.data.physics.aspect,
+                    triang=self.data.physics.triang,
+                )
 
             # ======================================================================
 
@@ -377,34 +379,15 @@ class PlasmaGeom(Model):
                 # valid for EU-DEMO like machine - self.data.physics.aspect
                 # ratio 2.6 - 3.6
                 # Model updated see Issue #1648
-                a = 3.68436807e0
-                b = -0.27706527e0
-                c = 0.87040251e0
-                d = -18.83740952e0
-                e = -0.27267618e0
-                f = 20.5141261e0
-
-                self.data.physics.kappa95 = (
-                    -d
-                    - c * self.data.physics.aspect
-                    - np.sqrt(
-                        (c**2.0e0 - 4.0e0 * a * b) * self.data.physics.aspect**2.0e0
-                        + (2.0e0 * d * c - 4.0e0 * a * e) * self.data.physics.aspect
-                        + d**2.0e0
-                        - 4.0e0 * a * f
-                        + 4.0e0 * a * self.data.physics.m_s_limit
-                    )
-                ) / (2.0e0 * a)
-
-                if self.data.physics.kappa95 > 1.77:
-                    ratio = 1.77 / self.data.physics.kappa95
-                    corner_fudge = 0.3 * (self.data.physics.kappa95 - 1.77) / ratio
-                    self.data.physics.kappa95 = (
-                        self.data.physics.kappa95 ** (ratio) + corner_fudge
-                    )
-
-                self.data.physics.kappa = 1.12e0 * self.data.physics.kappa95
-                self.data.physics.triang95 = self.data.physics.triang / 1.50e0
+                (
+                    self.data.physics.kappa95,
+                    self.data.physics.kappa,
+                    self.data.physics.triang95,
+                ) = geometry_create_eu_demo_x_point(
+                    aspect=self.data.physics.aspect,
+                    m_s_limit=self.data.physics.m_s_limit,
+                    triang=self.data.physics.triang,
+                )
 
             # ======================================================================
 
@@ -415,12 +398,13 @@ class PlasmaGeom(Model):
                 # scaling on p32 of Menard: Menard, et al. "Fusion Nuclear Science
                 # Facilities and Pilot Plants Based on the Spherical Tokamak."
                 # Nucl. Fusion, 2016, 44.
-
-                self.data.physics.kappa = 0.95e0 * (
-                    1.9e0 + 1.9e0 / self.data.physics.aspect**1.4e0
+                (
+                    self.data.physics.kappa,
+                    self.data.physics.kappa95,
+                    self.data.physics.triang95,
+                ) = geometry_menard_2016_x_point(
+                    aspect=self.data.physics.aspect, triang=self.data.physics.triang
                 )
-                self.data.physics.kappa95 = self.data.physics.kappa / 1.12e0
-                self.data.physics.triang95 = self.data.physics.triang / 1.50e0
 
             # ======================================================================
 
@@ -429,13 +413,13 @@ class PlasmaGeom(Model):
                 # self.data.physics.kappa found from self.data.physics.aspect ratio
                 # scaling from J.E. Menard et al 1997 Nucl. Fusion 37 595 and
                 # assume max controllable kappa and assume lᵢ(3) is held constant
-
-                self.data.physics.kappa = (
-                    2.93e0 * (1.8e0 / self.data.physics.aspect) ** 0.4e0
+                (
+                    self.data.physics.kappa,
+                    self.data.physics.kappa95,
+                    self.data.physics.triang95,
+                ) = geometry_menard_1997_x_point(
+                    aspect=self.data.physics.aspect, triang=self.data.physics.triang
                 )
-
-                self.data.physics.kappa95 = self.data.physics.kappa / 1.12e0
-                self.data.physics.triang95 = self.data.physics.triang / 1.50e0
 
             case _:
                 raise ProcessValueError(
@@ -447,13 +431,17 @@ class PlasmaGeom(Model):
 
         #  Scrape-off layer thicknesses
         if self.data.physics.i_plasma_wall_gap == 0:
-            self.data.build.dr_fw_plasma_gap_outboard = 0.1e0 * self.data.physics.rminor
-            self.data.build.dr_fw_plasma_gap_inboard = 0.1e0 * self.data.physics.rminor
+            self.data.build.dr_fw_plasma_gap_outboard = scrape_off_layer_thickness(
+                rminor=self.data.physics.rminor
+            )
+            self.data.build.dr_fw_plasma_gap_inboard = scrape_off_layer_thickness(
+                rminor=self.data.physics.rminor
+            )
 
         # ======================================================================
 
         # Find parameters of arcs describing plasma surfaces
-        xi, thetai, xo, thetao = self.plasma_angles_arcs(
+        xi, thetai, xo, thetao = arc_angles_and_radii(
             a=self.data.physics.rminor,
             kappa=self.data.physics.kappa,
             triang=self.data.physics.triang,
@@ -461,7 +449,7 @@ class PlasmaGeom(Model):
 
         #  Surface area - inboard and outboard.  These are not given by Sauter but
         #  the outboard area is required by DCLL and divertor
-        xsi, xso = self.plasma_surface_area(
+        xsi, xso = surface_areas(
             rmajor=self.data.physics.rmajor,
             rminor=self.data.physics.rminor,
             xi=xi,
@@ -485,7 +473,7 @@ class PlasmaGeom(Model):
                 self.data.physics.a_plasma_surface,
                 self.data.physics.a_plasma_poloidal,
                 self.data.physics.vol_plasma,
-            ) = self.sauter_geometry(
+            ) = sauter_geometry_values(
                 a=self.data.physics.rminor,
                 r0=self.data.physics.rmajor,
                 kappa=self.data.physics.kappa,
@@ -495,30 +483,28 @@ class PlasmaGeom(Model):
 
         else:
             #  Poloidal perimeter
-            self.data.physics.len_plasma_poloidal = self.plasma_poloidal_perimeter(
+            self.data.physics.len_plasma_poloidal = poloidal_perimeter(
                 xi=xi, thetai=thetai, xo=xo, thetao=thetao
             )
 
             #  Volume
-            self.data.physics.vol_plasma = (
-                self.data.physics.f_vol_plasma
-                * self.plasma_volume(
-                    rmajor=self.data.physics.rmajor,
-                    rminor=self.data.physics.rminor,
-                    xi=xi,
-                    thetai=thetai,
-                    xo=xo,
-                    thetao=thetao,
-                )
+            self.data.physics.vol_plasma = scaled_plasma_volume(
+                f_vol_plasma=self.data.physics.f_vol_plasma,
+                rmajor=self.data.physics.rmajor,
+                rminor=self.data.physics.rminor,
+                xi=xi,
+                thetai=thetai,
+                xo=xo,
+                thetao=thetao,
             )
 
             #  Cross-sectional area
-            self.data.physics.a_plasma_poloidal = self.plasma_cross_section(
+            self.data.physics.a_plasma_poloidal = cross_section_area(
                 xi=xi, thetai=thetai, xo=xo, thetao=thetao
             )
 
             #  Surface area - sum of inboard and outboard.
-            self.data.physics.a_plasma_surface = xsi + xso
+            self.data.physics.a_plasma_surface = total_surface_area(xsi=xsi, xso=xso)
 
         # ======================================================================
 
@@ -762,19 +748,7 @@ class PlasmaGeom(Model):
         - F/MI/PJK/LOGBOOK14, p.42
         - F/PL/PJK/PROCESS/CODE/047
         """
-        t = 1.0e0 - triang
-        denomi = (kappa**2 - t**2) / (2.0e0 * t)
-        thetai = np.arctan(kappa / denomi)
-        xi = a * (denomi + 1.0e0 - triang)
-
-        #  Find radius and half-angle of outboard arc
-
-        n = 1.0e0 + triang
-        denomo = (kappa**2 - n**2) / (2.0e0 * n)
-        thetao = np.arctan(kappa / denomo)
-        xo = a * (denomo + 1.0e0 + triang)
-
-        return xi, thetai, xo, thetao
+        return arc_angles_and_radii(a=a, kappa=kappa, triang=triang)
 
     @staticmethod
     def plasma_poloidal_perimeter(
@@ -798,7 +772,7 @@ class PlasmaGeom(Model):
         float
             Poloidal perimeter (m)
         """
-        return 2.0e0 * (xo * thetao + xi * thetai)
+        return poloidal_perimeter(xi=xi, thetai=thetai, xo=xo, thetao=thetao)
 
     @staticmethod
     def plasma_surface_area(
@@ -837,15 +811,9 @@ class PlasmaGeom(Model):
         ----------
         - F/MI/PJK/LOGBOOK14, p.43
         """
-        fourpi = 4.0e0 * np.pi
-
-        rc = rmajor - rminor + xi
-        xsi = fourpi * xi * (rc * thetai - xi * np.sin(thetai))
-
-        rc = rmajor + rminor - xo
-        xso = fourpi * xo * (rc * thetao + xo * np.sin(thetao))
-
-        return xsi, xso
+        return surface_areas(
+            rmajor=rmajor, rminor=rminor, xi=xi, thetai=thetai, xo=xo, thetao=thetao
+        )
 
     @staticmethod
     def plasma_volume(
@@ -881,37 +849,9 @@ class PlasmaGeom(Model):
         ----------
         - F/MI/PJK/LOGBOOK14, p.43
         """
-        third = 1.0e0 / 3.0e0
-
-        rc = rmajor - rminor + xi
-        vin = (
-            2.0
-            * np.pi
-            * xi
-            * (
-                rc**2 * np.sin(thetai)
-                - rc * xi * thetai
-                - 0.5e0 * rc * xi * np.sin(2.0e0 * thetai)
-                + xi * xi * np.sin(thetai)
-                - third * xi * xi * (np.sin(thetai)) ** 3
-            )
+        return arc_plasma_volume(
+            rmajor=rmajor, rminor=rminor, xi=xi, thetai=thetai, xo=xo, thetao=thetao
         )
-
-        rc = rmajor + rminor - xo
-        vout = (
-            2.0
-            * np.pi
-            * xo
-            * (
-                rc**2 * np.sin(thetao)
-                + rc * xo * thetao
-                + 0.5e0 * rc * xo * np.sin(2.0e0 * thetao)
-                + xo * xo * np.sin(thetao)
-                - third * xo * xo * (np.sin(thetao)) ** 3
-            )
-        )
-
-        return vout - vin
 
     @staticmethod
     def plasma_cross_section(
@@ -944,9 +884,7 @@ class PlasmaGeom(Model):
         ----------
         - F/MI/PJK/LOGBOOK14, p.41
         """
-        return xo**2 * (thetao - np.cos(thetao) * np.sin(thetao)) + xi**2 * (
-            thetai - np.cos(thetai) * np.sin(thetai)
-        )
+        return cross_section_area(xi=xi, thetai=thetai, xo=xo, thetao=thetao)
 
     @staticmethod
     def sauter_geometry(
@@ -984,34 +922,9 @@ class PlasmaGeom(Model):
               pp. 633-645, Nov. 2016,
               doi: https://doi.org/10.1016/j.fusengdes.2016.04.033.
         """
-        # Calculate w07 parameter from paper from squareness assuming top-down symmetry
-        w07 = square + 1
-
-        # Inverse aspect ratio
-        eps = a / r0
-
-        # Poloidal perimeter (named Lp in Sauter)
-        len_plasma_poloidal = (
-            2.0e0
-            * np.pi
-            * a
-            * (1 + 0.55 * (kappa - 1))
-            * (1 + 0.08 * triang**2)
-            * (1 + 0.2 * (w07 - 1))
+        return sauter_geometry_values(
+            a=a, r0=r0, kappa=kappa, triang=triang, square=square
         )
-
-        # Surface area (named Ap in Sauter)
-        a_plasma_surface = (
-            2.0e0 * np.pi * r0 * (1 - 0.32 * triang * eps) * len_plasma_poloidal
-        )
-
-        # Cross-section area (named S_phi in Sauter)
-        a_plasma_poloidal = np.pi * a**2 * kappa * (1 + 0.52 * (w07 - 1))
-
-        # Volume
-        vol_plasma = 2.0e0 * np.pi * r0 * (1 - 0.25 * triang * eps) * a_plasma_poloidal
-
-        return (len_plasma_poloidal, a_plasma_surface, a_plasma_poloidal, vol_plasma)
 
     @staticmethod
     def calculate_iter_physics_basis_elongation(
@@ -1042,7 +955,698 @@ class PlasmaGeom(Model):
               “Corrections to a sequence of papers in Nuclear Fusion,” Nuclear Fusion,
               vol. 48, no. 9, pp. 099801099801, Aug. 2008, doi: https://doi.org/10.1088/0029-5515/48/9/099801.
         """
-        return (vol_plasma / (2.0 * np.pi * rmajor)) / (np.pi * rminor**2)
+        return iter_physics_basis_elongation(
+            vol_plasma=vol_plasma, rmajor=rmajor, rminor=rminor
+        )
+
+
+# --------------------------------
+# Plasma geometry kernels
+# --------------------------------
+#
+# Module-level, stateless numerical kernels called by ``PlasmaGeom.run`` and the
+# static methods above. They receive resolved numerical operands only: no model,
+# state object, ``IntEnum`` or raw geometry/shape/current selector. Selection
+# (``PlasmaGeometryModelType`` conversion and ``match``, the Sauter gate and the
+# ``i_plasma_wall_gap`` gate) stays in the adapter ``PlasmaGeom.run``.
+# Each shape kernel returns its results in the order the adapter writes them.
+
+
+def minor_radius(rmajor: float, aspect: float) -> float:
+    """Plasma minor radius from major radius and aspect ratio.
+
+    Parameters
+    ----------
+    rmajor : float
+        Plasma major radius (m)
+    aspect : float
+        Aspect ratio
+
+    Returns
+    -------
+    float
+        Plasma minor radius (m)
+    """
+    return rmajor / aspect
+
+
+def inverse_aspect_ratio(aspect: float) -> float:
+    """Inverse aspect ratio.
+
+    Parameters
+    ----------
+    aspect : float
+        Aspect ratio
+
+    Returns
+    -------
+    float
+        Inverse aspect ratio
+    """
+    return 1.0e0 / aspect
+
+
+def scrape_off_layer_thickness(rminor: float) -> float:
+    """Scrape-off layer thickness, taken as 10 % of the plasma minor radius.
+
+    Parameters
+    ----------
+    rminor : float
+        Plasma minor radius (m)
+
+    Returns
+    -------
+    float
+        Scrape-off layer thickness (m)
+    """
+    return 0.1e0 * rminor
+
+
+def x_point_to_95_shape(kappa: float, triang: float) -> tuple[float, float]:
+    """95 % surface shaping from X-point values (ITER Physics Design Guidelines).
+
+    Parameters
+    ----------
+    kappa : float
+        Plasma separatrix elongation
+    triang : float
+        Plasma separatrix triangularity
+
+    Returns
+    -------
+    tuple
+        ``(kappa95, triang95)``
+    """
+    return kappa / 1.12e0, triang / 1.50e0
+
+
+def zohm_iter_kappa(fkzohm: float, aspect: float) -> float:
+    """Zohm et al. ITER scaling for the X-point elongation.
+
+    Parameters
+    ----------
+    fkzohm : float
+        Zohm scaling adjustment factor
+    aspect : float
+        Aspect ratio
+
+    Returns
+    -------
+    float
+        Plasma separatrix elongation
+    """
+    return fkzohm * min(2.0e0, 1.5e0 + 0.5e0 / (aspect - 1.0e0))
+
+
+def geometry_star_fiesta(eps: float) -> tuple[float, float, float, float, float]:
+    """STAR code / FIESTA ST scaling of the plasma shape.
+
+    Parameters
+    ----------
+    eps : float
+        Inverse aspect ratio
+
+    Returns
+    -------
+    tuple
+        ``(q95_min, kappa, triang, kappa95, triang95)``
+    """
+    q95_min = 3.0e0 * (1.0e0 + 2.6e0 * eps**2.8e0)
+
+    kappa = 2.05e0 * (1.0e0 + 0.44e0 * eps**2.1e0)
+    triang = 0.53e0 * (1.0e0 + 0.77e0 * eps**3)
+
+    # Fit to FIESTA (Issue #1086)
+    kappa95 = (kappa - 0.39467e0) / 0.90698e0
+    triang95 = (triang - 0.048306e0) / 1.3799e0
+
+    return q95_min, kappa, triang, kappa95, triang95
+
+
+def geometry_ipdg89_x_point(kappa: float, triang: float) -> tuple[float, float]:
+    """ITER 1989 95 % shaping from input X-point elongation and triangularity.
+
+    Parameters
+    ----------
+    kappa : float
+        Plasma separatrix elongation
+    triang : float
+        Plasma separatrix triangularity
+
+    Returns
+    -------
+    tuple
+        ``(kappa95, triang95)``
+    """
+    return x_point_to_95_shape(kappa=kappa, triang=triang)
+
+
+def geometry_zohm_iter_x_point(
+    fkzohm: float, aspect: float, triang: float
+) -> tuple[float, float, float]:
+    """Zohm ITER scaling elongation with input X-point triangularity.
+
+    Parameters
+    ----------
+    fkzohm : float
+        Zohm scaling adjustment factor
+    aspect : float
+        Aspect ratio
+    triang : float
+        Plasma separatrix triangularity
+
+    Returns
+    -------
+    tuple
+        ``(kappa, kappa95, triang95)``
+    """
+    kappa = zohm_iter_kappa(fkzohm=fkzohm, aspect=aspect)
+    kappa95, triang95 = x_point_to_95_shape(kappa=kappa, triang=triang)
+    return kappa, kappa95, triang95
+
+
+def geometry_zohm_iter_95(
+    fkzohm: float, aspect: float, triang95: float
+) -> tuple[float, float, float]:
+    """Zohm ITER scaling elongation with input 95 % triangularity.
+
+    Parameters
+    ----------
+    fkzohm : float
+        Zohm scaling adjustment factor
+    aspect : float
+        Aspect ratio
+    triang95 : float
+        Plasma 95 % surface triangularity
+
+    Returns
+    -------
+    tuple
+        ``(kappa, triang, kappa95)``
+    """
+    kappa = zohm_iter_kappa(fkzohm=fkzohm, aspect=aspect)
+
+    # ITER Physics Design Guidelines: 1989 (Uckan et al. 1990)
+    triang = 1.5e0 * triang95
+
+    kappa95 = kappa / 1.12e0
+    return kappa, triang, kappa95
+
+
+def geometry_ipdg89_95(kappa95: float, triang95: float) -> tuple[float, float]:
+    """ITER 1989 X-point shaping from input 95 % elongation and triangularity.
+
+    Parameters
+    ----------
+    kappa95 : float
+        Plasma 95 % surface elongation
+    triang95 : float
+        Plasma 95 % surface triangularity
+
+    Returns
+    -------
+    tuple
+        ``(kappa, triang)``
+    """
+    return 1.12e0 * kappa95, 1.5e0 * triang95
+
+
+def geometry_mast_data_95(kappa95: float, triang95: float) -> tuple[float, float]:
+    """MAST data fit from input 95 % elongation and triangularity.
+
+    Parameters
+    ----------
+    kappa95 : float
+        Plasma 95 % surface elongation
+    triang95 : float
+        Plasma 95 % surface triangularity
+
+    Returns
+    -------
+    tuple
+        ``(kappa, triang)``
+    """
+    kappa = 0.91300e0 * kappa95 + 0.38654e0
+    triang = 0.77394e0 * triang95 + 0.18515e0
+    return kappa, triang
+
+
+def geometry_mast_data_x_point(kappa: float, triang: float) -> tuple[float, float]:
+    """MAST data fit from input X-point elongation and triangularity.
+
+    Parameters
+    ----------
+    kappa : float
+        Plasma separatrix elongation
+    triang : float
+        Plasma separatrix triangularity
+
+    Returns
+    -------
+    tuple
+        ``(kappa95, triang95)``
+    """
+    kappa95 = (kappa - 0.38654e0) / 0.91300e0
+    triang95 = (triang - 0.18515e0) / 0.77394e0
+    return kappa95, triang95
+
+
+def geometry_fiesta_runs_95(kappa95: float, triang95: float) -> tuple[float, float]:
+    """FIESTA fit from input 95 % elongation and triangularity.
+
+    Parameters
+    ----------
+    kappa95 : float
+        Plasma 95 % surface elongation
+    triang95 : float
+        Plasma 95 % surface triangularity
+
+    Returns
+    -------
+    tuple
+        ``(kappa, triang)``
+    """
+    kappa = 0.90698e0 * kappa95 + 0.39467e0
+    triang = 1.3799e0 * triang95 + 0.048306e0
+    return kappa, triang
+
+
+def geometry_fiesta_runs_x_point(kappa: float, triang: float) -> tuple[float, float]:
+    """FIESTA fit from input X-point elongation and triangularity.
+
+    Parameters
+    ----------
+    kappa : float
+        Plasma separatrix elongation
+    triang : float
+        Plasma separatrix triangularity
+
+    Returns
+    -------
+    tuple
+        ``(kappa95, triang95)``
+    """
+    kappa95 = (kappa - 0.39467e0) / 0.90698e0
+    triang95 = (triang - 0.048306e0) / 1.3799e0
+    return kappa95, triang95
+
+
+def geometry_inductance_scaling_x_point(
+    ind_plasma_internal_norm: float, aspect: float, triang: float
+) -> tuple[float, float, float]:
+    """Elongation from the internal inductance scaling.
+
+    Parameters
+    ----------
+    ind_plasma_internal_norm : float
+        Plasma internal inductance li(3)
+    aspect : float
+        Aspect ratio
+    triang : float
+        Plasma separatrix triangularity
+
+    Returns
+    -------
+    tuple
+        ``(kappa, kappa95, triang95)``
+    """
+    kappa = (1.09e0 + 0.26e0 / ind_plasma_internal_norm) * (1.5e0 / aspect) ** 0.4e0
+
+    kappa95, triang95 = x_point_to_95_shape(kappa=kappa, triang=triang)
+    return kappa, kappa95, triang95
+
+
+def geometry_create_eu_demo_x_point(
+    aspect: float, m_s_limit: float, triang: float
+) -> tuple[float, float, float]:
+    """CREATE fit for EU-DEMO-like machines (aspect ratio 2.6 - 3.6).
+
+    Fit coefficients ``a`` to ``f`` are fixed data. Based on fit to CREATE data,
+    Issue #1399, model updated in Issue #1648.
+
+    Parameters
+    ----------
+    aspect : float
+        Aspect ratio
+    m_s_limit : float
+        Stability margin
+    triang : float
+        Plasma separatrix triangularity
+
+    Returns
+    -------
+    tuple
+        ``(kappa95, kappa, triang95)``; ``kappa95`` includes the correction
+        applied above 1.77. A negative square root gives NaN and a NumPy
+        ``RuntimeWarning``, as in the original calculation.
+    """
+    a = 3.68436807e0
+    b = -0.27706527e0
+    c = 0.87040251e0
+    d = -18.83740952e0
+    e = -0.27267618e0
+    f = 20.5141261e0
+
+    kappa95 = (
+        -d
+        - c * aspect
+        - np.sqrt(
+            (c**2.0e0 - 4.0e0 * a * b) * aspect**2.0e0
+            + (2.0e0 * d * c - 4.0e0 * a * e) * aspect
+            + d**2.0e0
+            - 4.0e0 * a * f
+            + 4.0e0 * a * m_s_limit
+        )
+    ) / (2.0e0 * a)
+
+    if kappa95 > 1.77:
+        ratio = 1.77 / kappa95
+        corner_fudge = 0.3 * (kappa95 - 1.77) / ratio
+        kappa95 = kappa95 ** (ratio) + corner_fudge
+
+    kappa = 1.12e0 * kappa95
+    triang95 = triang / 1.50e0
+    return kappa95, kappa, triang95
+
+
+def geometry_menard_2016_x_point(
+    aspect: float, triang: float
+) -> tuple[float, float, float]:
+    """Menard 2016 ST scaling elongation (Issue #1439).
+
+    Parameters
+    ----------
+    aspect : float
+        Aspect ratio
+    triang : float
+        Plasma separatrix triangularity
+
+    Returns
+    -------
+    tuple
+        ``(kappa, kappa95, triang95)``
+    """
+    kappa = 0.95e0 * (1.9e0 + 1.9e0 / aspect**1.4e0)
+    kappa95, triang95 = x_point_to_95_shape(kappa=kappa, triang=triang)
+    return kappa, kappa95, triang95
+
+
+def geometry_menard_1997_x_point(
+    aspect: float, triang: float
+) -> tuple[float, float, float]:
+    """Menard 1997 ST scaling elongation.
+
+    Parameters
+    ----------
+    aspect : float
+        Aspect ratio
+    triang : float
+        Plasma separatrix triangularity
+
+    Returns
+    -------
+    tuple
+        ``(kappa, kappa95, triang95)``
+    """
+    kappa = 2.93e0 * (1.8e0 / aspect) ** 0.4e0
+    kappa95, triang95 = x_point_to_95_shape(kappa=kappa, triang=triang)
+    return kappa, kappa95, triang95
+
+
+def arc_angles_and_radii(
+    a: float, kappa: float, triang: float
+) -> tuple[float, float, float, float]:
+    """Arc radii and half-angles of the inboard and outboard plasma surfaces.
+
+    Parameters
+    ----------
+    a : float
+        Plasma minor radius (m)
+    kappa : float
+        Plasma separatrix elongation
+    triang : float
+        Plasma separatrix triangularity
+
+    Returns
+    -------
+    tuple
+        ``(xi, thetai, xo, thetao)``: inboard arc radius (m), inboard half-angle,
+        outboard arc radius (m), outboard half-angle
+    """
+    t = 1.0e0 - triang
+    denomi = (kappa**2 - t**2) / (2.0e0 * t)
+    thetai = np.arctan(kappa / denomi)
+    xi = a * (denomi + 1.0e0 - triang)
+
+    #  Find radius and half-angle of outboard arc
+
+    n = 1.0e0 + triang
+    denomo = (kappa**2 - n**2) / (2.0e0 * n)
+    thetao = np.arctan(kappa / denomo)
+    xo = a * (denomo + 1.0e0 + triang)
+
+    return xi, thetai, xo, thetao
+
+
+def surface_areas(
+    rmajor: float, rminor: float, xi: float, thetai: float, xo: float, thetao: float
+) -> tuple[float, float]:
+    """Inboard and outboard plasma surface areas.
+
+    Parameters
+    ----------
+    rmajor : float
+        Plasma major radius (m)
+    rminor : float
+        Plasma minor radius (m)
+    xi, thetai, xo, thetao : float
+        Arc parameters from ``arc_angles_and_radii``
+
+    Returns
+    -------
+    tuple
+        ``(xsi, xso)``: inboard and outboard surface areas (m^2)
+    """
+    fourpi = 4.0e0 * np.pi
+
+    rc = rmajor - rminor + xi
+    xsi = fourpi * xi * (rc * thetai - xi * np.sin(thetai))
+
+    rc = rmajor + rminor - xo
+    xso = fourpi * xo * (rc * thetao + xo * np.sin(thetao))
+
+    return xsi, xso
+
+
+def total_surface_area(xsi: float, xso: float) -> float:
+    """Total plasma surface area from inboard and outboard areas.
+
+    Parameters
+    ----------
+    xsi : float
+        Inboard surface area (m^2)
+    xso : float
+        Outboard surface area (m^2)
+
+    Returns
+    -------
+    float
+        Plasma surface area (m^2)
+    """
+    return xsi + xso
+
+
+def poloidal_perimeter(xi: float, thetai: float, xo: float, thetao: float) -> float:
+    """Poloidal perimeter of the plasma.
+
+    Parameters
+    ----------
+    xi, thetai, xo, thetao : float
+        Arc parameters from ``arc_angles_and_radii``
+
+    Returns
+    -------
+    float
+        Poloidal perimeter (m)
+    """
+    return 2.0e0 * (xo * thetao + xi * thetai)
+
+
+def arc_plasma_volume(
+    rmajor: float, rminor: float, xi: float, thetai: float, xo: float, thetao: float
+) -> float:
+    """Plasma volume from the two intersecting arcs (before the ``f_vol`` factor).
+
+    Parameters
+    ----------
+    rmajor : float
+        Plasma major radius (m)
+    rminor : float
+        Plasma minor radius (m)
+    xi, thetai, xo, thetao : float
+        Arc parameters from ``arc_angles_and_radii``
+
+    Returns
+    -------
+    float
+        Plasma volume (m^3)
+    """
+    third = 1.0e0 / 3.0e0
+
+    rc = rmajor - rminor + xi
+    vin = (
+        2.0
+        * np.pi
+        * xi
+        * (
+            rc**2 * np.sin(thetai)
+            - rc * xi * thetai
+            - 0.5e0 * rc * xi * np.sin(2.0e0 * thetai)
+            + xi * xi * np.sin(thetai)
+            - third * xi * xi * (np.sin(thetai)) ** 3
+        )
+    )
+
+    rc = rmajor + rminor - xo
+    vout = (
+        2.0
+        * np.pi
+        * xo
+        * (
+            rc**2 * np.sin(thetao)
+            + rc * xo * thetao
+            + 0.5e0 * rc * xo * np.sin(2.0e0 * thetao)
+            + xo * xo * np.sin(thetao)
+            - third * xo * xo * (np.sin(thetao)) ** 3
+        )
+    )
+
+    return vout - vin
+
+
+def scaled_plasma_volume(
+    f_vol_plasma: float,
+    rmajor: float,
+    rminor: float,
+    xi: float,
+    thetai: float,
+    xo: float,
+    thetao: float,
+) -> float:
+    """Plasma volume scaled by the ``f_vol_plasma`` factor.
+
+    Parameters
+    ----------
+    f_vol_plasma : float
+        Plasma volume scaling factor
+    rmajor : float
+        Plasma major radius (m)
+    rminor : float
+        Plasma minor radius (m)
+    xi, thetai, xo, thetao : float
+        Arc parameters from ``arc_angles_and_radii``
+
+    Returns
+    -------
+    float
+        Plasma volume (m^3)
+    """
+    return f_vol_plasma * arc_plasma_volume(
+        rmajor=rmajor, rminor=rminor, xi=xi, thetai=thetai, xo=xo, thetao=thetao
+    )
+
+
+def cross_section_area(xi: float, thetai: float, xo: float, thetao: float) -> float:
+    """Plasma cross-sectional area.
+
+    Parameters
+    ----------
+    xi, thetai, xo, thetao : float
+        Arc parameters from ``arc_angles_and_radii``
+
+    Returns
+    -------
+    float
+        Plasma cross-sectional area (m^2)
+    """
+    return xo**2 * (thetao - np.cos(thetao) * np.sin(thetao)) + xi**2 * (
+        thetai - np.cos(thetai) * np.sin(thetai)
+    )
+
+
+def sauter_geometry_values(
+    a: float, r0: float, kappa: float, triang: float, square: float
+) -> tuple[float, float, float, float]:
+    """Plasma poloidal perimeter, surface, cross-section and volume (Sauter).
+
+    Parameters
+    ----------
+    a : float
+        Plasma minor radius (m)
+    r0 : float
+        Plasma major radius (m)
+    kappa : float
+        Plasma separatrix elongation
+    triang : float
+        Plasma separatrix triangularity
+    square : float
+        Plasma squareness
+
+    Returns
+    -------
+    tuple
+        ``(len_plasma_poloidal, a_plasma_surface, a_plasma_poloidal, vol_plasma)``
+    """
+    # Calculate w07 parameter from paper from squareness assuming top-down symmetry
+    w07 = square + 1
+
+    # Inverse aspect ratio
+    eps = a / r0
+
+    # Poloidal perimeter (named Lp in Sauter)
+    len_plasma_poloidal = (
+        2.0e0
+        * np.pi
+        * a
+        * (1 + 0.55 * (kappa - 1))
+        * (1 + 0.08 * triang**2)
+        * (1 + 0.2 * (w07 - 1))
+    )
+
+    # Surface area (named Ap in Sauter)
+    a_plasma_surface = (
+        2.0e0 * np.pi * r0 * (1 - 0.32 * triang * eps) * len_plasma_poloidal
+    )
+
+    # Cross-section area (named S_phi in Sauter)
+    a_plasma_poloidal = np.pi * a**2 * kappa * (1 + 0.52 * (w07 - 1))
+
+    # Volume
+    vol_plasma = 2.0e0 * np.pi * r0 * (1 - 0.25 * triang * eps) * a_plasma_poloidal
+
+    return (len_plasma_poloidal, a_plasma_surface, a_plasma_poloidal, vol_plasma)
+
+
+def iter_physics_basis_elongation(
+    vol_plasma: float, rmajor: float, rminor: float
+) -> float:
+    """ITER physics basis elongation from plasma volume and dimensions.
+
+    Parameters
+    ----------
+    vol_plasma : float
+        Plasma volume (m^3)
+    rmajor : float
+        Plasma major radius (m)
+    rminor : float
+        Plasma minor radius (m)
+
+    Returns
+    -------
+    float
+        ITER physics basis elongation (kappa_ipb)
+    """
+    return (vol_plasma / (2.0 * np.pi * rmajor)) / (np.pi * rminor**2)
 
 
 # --------------------------------
