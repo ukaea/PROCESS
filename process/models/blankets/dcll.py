@@ -47,11 +47,11 @@ def _coverage_factor(
 
     Parameters
     ----------
-    n_divertors : int
+    n_divertors:
         Number of divertors (1 for single null, 2 for double null).
-    f_ster_div_single : float
+    f_ster_div_single:
         Solid angle fraction taken by one divertor.
-    f_a_fw_outboard_hcd : float
+    f_a_fw_outboard_hcd:
         Fraction of outboard first wall area covered by HCD and diagnostics.
 
     Returns
@@ -76,13 +76,13 @@ def _nuclear_power(
 
     Parameters
     ----------
-    p_neutron_total_mw : float
+    p_neutron_total_mw:
         Total neutron power (MW).
-    pnuc_fw_ratio_dcll : float
+    pnuc_fw_ratio_dcll:
         Fraction of nuclear power deposited in the first wall.
-    f_p_blkt_multiplication : float
+    f_p_blkt_multiplication:
         Blanket energy multiplication factor.
-    covf : float
+    covf:
         Blanket coverage factor.
 
     Returns
@@ -132,21 +132,21 @@ def _dcll_masses_volumes(
 
     Parameters
     ----------
-    r_fci : float
+    r_fci:
         FCI radial thickness (m); 0.0 without FCIs (resolved by the adapter).
-    blbuith, blbuoth : float
+    blbuith, blbuoth:
         Inboard / outboard breeder zone radial thicknesses (m).
-    dr_blkt_inboard, dr_blkt_outboard : float
+    dr_blkt_inboard, dr_blkt_outboard:
         Inboard / outboard blanket radial thicknesses (m).
-    inboard_present : bool
+    inboard_present:
         Resolved ``InboardBlanketConfiguration`` branch (adapter).
-    i_blkt_dual_coolant : int
+    i_blkt_dual_coolant:
         Dual-coolant switch (numeric gate, > 0 enables cooling channels).
-    i_blkt_liquid_breeder_channel_type : int
+    i_blkt_liquid_breeder_channel_type:
         FCI switch (numeric gate, > 0 enables FCI volumes).
-    r_f_liq_ob : float
+    r_f_liq_ob:
         Outboard radial fraction of the BZ liquid breeder/coolant.
-    vol_blkt_inboard, vol_blkt_outboard, vol_blkt_total : float
+    vol_blkt_inboard, vol_blkt_outboard, vol_blkt_total:
         Blanket volumes (m3).
 
     Returns

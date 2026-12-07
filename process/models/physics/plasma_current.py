@@ -227,11 +227,11 @@ def current_coefficient_ipdg89(eps: float, kappa95: float, triang95: float) -> f
 
     Parameters
     ----------
-    eps : float
+    eps:
         plasma inverse aspect ratio.
-    kappa95 : float
+    kappa95:
         plasma elongation 95%.
-    triang95 : float
+    triang95:
         plasma triangularity 95%.
 
     Returns
@@ -354,21 +354,21 @@ def current_coefficient_hastie(
 
     Parameters
     ----------
-    alphaj: float
+    alphaj:
             the current profile index [-].
-    alphap: float
+    alphap:
             the pressure profile index [-].
-    b_plasma_toroidal_on_axis: float
+    b_plasma_toroidal_on_axis:
             the toroidal field on axis [T].
-    triang95: float
+    triang95:
             the plasma triangularity 95% [-].
-    eps: float
+    eps:
             the inverse aspect ratio [-].
-    kappa95: float
+    kappa95:
             the plasma elongation 95% [-].
-    pres_plasma_on_axis: float
+    pres_plasma_on_axis:
             the central plasma pressure (Pa) [Pa].
-    rmu0: float
+    rmu0:
             the vacuum permeability [H/m].
 
     Returns
@@ -690,15 +690,15 @@ class PlasmaCurrent(Model):
 
         Parameters
         ----------
-        alphaj : float
+        alphaj:
             Current profile index .
-        alphap : float
+        alphap:
             Pressure profile index .
-        b_plasma_toroidal_on_axis : float
+        b_plasma_toroidal_on_axis:
             Toroidal field on axis [T].
-        eps : float
+        eps:
             Inverse aspect ratio .
-        i_plasma_current : int
+        i_plasma_current:
             Current scaling model to use.
             1 = Peng analytic fit
             2 = Peng divertor scaling (TART,STAR)
@@ -709,23 +709,23 @@ class PlasmaCurrent(Model):
             7 = Connor-Hastie model
             8 = Sauter scaling (allowing negative triangularity)
             9 = FIESTA ST scaling
-        kappa : float
+        kappa:
             Plasma elongation .
-        kappa95 : float
+        kappa95:
             Plasma elongation at 95% surface .
-        pres_plasma_on_axis : float
+        pres_plasma_on_axis:
             Central plasma pressure [Pa].
-        len_plasma_poloidal : float
+        len_plasma_poloidal:
             Plasma perimeter length [m].
-        q95 : float
+        q95:
             Plasma safety factor at 95% flux .
-        rmajor : float
+        rmajor:
             Major radius [m].
-        rminor : float
+        rminor:
             Minor radius [m].
-        triang : float
+        triang:
             Plasma triangularity.
-        triang95 : float
+        triang95:
             Plasma triangularity at 95% surface.
 
         Returns

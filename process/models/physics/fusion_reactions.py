@@ -332,20 +332,20 @@ class PlasmaReactions(Model):
 
     Attributes
     ----------
-    plasma_profile : PlasmaProfile
+    plasma_profile:
         Parameterized temperature and density profiles of the plasma.
-    sigma_v_plasma_dt_vol_avg : float
+    sigma_v_plasma_dt_vol_avg:
         Volume-averaged D-T fusion reactivity, 〈σv〉ᵥ, for D-T.
-    pden_dhe3_total_vol_avg_mw : float
+    pden_dhe3_total_vol_avg_mw:
         Fusion power density produced by the D-3He reaction.
-    pden_dd_total_vol_avg_mw : float
+    pden_dd_total_vol_avg_mw:
         Fusion power density produced by the D-D reactions.
-    dt_power_density : float
+    dt_power_density:
         Fusion power density produced by the D-T reaction.
-    fusion_rates : FusionYieldDensities
+    fusion_rates:
         Cumulative fusion power and reaction rate densities, summed over all
         reactions.
-    f_dd_branching_trit : float
+    f_dd_branching_trit:
         Ratio of tritium-producing D-D reactions to 3He-producing D-D reactions.
 
     References
@@ -1030,15 +1030,15 @@ class BeamReactions(Model):
 
     Attributes
     ----------
-    beta_beam : float
+    beta_beam:
         Neutral beam beta contribution.
-    nd_beam_ions_out : float
+    nd_beam_ions_out:
         Hot beam ion density [m⁻³].
-    p_beam_alpha_mw : float
+    p_beam_alpha_mw:
         Alpha power from beam-target fusion [MW].
-    p_beam_neutron_mw : float
+    p_beam_neutron_mw:
         Neutron power from beam-target fusion [MW].
-    p_beam_dt_mw : float
+    p_beam_dt_mw:
         D-T fusion power from beam-target fusion [MW].
     """
 

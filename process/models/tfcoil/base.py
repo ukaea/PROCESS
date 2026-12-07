@@ -578,15 +578,15 @@ class TFCoil(Model):
 
         Parameters
         ----------
-        n_tf_coils : int
+        n_tf_coils:
             Number of TF coils.
-        b_plasma_toroidal_on_axis : float
+        b_plasma_toroidal_on_axis:
             Toroidal magnetic field at the plasma center [T].
-        rmajor : float
+        rmajor:
             Major radius of the plasma [m].
-        r_b_tf_inboard_peak : float
+        r_b_tf_inboard_peak:
             Radius at which the peak inboard B field occurs [m].
-        a_tf_inboard_total : float
+        a_tf_inboard_total:
             Cross-sectional area of the inboard leg of the TF coil [m²].
 
         Returns
@@ -633,33 +633,33 @@ class TFCoil(Model):
 
         Parameters
         ----------
-        i_tf_shape : int
+        i_tf_shape:
             TF coil shape selection switch.
-        itart : int
+        itart:
             TART (tight aspect ratio tokamak) switch.
-        i_single_null : int
+        i_single_null:
             Single null switch.
-        r_tf_inboard_out : float
+        r_tf_inboard_out:
             Outer radius of the inboard leg of the TF coil [m].
-        r_cp_top : float
+        r_cp_top:
             Centrepost outer radius at the top [m].
-        rmajor : float
+        rmajor:
             Major radius of the plasma [m].
-        rminor : float
+        rminor:
             Minor radius of the plasma [m].
-        r_tf_outboard_in : float
+        r_tf_outboard_in:
             Inner radius of the outboard leg of the TF coil [m].
-        z_tf_inside_half : float
+        z_tf_inside_half:
             Maximum inboard edge height [m].
-        z_tf_top : float
+        z_tf_top:
             Vertical position of the top of the TF coil [m].
-        dr_tf_inboard : float
+        dr_tf_inboard:
             Radial thickness of the inboard leg of the TF coil [m].
-        dr_tf_outboard : float
+        dr_tf_outboard:
             Radial thickness of the outboard leg of the TF coil [m].
-        r_tf_outboard_mid : float
+        r_tf_outboard_mid:
             Mid-plane radius of the outboard leg of the TF coil [m].
-        r_tf_inboard_mid : float
+        r_tf_inboard_mid:
             Mid-plane radius of the inboard leg of the TF coil [m].
 
         Returns
@@ -755,11 +755,11 @@ class TFCoil(Model):
 
         Parameters
         ----------
-        ind_tf_coil : float
+        ind_tf_coil:
             Self-inductance of the TF coil [H].
-        c_tf_total : float
+        c_tf_total:
             Current in all TF coils [A].
-        n_tf_coils : int
+        n_tf_coils:
             Number of TF coils.
 
         Returns
@@ -1350,9 +1350,9 @@ class TFCoil(Model):
 
         Parameters
         ----------
-        aaa : float
+        aaa:
             the value of a in the formula of the ellipse.
-        bbb : float
+        bbb:
             the value of b in the formula of the ellipse.
 
         Returns
@@ -1744,38 +1744,38 @@ class TFCoil(Model):
 
         Parameters
         ----------
-        i_tf_sup : int
+        i_tf_sup:
             TF coil support type (1 = superconducting, 0 = resistive copper,
             2 = resistive aluminium)
-        r_tf_wp_inboard_outer : float
+        r_tf_wp_inboard_outer:
             Outer radius of the inboard winding pack [m]
-        r_tf_wp_inboard_inner : float
+        r_tf_wp_inboard_inner:
             Inner radius of the inboard winding pack [m]
-        r_tf_outboard_in : float
+        r_tf_outboard_in:
             Inner radius of the outboard leg [m]
-        dx_tf_wp_insulation : float
+        dx_tf_wp_insulation:
             Thickness of winding pack ground insulation [m]
-        dx_tf_wp_insertion_gap : float
+        dx_tf_wp_insertion_gap:
             Thickness of winding pack insertion gap [m]
-        b_tf_inboard_peak_symmetric : float
+        b_tf_inboard_peak_symmetric:
             Peak inboard magnetic field [T]
-        c_tf_total : float
+        c_tf_total:
             Total current in TF coils [A]
-        n_tf_coils : int
+        n_tf_coils:
             Number of TF coils
-        dr_tf_plasma_case : float
+        dr_tf_plasma_case:
             Plasma-facing case thickness [m]
-        rmajor : float
+        rmajor:
             Major radius of the plasma [m]
-        b_plasma_toroidal_on_axis : float
+        b_plasma_toroidal_on_axis:
             Toroidal magnetic field at plasma center [T]
-        r_cp_top : float
+        r_cp_top:
             Centrepost outer radius at the top [m]
-        itart : int
+        itart:
             TART (tight aspect ratio tokamak) switch (0 = standard, 1 = TART)
-        i_cp_joints : ints: int
+        i_cp_joints ::
             Centrepost joints switch (1 = with sliding joints, 0 = without)
-        f_vforce_inboard : float
+        f_vforce_inboard:
             Inboard vertical tension fraction
 
         Returns
@@ -1851,7 +1851,7 @@ class TFCoil(Model):
 
         Parameters
         ----------
-        temp : float
+        temp:
             Helium temperature [K]
 
         Returns
@@ -1878,7 +1878,7 @@ class TFCoil(Model):
 
         Parameters
         ----------
-        temp : float
+        temp:
             Helium temperature [K]
 
         Returns
@@ -1905,7 +1905,7 @@ class TFCoil(Model):
 
         Parameters
         ----------
-        temp : float
+        temp:
             Helium temperature [K]
 
         Returns
@@ -1930,7 +1930,7 @@ class TFCoil(Model):
 
         Parameters
         ----------
-        temp : float
+        temp:
             Helium temperature [K]
 
         Returns
@@ -1954,7 +1954,7 @@ class TFCoil(Model):
 
         Parameters
         ----------
-        temp : float
+        temp:
             Helium temperature [K]
 
         Returns
@@ -1993,23 +1993,23 @@ class TFCoil(Model):
 
         Parameters
         ----------
-        dr_tf_inboard : float
+        dr_tf_inboard:
             Radial thickness of the inboard leg of the TF coil [m].
         r_tf_arc : numpy.ndarray
             Array of R coordinates of arc points (length 5).
         z_tf_arc : numpy.ndarray
             Array of Z coordinates of arc points (length 5).
-        itart : int
+        itart:
             TART (tight aspect ratio tokamak) switch (0 = standard, 1 = TART).
-        i_tf_shape : int
+        i_tf_shape:
             TF coil shape selection switch (1 = D-shape, 2 = picture frame).
-        z_tf_inside_half : float
+        z_tf_inside_half:
             Maximum inboard edge height [m].
-        dr_tf_outboard : float
+        dr_tf_outboard:
             Radial thickness of the outboard leg of the TF coil [m].
-        r_tf_outboard_mid : float
+        r_tf_outboard_mid:
             Mid-plane radius of the outboard leg of the TF coil [m].
-        r_tf_inboard_mid : float
+        r_tf_inboard_mid:
             Mid-plane radius of the inboard leg of the TF coil [m].
 
         Returns
@@ -2266,7 +2266,7 @@ class TFCoil(Model):
 
         a_tf_turn_steel :
 
-        a_cs_poloidal : float
+        a_cs_poloidal:
             Area of the CS poloidal cross-section [m²]
 
         Raises

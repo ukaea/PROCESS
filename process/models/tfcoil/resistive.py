@@ -39,17 +39,17 @@ def _cpost(
 
     Parameters
     ----------
-    r_tf_inboard_in, r_tf_inboard_out, r_cp_top : float
+    r_tf_inboard_in, r_tf_inboard_out, r_cp_top:
         Inner and outer mid-plane radii and outer top radius [m].
-    ztop, hmaxi : float
+    ztop, hmaxi:
         Taper height and total half-height above the mid-plane [m].
-    cas_in_th, cas_out_th, gr_ins_th, ins_th : float
+    cas_in_th, cas_out_th, gr_ins_th, ins_th:
         Inner case, outer case, ground insulation and turn insulation thicknesses [m].
-    n_tf_coil_turns : float
+    n_tf_coil_turns:
         Number of turns per coil.
-    curr, rho, fcool : float
+    curr, rho, fcool:
         Total current [A], centrepost resistivity [ohm m], and coolant fraction.
-    n_tf_coils : int
+    n_tf_coils:
         Number of TF coils.
 
     Returns

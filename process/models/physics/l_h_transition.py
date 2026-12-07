@@ -339,23 +339,23 @@ class PlasmaConfinementTransition(Model):
 
         Parameters
         ----------
-        nd_plasma_electron_line : float
+        nd_plasma_electron_line:
             Line-averaged electron density [m⁻³]
-        b_plasma_toroidal_on_axis : float
+        b_plasma_toroidal_on_axis:
             Toroidal field on axis [T]
-        rmajor : float
+        rmajor:
             Plasma major radius [m]
-        rminor : float
+        rminor:
             Plasma minor radius [m]
-        kappa : float
+        kappa:
             Plasma elongation
-        a_plasma_surface : float
+        a_plasma_surface:
             Plasma surface area [m²]
-        m_ions_total_amu : float
+        m_ions_total_amu:
             Average mass of all ions [amu]
-        aspect : float
+        aspect:
             Aspect ratio
-        plasma_current : float
+        plasma_current:
             Plasma current [A]
 
         Returns
@@ -848,11 +848,11 @@ class PlasmaConfinementTransition(Model):
 
         Parameters
         ----------
-        dnla20 : float
+        dnla20:
             Line averaged electron density in units of [10²⁰m⁻³].
-        b_plasma_toroidal_on_axis : float
+        b_plasma_toroidal_on_axis:
             Toroidal magnetic field [T]
-        rmajor : float
+        rmajor:
             Plasma major radius [m]
 
         Returns
@@ -880,11 +880,11 @@ class PlasmaConfinementTransition(Model):
 
         Parameters
         ----------
-        dnla20 : float
+        dnla20:
             Line averaged electron density in units of [10²⁰m⁻³].
-        b_plasma_toroidal_on_axis : float
+        b_plasma_toroidal_on_axis:
             Toroidal magnetic field [T]
-        rmajor : float
+        rmajor:
             Plasma major radius [m]
 
         Returns
@@ -912,11 +912,11 @@ class PlasmaConfinementTransition(Model):
 
         Parameters
         ----------
-        dnla20 : float
+        dnla20:
             Line averaged electron density in units of [10²⁰m⁻³].
-        b_plasma_toroidal_on_axis : float
+        b_plasma_toroidal_on_axis:
             Toroidal magnetic field [T]
-        rmajor : float
+        rmajor:
             Plasma major radius [m]
 
         Returns
@@ -944,11 +944,11 @@ class PlasmaConfinementTransition(Model):
 
         Parameters
         ----------
-        dnla20 : float
+        dnla20:
             Line averaged electron density in units of [10²⁰m⁻³].
-        b_plasma_toroidal_on_axis : float
+        b_plasma_toroidal_on_axis:
             Toroidal magnetic field [T]
-        rmajor : float
+        rmajor:
             Plasma major radius [m]
 
         Returns
@@ -976,13 +976,13 @@ class PlasmaConfinementTransition(Model):
 
         Parameters
         ----------
-        dnla20 : float
+        dnla20:
             Line averaged electron density in units of [10²⁰m⁻³].
-        b_plasma_toroidal_on_axis : float
+        b_plasma_toroidal_on_axis:
             Toroidal magnetic field [T]
-        rmajor : float
+        rmajor:
             Plasma major radius [m]
-        kappa : float
+        kappa:
             Plasma elongation
 
         Returns
@@ -1012,13 +1012,13 @@ class PlasmaConfinementTransition(Model):
 
         Parameters
         ----------
-        dnla20 : float
+        dnla20:
             Line averaged electron density in units of [10²⁰m⁻³].
-        b_plasma_toroidal_on_axis : float
+        b_plasma_toroidal_on_axis:
             Toroidal magnetic field [T]
-        a_plasma_surface : float
+        a_plasma_surface:
             Plasma surface area [m²]
-        m_ions_total_amu : float
+        m_ions_total_amu:
             Total ion mass in atomic mass units [amu]
 
         Returns
@@ -1058,13 +1058,13 @@ class PlasmaConfinementTransition(Model):
 
         Parameters
         ----------
-        dnla20 : float
+        dnla20:
             Line averaged electron density in units of [10²⁰m⁻³].
-        b_plasma_toroidal_on_axis : float
+        b_plasma_toroidal_on_axis:
             Toroidal magnetic field [T]
-        a_plasma_surface : float
+        a_plasma_surface:
             Plasma surface area [m²]
-        m_ions_total_amu : float
+        m_ions_total_amu:
             Total ion mass in atomic mass units [amu]
 
         Returns
@@ -1103,13 +1103,13 @@ class PlasmaConfinementTransition(Model):
 
         Parameters
         ----------
-        dnla20 : float
+        dnla20:
             Line averaged electron density in units of [10²⁰m⁻³]
-        b_plasma_toroidal_on_axis : float
+        b_plasma_toroidal_on_axis:
             Toroidal magnetic field [T]
-        a_plasma_surface : float
+        a_plasma_surface:
             Plasma surface area [m²]
-        m_ions_total_amu : float
+        m_ions_total_amu:
             Total ion mass in atomic mass units [amu]
 
         Returns
@@ -1149,15 +1149,15 @@ class PlasmaConfinementTransition(Model):
 
         Parameters
         ----------
-        dnla20 : float
+        dnla20:
             Line averaged electron density in units of [10²⁰m⁻³]
-        b_plasma_toroidal_on_axis : float
+        b_plasma_toroidal_on_axis:
             Toroidal magnetic field [T]
-        rmajor : float
+        rmajor:
             Plasma major radius [m]
-        rminor : float
+        rminor:
             Plasma minor radius [m]
-        m_ions_total_amu : float
+        m_ions_total_amu:
             Total ion mass in atomic mass units [amu]
 
         Returns
@@ -1196,15 +1196,15 @@ class PlasmaConfinementTransition(Model):
 
         Parameters
         ----------
-        dnla20 : float
+        dnla20:
             Line averaged electron density in units of [10²⁰m⁻³]
-        b_plasma_toroidal_on_axis : float
+        b_plasma_toroidal_on_axis:
             Toroidal magnetic field [T]
-        rmajor : float
+        rmajor:
             Plasma major radius [m]
-        rminor : float
+        rminor:
             Plasma minor radius [m]
-        m_ions_total_amu : float
+        m_ions_total_amu:
             Total ion mass in atomic mass units [amu]
 
         Returns
@@ -1244,15 +1244,15 @@ class PlasmaConfinementTransition(Model):
 
         Parameters
         ----------
-        dnla20 : float
+        dnla20:
             Line averaged electron density in units of [10²⁰m⁻³].
-        b_plasma_toroidal_on_axis : float
+        b_plasma_toroidal_on_axis:
             Toroidal magnetic field [T]
-        rmajor : float
+        rmajor:
             Plasma major radius [m]
-        rminor : float
+        rminor:
             Plasma minor radius [m]
-        m_ions_total_amu : float
+        m_ions_total_amu:
             Total ion mass in atomic mass units [amu]
 
         Returns
@@ -1292,13 +1292,13 @@ class PlasmaConfinementTransition(Model):
 
         Parameters
         ----------
-        dnla20 : float
+        dnla20:
             Line averaged electron density in units of [10²⁰m⁻³].
-        b_plasma_toroidal_on_axis : float
+        b_plasma_toroidal_on_axis:
             Toroidal magnetic field [T]
-        rmajor : float
+        rmajor:
             Plasma major radius [m]
-        m_ions_total_amu : float
+        m_ions_total_amu:
             Total ion mass in atomic mass units [amu]
 
         Returns
@@ -1338,13 +1338,13 @@ class PlasmaConfinementTransition(Model):
 
         Parameters
         ----------
-        dnla20 : float
+        dnla20:
             Line averaged electron density in units of [10²⁰m⁻³].
-        b_plasma_toroidal_on_axis : float
+        b_plasma_toroidal_on_axis:
             Toroidal magnetic field [T]
-        rmajor : float
+        rmajor:
             Plasma major radius [m]
-        m_ions_total_amu : float
+        m_ions_total_amu:
             Total ion mass in atomic mass units [amu]
 
         Returns
@@ -1384,13 +1384,13 @@ class PlasmaConfinementTransition(Model):
 
         Parameters
         ----------
-        dnla20 : float
+        dnla20:
             Line averaged electron density in units of [10²⁰m⁻³].
-        b_plasma_toroidal_on_axis : float
+        b_plasma_toroidal_on_axis:
             Toroidal magnetic field [T]
-        rmajor : float
+        rmajor:
             Plasma major radius [m]
-        m_ions_total_amu : float
+        m_ions_total_amu:
             Total ion mass in atomic mass units [amu]
 
         Returns
@@ -1424,9 +1424,9 @@ class PlasmaConfinementTransition(Model):
 
         Parameters
         ----------
-        plasma_current : float
+        plasma_current:
             Plasma current [A]
-        dnla20 : float
+        dnla20:
             Line averaged electron density in units of [10²⁰m⁻³].
 
         Returns
@@ -1450,9 +1450,9 @@ class PlasmaConfinementTransition(Model):
 
         Parameters
         ----------
-        plasma_current : float
+        plasma_current:
             Plasma current [A]
-        dnla20 : float
+        dnla20:
             Line averaged electron density in units of [10²⁰m⁻³].
 
         Returns
@@ -1476,9 +1476,9 @@ class PlasmaConfinementTransition(Model):
 
         Parameters
         ----------
-        plasma_current : float
+        plasma_current:
             Plasma current [A]
-        dnla20 : float
+        dnla20:
             Line averaged electron density in units of [10²⁰m⁻³].
 
         Returns
@@ -1504,11 +1504,11 @@ class PlasmaConfinementTransition(Model):
 
         Parameters
         ----------
-        dnla20 : float
+        dnla20:
             Line averaged electron density in units of [10²⁰m⁻³].
-        a_plasma_surface : float
+        a_plasma_surface:
             Plasma surface area [m²]
-        b_plasma_toroidal_on_axis : float
+        b_plasma_toroidal_on_axis:
             Toroidal magnetic field [T]
 
         Returns
@@ -1542,15 +1542,15 @@ class PlasmaConfinementTransition(Model):
 
         Parameters
         ----------
-        dnla20 : float
+        dnla20:
             Line averaged electron density in units of [10²⁰m⁻³].
-        b_plasma_toroidal_on_axis : float
+        b_plasma_toroidal_on_axis:
             Toroidal magnetic field [T]
-        a_plasma_surface : float
+        a_plasma_surface:
             Plasma surface area [m²]
-        m_ions_total_amu : float
+        m_ions_total_amu:
             Total ion mass in atomic mass units [amu]
-        aspect : float
+        aspect:
             Plasma aspect ratio
 
         Returns
@@ -1600,15 +1600,15 @@ class PlasmaConfinementTransition(Model):
 
         Parameters
         ----------
-        dnla20 : float
+        dnla20:
             Line averaged electron density in units of [10²⁰m⁻³].
-        b_plasma_toroidal_on_axis : float
+        b_plasma_toroidal_on_axis:
             Toroidal magnetic field [T].
-        a_plasma_surface : float
+        a_plasma_surface:
             Plasma surface area [m²].
-        m_ions_total_amu : float
+        m_ions_total_amu:
             Total ion mass in atomic mass units [amu].
-        aspect : float
+        aspect:
             Plasma aspect ratio [-].
 
         Returns
@@ -1658,15 +1658,15 @@ class PlasmaConfinementTransition(Model):
 
         Parameters
         ----------
-        dnla20 : float
+        dnla20:
             Line averaged electron density in units of [10²⁰m⁻³].
-        b_plasma_toroidal_on_axis : float
+        b_plasma_toroidal_on_axis:
             Toroidal magnetic field [T].
-        a_plasma_surface : float
+        a_plasma_surface:
             Plasma surface area [m²].
-        m_ions_total_amu : float
+        m_ions_total_amu:
             Total ion mass in atomic mass units [amu].
-        aspect : float
+        aspect:
             Plasma aspect ratio [-].
 
         Returns

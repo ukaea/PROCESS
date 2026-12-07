@@ -374,9 +374,9 @@ def _pf_loss_storage_j(e_pf_delta_j: float, f_p_pf_energy_store_loss: float) -> 
 
     Parameters
     ----------
-    e_pf_delta_j : float
+    e_pf_delta_j:
         change in stored poloidal magnetic energy over interval [J]
-    f_p_pf_energy_store_loss : float
+    f_p_pf_energy_store_loss:
 
     Returns
     -------
@@ -402,14 +402,14 @@ def _pf_loss_power_supply_j(
 
     Parameters
     ----------
-    idx_time_interval : int
+    idx_time_interval:
         index of time interval (n -> n+1)
-    n_pf_cs_plasma_circuits : int
+    n_pf_cs_plasma_circuits:
     c_pf_coil_turn : np.ndarray
         PF circuit current per turn at pulse times [A]
     ind_pf_cs_plasma_mutual : np.ndarray
         mutual inductance matrix between PF circuits [H]
-    f_p_pf_psu_loss: float
+    f_p_pf_psu_loss:
         Fraction of inductive power flow lost in the PF power supplies/converters
 
     Returns
@@ -457,11 +457,11 @@ def _pf_loss_busbar_j(
 
     Parameters
     ----------
-    idx_time_interval : int
+    idx_time_interval:
         index of time interval (n -> n+1)
-    dt_pulse_phase_s : float
+    dt_pulse_phase_s:
         duration of pulse interval [s]
-    n_pf_coil_groups : int
+    n_pf_coil_groups:
         number of PF coil groups/circuits
     pf_group_circuit_index : np.ndarray
         mapping from PF group to representative circuit index
@@ -1332,9 +1332,9 @@ class Power(Model):
 
         Parameters
         ----------
-        e_pf_delta_j : float
+        e_pf_delta_j:
             change in stored poloidal magnetic energy over interval [J]
-        f_p_pf_energy_store_loss : float
+        f_p_pf_energy_store_loss:
 
         Returns
         -------
@@ -1360,19 +1360,19 @@ class Power(Model):
 
         Parameters
         ----------
-        idx_time_interval : int
+        idx_time_interval:
             index of time interval (n -> n+1)
-        n_pf_cs_plasma_circuits : int
-        c_pf_coil_turn : np.ndarray
+        n_pf_cs_plasma_circuits:
+        c_pf_coil_turn:
             PF circuit current per turn at pulse times [A]
-        ind_pf_cs_plasma_mutual : np.ndarray
+        ind_pf_cs_plasma_mutual:
             mutual inductance matrix between PF circuits [H]
-        f_p_pf_psu_loss: float
+        f_p_pf_psu_loss:
             Fraction of inductive power flow lost in the PF power supplies/converters
 
         Returns
         -------
-        float
+        :
             power supply electrical energy loss over interval [J]
         """
         return _pf_loss_power_supply_j(
@@ -1399,11 +1399,11 @@ class Power(Model):
 
         Parameters
         ----------
-        idx_time_interval : int
+        idx_time_interval:
             index of time interval (n -> n+1)
-        dt_pulse_phase_s : float
+        dt_pulse_phase_s:
             duration of pulse interval [s]
-        n_pf_coil_groups : int
+        n_pf_coil_groups:
             number of PF coil groups/circuits
         pf_group_circuit_index : np.ndarray
             mapping from PF group to representative circuit index
@@ -1447,18 +1447,18 @@ class Power(Model):
 
         Parameters
         ----------
-        idx_time_interval : int
+        idx_time_interval:
             index of time interval (n -> n+1)
-        f_p_pf_energy_store_loss : float
-        dt_pulse_phase_s : float
+        f_p_pf_energy_store_loss:
+        dt_pulse_phase_s:
             duration of pulse interval [s]
         poloidalenergy : np.ndarray
             stored poloidal magnetic energy at pulse times [J]
-        n_pf_coil_groups : int
+        n_pf_coil_groups:
             number of PF coil groups/circuits
         pf_group_circuit_index : np.ndarray
             mapping from PF group to representative circuit index
-        n_pf_cs_plasma_circuits : int
+        n_pf_cs_plasma_circuits:
         c_pf_coil_turn : np.ndarray
             PF circuit current per turn at pulse times [A]
         ind_pf_cs_plasma_mutual : np.ndarray
@@ -1510,9 +1510,9 @@ class Power(Model):
 
         Parameters
         ----------
-        output : bool
+        output:
             If True, write results to output files.
-        pulse_timings : PulseTimings
+        pulse_timings:
             Pulse timing dataclass
         """
         # Local aliases for readability (no functional change)
@@ -3160,7 +3160,7 @@ class Power(Model):
 
         Parameters
         ----------
-        etath_liq : float
+        etath_liq:
 
         Raises
         ------
@@ -3646,29 +3646,29 @@ class Power(Model):
 
         Parameters
         ----------
-        p_plant_electric_base_total_mw : float
+        p_plant_electric_base_total_mw:
             Plant base electric load [MW].
-        p_cryo_plant_electric_mw : float
+        p_cryo_plant_electric_mw:
             Cryogenic plant electric load [MW].
-        p_tritium_plant_electric_mw : float
+        p_tritium_plant_electric_mw:
             Tritium plant electric load [MW].
-        vachtmw : float
+        vachtmw:
             Vacuum pumps electric load [MW].
-        p_tf_electric_supplies_mw : float
+        p_tf_electric_supplies_mw:
             TF coil electric supplies [MW].
-        p_pf_electric_supplies_mw : float
+        p_pf_electric_supplies_mw:
             PF coil electric supplies [MW].
-        p_coolant_pump_elec_total_mw : float
+        p_coolant_pump_elec_total_mw:
             Total coolant pump electric load [MW].
-        p_hcd_electric_total_mw : float
+        p_hcd_electric_total_mw:
             HCD electric total [MW].
-        p_fusion_total_mw : float
+        p_fusion_total_mw:
             Fusion power [MW].
-        p_plant_electric_gross_mw : float
+        p_plant_electric_gross_mw:
             Gross electric power produced [MW].
-        p_plant_electric_net_mw : float
+        p_plant_electric_net_mw:
             Net electric power produced [MW].
-        pulse_timings : PulseTimings
+        pulse_timings:
             Object containing pulse timing information.
 
         Returns
