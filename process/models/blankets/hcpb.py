@@ -48,7 +48,7 @@ def _cp_shield_top_radius(rmajor, rminor, triang, dr_fw_plasma_gap_inboard):
 
     Returns
     -------
-    float
+    :
         Inboard shield outer radius at the top of the CP [m].
     """
     return rmajor - rminor * triang - 3 * dr_fw_plasma_gap_inboard
@@ -75,7 +75,7 @@ def _st_cp_angle_fraction(z_cp_top, r_cp_mid, r_cp_top, rmajor):
 
     Returns
     -------
-    type
+    :
         Solid angle fraction covered by the CP [-]
     """
     n_integral = 10
@@ -142,7 +142,7 @@ def _cp_neutron_flux_superconducting(p_neutron_total_mw, sh_width, rmajor):
 
     Returns
     -------
-    float
+    :
         CP fast neutron flux (E > 0.1 MeV) [m^-2.s^-1].
     """
     # Fraction of fast neutrons originating from the outer wall reflection [-]
@@ -171,7 +171,7 @@ def _cp_neutron_flux_superconducting(p_neutron_total_mw, sh_width, rmajor):
     )
 
 
-def _cp_nuclear_heating_aluminium(pneut, sh_width):
+def _cp_nuclear_heating_aluminium(pneut, sh_width) -> tuple[float, float, float]:
     """Nuclear heating of an aluminium centrepost TF and its shield [MW].
 
     Parameters
@@ -183,7 +183,7 @@ def _cp_nuclear_heating_aluminium(pneut, sh_width):
 
     Returns
     -------
-    tuple[float, float, float]
+    :
         Nuclear heat deposited in the centrepost TF [MW], nuclear heat deposited
         in the centrepost shield [MW], total centrepost nuclear heat [MW].
     """
@@ -210,7 +210,7 @@ def _cp_nuclear_heating_aluminium(pneut, sh_width):
     return pnuc_cp_tf, p_cp_shield_nuclear_heat_mw, pnuc_cp
 
 
-def _cp_winding_pack_heating_copper_sc(pneut, sh_width, rmajor):
+def _cp_winding_pack_heating_copper_sc(pneut, sh_width, rmajor) -> tuple[float, float]:
     """Gamma and neutron heating of the copper or superconducting CP winding pack [MW].
 
     Parameters
@@ -224,7 +224,7 @@ def _cp_winding_pack_heating_copper_sc(pneut, sh_width, rmajor):
 
     Returns
     -------
-    tuple[float, float]
+    :
         Winding pack gamma heating [MW] and winding pack neutron heating [MW],
         scaled to the plasma neutron power and the outer wall reflection.
     """
@@ -332,7 +332,7 @@ def _cp_tf_nuclear_heating_copper_superconducting(pneut, sh_width, rmajor):
 
     Returns
     -------
-    float
+    :
         Nuclear heat deposited in the centrepost TF [MW].
     """
     # Tungsten density may vary with different manufacturing processes.
@@ -365,7 +365,7 @@ def _cp_shield_nuclear_heating_copper_superconducting(pneut, sh_width):
 
     Returns
     -------
-    float
+    :
         Nuclear heat deposited in the centrepost shield [MW].
     """
     # Outer wall reflection shield nuclear heating enhancement factor [-]
@@ -415,7 +415,7 @@ def _cp_nuclear_heating_copper_superconducting(pneut, sh_width, rmajor):
 
     Returns
     -------
-    tuple[float, float, float]
+    :
         Nuclear heat deposited in the centrepost TF [MW], nuclear heat deposited
         in the centrepost shield [MW], total centrepost nuclear heat [MW].
     """
@@ -446,7 +446,7 @@ def _total_nuclear_heating_sector_mw(p_fw_mw, p_blkt_mw, p_shld_mw, p_tf_mw):
 
     Returns
     -------
-    float
+    :
         Total nuclear power deposited in the blanket sector [MW].
     """
     return p_fw_mw + p_blkt_mw + p_shld_mw + p_tf_mw
@@ -466,7 +466,7 @@ def _blanket_solid_angle_fraction(n_divertors, f_ster_div_single, f_geom_cp):
 
     Returns
     -------
-    float
+    :
         Solid angle fraction of the breeding blankets and shields [-].
     """
     return 1 - n_divertors * f_ster_div_single - f_geom_cp
@@ -496,7 +496,7 @@ def _normalised_heating_mw(
 
     Returns
     -------
-    float
+    :
         Normalised nuclear heating of the component [MW].
     """
     return (
@@ -534,7 +534,7 @@ def _tf_normalised_heating_mw(
 
     Returns
     -------
-    float
+    :
         Normalised TF coil nuclear heating [MW].
     """
     return (
@@ -563,7 +563,7 @@ def _cp_shield_heating_mw(f_geom_cp, p_neutron_total_mw, pnuc_cp_tf):
 
     Returns
     -------
-    float
+    :
         Nuclear power deposited in the centrepost shield [MW].
     """
     return f_geom_cp * p_neutron_total_mw - pnuc_cp_tf
@@ -585,7 +585,7 @@ def _blanket_multiplication_mw(
 
     Returns
     -------
-    float
+    :
         Blanket multiplication power [MW].
     """
     return (f_p_blkt_multiplication - 1) * f_geom_blanket * p_neutron_total_mw
@@ -605,7 +605,7 @@ def _fw_coolant_void_fraction(radius_fw_channel, dx_fw_module, dr_fw_inboard):
 
     Returns
     -------
-    float
+    :
         First wall coolant void fraction [-].
     """
     return np.pi * radius_fw_channel**2 / (dx_fw_module * dr_fw_inboard)
@@ -623,7 +623,7 @@ def _armour_smeared_density(vffwm):
 
     Returns
     -------
-    float
+    :
         Armour smeared density [kg/m^3].
     """
     return constants.DEN_TUNGSTEN * (1.0 - vffwm)
@@ -641,7 +641,7 @@ def _fw_smeared_density(den_steel, vffwm):
 
     Returns
     -------
-    float
+    :
         First wall smeared density [kg/m^3].
     """
     return den_steel * (1.0 - vffwm)
@@ -659,7 +659,7 @@ def _blanket_smeared_density(m_blkt_total, vol_blkt_total):
 
     Returns
     -------
-    float
+    :
         Blanket smeared density [kg/m^3].
     """
     return m_blkt_total / vol_blkt_total
@@ -677,7 +677,7 @@ def _shield_smeared_density(whtshld, vol_shld_total):
 
     Returns
     -------
-    float
+    :
         Shield smeared density [kg/m^3].
     """
     return whtshld / vol_shld_total
@@ -701,7 +701,7 @@ def _vv_smeared_density(dr_vv_inboard, dr_vv_outboard, m_vv, vol_vv):
 
     Returns
     -------
-    float
+    :
         Vacuum vessel smeared density [kg/m^3]; zero if the VV is absent.
     """
     d_vv_all = max(dr_vv_inboard, dr_vv_outboard)
@@ -723,7 +723,7 @@ def _mean_thickness(thickness_outboard, thickness_inboard):
 
     Returns
     -------
-    float
+    :
         Average thickness [m].
     """
     return 0.5 * (thickness_outboard + thickness_inboard)
@@ -759,7 +759,7 @@ def _blanket_line_density(
 
     Returns
     -------
-    float
+    :
         Blanket line density [tonne/m^2].
     """
     return (
@@ -789,7 +789,7 @@ def _shield_line_density(
 
     Returns
     -------
-    float
+    :
         Shield line density [tonne/m^2].
     """
     return (
@@ -812,7 +812,7 @@ def _tf_unit_nuclear_heating(x_blanket, x_shield, mass_kg):
 
     Returns
     -------
-    float
+    :
         Unit nuclear heating of the TF coils [W/GW] times the mass [kg].
     """
     # Model factors and coefficients
@@ -835,7 +835,7 @@ def _tf_nuclear_heating_mw(tfc_nuc_heating, p_fusion_total_mw):
 
     Returns
     -------
-    float
+    :
         Total nuclear heating in the TF coils [MW].
     """
     return tfc_nuc_heating * (p_fusion_total_mw / 1000.0) / 1.0e6
@@ -855,7 +855,7 @@ def _fw_nuclear_heating_mw(m_fw_total, fw_armour_u_nuc_heating, p_fusion_total_m
 
     Returns
     -------
-    float
+    :
         Total nuclear heating in the first wall (MW).
     """
     return m_fw_total * fw_armour_u_nuc_heating * p_fusion_total_mw
@@ -984,7 +984,7 @@ def _shld_coolant_pump_mw(
 
     Returns
     -------
-    float
+    :
         Mechanical pumping power for the shield and vacuum vessel [MW].
     """
     return f_p_shld_coolant_pump_total_heat * (
@@ -1013,7 +1013,7 @@ def _div_coolant_pump_mw(
 
     Returns
     -------
-    float
+    :
         Mechanical pumping power for the divertor [MW].
     """
     return f_p_div_coolant_pump_total_heat * (
@@ -1035,7 +1035,7 @@ def _primary_pressure_ratio(p_he, dp_he, gamma_he):
 
     Returns
     -------
-    float
+    :
         Pressure ratio factor ((p + dp) / p) ** ((gamma - 1) / gamma) [-].
     """
     return (p_he / (p_he - dp_he)) ** ((gamma_he - 1) / gamma_he)
@@ -1084,7 +1084,7 @@ def _plasma_absorbed_power_mw(
 
     Returns
     -------
-    float
+    :
         Total power absorbed by the first wall and blanket [MW].
     """
     return (
@@ -1106,7 +1106,7 @@ def _fw_blkt_pump_power_mw(f_p_fw_blkt_pump, fpump, p_plasma_mw):
 
     Returns
     -------
-    float
+    :
         Mechanical pumping power for the first wall and blanket loop [MW].
     """
     return f_p_fw_blkt_pump * fpump / (1 - fpump) * p_plasma_mw
@@ -1142,7 +1142,7 @@ def _divertor_blanket_shield_coolant_volume_m3(
 
     Returns
     -------
-    float
+    :
         Coolant volume of the divertor, blanket and shield [m^3].
     """
     # Divertor coolant volume (m3)
@@ -1186,7 +1186,7 @@ def _total_coolant_volume_m3(
 
     Returns
     -------
-    float
+    :
         Total coolant volume [m^3].
     """
     # First wall coolant volume (m3)
@@ -1207,7 +1207,7 @@ def _helium_coolant_mass_kg(coolvol_m3):
 
     Returns
     -------
-    float
+    :
         Mass of helium coolant [kg].
     """
     return coolvol_m3 * 1.517
@@ -1243,7 +1243,7 @@ def _fw_average_coolant_fraction(
 
     Returns
     -------
-    float
+    :
         Average first wall coolant fraction [-].
     """
     return (
@@ -1266,7 +1266,7 @@ def _divertor_surface_area_m2(fdiva, rmajor, rminor):
 
     Returns
     -------
-    float
+    :
         Surface area of a single divertor [m^2].
     """
     return fdiva * 2.0 * np.pi * rmajor * rminor
@@ -1290,7 +1290,7 @@ def _divertor_plate_mass_kg(
 
     Returns
     -------
-    float
+    :
         Divertor plate mass [kg].
     """
     return (
@@ -1315,7 +1315,7 @@ def _shield_mass_kg(vol_shld_total, den_steel, vfshld):
 
     Returns
     -------
-    float
+    :
         Shield mass [kg].
     """
     return vol_shld_total * den_steel * (1.0 - vfshld)
@@ -1348,7 +1348,7 @@ def _fw_volume_m3(
 
     Returns
     -------
-    float
+    :
         First wall volume [m^3].
     """
     return a_fw_inboard * dr_fw_inboard * (
@@ -1368,7 +1368,7 @@ def _fw_armour_volume_m3(a_plasma_surface, fw_armour_thickness):
 
     Returns
     -------
-    float
+    :
         First wall armour volume [m^3].
     """
     return a_plasma_surface * fw_armour_thickness
@@ -1384,7 +1384,7 @@ def _fw_armour_mass_kg(fw_armour_vol):
 
     Returns
     -------
-    float
+    :
         First wall armour mass [kg].
     """
     return fw_armour_vol * constants.DEN_TUNGSTEN
@@ -1400,7 +1400,7 @@ def _clamped_breeder_fraction(breeder_f):
 
     Returns
     -------
-    float
+    :
         Clipped breeder fraction [-].
     """
     return min(max(breeder_f, 1.0e-10), 1.0)
@@ -1408,7 +1408,7 @@ def _clamped_breeder_fraction(breeder_f):
 
 def _blanket_material_composition(
     vol_blkt_total, breeder_f, breeder_multiplier, vfcblkt, vfpblkt, den_steel
-):
+) -> tuple[float, float, float, float, float, float, float]:
     """Blanket material volume fractions and masses.
 
     Parameters
@@ -1428,7 +1428,7 @@ def _blanket_material_composition(
 
     Returns
     -------
-    tuple[float, float, float, float, float, float, float]
+    :
         Lithium orthosilicate fraction [-], titanium beryllide fraction [-],
         titanium beryllide mass [kg], lithium orthosilicate mass [kg],
         steel fraction [-], steel mass [kg], total blanket mass [kg].
@@ -1480,7 +1480,7 @@ def _armour_fw_blanket_mass_kg(fw_armour_mass, m_fw_total, m_blkt_total):
 
     Returns
     -------
-    float
+    :
         Total mass of the armour, first wall and blanket [kg].
     """
     return fw_armour_mass + m_fw_total + m_blkt_total

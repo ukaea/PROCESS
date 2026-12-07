@@ -8,11 +8,11 @@ def calculate_pipe_bend_radius(i_ps: int, radius_fw_channel: float, b_bz_liq: fl
 
     Parameters
     ----------
-    i_ps : int
+    i_ps:
         switch for primary or secondary coolant
-    radius_fw_channel: float
+    radius_fw_channel:
         radius of first wall cooling channels [m]
-    b_bz_liq: float
+    b_bz_liq:
         radial width of the rectangular cooling channel [m]
         for long poloidal sections of blanket breeding zone
 
@@ -81,31 +81,31 @@ def pumping_powers_as_fractions(
 
     Parameters
     ----------
-    f_p_fw_coolant_pump_total_heat : float
+    f_p_fw_coolant_pump_total_heat:
         Fraction for FW coolant pump.
-    f_p_blkt_coolant_pump_total_heat : float
+    f_p_blkt_coolant_pump_total_heat:
         Fraction for blanket coolant pump.
-    f_p_shld_coolant_pump_total_heat : float
+    f_p_shld_coolant_pump_total_heat:
         Fraction for shield coolant pump.
-    f_p_div_coolant_pump_total_heat : float
+    f_p_div_coolant_pump_total_heat:
         Fraction for divertor coolant pump.
-    p_fw_nuclear_heat_total_mw : float
+    p_fw_nuclear_heat_total_mw:
         Total FW nuclear heating (MW).
-    psurffwi : float
+    psurffwi:
         Inboard FW surface heating (MW).
-    psurffwo : float
+    psurffwo:
         Outboard FW surface heating (MW).
-    p_blkt_nuclear_heat_total_mw : float
+    p_blkt_nuclear_heat_total_mw:
         Total blanket nuclear heating (MW).
-    p_shld_nuclear_heat_mw : float
+    p_shld_nuclear_heat_mw:
         Shield nuclear heating (MW).
-    p_cp_shield_nuclear_heat_mw : float
+    p_cp_shield_nuclear_heat_mw:
         CP shield nuclear heating (MW).
-    p_plasma_separatrix_mw : float
+    p_plasma_separatrix_mw:
         Plasma separatrix power (MW).
-    p_div_nuclear_heat_total_mw : float
+    p_div_nuclear_heat_total_mw:
         Divertor nuclear heating (MW).
-    p_div_rad_total_mw : float
+    p_div_rad_total_mw:
         Divertor radiative power (MW).
 
     Returns
@@ -153,24 +153,26 @@ def _outboard_semi_ellipse_volume(r_centre: float, a: float, b: float) -> float:
     return 2.0 * np.pi * elong * (0.5 * np.pi * r_centre * a**2 + (2.0 / 3.0) * a**3)
 
 
-def eshellarea(rshell, rmini, rmino, zminor):
+def eshellarea(
+    rshell: float, rmini: float, rmino: float, zminor: float
+) -> tuple[float, float, float]:
     """Routine to calculate the inboard, outboard and total surface areas
     of a toroidal shell comprising two elliptical sections
 
     Parameters
     ----------
-    rshell : float
+    rshell:
         major radius of centre of both ellipses [m]
-    rmini : float
+    rmini:
         horizontal distance from rshell to inboard elliptical shell [m]
-    rmino : float
+    rmino:
         horizontal distance from rshell to outboard elliptical shell [m]
-    zminor : float
+    zminor:
         vertical internal half-height of shell [m]
 
     Returns
     -------
-    tuple[float, float, float]
+    :
         Tuple containing:
         - ain: Surface area of inboard straight section (m²)
         - aout: Surface area of outboard curved section (m²)
@@ -198,16 +200,16 @@ def dshellarea(
 
     Parameters
     ----------
-    rmajor : float
+    rmajor:
         Major radius of inboard straight section (m)
-    rminor : float
+    rminor:
         Horizontal width of shell (m)
-    zminor : float
+    zminor:
         Vertical half-height of shell (m)
 
     Returns
     -------
-    tuple[float, float, float]
+    :
         Tuple containing:
         - ain: Surface area of inboard straight section (m²)
         - aout: Surface area of outboard curved section (m²)
@@ -258,7 +260,6 @@ def eshellvol(rshell, rmini, rmino, zminor, drin, drout, dz):
         volume of outboard section (m3)
     vtot:
         total volume of shell (m3)
-    -------
     """
     # Inboard section
 

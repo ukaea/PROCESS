@@ -34,10 +34,11 @@ def _shield_section_vertices(
 
     Returns
     -------
-    : (
-        radial coordinates (50,) float64 [m],
-        vertical coordinates (50,) float64 [m]
-    )
+    :
+        (
+            radial coordinates (50,) float64 [m],
+            vertical coordinates (50,) float64 [m]
+        )
     """
     kapx = dz / rminx
     return dh_vertices(radx, rminx, triang, kapx)
@@ -104,10 +105,11 @@ def _shield_double_null_geometry(
 
     Returns
     -------
-    : (
-        radial outline (200,) float64 [m],
-        vertical outline (200,) float64 [m]
-    )
+    :
+        (
+            radial outline (200,) float64 [m],
+            vertical outline (200,) float64 [m]
+            )
     """
     return reflect_lower_two_arc_outline(
         rs_lower_outboard, zs_lower_outboard, rs_lower_inboard, zs_lower_inboard
@@ -143,7 +145,7 @@ def shield_geometry_single_null(
 
     Returns
     -------
-    ArbitraryGeometry
+    :
         dataclass returning radial and vertical coordinates
     """
     # Upper shield

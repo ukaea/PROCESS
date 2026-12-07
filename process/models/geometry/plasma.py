@@ -144,7 +144,7 @@ def plasma_geometry(
     i_single_null: int,
     i_plasma_shape: int,
     square: float,
-) -> PlasmaGeometry:
+) -> PlasmaGeometry | None:
     """Calculates radial and vertical distances and plasma elongation for the geometry
     of the plasma.
 

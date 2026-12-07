@@ -41,7 +41,7 @@ def _first_wall_upper_surfaces(
 
     Returns
     -------
-    tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]
+    :
         ``(rs_upper_outboard, zs_upper_outboard, rs_upper_inboard,
         zs_upper_inboard)``: radial and vertical coordinates of the half thin
         D-sections of the upper first wall outer and inner surfaces, each a
@@ -107,7 +107,7 @@ def _first_wall_single_null(
 
     Returns
     -------
-    tuple[np.ndarray, np.ndarray]
+    :
         ``(rs, zs)``: radial and vertical coordinates of the closed single null
         first wall contour, each a 300-point ``float64`` array (m)
     """
@@ -212,7 +212,7 @@ def _first_wall_double_null(
 
     Returns
     -------
-    tuple[list[np.ndarray], list[np.ndarray]]
+    :
         ``(rs, zs)``: each a list of two 200-point ``float64`` arrays (m),
         outboard then inboard radial and vertical coordinates
     """
@@ -299,7 +299,7 @@ def first_wall_geometry_single_null(
 
     Returns
     -------
-    ArbitraryGeometry
+    :
         dataclass returning radial and vertical coordinates
     """
     (rs_upper_outboard, zs_upper_outboard, rs_upper_inboard, zs_upper_inboard) = (
@@ -366,7 +366,7 @@ def first_wall_geometry_double_null(
 
     Returns
     -------
-    ArbitraryGeometry
+    :
         dataclass returning radial and vertical coordinates
     """
     rs, zs = _first_wall_double_null(

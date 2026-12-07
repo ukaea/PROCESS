@@ -56,7 +56,7 @@ def _coverage_factor(
 
     Returns
     -------
-    float
+    :
         Blanket coverage factor.
     """
     if n_divertors == 2:
@@ -87,7 +87,7 @@ def _nuclear_power(
 
     Returns
     -------
-    tuple[float, float, float]
+    :
         (p_fw_nuclear_heat_total_mw, p_blkt_nuclear_heat_total_mw,
         p_blkt_multiplication_mw), all in MW.
     """
@@ -151,7 +151,7 @@ def _dcll_masses_volumes(
 
     Returns
     -------
-    tuple
+    :
         (bz_r_ib, bz_r_ob, blbmith, blbmoth, vol_bz_struct,
         f_a_blkt_cooling_channels, vol_bz_liq, vol_bz_liq_ib, vol_bz_liq_ob,
         vol_fci, vol_bw, vol_bss), in m (thicknesses) and m3 (volumes).

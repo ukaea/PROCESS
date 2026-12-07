@@ -153,11 +153,11 @@ def _calculate_double_and_triple_product(
 
     Parameters
     ----------
-    nd_plasma_electrons_vol_avg : float
+    nd_plasma_electrons_vol_avg:
         Volume averaged electron density [m⁻³].
-    temp_plasma_electrons_vol_avg_kev : float
+    temp_plasma_electrons_vol_avg_kev:
         Volume averaged electron temperature [keV].
-    t_energy_confinement : float
+    t_energy_confinement:
         Energy confinement time [s].
     """
     ntau = t_energy_confinement * nd_plasma_electrons_vol_avg
@@ -1219,7 +1219,7 @@ class PlasmaConfinementTime(Model):
 
             Parameters
             ----------
-            hfact : float
+            hfact:
                 H-factor to be used in the calculation.
             hfact: float :
 

@@ -50,17 +50,17 @@ def _separatrix_power(
 
     Parameters
     ----------
-    f_p_alpha_plasma_deposited : float
+    f_p_alpha_plasma_deposited:
         Fraction of alpha power deposited in plasma [-]
-    p_alpha_total_mw : float
+    p_alpha_total_mw:
         Total alpha power produced [MW].
-    p_non_alpha_charged_mw : float
+    p_non_alpha_charged_mw:
         Power from non-alpha charged particles [MW].
-    p_hcd_injected_total_mw : float
+    p_hcd_injected_total_mw:
         Total power injected by heating and current drive [MW].
-    p_plasma_ohmic_mw : float
+    p_plasma_ohmic_mw:
         Ohmic heating power [MW].
-    p_plasma_rad_mw : float
+    p_plasma_rad_mw:
         Radiated power from plasma [MW].
 
     Returns
@@ -83,9 +83,9 @@ def _psep_over_r_metric(p_plasma_separatrix_mw: float, rmajor: float) -> float:
 
     Parameters
     ----------
-    p_plasma_separatrix_mw : float
+    p_plasma_separatrix_mw:
         Power crossing the separatrix (Pₛₑₚ) [MW].
-    rmajor : float
+    rmajor:
         Plasma major radius (R₀) [m].
 
     Returns
@@ -108,15 +108,15 @@ def _eu_demo_re_attachment_metric(
 
     Parameters
     ----------
-    p_plasma_separatrix_mw : float
+    p_plasma_separatrix_mw:
         Power crossing the separatrix (Pₛₑₚ) [MW].
-    b_plasma_toroidal_on_axis : float
+    b_plasma_toroidal_on_axis:
         Toroidal magnetic field on axis (Bₜ) [T].
-    q95 : float
+    q95:
         Safety factor at 95% flux surface (q₉₅).
-    aspect : float
+    aspect:
         Aspect ratio of the plasma (A).
-    rmajor : float
+    rmajor:
         Plasma major radius (R₀) [m].
 
     Returns
@@ -145,9 +145,9 @@ def _radiation_fraction(p_plasma_rad_mw: float, p_plasma_heating_mw: float) -> f
 
     Parameters
     ----------
-    p_plasma_rad_mw : float
+    p_plasma_rad_mw:
         Radiated power from plasma [MW].
-    p_plasma_heating_mw : float
+    p_plasma_heating_mw:
         Total plasma heating power [MW].
 
     Returns
@@ -423,11 +423,11 @@ def calculate_brunner_divertor_power_splits(
 
     Parameters
     ----------
-    dr_outboard_midplane_sep : float
+    dr_outboard_midplane_sep:
         Radial separation of the plasma outboard midplane separatrix (δR_sep) [m].
-    len_plasma_sol_outboard_power_decay : float
+    len_plasma_sol_outboard_power_decay:
         Power decay length in the scrape-off layer (λ_q) [m].
-    len_plasma_sol_inboard_power_decay : float
+    len_plasma_sol_inboard_power_decay:
         Power decay length in the scrape-off layer for the inboard side (λᵢₙ_q) [m].
 
     Returns

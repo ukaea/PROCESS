@@ -41,36 +41,36 @@ def _etanb2(
 
     Parameters
     ----------
-    m_beam_amu : float
+    m_beam_amu:
         Beam ion mass [amu]
-    alphan : float
+    alphan:
         Density profile factor [-]
-    alphat : float
+    alphat:
         Temperature profile factor [-]
-    aspect : float
+    aspect:
         Aspect ratio [-]
-    nd_plasma_electrons_vol_avg : float
+    nd_plasma_electrons_vol_avg:
         Volume averaged electron density [m⁻³]
-    nd_plasma_electron_line : float
+    nd_plasma_electron_line:
         Line averaged electron density [m⁻³]
-    e_beam_kev : float
+    e_beam_kev:
         Neutral beam energy [keV]
-    f_radius_beam_tangency_rmajor : float
+    f_radius_beam_tangency_rmajor:
         R_tangent / R_major for neutral beam injection [-]
-    fshine : float
+    fshine:
         Shine-through fraction of beam [-]
-    rmajor : float
+    rmajor:
         Plasma major radius [m]
-    rminor : float
+    rminor:
         Plasma minor radius [m]
-    temp_plasma_electron_density_weighted_kev : float
+    temp_plasma_electron_density_weighted_kev:
         Density weighted average electron temperature [keV]
-    zeff : float
+    zeff:
         Plasma effective charge [-]
 
     Returns
     -------
-    float
+    :
         Current drive efficiency (A/W)
 
 
@@ -218,7 +218,7 @@ def _etanb(
 
     Returns
     -------
-    float
+    :
         neutral beam current drive efficiency [A/W]
 
     Notes
@@ -292,7 +292,7 @@ def _sigbeam(
 
     Returns
     -------
-    float
+    :
         stopping cross-section [m²]
 
     Notes
@@ -383,7 +383,7 @@ def _xlmbdabi(mb: float, mth: float, eb: float, t: float, nelec: float) -> float
 
     Returns
     -------
-    float
+    :
         Coulomb logarithm for ion-ion collisions [-]
 
     References
@@ -418,7 +418,7 @@ def _electron_cyclotron_fenstermacher(
 
     Returns
     -------
-    float
+    :
         The calculated electron cyclotron heating efficiency [A/W].
 
     References
@@ -450,16 +450,16 @@ def _legend(zlocal, arg):
 
     Parameters
     ----------
-    zlocal : float
+    zlocal:
         Local plasma effective charge
-    arg : float
+    arg:
         Argument of Legendre function
 
     Returns
     -------
-    palpha : float
+    palpha:
         Value of Legendre function
-    palphap : float
+    palphap:
         Derivative of Legendre function
 
     Raises
@@ -527,7 +527,7 @@ def _ion_cyclotron_ipdg89(
 
     Returns
     -------
-    float
+    :
         The calculated ion cyclotron heating efficiency [A/W].
 
     Notes
@@ -582,7 +582,7 @@ def _electron_bernstein_freethy(
 
     Returns
     -------
-    float
+    :
         The calculated absolute EBW current drive efficiency [A/W].
 
     Notes
@@ -647,7 +647,7 @@ def _lower_hybrid_fenstermacher(te: float, rmajor: float, dene20: float) -> floa
 
     Returns
     -------
-    float
+    :
         The calculated absolute current drive efficiency [A/W].
 
     Notes
@@ -688,7 +688,7 @@ def _lower_hybrid_ehst(
 
     Returns
     -------
-    float
+    :
         The calculated absolute current drive efficiency [A/W].
 
 
@@ -729,7 +729,7 @@ def _calculate_normalised_current_drive_efficiency(
 
     Returns
     -------
-    float
+    :
         The calculated normalised current drive efficiency in 10²⁰ A / Wm².
 
     """
@@ -760,7 +760,7 @@ def _calculate_dimensionless_current_drive_efficiency(
 
     Returns
     -------
-    float
+    :
         The calculated dimensionless current drive efficiency.
 
     References
@@ -1465,7 +1465,7 @@ class ElectronCyclotron(Model):
 
         Returns
         -------
-        float
+        :
             electron cyclotron current drive efficiency [A/W]
 
         References
@@ -1543,21 +1543,21 @@ class ElectronCyclotron(Model):
 
         Parameters
         ----------
-        tlocal : float
+        tlocal:
             Local electron temperature [keV].
-        epsloc : float
+        epsloc:
             Local inverse aspect ratio.
-        zlocal : float
+        zlocal:
             Local plasma effective charge.
-        cosang : float
+        cosang:
             Cosine of the poloidal angle at which ECCD takes place.
             (+1 outside, -1 inside).
-        coulog : float
+        coulog:
             Local coulomb logarithm for ion-electron collisions.
 
         Returns
         -------
-        float
+        :
             Normalised current drive efficiency [A/W m⁻²].
 
         Raises
@@ -1624,7 +1624,7 @@ class ElectronCyclotron(Model):
 
         Returns
         -------
-        float
+        :
             The calculated absolute ECCD efficiency [A/W].
 
         Raises
@@ -1708,7 +1708,7 @@ class LowerHybrid(Model):
 
         Returns
         -------
-        float
+        :
             Lower hybrid current drive efficiency [A/W]
 
         Raises

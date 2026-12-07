@@ -48,14 +48,14 @@ class BootstrapCurrentFractionModel(IntEnum):
 
         Parameters
         ----------
-        value : int
+        value:
             The integer value of the enum member.
-        full_name : str
+        full_name:
             The full name/description of the bootstrap current model.
 
         Returns
         -------
-        BootstrapCurrentFractionModel
+        :
             A new enum instance with the specified value and full_name.
         """
         obj = int.__new__(cls, value)
@@ -84,26 +84,26 @@ def bootstrap_fraction_iter89(
 
     Parameters
     ----------
-    aspect : float
+    aspect:
         Plasma aspect ratio.
-    beta : float
+    beta:
         Plasma total beta.
-    b_plasma_toroidal_on_axis : float
+    b_plasma_toroidal_on_axis:
         Toroidal field on axis (T).
-    plasma_current : float
+    plasma_current:
         Plasma current (A).
-    q95 : float
+    q95:
         Safety factor at 95% surface.
-    q0 : float
+    q0:
         Central safety factor.
-    rmajor : float
+    rmajor:
         Plasma major radius (m).
-    vol_plasma : float
+    vol_plasma:
         Plasma volume (m³).
 
     Returns
     -------
-    float
+    :
         The bootstrap-driven fraction of the plasma current.
 
     Notes
@@ -150,26 +150,26 @@ def bootstrap_fraction_wilson(
 
     Parameters
     ----------
-    alphaj : float
+    alphaj:
         Current profile index.
-    alphap : float
+    alphap:
         Pressure profile index.
-    alphat : float
+    alphat:
         Temperature profile index.
-    betpth : float
+    betpth:
         Thermal component of poloidal beta.
-    q0 : float
+    q0:
         Safety factor on axis.
-    q95 : float
+    q95:
         Edge safety factor.
-    rmajor : float
+    rmajor:
         Major radius (m).
-    rminor : float
+    rminor:
         Minor radius (m).
 
     Returns
     -------
-    float
+    :
         The bootstrap current fraction.
 
     Raises
@@ -279,24 +279,24 @@ def bootstrap_fraction_sakai(
 
     Parameters
     ----------
-    beta_poloidal : float
+    beta_poloidal:
         Plasma poloidal beta.
-    q95 : float
+    q95:
         Safety factor at 95% of the plasma radius.
-    q0 : float
+    q0:
         Safety factor at the magnetic axis.
-    alphan : float
+    alphan:
         Density profile index.
-    alphat : float
+    alphat:
         Temperature profile index.
-    eps : float
+    eps:
         Inverse aspect ratio.
-    ind_plasma_internal_norm : float
+    ind_plasma_internal_norm:
         Plasma normalized internal inductance.
 
     Returns
     -------
-    float
+    :
         The calculated bootstrap fraction.
 
     Notes
@@ -344,20 +344,20 @@ def bootstrap_fraction_aries(
 
     Parameters
     ----------
-    beta_poloidal : float
+    beta_poloidal:
         Plasma poloidal beta.
-    ind_plasma_internal_norm : float
+    ind_plasma_internal_norm:
         Plasma normalized internal inductance.
-    core_density : float
+    core_density:
         Core plasma density.
-    average_density : float
+    average_density:
         Average plasma density.
-    inverse_aspect : float
+    inverse_aspect:
         Inverse aspect ratio.
 
     Returns
     -------
-    float
+    :
         The calculated bootstrap fraction.
 
     Notes
@@ -392,18 +392,18 @@ def bootstrap_fraction_andrade(
 
     Parameters
     ----------
-    beta_poloidal : float
+    beta_poloidal:
         Plasma poloidal beta.
-    core_pressure : float
+    core_pressure:
         Core plasma pressure.
-    average_pressure : float
+    average_pressure:
         Average plasma pressure.
-    inverse_aspect : float
+    inverse_aspect:
         Inverse aspect ratio.
 
     Returns
     -------
-    float
+    :
         The calculated bootstrap fraction.
 
     Notes
@@ -442,18 +442,18 @@ def bootstrap_fraction_hoang(
 
     Parameters
     ----------
-    beta_poloidal : float
+    beta_poloidal:
         Plasma poloidal beta.
-    pressure_index : float
+    pressure_index:
         Pressure profile index.
-    current_index : float
+    current_index:
         Current profile index.
-    inverse_aspect : float
+    inverse_aspect:
         Inverse aspect ratio.
 
     Returns
     -------
-    float
+    :
         The calculated bootstrap fraction.
 
     Notes
@@ -500,20 +500,20 @@ def bootstrap_fraction_wong(
 
     Parameters
     ----------
-    beta_poloidal : float
+    beta_poloidal:
         Plasma poloidal beta.
-    density_index : float
+    density_index:
         Density profile index.
-    temperature_index : float
+    temperature_index:
         Temperature profile index.
-    inverse_aspect : float
+    inverse_aspect:
         Inverse aspect ratio.
-    elongation : float
+    elongation:
         Plasma elongation.
 
     Returns
     -------
-    float
+    :
         The calculated bootstrap fraction.
 
     Notes
@@ -561,24 +561,24 @@ def bootstrap_fraction_gi_I(  # noqa: N802
 
     Parameters
     ----------
-    beta_poloidal : float
+    beta_poloidal:
         Plasma poloidal beta.
-    pressure_index : float
+    pressure_index:
         Pressure profile index.
-    temperature_index : float
+    temperature_index:
         Temperature profile index.
-    inverse_aspect : float
+    inverse_aspect:
         Inverse aspect ratio.
-    effective_charge : float
+    effective_charge:
         Plasma effective charge.
-    q95 : float
+    q95:
         Safety factor at 95% of the plasma radius.
-    q0 : float
+    q0:
         Safety factor at the magnetic axis.
 
     Returns
     -------
-    float
+    :
         The calculated bootstrap fraction.
 
     Notes
@@ -630,20 +630,20 @@ def bootstrap_fraction_gi_II(  # noqa: N802
 
     Parameters
     ----------
-    beta_poloidal : float
+    beta_poloidal:
         Plasma poloidal beta.
-    pressure_index : float
+    pressure_index:
         Pressure profile index.
-    temperature_index : float
+    temperature_index:
         Temperature profile index.
-    inverse_aspect : float
+    inverse_aspect:
         Inverse aspect ratio.
-    effective_charge : float
+    effective_charge:
         Plasma effective charge.
 
     Returns
     -------
-    float
+    :
         The calculated bootstrap fraction.
 
     Notes
@@ -697,24 +697,24 @@ def bootstrap_fraction_sugiyama_l_mode(
 
     Parameters
     ----------
-    eps : float
+    eps:
         Inverse aspect ratio.
-    beta_poloidal : float
+    beta_poloidal:
         Plasma poloidal beta.
-    alphan : float
+    alphan:
         Density profile index.
-    alphat : float
+    alphat:
         Temperature profile index.
-    zeff : float
+    zeff:
         Plasma effective charge.
-    q95 : float
+    q95:
         Safety factor at 95% of the plasma radius.
-    q0 : float
+    q0:
         Safety factor at the magnetic axis.
 
     Returns
     -------
-    float
+    :
         The calculated bootstrap fraction.
 
     Notes
@@ -760,34 +760,34 @@ def bootstrap_fraction_sugiyama_h_mode(
 
     Parameters
     ----------
-    eps : float
+    eps:
         Inverse aspect ratio.
-    beta_poloidal : float
+    beta_poloidal:
         Plasma poloidal beta.
-    alphan : float
+    alphan:
         Density profile index.
-    alphat : float
+    alphat:
         Temperature profile index.
-    tbeta : float
+    tbeta:
         Second temperature profile index.
-    zeff : float
+    zeff:
         Plasma effective charge.
-    q95 : float
+    q95:
         Safety factor at 95% of the plasma radius.
-    q0 : float
+    q0:
         Safety factor at the magnetic axis.
-    radius_plasma_pedestal_density_norm : float
+    radius_plasma_pedestal_density_norm:
         Normalised plasma radius of density pedestal.
-    nd_plasma_pedestal_electron : float
+    nd_plasma_pedestal_electron:
         Electron number density at the pedestal [m⁻³].
-    n_greenwald : float
+    n_greenwald:
         Greenwald density limit [m⁻³].
-    temp_plasma_pedestal_electron_kev : float
+    temp_plasma_pedestal_electron_kev:
         Electron temperature at the pedestal [keV].
 
     Returns
     -------
-    float
+    :
         The calculated bootstrap fraction.
 
     Notes
@@ -839,34 +839,34 @@ def _nevins_integral(
 
     Parameters
     ----------
-    y : float
+    y:
         Abscissa of integration, normalized minor radius.
-    nd_plasma_electrons_vol_avg : float
+    nd_plasma_electrons_vol_avg:
         Volume averaged electron density (/m³).
-    te : float
+    te:
         Volume averaged electron temperature (keV).
-    b_plasma_toroidal_on_axis : float
+    b_plasma_toroidal_on_axis:
         Toroidal field on axis (T).
-    rminor : float
+    rminor:
         Plasma minor radius (m).
-    rmajor : float
+    rmajor:
         Plasma major radius (m).
-    zeff : float
+    zeff:
         Plasma effective charge.
-    alphat : float
+    alphat:
         Temperature profile index.
-    alphan : float
+    alphan:
         Density profile index.
-    q0 : float
+    q0:
         Normalized safety factor at the magnetic axis.
-    q95 : float
+    q95:
         Normalized safety factor at 95% of the plasma radius.
-    beta_toroidal : float
+    beta_toroidal:
         Toroidal plasma beta.
 
     Returns
     -------
-    float
+    :
         The integrand value.
 
     References
@@ -1167,7 +1167,7 @@ class PlasmaBootstrapCurrent(Model):
 
         Returns
         -------
-        float
+        :
             The bootstrap current fraction value.
         """
         cd = self.data.current_drive
@@ -1237,34 +1237,34 @@ class PlasmaBootstrapCurrent(Model):
 
         Parameters
         ----------
-        alphan : float
+        alphan:
             Density profile index.
-        alphat : float
+        alphat:
             Temperature profile index.
-        beta_toroidal : float
+        beta_toroidal:
             Toroidal plasma beta.
-        b_plasma_toroidal_on_axis : float
+        b_plasma_toroidal_on_axis:
             Toroidal field on axis (T).
-        nd_plasma_electrons_vol_avg : float
+        nd_plasma_electrons_vol_avg:
             Electron density (/m³).
-        plasma_current : float
+        plasma_current:
             Plasma current (A).
-        q95 : float
+        q95:
             Safety factor at 95% surface.
-        q0 : float
+        q0:
             Central safety factor.
-        rmajor : float
+        rmajor:
             Plasma major radius (m).
-        rminor : float
+        rminor:
             Plasma minor radius (m).
-        te : float
+        te:
             Volume averaged plasma temperature (keV).
-        zeff : float
+        zeff:
             Plasma effective charge.
 
         Returns
         -------
-        float
+        :
             The bootstrap current fraction.
 
         Notes
@@ -1898,14 +1898,14 @@ def _ion_collisionality_sauter(
         The square root of the inverse aspect ratio profile [-].
     temp_plasma_ion_profile_kev:
         The ion temperature profile [keV].
-    n_charge_main_ion : np.ndarray
+    n_charge_main_ion :
         The charge of the main ion species [-].
-    nd_plasma_ion_profile : np.ndarray
+    nd_plasma_ion_profile :
         The ion density profile [m⁻³].
 
     Returns
     -------
-    np.ndarray
+    :
         The normalized ion collisionality (νᵢ⁎).
 
     Raises

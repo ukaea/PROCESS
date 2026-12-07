@@ -41,14 +41,14 @@ class DensityLimitModel(IntEnum):
 
         Parameters
         ----------
-        value : int
+        value:
             The integer value for the enum member.
-        full_name : str
+        full_name:
             The full descriptive name of the density limit model.
 
         Returns
         -------
-        obj
+        :
             A new instance of DensityLimitModel.
         """
         obj = int.__new__(cls, value)
@@ -68,14 +68,14 @@ def _p_perp(p_plasma_separatrix_mw: float, a_plasma_surface: float) -> float:
 
     Parameters
     ----------
-    p_plasma_separatrix_mw : float
+    p_plasma_separatrix_mw:
         Power flowing to the edge plasma via charged particles (MW).
-    a_plasma_surface : float
+    a_plasma_surface:
         Plasma surface area (m²).
 
     Returns
     -------
-    float
+    :
         Perpendicular power density (MW/m²), excluding radiation and neutrons.
     """
     return p_plasma_separatrix_mw / a_plasma_surface
@@ -93,20 +93,20 @@ def _asdex_density_limit(
 
     Parameters
     ----------
-    p_perp : float
+    p_perp:
         Perpendicular power density (MW/m²).
-    b_plasma_toroidal_on_axis : float
+    b_plasma_toroidal_on_axis:
         Toroidal field on axis (T).
-    q95 : float
+    q95:
         Safety factor at 95% of the plasma poloidal flux.
-    rmajor : float
+    rmajor:
         Plasma major radius (m).
-    prn1 : float
+    prn1:
         Edge density / average plasma density.
 
     Returns
     -------
-    float
+    :
         The ASDEX density limit (m⁻³).
 
     References
@@ -131,20 +131,20 @@ def _borrass_iter_i_density_limit(
 
     Parameters
     ----------
-    p_perp : float
+    p_perp:
         Perpendicular power density (MW/m²).
-    b_plasma_toroidal_on_axis : float
+    b_plasma_toroidal_on_axis:
         Toroidal field on axis (T).
-    q95 : float
+    q95:
         Safety factor at 95% of the plasma poloidal flux.
-    rmajor : float
+    rmajor:
         Plasma major radius (m).
-    prn1 : float
+    prn1:
         Edge density / average plasma density.
 
     Returns
     -------
-    float
+    :
         The Borrass ITER I density limit (m⁻³).
 
     References
@@ -169,20 +169,20 @@ def _borrass_iter_ii_density_limit(
 
     Parameters
     ----------
-    p_perp : float
+    p_perp:
         Perpendicular power density (MW/m²).
-    b_plasma_toroidal_on_axis : float
+    b_plasma_toroidal_on_axis:
         Toroidal field on axis (T).
-    q95 : float
+    q95:
         Safety factor at 95% of the plasma poloidal flux.
-    rmajor : float
+    rmajor:
         Plasma major radius (m).
-    prn1 : float
+    prn1:
         Edge density / average plasma density.
 
     Returns
     -------
-    float
+    :
         The Borrass ITER II density limit (m⁻³).
 
     References
@@ -203,18 +203,18 @@ def _jet_edge_radiation_density_limit(
 
     Parameters
     ----------
-    zeff : float
+    zeff:
         Effective charge (Z_eff).
-    p_hcd_injected_total_mw : float
+    p_hcd_injected_total_mw:
         Power injected into the plasma (MW).
-    prn1 : float
+    prn1:
         Edge density / average plasma density.
-    qcyl : float
+    qcyl:
         Equivalent cylindrical safety factor (qstar).
 
     Returns
     -------
-    float
+    :
         The JET edge radiation density limit (m⁻³). Returns Python ``0.0`` when
         the radiation denominator is non-positive.
 
@@ -240,18 +240,18 @@ def _jet_simple_density_limit(
 
     Parameters
     ----------
-    b_plasma_toroidal_on_axis : float
+    b_plasma_toroidal_on_axis:
         Toroidal field on axis (T).
-    p_plasma_separatrix_mw : float
+    p_plasma_separatrix_mw:
         Power crossing the separatrix (MW).
-    rmajor : float
+    rmajor:
         Plasma major radius (m).
-    prn1 : float
+    prn1:
         Edge density / average plasma density.
 
     Returns
     -------
-    float
+    :
         The JET simple density limit (m⁻³).
 
     References
@@ -272,16 +272,16 @@ def _hugill_murakami_density_limit(
 
     Parameters
     ----------
-    b_plasma_toroidal_on_axis : float
+    b_plasma_toroidal_on_axis:
         Toroidal field on axis (T).
-    rmajor : float
+    rmajor:
         Plasma major radius (m).
-    qcyl : float
+    qcyl:
         Equivalent cylindrical safety factor (qstar).
 
     Returns
     -------
-    float
+    :
         The Hugill-Murakami density limit (m⁻³).
 
     References
@@ -297,14 +297,14 @@ def _greenwald_density_limit(c_plasma: float, rminor: float) -> float:
 
     Parameters
     ----------
-    c_plasma : float
+    c_plasma:
         Plasma current (A).
-    rminor : float
+    rminor:
         Plasma minor radius (m).
 
     Returns
     -------
-    float
+    :
         The Greenwald density limit (m⁻³).
 
     Notes
@@ -332,18 +332,18 @@ def _asdex_new_density_limit(
 
     Parameters
     ----------
-    p_hcd_injected_total_mw : float
+    p_hcd_injected_total_mw:
         Power injected into the plasma (MW).
-    c_plasma : float
+    c_plasma:
         Plasma current (A).
-    q95 : float
+    q95:
         Safety factor at 95% surface.
-    prn1 : float
+    prn1:
         Edge density / average plasma density.
 
     Returns
     -------
-    float
+    :
         The ASDEX Upgrade new density limit (m⁻³).
 
     Notes
@@ -577,34 +577,34 @@ class PlasmaDensityLimit(Model):
 
         Parameters
         ----------
-        b_plasma_toroidal_on_axis : float
+        b_plasma_toroidal_on_axis:
             Toroidal field on axis (T).
-        i_density_limit : int
+        i_density_limit:
             Switch denoting which formula to enforce (1-7).
-        p_plasma_separatrix_mw : float
+        p_plasma_separatrix_mw:
             Power flowing to the edge plasma via charged particles (MW).
-        p_hcd_injected_total_mw : float
+        p_hcd_injected_total_mw:
             Power injected into the plasma (MW).
-        plasma_current : float
+        plasma_current:
             Plasma current (A).
-        prn1 : float
+        prn1:
             Edge density / average plasma density.
-        qcyl : float
+        qcyl:
             Equivalent cylindrical safety factor (qstar).
-        q95 : float
+        q95:
             Safety factor at 95% surface.
-        rmajor : float
+        rmajor:
             Plasma major radius (m).
-        rminor : float
+        rminor:
             Plasma minor radius (m).
-        a_plasma_surface : float
+        a_plasma_surface:
             Plasma surface area (m²).
-        zeff : float
+        zeff:
             Plasma effective charge.
 
         Returns
         -------
-        tuple[np.ndarray, float]
+        :
             A tuple containing:
             - nd_plasma_electron_max_array : Average plasma density limit using eight
               different models (m⁻³).
