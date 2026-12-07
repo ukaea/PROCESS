@@ -1,6 +1,7 @@
 """Module for calculating plasma magnetic fields."""
 
 import logging
+from typing import overload
 
 import numba as nb
 import numpy as np

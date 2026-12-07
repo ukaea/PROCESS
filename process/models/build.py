@@ -61,7 +61,7 @@ def _cs_cross_section_areas(
 
     Returns
     -------
-    tuple[float, float]
+    :
         ``(a_cs_poloidal, a_cs_toroidal)``: total poloidal and top-down
         toroidal CS cross-sectional areas (m²).
     """
@@ -229,7 +229,7 @@ def _sc_wp_conductor_thickness(
 
     Returns
     -------
-    float
+    :
         Calculated maximum toroidal WP toroidal thickness (m).
     """
     # Calculated maximum toroidal WP toroidal thickness [m]
@@ -250,7 +250,7 @@ def _resistive_wp_conductor_thickness(r_wp_max: float, n_tf_coils: int) -> float
 
     Returns
     -------
-    float
+    :
         Calculated maximum toroidal WP toroidal thickness (m).
     """
     # Calculated maximum toroidal WP toroidal thickness [m]
@@ -281,7 +281,7 @@ def _picture_frame_ripple(
 
     Returns
     -------
-    tuple[float, float]
+    :
         ``(ripple, r_tf_outboard_midmin)``: calculated ripple for the coil at
         ``r_tf_outboard_mid`` (percent) and the minimum
         ``r_tf_outboard_mid`` that yields the specified maximum ripple (m).
@@ -368,7 +368,7 @@ def _fitted_ripple_min_radius(
 
     Returns
     -------
-    float
+    :
         Calculated ``r_tf_outboard_mid`` to produce a ripple of the specified
         amplitude (m); may be infinite for degenerate inputs.
     """
@@ -428,7 +428,7 @@ def _blanket_inboard_thickness(blbuith: float, blbmith: float, blbpith: float) -
 
     Returns
     -------
-    float
+    :
         Inboard blanket radial thickness (m).
     """
     return blbuith + blbmith + blbpith
@@ -448,7 +448,7 @@ def _blanket_outboard_thickness(blbuoth: float, blbmoth: float, blbpoth: float) 
 
     Returns
     -------
-    float
+    :
         Outboard blanket radial thickness (m).
     """
     return blbuoth + blbmoth + blbpoth
@@ -466,7 +466,7 @@ def _mean_pair(a: float, b: float) -> float:
 
     Returns
     -------
-    float
+    :
         ``0.5 * (a + b)`` (m).
     """
     return 0.5e0 * (a + b)
@@ -490,7 +490,7 @@ def _fw_plasma_gap_floor(
 
     Returns
     -------
-    float
+    :
         The current value unless it is smaller than the mean of the inboard
         and outboard gaps, in which case that mean (m).
     """
@@ -515,7 +515,7 @@ def _tf_inboard_leg_thickness(
 
     Returns
     -------
-    float
+    :
         Inboard TF leg radial thickness (m).
     """
     return dr_tf_wp_with_insulation + dr_tf_plasma_case + dr_tf_nose_case
@@ -537,7 +537,7 @@ def _cs_bore_radius_tf_inside_cs(
 
     Returns
     -------
-    float
+    :
         CS bore radius (m).
     """
     # CS bore radius [m]
@@ -564,7 +564,7 @@ def _cs_precompression_thickness(
 
     Returns
     -------
-    float
+    :
         Pre-compression structure radial thickness (m).
     """
     return fseppc / (2.0e0 * np.pi * fcspc * sigallpc * (2.0 * dr_cs_bore + dr_cs))
@@ -588,7 +588,7 @@ def _tf_inboard_inner_radius_tf_outside_cs(
 
     Returns
     -------
-    float
+    :
         Inboard side inner radius (m).
     """
     # Inboard side inner radius [m]
@@ -608,7 +608,7 @@ def _tf_inboard_mid_radius(r_tf_inboard_in: float, dr_tf_inboard: float) -> floa
 
     Returns
     -------
-    float
+    :
         Radial build to the tfcoil middle (m).
     """
     # Radial build to tfcoil middle [m]
@@ -627,7 +627,7 @@ def _tf_inboard_outer_radius(r_tf_inboard_in: float, dr_tf_inboard: float) -> fl
 
     Returns
     -------
-    float
+    :
         Radial build to the tfcoil plasma facing side (m).
     """
     # Radial build to tfcoil plasma facing side [m]
@@ -650,7 +650,7 @@ def _tf_wp_with_insulation(
 
     Returns
     -------
-    float
+    :
         WP radial thickness (m).
     """
     # WP radial thickness [m]
@@ -699,7 +699,7 @@ def _cp_top_from_plasma_shape(
 
     Returns
     -------
-    float
+    :
         Centrepost top radius set using the plasma shape (m).
     """
     return (
@@ -728,7 +728,7 @@ def _min_cp_top_radius(r_tf_inboard_out: float) -> float:
 
     Returns
     -------
-    float
+    :
         ``1.01 * r_tf_inboard_out`` (m).
     """
     # bld.r_cp_top correction
@@ -747,7 +747,7 @@ def _cp_radius_ratio(r_cp_top: float, r_tf_inboard_out: float) -> float:
 
     Returns
     -------
-    float
+    :
         Top and mid-plane TF coil CP radius ratio (-).
     """
     # Top and mid-plane TF coil CP radius ratio
@@ -766,7 +766,7 @@ def _cp_top_from_fraction(f_r_cp: float, r_tf_inboard_out: float) -> float:
 
     Returns
     -------
-    float
+    :
         Centrepost top radius (m).
     """
     # bld.r_cp_top set as a fraction of the outer TF midplane radius
@@ -806,7 +806,7 @@ def _vv_inboard_out_radius_tf_inside_cs(
 
     Returns
     -------
-    float
+    :
         Radial position of the vacuum vessel (m).
     """
     #  Radial position of vacuum vessel [m]
@@ -846,7 +846,7 @@ def _vv_inboard_out_radius_tf_outside_cs(
 
     Returns
     -------
-    float
+    :
         Radial position of the vacuum vessel (m).
     """
     #  Radial position of vacuum vessel [m]
@@ -871,7 +871,7 @@ def _sh_inboard_out_radius(r_sh_inboard_in: float, dr_shld_inboard: float) -> fl
 
     Returns
     -------
-    float
+    :
         Radial position of the plasma facing side of inboard shield (m).
     """
     # Radial position of the plasma facing side of inboard neutronic shield [m]
@@ -905,7 +905,7 @@ def _radial_build_to_plasma_centre(
 
     Returns
     -------
-    float
+    :
         Radial build to centre of plasma (m); should be equal to rmajor.
     """
     #  Radial build to centre of plasma (should be equal to rmajor)
@@ -946,7 +946,7 @@ def _shld_inboard_inner_radius(
 
     Returns
     -------
-    float
+    :
         Radius to inner edge of inboard shield (m).
     """
     #  Radius to inner edge of inboard shield
@@ -987,7 +987,7 @@ def _shld_outboard_outer_radius(
 
     Returns
     -------
-    float
+    :
         Radius to outer edge of outboard shield (m).
     """
     #  Radius to outer edge of outboard shield
@@ -1015,7 +1015,7 @@ def _dr_tf_outboard_resistive(
 
     Returns
     -------
-    float
+    :
         Thickness of outboard TF coil legs (m).
     """
     #  Thickness of outboard TF coil legs
@@ -1052,7 +1052,7 @@ def _tf_outboard_mid_radius(
 
     Returns
     -------
-    float
+    :
         Radius to centre of outboard TF coil legs (m).
     """
     #  Radius to centre of outboard TF coil legs
@@ -1088,7 +1088,7 @@ def _tf_inner_bore_width(
 
     Returns
     -------
-    float
+    :
         TF coil horizontal bore at mid-plane (m).
     """
     # TF coil horizontal bore at mid-plane [m]
@@ -1127,7 +1127,7 @@ def _dr_shld_vv_gap_outboard_moved(
 
     Returns
     -------
-    float
+    :
         Outboard vessel to TF gap (m).
     """
     return (
@@ -1153,7 +1153,7 @@ def _xpoint_vertical_extent(rminor: float, kappa: float) -> float:
 
     Returns
     -------
-    float
+    :
         X-point height ``rminor * kappa`` (m).
     """
     # Set the X-point height for the plasma; assumes top-down plasma symmetry
@@ -1196,7 +1196,7 @@ def _tf_inside_half_height(
 
     Returns
     -------
-    float
+    :
         Height to inside edge of TF coil (m).
     """
     return (
@@ -1223,7 +1223,7 @@ def _double_null_tf_top(z_tf_inside_half: float, dr_tf_inboard: float) -> float:
 
     Returns
     -------
-    float
+    :
         Vertical location of the TF coil top (m).
     """
     return z_tf_inside_half + dr_tf_inboard
@@ -1274,7 +1274,7 @@ def _single_null_tf_top(
 
     Returns
     -------
-    float
+    :
         Vertical location of the TF coil top (m).
     """
     return (
@@ -1308,7 +1308,7 @@ def _tf_upper_lower_midplane_offset(
 
     Returns
     -------
-    float
+    :
         ``z_tf_top - (z_tf_inside_half + dr_tf_inboard)`` (m).
     """
     return z_tf_top - (z_tf_inside_half + dr_tf_inboard)
@@ -1324,7 +1324,7 @@ def _tart_divertor_height(rminor: float) -> float:
 
     Returns
     -------
-    float
+    :
         Divertor height ``1.75 * rminor`` (m).
     """
     return 1.75e0 * rminor
@@ -1344,7 +1344,7 @@ def _plasma_arc_radius(rminor: float, kap: float, trilio: float) -> float:
 
     Returns
     -------
-    float
+    :
         Radius of the plasma arc (m).
     """
     # Find radius of inner and outer plasma arcs
@@ -1365,7 +1365,7 @@ def _plasma_leg_angle(rminor: float, trilio: float, rcio: float) -> float:
 
     Returns
     -------
-    float
+    :
         Angle between vertical and leg (rad).
     """
     # Find angle between vertical and legs
@@ -1386,7 +1386,7 @@ def _divertor_plate_cosine(l_div_plate: float, theta: float, beta: float) -> flo
 
     Returns
     -------
-    float
+    :
         ``(l_div_plate / 2) * cos(theta + beta)`` (m).
     """
     # Plate cos of angle
@@ -1407,7 +1407,7 @@ def _divertor_plate_sine(l_div_plate: float, theta: float, beta: float) -> float
 
     Returns
     -------
-    float
+    :
         ``(l_div_plate / 2) * sin(theta + beta)`` (m).
     """
     # Plate sin of angle
@@ -1590,7 +1590,7 @@ def _vertical_build_total(
 
     Returns
     -------
-    float
+    :
         Vertical build cumulative height at the plasma upper X-point (m).
     """
     return (
@@ -1626,7 +1626,7 @@ def _tf_coil_bore_heights(
 
     Returns
     -------
-    tuple[float, float]
+    :
         ``(tf_height, dh_tf_inner_bore)``: total TF coil height and inner
         vertical dimension of the TF coil (m).
     """
@@ -1651,7 +1651,7 @@ def _tf_plasma_centre_offset(vbuild_top: float, vbuild_bottom: float) -> float:
 
     Returns
     -------
-    float
+    :
         ``(vbuild_top + vbuild_bottom) / 2`` (m).
     """
     # To calculate vertical offset between TF coil centre and plasma centre
@@ -1674,7 +1674,7 @@ def _ripple_dimensionless_coil_width(
 
     Returns
     -------
-    float
+    :
         ``dx_tf_wp_primary_toroidal * n_tf_coils / rmajor`` (-).
     """
     return dx_tf_wp_primary_toroidal * n_tf_coils / rmajor
@@ -1696,7 +1696,7 @@ def _ripple_radius_ratio(
 
     Returns
     -------
-    float
+    :
         ``(rmajor + rminor) / r_tf_outboard_mid`` (-).
     """
     return (rmajor + rminor) / r_tf_outboard_mid

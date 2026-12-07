@@ -20,12 +20,12 @@ def _single_divertor_angle(deg_blkt_inboard_poloidal_plasma: float) -> float:
 
     Parameters
     ----------
-    deg_blkt_inboard_poloidal_plasma : float
+    deg_blkt_inboard_poloidal_plasma:
         Inboard blanket poloidal plasma angle (degrees).
 
     Returns
     -------
-    float
+    :
         Angle subtended by a single divertor (degrees).
     """
     return (180.0 - deg_blkt_inboard_poloidal_plasma) / 2.0
@@ -36,12 +36,12 @@ def _divertor_solid_angle_fraction(deg_div_poloidal_plasma: float) -> float:
 
     Parameters
     ----------
-    deg_div_poloidal_plasma : float
+    deg_div_poloidal_plasma:
         Poloidal angle subtended by a single divertor (degrees).
 
     Returns
     -------
-    float
+    :
         Fraction of the full 360-degree poloidal angle.
     """
     return deg_div_poloidal_plasma / 360.0
@@ -54,16 +54,16 @@ def _incident_radiation_power(
 
     Parameters
     ----------
-    p_plasma_rad_mw : float
+    p_plasma_rad_mw:
         Total plasma radiated power in megawatts (MW).
-    f_ster_div_single : float
+    f_ster_div_single:
         Fraction of the solid angle subtended by a single divertor.
-    n_divertors : int
+    n_divertors:
         Number of divertors.
 
     Returns
     -------
-    float
+    :
         Total incident radiation power on the divertor box in megawatts (MW).
     """
     return p_plasma_rad_mw * f_ster_div_single * n_divertors
@@ -76,16 +76,16 @@ def _incident_neutron_power(
 
     Parameters
     ----------
-    p_plasma_neutron_mw : float
+    p_plasma_neutron_mw:
         Total plasma neutron power in megawatts (MW).
-    f_ster_div_single : float
+    f_ster_div_single:
         Fraction of the solid angle subtended by a single divertor.
-    n_divertors : int
+    n_divertors:
         Number of divertors.
 
     Returns
     -------
-    float
+    :
         Total incident neutron power on the divertor box in megawatts (MW).
     """
     return p_plasma_neutron_mw * f_ster_div_single * n_divertors
@@ -107,24 +107,24 @@ def _divtart_plate_areas(
 
     Parameters
     ----------
-    rmajor : float
+    rmajor:
         Plasma major radius (m)
-    rminor : float
+    rminor:
         Plasma minor radius (m)
-    triang : float
+    triang:
         Plasma triangularity
-    dr_fw_plasma_gap_inboard : float
+    dr_fw_plasma_gap_inboard:
         Inboard scrape-off width (m)
-    drtop : float
+    drtop:
         Centrepost taper maximum radius adjustment (m)
-    dz_xpoint_divertor : float
+    dz_xpoint_divertor:
         Vertical distance from X-point to divertor (m)
-    dz_divertor : float
+    dz_divertor:
         Vertical height of the divertor (m)
 
     Returns
     -------
-    tuple[float, float, float]
+    :
         The vertical (a1), horizontal (a2), and diagonal (a3) divertor
         plate areas (m²).
 
@@ -177,16 +177,16 @@ def _divtart_single_null_area(a1: float, a2: float, a3: float) -> float:
 
     Parameters
     ----------
-    a1 : float
+    a1:
         Vertical plate area (m²)
-    a2 : float
+    a2:
         Horizontal plate area (m²)
-    a3 : float
+    a3:
         Diagonal plate area (m²)
 
     Returns
     -------
-    float
+    :
         Total divertor area (m²).
     """
     return a1 + a2 + a3
@@ -197,16 +197,16 @@ def _divtart_double_null_area(a1: float, a2: float, a3: float) -> float:
 
     Parameters
     ----------
-    a1 : float
+    a1:
         Vertical plate area (m²)
-    a2 : float
+    a2:
         Horizontal plate area (m²)
-    a3 : float
+    a3:
         Diagonal plate area (m²)
 
     Returns
     -------
-    float
+    :
         Total divertor area (m²), doubled for the two divertors.
     """
     return 2.0 * (a1 + a2 + a3)
@@ -220,14 +220,14 @@ def _divtart_heat_load(p_plasma_separatrix_mw: float, areadv: float) -> float:
 
     Parameters
     ----------
-    p_plasma_separatrix_mw : float
+    p_plasma_separatrix_mw:
         Power to the divertor (MW)
-    areadv : float
+    areadv:
         Total divertor area (m²)
 
     Returns
     -------
-    float
+    :
         Divertor heat load for a tight aspect ratio machine (MW/m²)
     """
     return p_plasma_separatrix_mw / areadv
@@ -256,34 +256,34 @@ def _divwade_divertor_heat_load(
 
     Parameters
     ----------
-    rmajor : float
+    rmajor:
         plasma major radius (m)
-    rminor : float
+    rminor:
         plasma minor radius (m)
-    aspect : float
+    aspect:
         tokamak aspect ratio
-    b_plasma_toroidal_on_axis : float
+    b_plasma_toroidal_on_axis:
         toroidal field (T)
-    b_plasma_poloidal_average : float
+    b_plasma_poloidal_average:
         poloidal field (T)
-    p_plasma_separatrix_mw : float
+    p_plasma_separatrix_mw:
         power to divertor (MW)
-    f_div_flux_expansion : float
+    f_div_flux_expansion:
         plasma flux expansion in divertor
-    nd_plasma_separatrix_electron : float
+    nd_plasma_separatrix_electron:
         electron density at separatrix (m-3)
-    deg_div_field_plate : float
+    deg_div_field_plate:
         field line angle wrt divertor target plate (degrees)
-    rad_fraction_sol : float
+    rad_fraction_sol:
         SOL radiation fraction
-    f_p_div_lower_separatrix : float
+    f_p_div_lower_separatrix:
         fraction of power to the lower divertor in double null configuration
-    n_divertors : int
+    n_divertors:
         number of divertors (2 for double null, 1 otherwise)
 
     Returns
     -------
-    float
+    :
         Divertor heat load (MW/m²). For two divertors, the higher of the
         lower and upper split heat loads; otherwise the base load.
     """
@@ -465,28 +465,28 @@ class Divertor(Model):
 
         Parameters
         ----------
-        rmajor : float
+        rmajor:
             Plasma major radius (m)
-        rminor : float
+        rminor:
             Plasma minor radius (m)
-        triang : float
+        triang:
             Plasma triangularity
-        dr_fw_plasma_gap_inboard : float
+        dr_fw_plasma_gap_inboard:
             Inboard scrape-off width (m)
-        dz_xpoint_divertor : float
+        dz_xpoint_divertor:
             Vertical distance from X-point to divertor (m)
-        p_plasma_separatrix_mw : float
+        p_plasma_separatrix_mw:
             Power to the divertor (MW)
         output : bool
             Indicates whether output should be written to the output file
-        i_single_null : int
+        i_single_null:
             1 for single null configuration, 0 for double null
-        dz_divertor : float
+        dz_divertor:
             Vertical height of the divertor (m)
 
         Returns
         -------
-        float
+        :
             Divertor heat load for a tight aspect ratio machine (MW/m2)
 
         Raises
@@ -593,27 +593,27 @@ class Divertor(Model):
 
         Parameters
         ----------
-        rmajor : float
+        rmajor:
             plasma major radius (m)
-        rminor : float
+        rminor:
             plasma minor radius (m)
-        aspect : float
+        aspect:
             tokamak aspect ratio
-        b_plasma_toroidal_on_axis : float
+        b_plasma_toroidal_on_axis:
             toroidal field (T)
-        b_plasma_poloidal_average : float
+        b_plasma_poloidal_average:
             poloidal field (T)
-        p_plasma_separatrix_mw : float
+        p_plasma_separatrix_mw:
             power to divertor (MW)
-        f_div_flux_expansion : float
+        f_div_flux_expansion:
             plasma flux expansion in divertor
-        nd_plasma_separatrix_electron : float
+        nd_plasma_separatrix_electron:
             electron density at separatrix (m-3)
-        deg_div_field_plate : float
+        deg_div_field_plate:
             field line angle wrt divertor target plate (degrees)
-        rad_fraction_sol : float
+        rad_fraction_sol:
             SOL radiation fraction
-        f_p_div_lower_separatrix : float
+        f_p_div_lower_separatrix:
             fraction of power to the lower divertor in double null configuration
 
         Returns
@@ -671,11 +671,11 @@ class Divertor(Model):
 
         Parameters
         ----------
-        p_plasma_rad_mw : float
+        p_plasma_rad_mw:
             Total plasma radiated power in megawatts (MW).
-        f_ster_div_single : float
+        f_ster_div_single:
             Fraction of the solid angle subtended by a single divertor.
-        n_divertors : int
+        n_divertors:
             Number of divertors.
 
         Returns
@@ -695,11 +695,11 @@ class Divertor(Model):
 
         Parameters
         ----------
-        p_plasma_neutron_mw : float
+        p_plasma_neutron_mw:
             Total plasma neutron power in megawatts (MW).
-        f_ster_div_single : float
+        f_ster_div_single:
             Fraction of the solid angle subtended by a single divertor.
-        n_divertors : int
+        n_divertors:
             Number of divertors.
 
         Returns

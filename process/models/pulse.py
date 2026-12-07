@@ -354,16 +354,16 @@ class Pulse(Model):
 
         Parameters
         ----------
-        vs_cs_pf_total_burn : float
+        vs_cs_pf_total_burn:
             Total volt-seconds in CS and PF coils available for burn (V·s)
-        v_plasma_loop_burn : float
+        v_plasma_loop_burn:
             Plasma loop voltage during burn (V)
-        t_plant_pulse_fusion_ramp : float
+        t_plant_pulse_fusion_ramp:
             Time for fusion ramp (s)
 
         Returns
         -------
-        float
+        :
             Calculated burn time (s)
         """
         t_plant_pulse_burn = _burn_time(

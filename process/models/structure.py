@@ -140,65 +140,65 @@ class Structure(Model):
 
     def structure(
         self,
-        ai,
-        r0,
-        a,
-        akappa,
-        b0,
-        i_tf_sup,
-        i_pf_conductor,
-        tf_h_width,
-        tfhmax,
-        shldmass,
-        dvrtmass,
-        pfmass,
-        tfmass,
-        m_fw_total,
-        blmass,
-        m_fw_blkt_div_coolant_total,
-        dewmass,
+        ai: float,
+        r0: float,
+        a: float,
+        akappa: float,
+        b0: float,
+        i_tf_sup: int,
+        i_pf_conductor: int,
+        tf_h_width: float,
+        tfhmax: float,
+        shldmass: float,
+        dvrtmass: float,
+        pfmass: float,
+        tfmass: float,
+        m_fw_total: float,
+        blmass: float,
+        m_fw_blkt_div_coolant_total: float,
+        dewmass: float,
         *,
         output: bool,
-    ):
+    ) -> tuple[float, float, float, float, float]:
         """Method to calculate mass of support structure
 
         Programmed to match the ITER (i.e. B. Spears) rules.
 
         Parameters
         ----------
-        ai : float
+        ai:
             plasma current (max design value) (A)
-        r0 : float
+        r0:
             plasma major radius (m)
-        a : float
+        a:
             plasma minor radius (m)
-        akappa : float
+        akappa:
             plasma elongation
-        b0 : float
+        b0:
             axial B-field (T)
         i_tf_sup :
             switch denoting whether TF coils are superconducting
-        i_pf_conductor : integer
+        i_pf_conductor :
             switch denoting whether PF & CS coils are resistive
-        tf_h_width : float
+        tf_h_width:
             TF coil horizontal dr_bore (m)
-        tfhmax : float
+        tfhmax:
             TF coil max height (m)
-        shldmass : float
+        shldmass:
             total mass of shield (kg)
-        dvrtmass : float
+        dvrtmass:
             total mass of divertor and assoc. structure (kg)
-        pfmass : float
+        pfmass:
             total mass of PF coils plus cases (kg)
-        tfmass : float
+        tfmass:
             total mass of TF coils plus cases (kg)
-        blmass : float
+        blmass:
             blanket mass (kg)
-        m_fw_total : float
+        m_fw_total:
             first wall mass (kg)
-        m_fw_blkt_div_coolant_total : float
+        m_fw_blkt_div_coolant_total:
             total water coolant mass (kg)
-        dewmass : float
+        dewmass:
             vacuum vessel + cryostat mass (kg)
         output :
             indicate whether output should be written to the output file, or not
@@ -206,7 +206,7 @@ class Structure(Model):
 
         Returns
         -------
-        type
+        :
             fncmass (`float`) mass of outer pf coil support fence (kg)
             - aintmass (`float`) mass of intercoil support (kg)
             - clgsmass (`float`) coil gravity support mass (kg)

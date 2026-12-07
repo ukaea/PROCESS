@@ -223,14 +223,14 @@ def _jcrit_rebco_validity(temp_conductor: float, b_conductor: float) -> bool:
 
     Parameters
     ----------
-    temp_conductor : float
+    temp_conductor:
         Superconductor temperature in Kelvin [K].
-    b_conductor : float
+    b_conductor:
         Magnetic field at the superconductor in Tesla [T].
 
     Returns
     -------
-    bool
+    :
         True when 4.2 K ≤ T ≤ 72 K and 0 ≤ B ≤ 15 T (T < 65 K)
         or 0 ≤ B ≤ 11.5 T (T ≥ 65 K).
 
@@ -257,18 +257,18 @@ def _jcrit_rebco_kernel(
 
     Parameters
     ----------
-    temp_conductor : float
+    temp_conductor:
         Superconductor temperature in Kelvin [K].
-    b_conductor : float
+    b_conductor:
         Magnetic field at the superconductor in Tesla [T].
-    temp_c0_max : float
+    temp_c0_max:
         Critical temperature [K] at zero field and strain.
-    b_c20_max : float
+    b_c20_max:
         Upper critical field [T] for the superconductor at zero temperature and strain.
 
     Returns
     -------
-    float
+    :
         Critical current density in the superconductor (A/m²); real and
         negative when the input is above the critical surface.
 
@@ -316,18 +316,18 @@ def jcrit_rebco(
 
     Parameters
     ----------
-    temp_conductor : float
+    temp_conductor:
         Superconductor temperature in Kelvin [K].
-    b_conductor : float
+    b_conductor:
         Magnetic field at the superconductor in Tesla [T].
-    temp_c0_max : float
+    temp_c0_max:
         Critical temperature [K] at zero field and strain.
-    b_c20_max : float
+    b_c20_max:
         Upper critical field [T] for the superconductor at zero temperature and strain.
 
     Returns
     -------
-    tuple[float, bool, float, float]
+    :
         A tuple containing:
         - j_critical:
             Critical current density in the superconductor (A/m²).
@@ -373,20 +373,20 @@ def itersc(
 
     Parameters
     ----------
-    temp_conductor : float
+    temp_conductor:
         Superconductor temperature (K).
-    b_conductor : float
+    b_conductor:
         Magnetic field at the conductor (T).
-    strain : float
+    strain:
         Strain in the superconductor.
-    b_c20max : float
+    b_c20max:
         Upper critical field (T) for the superconductor at zero temperature and strain.
-    temp_c0max : float
+    temp_c0max:
         Critical temperature (K) at zero field and strain.
 
     Returns
     -------
-    tuple[float, float, float]
+    :
         A tuple containing:
         - j_critical: Critical current density in the superconductor (A/m²).
         - b_critical: Critical field (T).
@@ -458,20 +458,20 @@ def jcrit_nbti(
 
     Parameters
     ----------
-    temp_conductor : float
+    temp_conductor:
         Superconductor temperature (K).
-    b_conductor : float
+    b_conductor:
         Magnetic field at the conductor (T).
-    c0 : float
+    c0:
         Scaling constant (A/m²).
-    b_c20max : float
+    b_c20max:
         Upper critical field (T) for the superconductor at zero temperature and strain.
-    temp_c0max : float
+    temp_c0max:
         Critical temperature (K) at zero field and strain.
 
     Returns
     -------
-    tuple[float, float]
+    :
         A tuple containing:
         - jcrit: Critical current density in the superconductor (A/m²).
         - tcrit: Critical temperature (K).
@@ -527,19 +527,19 @@ def bi2212(b_conductor, jstrand, temp_conductor, f_strain):
 
     Parameters
     ----------
-    b_conductor : float
+    b_conductor:
         Magnetic field at conductor (T).
-    jstrand : float
+    jstrand:
         Current density in strand (A/m²).
-    temp_conductor : float
+    temp_conductor:
         Superconductor temperature (K).
-    f_strain : float
+    f_strain:
         Adjustment factor (≤ 1) to account for strain, radiation damage,
         fatigue, or AC losses.
 
     Returns
     -------
-    tuple[float, float]
+    :
         A tuple containing:
         - j_critical: Critical current density in strand (A/m²).
         - temp_margin: Temperature margin (K).
@@ -609,20 +609,20 @@ def gl_nbti(
 
     Parameters
     ----------
-    temp_conductor : float
+    temp_conductor:
         Superconductor temperature [K].
-    b_conductor : float
+    b_conductor:
         Magnetic field at the conductor [T].
-    strain : float
+    strain:
         Intrinsic strain in the superconductor [%].
-    b_c20max : float
+    b_c20max:
         Strain-dependent upper critical field at zero temperature [T].
-    t_c0 : float
+    t_c0:
         Strain-dependent critical temperature at zero strain [K].
 
     Returns
     -------
-    tuple[float, float, float]
+    :
         A tuple containing:
         - j_critical : Critical current density in the superconductor [A/m²].
         - b_critical : Critical magnetic field [T].
@@ -706,20 +706,20 @@ def gl_rebco(
 
     Parameters
     ----------
-    temp_conductor : float
+    temp_conductor:
         Coolant/superconductor temperature (K).
-    b_conductor : float
+    b_conductor:
         Magnetic field at conductor (T).
-    strain : float
+    strain:
         Intrinsic strain in superconductor (%).
-    b_c20max : float
+    b_c20max:
         Strain-dependent upper critical field at zero temperature (T).
-    t_c0 : float
+    t_c0:
         Strain-dependent critical temperature at zero strain (K).
 
     Returns
     -------
-    tuple[float, float, float]
+    :
         Tuple containing:
         - j_critical: Critical current density in superconductor (A/m²).
         - b_critical: Critical magnetic field (T).
@@ -808,24 +808,24 @@ def hijc_rebco(
 
     Parameters
     ----------
-    temp_conductor : float
+    temp_conductor:
         Superconductor temperature (K).
-    b_conductor : float
+    b_conductor:
         Magnetic field at conductor (T).
-    b_c20max : float
+    b_c20max:
         Upper critical field (T) for superconductor at zero temperature and strain.
-    t_c0 : float
+    t_c0:
         Critical temperature (K) at zero field and strain.
-    dr_hts_tape : float
+    dr_hts_tape:
         Width of the tape (m).
-    dx_hts_tape_rebco : float
+    dx_hts_tape_rebco:
         Thickness of the REBCO layer (m).
-    dx_hts_tape_total : float
+    dx_hts_tape_total:
         Total thickness of the tape (m).
 
     Returns
     -------
-    tuple[float, float, float]
+    :
         Tuple containing:
         - j_critical: Critical current density in superconductor (A/m²).
         - b_critical: Critical field (T).
@@ -929,20 +929,20 @@ def western_superconducting_nb3sn(
 
     Parameters
     ----------
-    temp_conductor : float
+    temp_conductor:
         Superconductor temperature (K).
-    b_conductor : float
+    b_conductor:
         Magnetic field at the superconductor (T).
-    strain : float
+    strain:
         Strain in the superconductor.
-    b_c20max : float
+    b_c20max:
         Upper critical field (T) for the superconductor at zero temperature and strain.
-    temp_c0max : float
+    temp_c0max:
         Critical temperature (K) at zero field and strain.
 
     Returns
     -------
-    tuple[float, float, float]
+    :
         A tuple containing:
         - j_critical: Critical current density in the superconductor (A/m²).
         - b_crititical: Critical field (T).
@@ -1014,22 +1014,22 @@ def _bottura_strain_scaling(
 
     Parameters
     ----------
-    c_a1 : float
+    c_a1:
         Strain fitting constant C_{a1}.
-    c_a2 : float
+    c_a2:
         Strain fitting constant C_{a2}.
-    epsilon_0a : float
+    epsilon_0a:
         Residual strain component
-    epsilon : float
+    epsilon:
         Strain in superconductor.
-    b_c20max : float
+    b_c20max:
         Upper critical field (T) for superconductor at zero temperature and strain.
-    temp_c0max : float
+    temp_c0max:
         Critical temperature (K) at zero field and strain.
 
     Returns
     -------
-    tuple[float, float, float]
+    :
         A tuple containing:
         - strfun: Strain function (dimensionless).
         - b_c20_eps: Strain-adjusted critical field [T] at zero temperature.
@@ -1075,26 +1075,26 @@ def _bottura_scaling_kernel(
 
     Parameters
     ----------
-    csc : float
+    csc:
         Scaling constant C [AT/mm²].
-    p : float
+    p:
         Low field exponent of the pinning force
-    q : float
+    q:
         High field exponent of the pinning force
-    strfun : float
+    strfun:
         Strain function (dimensionless).
-    temp_conductor : float
+    temp_conductor:
         Superconductor temperature (K).
-    b_conductor : float
+    b_conductor:
         Magnetic field at conductor (T).
-    b_c20_eps : float
+    b_c20_eps:
         Strain-adjusted critical field [T] at zero temperature.
-    temp_c0_eps : float
+    temp_c0_eps:
         Strain-adjusted critical temperature [K] at zero field.
 
     Returns
     -------
-    tuple[float, float, float]
+    :
         A tuple containing:
         - jscaling: Critical current density scaling factor (A/m²).
         - bcrit: Critical field (T).
@@ -1195,32 +1195,32 @@ def bottura_scaling(
 
     Parameters
     ----------
-    csc : float
+    csc:
         Scaling constant C [AT/mm²].
-    p : float
+    p:
         Low field exponent of the pinning force
-    q : float
+    q:
         High field exponent of the pinning force
-    c_a1 : float
+    c_a1:
         Strain fitting constant C_{a1}.
-    c_a2 : float
+    c_a2:
         Strain fitting constant C_{a2}.
-    epsilon_0a : float
+    epsilon_0a:
         Residual strain component
-    temp_conductor : float
+    temp_conductor:
         Superconductor temperature (K).
-    b_conductor : float
+    b_conductor:
         Magnetic field at conductor (T).
-    epsilon : float
+    epsilon:
         Strain in superconductor.
-    b_c20max : float
+    b_c20max:
         Upper critical field (T) for superconductor at zero temperature and strain.
-    temp_c0max : float
+    temp_c0max:
         Critical temperature (K) at zero field and strain.
 
     Returns
     -------
-    tuple[float, float, float]
+    :
         A tuple containing:
         - jscaling: Critical current density scaling factor (A/m²).
         - bcrit: Critical field (T).
@@ -1303,20 +1303,20 @@ def _croco_cable_geometry_kernel(
 
     Parameters
     ----------
-    dia_croco_strand : float
+    dia_croco_strand:
         Diameter of CroCo strand (m)
-    dx_croco_strand_copper : float
+    dx_croco_strand_copper:
         Thickness of copper layer in CroCo strand (m)
-    dx_hts_tape_rebco : float
+    dx_hts_tape_rebco:
         Thickness of REBCO layer in HTS tape (m)
-    dx_hts_tape_copper : float
+    dx_hts_tape_copper:
         Thickness of copper layer in HTS tape (m)
-    dx_hts_tape_hastelloy : float
+    dx_hts_tape_hastelloy:
         Thickness of Hastelloy layer in HTS tape (m)
 
     Returns
     -------
-    CroCoCableGeometry
+    :
         Dataclass holding CroCo cable geometry parameters
     """
     # Calculate the inner diameter of the CroCo strand tape region
@@ -1386,20 +1386,20 @@ def calculate_croco_cable_geometry(
 
     Parameters
     ----------
-    dia_croco_strand : float
+    dia_croco_strand:
         Diameter of CroCo strand (m)
-    dx_croco_strand_copper : float
+    dx_croco_strand_copper:
         Thickness of copper layer in CroCo strand (m)
-    dx_hts_tape_rebco : float
+    dx_hts_tape_rebco:
         Thickness of REBCO layer in HTS tape (m)
-    dx_hts_tape_copper : float
+    dx_hts_tape_copper:
         Thickness of copper layer in HTS tape (m)
-    dx_hts_tape_hastelloy : float
+    dx_hts_tape_hastelloy:
         Thickness of Hastelloy layer in HTS tape (m)
 
     Returns
     -------
-    CroCoCableGeometry
+    :
         Dataclass holding CroCo cable geometry parameters
 
     Notes
@@ -1443,14 +1443,14 @@ def _current_density_margin(
 
     Parameters
     ----------
-    j_superconductor_critical : float
+    j_superconductor_critical:
         Critical current density of the superconductor (A/m²).
-    j_superconductor : float
+    j_superconductor:
         Superconductor actual current density (A/m²).
 
     Returns
     -------
-    float
+    :
         Current density margin (A/m²); zero at the current-sharing temperature.
 
     """
@@ -1488,26 +1488,26 @@ def superconductor_current_density_margin(
 
     Parameters
     ----------
-    temp_superconductor : float
+    temp_superconductor:
         Superconductor Temperature (K)
     i_superconductor_type : int
         Switch for superconductor material
-    j_superconductor : float
+    j_superconductor:
         Superconductor actual current density (A/m²)
-    b_superconductor : float
+    b_superconductor:
         Magnetic field at the superconductor (T)
-    strain : float
+    strain:
         Superconductor strain
-    bc20m : float
+    bc20m:
         Upper critical field (T)
-    tc0m : float
+    tc0m:
         Critical temperature (K)
-    c0 : float, optional
+    c0:
         Scaling constant (A/m²), required for NbTi
 
     Returns
     -------
-    float
+    :
         Current density margin (A/m²)
 
     Raises

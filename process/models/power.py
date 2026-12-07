@@ -380,7 +380,7 @@ def _pf_loss_storage_j(e_pf_delta_j: float, f_p_pf_energy_store_loss: float) -> 
 
     Returns
     -------
-    float
+    :
         energy storage electrical loss over interval [J]
     """
     return f_p_pf_energy_store_loss * abs(e_pf_delta_j)
@@ -414,7 +414,7 @@ def _pf_loss_power_supply_j(
 
     Returns
     -------
-    float
+    :
         power supply electrical energy loss over interval [J]
     """
     e_loss_pf_psu_j = 0.0e0
@@ -472,7 +472,7 @@ def _pf_loss_busbar_j(
 
     Returns
     -------
-    float
+    :
         busbar electrical energy loss over interval [J]
     """
     e_loss_pf_bus_j = 0.0e0
@@ -3656,31 +3656,31 @@ class Power(Model):
 
         Returns
         -------
-        float
+        :
             Total net electric energy produced over the pulse [kWh].
-        float
+        :
             Total net electric energy produced over the pulse [MJ].
-        np.ndarray
+        :
             Plant base electric load profile [MW].
-        np.ndarray
+        :
             Plant gross electric power profile [MW].
-        np.ndarray
+        :
             Plant net electric power profile [MW].
-        np.ndarray
+        :
             HCD electric total profile [MW].
-        np.ndarray
+        :
             Total coolant pump electric load profile [MW].
-        np.ndarray
+        :
             TF coil electric supplies profile [MW].
-        np.ndarray
+        :
             PF coil electric supplies profile [MW].
-        np.ndarray
+        :
             Vacuum pumps electric load profile [MW].
-        np.ndarray
+        :
             Tritium plant electric load profile [MW].
-        np.ndarray
+        :
             Cryogenic plant electric load profile [MW].
-        np.ndarray
+        :
             Fusion power profile [MW].
 
         Notes

@@ -30,14 +30,14 @@ class AvailabilityModel(IntEnum):
 
         Parameters
         ----------
-        value : int
+        value :
             The integer value of the enum member.
-        full_name : str
+        full_name :
             The full name/description of the availability model.
 
         Returns
         -------
-        AvailabilityModel
+        :
             A new enum instance with the specified value and full_name.
         """
         obj = int.__new__(cls, value)
@@ -78,7 +78,8 @@ def _dpa_fpy(p_fusion_total_mw: float) -> float:
 
     Returns
     -------
-    dpa per full power year
+    :
+        dpa per full power year
     """
     ref_fusion_power = 2.0e3  # (MW) fusion power for EU-DEMO
     f_scale = p_fusion_total_mw / ref_fusion_power
@@ -107,7 +108,8 @@ def _blanket_lifetime_fluence(
 
     Returns
     -------
-    First wall / blanket lifetime (years)
+    :
+        First wall / blanket lifetime (years)
     """
     if life_fw_fpy < 0.0001e0:
         return (
@@ -139,7 +141,8 @@ def _blanket_lifetime_dpa(
 
     Returns
     -------
-    First wall / blanket lifetime (years)
+    :
+        First wall / blanket lifetime (years)
     """
     if life_fw_fpy < 0.0001e0:
         return min(life_dpa / dpa_fpy, life_plant)
@@ -162,7 +165,8 @@ def _blanket_lifetime_from_fluence(
 
     Returns
     -------
-    Blanket lifetime (years)
+    :
+        Blanket lifetime (years)
     """
     return min(abktflnc / pflux_fw_neutron_mw, life_plant)
 
@@ -183,7 +187,8 @@ def _blanket_lifetime_from_dpa(
 
     Returns
     -------
-    Blanket lifetime (years)
+    :
+        Blanket lifetime (years)
     """
     return min(life_dpa / dpa_fpy, life_plant)  # DEMO
 
@@ -206,7 +211,8 @@ def _cp_lifetime_superconducting(
 
     Returns
     -------
-    Centrepost lifetime (years)
+    :
+        Centrepost lifetime (years)
     """
     if neut_flux_cp <= 0.0:
         return life_plant
@@ -233,7 +239,8 @@ def _cp_lifetime_resistive(
 
     Returns
     -------
-    Centrepost lifetime (years)
+    :
+        Centrepost lifetime (years)
     """
     return min(cpstflnc / pflux_fw_neutron_mw, life_plant)
 
@@ -257,7 +264,8 @@ def _divertor_lifetime(
 
     Returns
     -------
-    Divertor lifetime (years)
+    :
+        Divertor lifetime (years)
     """
     return max(0.0, min(adivflnc / pflux_div_heat_load_mw, life_plant))
 
@@ -274,7 +282,8 @@ def _blanket_cycles(life_blkt_fpy: float, t_plant_pulse_total: float) -> float:
 
     Returns
     -------
-    Number of fusion cycles
+    :
+        Number of fusion cycles
     """
     # Calculate the number of fusion cycles for a given blanket lifetime
     pulse_fpy = t_plant_pulse_total / constants.YEAR_SECONDS
@@ -307,7 +316,8 @@ def _ward_taylor_planned_unavailability(
 
     Returns
     -------
-    Planned unavailability fraction
+    :
+        Planned unavailability fraction
     """
     # Which component has the shorter life?
     if life_div_fpy < life_blkt_fpy:
@@ -356,7 +366,8 @@ def _ward_taylor_unplanned_unavailability(
 
     Returns
     -------
-    Total unplanned unavailability fraction
+    :
+        Total unplanned unavailability fraction
     """
     # Rather than simply summing the individual terms, the following protects
     # against the total availability becoming zero or negative
@@ -382,7 +393,8 @@ def _ward_taylor_total_availability(uplanned: float, uutot: float) -> float:
 
     Returns
     -------
-    Total plant availability fraction
+    :
+        Total plant availability fraction
     """
     # Total availability
     return 1.0e0 - (uplanned + uutot - (uplanned * uutot))
@@ -404,7 +416,8 @@ def _capacity_factor(
 
     Returns
     -------
-    Capacity factor
+    :
+        Capacity factor
     """
     return f_t_plant_available * (t_plant_pulse_burn / t_plant_pulse_total)
 
@@ -425,7 +438,8 @@ def _availability_adjusted_lifetime(
 
     Returns
     -------
-    Availability-adjusted lifetime (years)
+    :
+        Availability-adjusted lifetime (years)
 
     Raises
     ------
@@ -447,7 +461,8 @@ def _operational_time(life_plant: float, u_planned: float) -> float:
 
     Returns
     -------
-    Total DT operational time (years)
+    :
+        Total DT operational time (years)
     """
     return life_plant * (1.0e0 - u_planned)
 
@@ -467,7 +482,8 @@ def _mttr_blanket(num_rh_systems: float) -> float:
 
     Returns
     -------
-    Mean time to repair blanket (years)
+    :
+        Mean time to repair blanket (years)
     """
     return (21.0e0 * num_rh_systems ** (-0.9e0) + 2.0e0) / 12.0e0
 
@@ -485,7 +501,8 @@ def _mttr_divertor(mttr_blanket: float) -> float:
 
     Returns
     -------
-    Mean time to repair divertor (years)
+    :
+        Mean time to repair divertor (years)
     """
     return 0.7e0 * mttr_blanket
 
@@ -510,7 +527,8 @@ def _planned_unavailability(
 
     Returns
     -------
-    Planned unavailability of plant
+    :
+        Planned unavailability of plant
     """
     # Which component has the shorter life?
     if life_div_fpy < life_blkt_fpy:
@@ -557,8 +575,10 @@ def _unplanned_unavailability_magnets(
 
     Returns
     -------
-    (u_unplanned_magnets, tmargmin)
-        Magnets unplanned unavailability and minimum temperature margin (K)
+    u_unplanned_magnets:
+        Magnets unplanned unavailability
+    tmargmin:
+        minimum temperature margin (K)
     """
     # Magnet temperature margin limit (K)
     # Use the lower of the two values.  Issue #527
@@ -618,8 +638,9 @@ def _unplanned_unavailability_divertor(
 
     Returns
     -------
-    (u_unplanned_div, n)
+    u_unplanned_div:
         Divertor unplanned unavailability and number of cycles between
+    n:
         planned replacements
     """
     # Calculate cycle limit in terms of days
@@ -684,8 +705,10 @@ def _unplanned_unavailability_fwbs(
 
     Returns
     -------
-    (u_unplanned_fwbs, n)
-        First wall / blanket unplanned unavailability and number of cycles
+    u_unplanned_fwbs:
+        First wall / blanket unplanned unavailability
+    n:
+        number of cycles
         between planned replacements
     """
     # Calculate cycle limit in terms of days

@@ -170,8 +170,9 @@ def _heat_ratio(
 
     Returns
     -------
-    Estimated temperature-rise-related heat loading term (non-metric source
-    units, as in the fit).
+    :
+        Estimated temperature-rise-related heat loading term (non-metric source
+        units, as in the fit).
     """
     # convert windspeed to mph
     windspeedmph = windspeed * 2.237
@@ -196,7 +197,8 @@ def _imp_heatload_conversion(coeffs: "CoolingWaterBodyCoeffs") -> float:
 
     Returns
     -------
-    Heat loading in cal/(cm2.sec).
+    :
+        Heat loading in cal/(cm2.sec).
     """
     return coeffs.heatload * 1e6 * 0.239 / 40469000.0
 
@@ -211,7 +213,8 @@ def _met_heatload_conversion(coeffs: "CoolingWaterBodyCoeffs") -> float:
 
     Returns
     -------
-    Heat loading in J/(m2.day).
+    :
+        Heat loading in J/(m2.day).
     """
     return coeffs.heatload * 1e6 / 4046.85642 * SECDAY
 
@@ -243,8 +246,9 @@ def _delta_e(
 
     Returns
     -------
-    Forced evaporation energy (MJ/day); negative if the heated temperature
-    estimate falls below the natural temperature (outside the fit's validity).
+    :
+        Forced evaporation energy (MJ/day); negative if the heated temperature
+        estimate falls below the natural temperature (outside the fit's validity).
     """
     # find wind function, m/(day.kPa), applicable to this water body:
     windfunction = (coeffs.a + (coeffs.b * windspeed) + (coeffs.c * windspeed**2)) / 1e3
@@ -275,10 +279,11 @@ def _cooling_towers(
 
     Returns
     -------
-    ``(evapratio, volheat, energypervol, volperenergy, evapvol,
-    waterusetower)``: evaporation ratio (-), volumetric heat content
-    (J/m3), energy per volume (J/m3), volume per unit energy (m3/MJ),
-    evaporated water volume (m3/day), and total water withdrawal (m3/day).
+    :
+        ``(evapratio, volheat, energypervol, volperenergy, evapvol,
+        waterusetower)``: evaporation ratio (-), volumetric heat content
+        (J/m3), energy per volume (J/m3), volume per unit energy (m3/MJ),
+        evaporated water volume (m3/day), and total water withdrawal (m3/day).
     """
     evapratio = 1.0e0 - (
         (-0.000279e0 * airtemp**3 + 0.00109e0 * airtemp**2 - 0.345e0 * airtemp + 26.7e0)
@@ -397,10 +402,11 @@ def _water_body_evap_iteration(
 
     Returns
     -------
-    ``(evapratio, volheat, energypervol, volperenergy, evapvol)`` for this
-    coefficient set: evaporation ratio (-), volumetric heat content (J/m3),
-    energy per volume (J/m3), volume per unit energy (m3/MJ), evaporated
-    water volume (m3/day).
+    :
+        ``(evapratio, volheat, energypervol, volperenergy, evapvol)`` for this
+        coefficient set: evaporation ratio (-), volumetric heat content (J/m3),
+        energy per volume (J/m3), volume per unit energy (m3/MJ), evaporated
+        water volume (m3/day).
     """
     # Unfortunately, the source spreadsheet was from the US, so the fits for
     # water body heating due to heat loading and the cooling wind functions
@@ -504,7 +510,8 @@ def _daily_rejected_heat(p_plant_primary_heat_mw: float, eta_turbine: float) -> 
 
     Returns
     -------
-    Rejected thermal energy per day (MJ/day).
+    :
+        Rejected thermal energy per day (MJ/day).
     """
     rejected_heat = p_plant_primary_heat_mw * (1 - eta_turbine)
 

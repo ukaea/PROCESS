@@ -32,15 +32,15 @@ def _tf_coil_geometry(
 
     Parameters
     ----------
-    r_tf_outboard_mid : float
+    r_tf_outboard_mid:
         Outboard mid-leg radial position (m).
-    dr_tf_outboard : float
+    dr_tf_outboard:
         Outboard leg thickness (m).
-    r_tf_inboard_mid : float
+    r_tf_inboard_mid:
         Inboard mid-leg radial position (m).
-    dr_tf_inboard : float
+    dr_tf_inboard:
         Inboard leg thickness (m).
-    z_tf_inside_half : float
+    z_tf_inside_half:
         Mid-plane to TF coil inside edge (m).
 
     Returns
@@ -67,14 +67,14 @@ def _tf_mass_per_coil(m_tf_coils_total: float, n_tf_coils: float) -> float:
 
     Parameters
     ----------
-    m_tf_coils_total : float
+    m_tf_coils_total:
         Total mass of all TF coils (kg).
-    n_tf_coils : float
+    n_tf_coils:
         Number of TF coils.
 
     Returns
     -------
-    float
+    :
         Mass of each TF coil (tonnes).
     """
     return 1.0e-3 * m_tf_coils_total / n_tf_coils
@@ -90,18 +90,18 @@ def _iter_shield_height(
 
     Parameters
     ----------
-    z_tf_inside_half : float
+    z_tf_inside_half:
         Mid-plane to TF coil inside edge (m).
-    dz_shld_vv_gap : float
+    dz_shld_vv_gap:
         Shield to vacuum vessel gap (m).
-    dz_vv_upper : float
+    dz_vv_upper:
         Upper vacuum vessel height (m).
-    dz_vv_lower : float
+    dz_vv_lower:
         Lower vacuum vessel height (m).
 
     Returns
     -------
-    float
+    :
         Height of attached shield (m).
     """
     return 2.0e0 * (z_tf_inside_half - dz_shld_vv_gap) - dz_vv_upper - dz_vv_lower
@@ -114,17 +114,17 @@ def _iter_reactor_building_geometry(
 
     Parameters
     ----------
-    crr : float
+    crr:
         Outer radius of common cryostat (m).
-    pfr : float
+    pfr:
         Largest PF coil outer radius (m).
-    tfro : float
+    tfro:
         Outer radius of TF coil (m).
-    tfri : float
+    tfri:
         Inner radius of TF coil (m).
-    shro : float
+    shro:
         Outer radius of attached shield (m).
-    shri : float
+    shri:
         Inner radius of attached shield (m).
 
     Returns
@@ -156,20 +156,20 @@ def _iter_reactor_building_wall_radius(
 
     Parameters
     ----------
-    bmr : float
+    bmr:
         Basic machine radius (m).
-    sectl : float
+    sectl:
         Largest transported piece (m).
-    rxcl : float
+    rxcl:
         Clearance around reactor (m).
-    trcl : float
+    trcl:
         Transportation clearance between components (m).
-    row : float
+    row:
         Clearance to building wall for crane operation (m).
 
     Returns
     -------
-    float
+    :
         Distance from centre of torus to building wall (m).
     """
     # Calculate half width of building (m)
@@ -206,39 +206,39 @@ def _iter_reactor_building_internal(
 
     Parameters
     ----------
-    wrbi : float
+    wrbi:
         Distance from centre of torus to building wall (m).
-    bmr : float
+    bmr:
         Basic machine radius (m).
-    sectl : float
+    sectl:
         Largest transported piece (m).
-    layl : float
+    layl:
         Laydown length (m).
-    rxcl : float
+    rxcl:
         Clearance around reactor (m).
-    trcl : float
+    trcl:
         Transportation clearance between components (m).
-    wgt : float
+    wgt:
         Reactor building crane capacity (kg); calculated if <= 1.
-    shmf : float
+    shmf:
         Fraction of shield mass per TF coil moved in the maximum shield lift.
-    shm : float
+    shm:
         Total mass of attached shield (kg).
-    n_tf_coils : float
+    n_tf_coils:
         Number of TF coils.
-    pfm : float
+    pfm:
         Largest PF coil mass (tonnes).
-    tfm : float
+    tfm:
         Mass of one TF coil (tonnes).
-    clh2 : float
+    clh2:
         Clearance beneath TF coil to foundation, including basement (m).
-    tfh : float
+    tfh:
         Full height of TF coil (m).
-    dz_tf_cryostat : float
+    dz_tf_cryostat:
         Clearance from TF coil to cryostat top (m).
-    stcl : float
+    stcl:
         Clearance above crane to roof (m).
-    rbvfac : float
+    rbvfac:
         Reactor building volume factor.
 
     Returns
@@ -301,24 +301,24 @@ def _iter_reactor_building_external_volume(
 
     Parameters
     ----------
-    wrbi : float
+    wrbi:
         Distance from centre of torus to building wall (m).
-    drbi : float
+    drbi:
         Length to allow laydown (m).
-    hrbi : float
+    hrbi:
         Building height (m).
-    rbwt : float
+    rbwt:
         Reactor building wall thickness (m).
-    rbrt : float
+    rbrt:
         Reactor building roof thickness (m).
-    fndt : float
+    fndt:
         Foundation thickness (m).
-    rbvfac : float
+    rbvfac:
         Reactor building volume factor.
 
     Returns
     -------
-    float
+    :
         External volume of the reactor building (m3).
     """
     # External dimensions of reactor building (m)
@@ -351,33 +351,33 @@ def _iter_maintenance_building_volumes(
 
     Parameters
     ----------
-    shro : float
+    shro:
         Outer radius of attached shield (m).
-    shri : float
+    shri:
         Inner radius of attached shield (m).
-    trcl : float
+    trcl:
         Transportation clearance between components (m).
-    hcwt : float
+    hcwt:
         Hot cell wall thickness (m).
-    hccl : float
+    hccl:
         Clearance around components in hot cell (m).
-    wgt2 : float
+    wgt2:
         Hot cell crane capacity (kg); calculated if <= 1.
-    shmf : float
+    shmf:
         Fraction of shield mass per TF coil moved in the maximum shield lift.
-    shm : float
+    shm:
         Total mass of attached shield (kg).
-    n_tf_coils : float
+    n_tf_coils:
         Number of TF coils.
-    shh : float
+    shh:
         Height of attached shield (m).
-    stcl : float
+    stcl:
         Clearance above crane to roof (m).
-    fndt : float
+    fndt:
         Foundation thickness (m).
-    mbvfac : float
+    mbvfac:
         Maintenance building volume factor.
-    wsvfac : float
+    wsvfac:
         Warm shop volume factor.
 
     Returns
@@ -431,12 +431,12 @@ def _iter_cryogenic_building_volume(helpow: float) -> float:
 
     Parameters
     ----------
-    helpow : float
+    helpow:
         Total cryogenic load (W).
 
     Returns
     -------
-    float
+    :
         Volume of the cryogenic building (m3), scaled with the load.
     """
     return 55.0e0 * helpow**0.5
@@ -449,19 +449,19 @@ def _iter_electrical_building_volume(
 
     Parameters
     ----------
-    tfcbv : float
+    tfcbv:
         TF coil building volume (m3).
-    pfbldgm3 : float
+    pfbldgm3:
         PF coil building volume (m3).
-    esbldgm3 : float
+    esbldgm3:
         Energy storage building volume (m3); forced to zero if no energy
         storage is required (i_pulsed_plant=0).
-    pibv : float
+    pibv:
         Power injection building volume (m3).
 
     Returns
     -------
-    float
+    :
         Total electrical buildings volume (m3).
     """
     return tfcbv + pfbldgm3 + esbldgm3 + pibv
@@ -482,28 +482,28 @@ def _iter_effective_floor_area(
 
     Parameters
     ----------
-    rbv : float
+    rbv:
         Reactor building volume (m3).
-    rmbv : float
+    rmbv:
         Reactor maintenance building volume (m3).
-    wsv : float
+    wsv:
         Warm shop volume (m3).
-    triv : float
+    triv:
         Tritium building volume (m3).
-    elev : float
+    elev:
         Electrical building volume (m3).
-    conv : float
+    conv:
         Control building volume (m3).
-    cryv : float
+    cryv:
         Cryogenics building volume (m3).
-    admv : float
+    admv:
         Administration building volume (m3).
-    shov : float
+    shov:
         Shops volume (m3).
 
     Returns
     -------
-    float
+    :
         Effective floor area (m2), assuming a 6 m average storey height.
     """
     return (rbv + rmbv + wsv + triv + elev + conv + cryv + admv + shov) / 6.0e0
@@ -516,20 +516,20 @@ def _iter_nuclear_building_volume(
 
     Parameters
     ----------
-    vrci : float
+    vrci:
         Internal volume of reactor building (m3).
-    rmbv : float
+    rmbv:
         Reactor maintenance building volume (m3).
-    wsv : float
+    wsv:
         Warm shop volume (m3).
-    triv : float
+    triv:
         Tritium building volume (m3).
-    cryv : float
+    cryv:
         Cryogenics building volume (m3).
 
     Returns
     -------
-    float
+    :
         Total volume of nuclear buildings (m3).
     """
     return vrci + rmbv + wsv + triv + cryv
@@ -552,27 +552,27 @@ def _chapman_reactor_hall_base(
 
     Parameters
     ----------
-    r_pf_coil_outer_max : float
+    r_pf_coil_outer_max:
         Largest PF coil outer radius (m).
-    r_cryostat_inboard : float
+    r_cryostat_inboard:
         Cryostat radius (m).
-    tf_radial_dim : float
+    tf_radial_dim:
         Radial width of the TF coil (m).
-    bioshld_thk : float
+    bioshld_thk:
         Biological shielding thickness around the reactor (m).
-    reactor_clrnc : float
+    reactor_clrnc:
         Clearance around reactor (m).
-    transp_clrnc : float
+    transp_clrnc:
         Transportation clearance between components (m).
-    crane_clrnc_h : float
+    crane_clrnc_h:
         Clearance to ceiling for crane operation (m).
-    tf_vertical_dim : float
+    tf_vertical_dim:
         Full height of the TF coil (m).
-    cryostat_clrnc : float
+    cryostat_clrnc:
         Clearance from TF coil to cryostat (m).
-    ground_clrnc : float
+    ground_clrnc:
         Clearance beneath TF coil (m).
-    crane_arm_h : float
+    crane_arm_h:
         Crane arm height (m).
 
     Returns
@@ -630,18 +630,18 @@ def _chapman_nbi_hall_length(
 
     Parameters
     ----------
-    reactor_hall_l : float
+    reactor_hall_l:
         Current reactor hall length (m).
-    nbi_sys_l : float
+    nbi_sys_l:
         NBI system length (m).
-    reactor_clrnc : float
+    reactor_clrnc:
         Clearance around reactor (m).
-    transp_clrnc : float
+    transp_clrnc:
         Transportation clearance between components (m).
 
     Returns
     -------
-    float
+    :
         Extended reactor hall length (m).
     """
     return reactor_hall_l + nbi_sys_l + reactor_clrnc + transp_clrnc
@@ -655,18 +655,18 @@ def _chapman_nbi_hall_width(
 
     Parameters
     ----------
-    reactor_hall_w : float
+    reactor_hall_w:
         Current reactor hall width (m).
-    nbi_sys_w : float
+    nbi_sys_w:
         NBI system width (m).
-    reactor_clrnc : float
+    reactor_clrnc:
         Clearance around reactor (m).
-    transp_clrnc : float
+    transp_clrnc:
         Transportation clearance between components (m).
 
     Returns
     -------
-    float
+    :
         Extended reactor hall width (m).
     """
     return reactor_hall_w + nbi_sys_w + reactor_clrnc + transp_clrnc
@@ -680,11 +680,11 @@ def _chapman_hcd_building(
 
     Parameters
     ----------
-    hcd_building_l : float
+    hcd_building_l:
         External HCD building length (m).
-    hcd_building_w : float
+    hcd_building_w:
         External HCD building width (m).
-    hcd_building_h : float
+    hcd_building_h:
         External HCD building height (m).
 
     Returns
@@ -707,14 +707,14 @@ def _chapman_fuel_cycle_hall_length(
 
     Parameters
     ----------
-    reactor_hall_l : float
+    reactor_hall_l:
         Current reactor hall length (m).
-    fc_building_l : float
+    fc_building_l:
         Fuel cycle facility length (m).
 
     Returns
     -------
-    float
+    :
         Extended reactor hall length (m).
     """
     return reactor_hall_l + fc_building_l
@@ -726,14 +726,14 @@ def _chapman_fuel_cycle_hall_width(reactor_hall_w: float, fc_building_w: float) 
 
     Parameters
     ----------
-    reactor_hall_w : float
+    reactor_hall_w:
         Current reactor hall width (m).
-    fc_building_w : float
+    fc_building_w:
         Fuel cycle facility width (m).
 
     Returns
     -------
-    float
+    :
         Extended reactor hall width (m).
     """
     return reactor_hall_w + fc_building_w
@@ -746,11 +746,11 @@ def _chapman_reactor_hall_volumes(
 
     Parameters
     ----------
-    reactor_hall_l : float
+    reactor_hall_l:
         Reactor hall length (m).
-    reactor_hall_w : float
+    reactor_hall_w:
         Reactor hall width (m).
-    reactor_hall_h : float
+    reactor_hall_h:
         Reactor hall height (m).
 
     Returns
@@ -777,17 +777,17 @@ def _chapman_reactor_building_external(
 
     Parameters
     ----------
-    reactor_hall_l : float
+    reactor_hall_l:
         Reactor hall length (m).
-    reactor_hall_w : float
+    reactor_hall_w:
         Reactor hall width (m).
-    reactor_hall_h : float
+    reactor_hall_h:
         Reactor hall height (m).
-    reactor_wall_thk : float
+    reactor_wall_thk:
         Reactor building wall thickness (m).
-    reactor_roof_thk : float
+    reactor_roof_thk:
         Reactor building roof thickness (m).
-    reactor_fndtn_thk : float
+    reactor_fndtn_thk:
         Reactor building foundation thickness (m).
 
     Returns
@@ -829,15 +829,15 @@ def _chapman_reactor_basement(
 
     Parameters
     ----------
-    reactor_hall_w : float
+    reactor_hall_w:
         Reactor hall width (m); the basement is square on this width.
-    tf_vertical_dim : float
+    tf_vertical_dim:
         Full height of the TF coil (m).
-    transp_clrnc : float
+    transp_clrnc:
         Transportation clearance between components (m).
-    crane_clrnc_h : float
+    crane_clrnc_h:
         Clearance to ceiling for crane operation (m).
-    crane_arm_h : float
+    crane_arm_h:
         Crane arm height (m).
 
     Returns
@@ -864,14 +864,14 @@ def _chapman_reactor_building_total(
 
     Parameters
     ----------
-    reactor_building_vol : float
+    reactor_building_vol:
         Reactor building external volume (m3).
-    reactor_basement_vol : float
+    reactor_basement_vol:
         Reactor basement volume (m3).
 
     Returns
     -------
-    float
+    :
         Combined reactor building and basement volume (m3).
     """
     return reactor_building_vol + reactor_basement_vol
@@ -899,40 +899,40 @@ def _chapman_inboard_hotcell_volume(
 
     Parameters
     ----------
-    z_tf_inside_half : float
+    z_tf_inside_half:
         Mid-plane to TF coil inside edge (m).
-    dr_tf_inboard : float
+    dr_tf_inboard:
         Inboard TF leg thickness (m).
-    dr_tf_shld_gap : float
+    dr_tf_shld_gap:
         TF coil to shield gap (m).
-    dz_shld_thermal : float
+    dz_shld_thermal:
         Thermal shield thickness (m).
-    dz_shld_vv_gap : float
+    dz_shld_vv_gap:
         Shield to vacuum vessel gap (m).
-    dr_shld_inboard : float
+    dr_shld_inboard:
         Inboard shield thickness (m).
-    dr_blkt_inboard : float
+    dr_blkt_inboard:
         Inboard blanket thickness (m).
-    dr_fw_inboard : float
+    dr_fw_inboard:
         Inboard first wall thickness (m).
-    rmajor : float
+    rmajor:
         Major radius (m).
-    rminor : float
+    rminor:
         Minor radius (m).
-    dr_fw_plasma_gap_inboard : float
+    dr_fw_plasma_gap_inboard:
         Plasma to inboard first wall gap (m).
-    n_tf_coils : float
+    n_tf_coils:
         Number of TF coils (toroidal segmentation).
-    life_plant : float
+    life_plant:
         Plant lifetime (years).
-    qnty_sfty_fac : float
+    qnty_sfty_fac:
         Quantity safety factor on component numbers.
-    hot_sepdist : float
+    hot_sepdist:
         Hot separation distance for stored components (m).
 
     Returns
     -------
-    float
+    :
         Total storage volume for the required supply of inboard components
         (m3).
     """
@@ -992,40 +992,40 @@ def _chapman_outboard_hotcell_volume(
 
     Parameters
     ----------
-    z_tf_inside_half : float
+    z_tf_inside_half:
         Mid-plane to TF coil inside edge (m).
-    dr_tf_inboard : float
+    dr_tf_inboard:
         Inboard TF leg thickness (m).
-    dr_tf_shld_gap : float
+    dr_tf_shld_gap:
         TF coil to shield gap (m).
-    dz_shld_thermal : float
+    dz_shld_thermal:
         Thermal shield thickness (m).
-    dz_shld_vv_gap : float
+    dz_shld_vv_gap:
         Shield to vacuum vessel gap (m).
-    dr_fw_outboard : float
+    dr_fw_outboard:
         Outboard first wall thickness (m).
-    dr_blkt_outboard : float
+    dr_blkt_outboard:
         Outboard blanket thickness (m).
-    dr_shld_outboard : float
+    dr_shld_outboard:
         Outboard shield thickness (m).
-    rmajor : float
+    rmajor:
         Major radius (m).
-    rminor : float
+    rminor:
         Minor radius (m).
-    dr_fw_plasma_gap_outboard : float
+    dr_fw_plasma_gap_outboard:
         Plasma to outboard first wall gap (m).
-    n_tf_coils : float
+    n_tf_coils:
         Number of TF coils (toroidal segmentation).
-    life_plant : float
+    life_plant:
         Plant lifetime (years).
-    qnty_sfty_fac : float
+    qnty_sfty_fac:
         Quantity safety factor on component numbers.
-    hot_sepdist : float
+    hot_sepdist:
         Hot separation distance for stored components (m).
 
     Returns
     -------
-    float
+    :
         Total storage volume for the required supply of outboard components
         (m3).
     """
@@ -1071,26 +1071,26 @@ def _chapman_divertor_hotcell_volume(
 
     Parameters
     ----------
-    dz_divertor : float
+    dz_divertor:
         Divertor height (m).
-    rminor : float
+    rminor:
         Minor radius (m).
-    rmajor : float
+    rmajor:
         Major radius (m).
-    n_tf_coils : float
+    n_tf_coils:
         Number of TF coils (toroidal segmentation).
-    life_plant : float
+    life_plant:
         Plant lifetime (years).
-    life_div_fpy : float
+    life_div_fpy:
         Divertor first pass lifetime (years).
-    qnty_sfty_fac : float
+    qnty_sfty_fac:
         Quantity safety factor on component numbers.
-    hot_sepdist : float
+    hot_sepdist:
         Hot separation distance for stored components (m).
 
     Returns
     -------
-    float
+    :
         Total storage volume for the required supply of divertor segments
         (m3).
     """
@@ -1120,23 +1120,23 @@ def _chapman_centre_post_hotcell_volume(
 
     Parameters
     ----------
-    z_tf_inside_half : float
+    z_tf_inside_half:
         Mid-plane to TF coil inside edge (m).
-    centre_post_thickness : float
+    centre_post_thickness:
         Centre post radial thickness (m); selected by the caller from the
         centre post top radius or the inboard TF leg thickness.
-    life_plant : float
+    life_plant:
         Plant lifetime (years).
-    cplife : float
+    cplife:
         Centre post lifetime (years).
-    qnty_sfty_fac : float
+    qnty_sfty_fac:
         Quantity safety factor on component numbers.
-    hot_sepdist : float
+    hot_sepdist:
         Hot separation distance for stored components (m).
 
     Returns
     -------
-    float
+    :
         Total storage volume for the required supply of centre posts (m3).
     """
     hcomp_height = 2 * z_tf_inside_half
@@ -1160,18 +1160,18 @@ def _chapman_hotcell_volume(
 
     Parameters
     ----------
-    ib_hotcell_vol : float
+    ib_hotcell_vol:
         Inboard component storage volume (m3).
-    ob_hotcell_vol : float
+    ob_hotcell_vol:
         Outboard component storage volume (m3).
-    div_hotcell_vol : float
+    div_hotcell_vol:
         Divertor segment storage volume (m3).
-    cp_hotcell_vol : float
+    cp_hotcell_vol:
         Centre post storage volume (m3).
 
     Returns
     -------
-    float
+    :
         Building required internal hot cell volume (m3).
     """
     return ib_hotcell_vol + ob_hotcell_vol + div_hotcell_vol + cp_hotcell_vol
@@ -1188,15 +1188,15 @@ def _chapman_hotcell_envelope(
 
     Parameters
     ----------
-    hotcell_vol : float
+    hotcell_vol:
         Building required internal hot cell volume (m3).
-    hotcell_h : float
+    hotcell_h:
         Assumed hot cell building height (m).
-    reactor_wall_thk : float
+    reactor_wall_thk:
         Reactor building wall thickness (m); used for the hot cell too.
-    reactor_roof_thk : float
+    reactor_roof_thk:
         Reactor building roof thickness (m); used for the hot cell too.
-    reactor_fndtn_thk : float
+    reactor_fndtn_thk:
         Reactor building foundation thickness (m); used for the hot cell
         too.
 
@@ -1244,22 +1244,22 @@ def _chapman_reactor_auxiliary_facilities(
 
     Parameters
     ----------
-    chemlab_l, chemlab_w, chemlab_h : float
+    chemlab_l, chemlab_w, chemlab_h:
         Chemistry labs (RA, non-RA and environmental labs, and chemical
         treatment facilities for coolant circuits) length, width, height (m).
-    heat_sink_l, heat_sink_w, heat_sink_h : float
+    heat_sink_l, heat_sink_w, heat_sink_h:
         Heat sink facilities (aux heat sink at heat energy island, low temp
         and emergency heat sink facilities, ultimate heat sink facility to
         sea/river/cooling towers, including pumping, chemical dosing and heat
         exchangers) length, width, height (m).
-    aux_build_l, aux_build_w, aux_build_h : float
+    aux_build_l, aux_build_w, aux_build_h:
         Auxiliary buildings supporting tokamak processes & systems, including
         non-RA interfacing services such as hydraulics, compressed air, chilled
         water; length, width, height (m).
 
     Returns
     -------
-    tuple of 8 float
+    :
         (chemlab_area, chemlab_vol, heat_sink_area, heat_sink_vol,
         aux_build_area, aux_build_vol, reactor_aux_area, reactor_aux_vol):
         footprints (m2) and volumes (m3) of each facility and of the group.
@@ -1305,18 +1305,18 @@ def _chapman_magnet_power_facilities(
 
     Parameters
     ----------
-    hcd_building_area : float
+    hcd_building_area:
         HCD building footprint (m2); zero for in-hall NBI.
-    hcd_building_vol : float
+    hcd_building_vol:
         HCD building volume (m3); zero for in-hall NBI.
-    magnet_trains_l, magnet_trains_w, magnet_trains_h : float
+    magnet_trains_l, magnet_trains_w, magnet_trains_h:
         Steady state power trains length, width, height (m).
-    magnet_pulse_l, magnet_pulse_w, magnet_pulse_h : float
+    magnet_pulse_l, magnet_pulse_w, magnet_pulse_h:
         Pulsed power for central solenoid length, width, height (m).
 
     Returns
     -------
-    tuple of 6 float
+    :
         (magnet_trains_area, magnet_trains_vol, magnet_pulse_area,
         magnet_pulse_vol, power_buildings_area, power_buildings_vol):
         footprints (m2) and volumes (m3) of each facility and of the group.
@@ -1352,7 +1352,7 @@ def _chapman_control_facility(
 
     Parameters
     ----------
-    control_buildings_l, control_buildings_w, control_buildings_h : float
+    control_buildings_l, control_buildings_w, control_buildings_h:
         Control buildings length, width, height (m).
 
     Returns
@@ -1376,7 +1376,7 @@ def _chapman_warm_shop(
 
     Parameters
     ----------
-    warm_shop_l, warm_shop_w, warm_shop_h : float
+    warm_shop_l, warm_shop_w, warm_shop_h:
         Warm shop length, width, height (m).
 
     Returns
@@ -1407,22 +1407,22 @@ def _chapman_maintenance_facilities(
 
     Parameters
     ----------
-    workshop_l, workshop_w, workshop_h : float
+    workshop_l, workshop_w, workshop_h:
         Maintenance workshops and clean rooms for components with *no*
         radiation inventory; allowance for overhead gantry and crane access;
         length, width, height (m).
-    robotics_l, robotics_w, robotics_h : float
+    robotics_l, robotics_w, robotics_h:
         Robot construction, testing, mock-up facilities; height allows for
         mock-up of central column, building also houses offices and
         classrooms; length, width, height (m).
-    maint_cont_l, maint_cont_w, maint_cont_h : float
+    maint_cont_l, maint_cont_w, maint_cont_h:
         Maintenance control and inspection facilities: operations centre,
         inbound inspection and QA storage facilities; length, width, height
         (m).
 
     Returns
     -------
-    tuple of 8 float
+    :
         (workshop_area, workshop_vol, robotics_area, robotics_vol,
         maint_cont_area, maint_cont_vol, maintenance_area, maintenance_vol):
         footprints (m2) and volumes (m3) of each facility and of the group.
@@ -1469,19 +1469,19 @@ def _chapman_cryogenic_cooling_facilities(
 
     Parameters
     ----------
-    cryomag_l, cryomag_w, cryomag_h : float
+    cryomag_l, cryomag_w, cryomag_h:
         Cryogenic buildings for magnet and fuel cycle length, width, height
         (m).
-    cryostore_l, cryostore_w, cryostore_h : float
+    cryostore_l, cryostore_w, cryostore_h:
         Magnet cryo storage tanks length, width, height (m).
-    auxcool_l, auxcool_w, auxcool_h : float
+    auxcool_l, auxcool_w, auxcool_h:
         Site-wide auxiliary cooling water facility, including pumping,
         chemical dosing, filtration and heat exchangers; length, width,
         height (m).
 
     Returns
     -------
-    tuple of 8 float
+    :
         (cryomag_area, cryomag_vol, cryostore_area, cryostore_vol,
         auxcool_area, auxcool_vol, cryocool_area, cryocool_vol): footprints
         (m2) and volumes (m3) of each facility and of the group.
@@ -1527,20 +1527,20 @@ def _chapman_electrical_facilities(
 
     Parameters
     ----------
-    elecdist_l, elecdist_w, elecdist_h : float
+    elecdist_l, elecdist_w, elecdist_h:
         Transformers and electrical distribution facilities; includes main
         step down & step up transformers and substation, reactive power
         buildings; length, width, height (m).
-    elecload_l, elecload_w, elecload_h : float
+    elecload_l, elecload_w, elecload_h:
         Load centres (essential and non-essential supplies); length, width,
         height (m).
-    elecstore_l, elecstore_w, elecstore_h : float
+    elecstore_l, elecstore_w, elecstore_h:
         Energy storage systems (batteries & flywheels) and back-up
         generators; length, width, height (m).
 
     Returns
     -------
-    tuple of 8 float
+    :
         (elecdist_area, elecdist_vol, elecload_area, elecload_vol,
         elecstore_area, elecstore_vol, elec_buildings_area,
         elec_buildings_vol): footprints (m2) and volumes (m3) of each
@@ -1582,7 +1582,7 @@ def _chapman_turbine_hall(
 
     Parameters
     ----------
-    turbine_hall_l, turbine_hall_w, turbine_hall_h : float
+    turbine_hall_l, turbine_hall_w, turbine_hall_h:
         Turbine hall length, width, height (m).
 
     Returns
@@ -1622,24 +1622,24 @@ def _chapman_waste_facilities(
 
     Parameters
     ----------
-    ilw_smelter_l, ilw_smelter_w, ilw_smelter_h : float
+    ilw_smelter_l, ilw_smelter_w, ilw_smelter_h:
         Intermediate level waste: radioactive waste melt, separation and
         size reduction facility; length, width, height (m).
-    ilw_storage_l, ilw_storage_w, ilw_storage_h : float
+    ilw_storage_l, ilw_storage_w, ilw_storage_h:
         ILW process and storage, amalgamated buildings; length, width,
         height (m).
-    llw_storage_l, llw_storage_w, llw_storage_h : float
+    llw_storage_l, llw_storage_w, llw_storage_h:
         Low level waste process and storage, amalgamated buildings; length,
         width, height (m).
-    hw_storage_l, hw_storage_w, hw_storage_h : float
+    hw_storage_l, hw_storage_w, hw_storage_h:
         Hazardous waste process and storage, amalgamated buildings; length,
         width, height (m).
-    tw_storage_l, tw_storage_w, tw_storage_h : float
+    tw_storage_l, tw_storage_w, tw_storage_h:
         Tritiated waste store; length, width, height (m).
 
     Returns
     -------
-    tuple of 12 float
+    :
         (ilw_smelter_area, ilw_smelter_vol, ilw_storage_area, ilw_storage_vol,
         llw_storage_area, llw_storage_vol, hw_storage_area, hw_storage_vol,
         tw_storage_area, tw_storage_vol, waste_buildings_area,
@@ -1706,20 +1706,20 @@ def _chapman_site_services(
 
     Parameters
     ----------
-    gas_buildings_l, gas_buildings_w, gas_buildings_h : float
+    gas_buildings_l, gas_buildings_w, gas_buildings_h:
         Air & gas supplies: compressed air facility, common gas systems
         facility, bottled gas storage compounds; length, width, height (m).
-    water_buildings_l, water_buildings_w, water_buildings_h : float
+    water_buildings_l, water_buildings_w, water_buildings_h:
         Water, laundry & drainage: potable water, firewater, chilled water;
         PPE laundry & respiratory protective equipment cleaning; industrial
         drains & sewage process and discharge; length, width, height (m).
-    sec_buildings_l, sec_buildings_w, sec_buildings_h : float
+    sec_buildings_l, sec_buildings_w, sec_buildings_h:
         Site security & safety: security control centre and fire and
         ambulance garages; length, width, height (m).
 
     Returns
     -------
-    tuple of 6 float
+    :
         (gas_buildings_area, gas_buildings_vol, water_buildings_area,
         water_buildings_vol, sec_buildings_area, sec_buildings_vol):
         footprints (m2) and volumes (m3) of each facility.
@@ -1756,14 +1756,14 @@ def _chapman_staff_facility(
 
     Parameters
     ----------
-    staff_buildings_area : float
+    staff_buildings_area:
         Total staff buildings floor area (m2).
-    staff_buildings_h : float
+    staff_buildings_h:
         Average staff buildings height (m).
 
     Returns
     -------
-    float
+    :
         Staff buildings volume (m3).
     """
     return staff_buildings_area * staff_buildings_h
@@ -1791,42 +1791,42 @@ def _chapman_buildings_total_volume(
 
     Parameters
     ----------
-    reactor_hall_vol : float
+    reactor_hall_vol:
         Reactor hall internal volume (m3).
-    reactor_basement_vol : float
+    reactor_basement_vol:
         Reactor basement volume (m3).
-    hotcell_vol : float
+    hotcell_vol:
         Hot cell facility internal volume (m3).
-    reactor_aux_vol : float
+    reactor_aux_vol:
         Reactor auxiliary buildings volume (m3).
-    power_buildings_vol : float
+    power_buildings_vol:
         Power buildings volume (m3).
-    control_buildings_vol : float
+    control_buildings_vol:
         Control buildings volume (m3).
-    warm_shop_vol : float
+    warm_shop_vol:
         Warm shop volume (m3).
-    maintenance_vol : float
+    maintenance_vol:
         Maintenance buildings volume (m3).
-    cryocool_vol : float
+    cryocool_vol:
         Cryogenic & cooling volume (m3).
-    elec_buildings_vol : float
+    elec_buildings_vol:
         Electrical buildings volume (m3).
-    turbine_hall_vol : float
+    turbine_hall_vol:
         Turbine hall volume (m3).
-    waste_buildings_vol : float
+    waste_buildings_vol:
         Waste buildings volume (m3).
-    gas_buildings_vol : float
+    gas_buildings_vol:
         Air & gas supplies volume (m3).
-    water_buildings_vol : float
+    water_buildings_vol:
         Water, laundry & drainage volume (m3).
-    sec_buildings_vol : float
+    sec_buildings_vol:
         Security & safety buildings volume (m3).
-    staff_buildings_vol : float
+    staff_buildings_vol:
         Staff services buildings volume (m3).
 
     Returns
     -------
-    float
+    :
         Total volume of all Chapman buildings (m3).
     """
     buildings_total_vol = 0.0e0
@@ -1856,12 +1856,12 @@ def _chapman_effective_floor_area(buildings_total_vol: float) -> float:
 
     Parameters
     ----------
-    buildings_total_vol : float
+    buildings_total_vol:
         Total volume of all buildings (m3).
 
     Returns
     -------
-    float
+    :
         Effective floor area (m2).
     """
     return buildings_total_vol / 6.0e0
@@ -1874,14 +1874,14 @@ def _chapman_nuclear_building_volume(
 
     Parameters
     ----------
-    reactor_build_totvol : float
+    reactor_build_totvol:
         Reactor building plus basement volume (m3).
-    hotcell_vol_ext : float
+    hotcell_vol_ext:
         Hot cell facility external volume (m3).
 
     Returns
     -------
-    float
+    :
         Total volume of nuclear buildings (m3).
     """
     return reactor_build_totvol + hotcell_vol_ext
