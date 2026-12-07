@@ -4468,22 +4468,23 @@ class CSCoil(Model):
         Calculate profile for axial stress and axial force for the central solenoid.
         """
         for time in range(6):
-            stress_value, _ = self.calculate_cs_self_peak_midplane_axial_stress(
-                r_cs_outer=self.data.pf_coil.r_pf_coil_outer[
-                    self.data.pf_coil.n_cs_pf_coils - 1
-                ],
-                dz_cs_half=self.data.pf_coil.dz_cs_full / 2.0,
-                c_cs_peak=(
-                    self.data.pf_coil.c_pf_coil_turn[
-                        self.data.pf_coil.n_cs_pf_coils - 1, time
-                    ]
-                    * self.data.pf_coil.n_pf_coil_turns[
+            (self.data.pf_coil.stress_z_cs_self_midplane_profile[time], _) = (
+                self.calculate_cs_self_peak_midplane_axial_stress(
+                    r_cs_outer=self.data.pf_coil.r_pf_coil_outer[
                         self.data.pf_coil.n_cs_pf_coils - 1
-                    ]
-                ),
-                a_cs_toroidal=self.data.pf_coil.a_cs_toroidal,
+                    ],
+                    dz_cs_half=self.data.pf_coil.dz_cs_full / 2.0,
+                    c_cs_peak=(
+                        self.data.pf_coil.c_pf_coil_turn[
+                            self.data.pf_coil.n_cs_pf_coils - 1, time
+                        ]
+                        * self.data.pf_coil.n_pf_coil_turns[
+                            self.data.pf_coil.n_cs_pf_coils - 1
+                        ]
+                    ),
+                    a_cs_toroidal=self.data.pf_coil.a_cs_toroidal,
+                )
             )
-            self.data.pf_coil.stress_z_cs_self_midplane_profile[time] = stress_value
 
     @staticmethod
     def calculate_cs_hoop_stress(

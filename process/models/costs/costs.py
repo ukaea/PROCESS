@@ -2909,11 +2909,11 @@ class Costs(Model):
                 self.data.physics.rndfuel, self.data.physics.m_fuel_amu
             )
         else:
-            targtm = _target_fuel_mass_grams(
-                self.data.ife.gain, self.data.ife.edrive, self.data.ife.fburn
-            )
             self.data.physics.wtgpd = _ife_fuel_burn_per_day(
-                targtm, self.data.ife.reprat
+                _target_fuel_mass_grams(
+                    self.data.ife.gain, self.data.ife.edrive, self.data.ife.fburn
+                ),
+                self.data.ife.reprat,
             )
 
         #  Assumes that He3 costs same as tritium to process...

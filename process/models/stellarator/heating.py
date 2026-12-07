@@ -140,19 +140,15 @@ def st_heat(stellarator, f_output: bool, data: DataStructure):
             stellarator.current_drive.culnbi()
         )
         (
-            p_hcd_beam_injected_total_mw,
-            p_beam_orbit_loss_mw,
-            p_hcd_injected_ions_mw,
-            p_hcd_injected_electrons_mw,
+            data.current_drive.p_hcd_beam_injected_total_mw,
+            data.current_drive.p_beam_orbit_loss_mw,
+            data.current_drive.p_hcd_injected_ions_mw,
+            data.current_drive.p_hcd_injected_electrons_mw,
         ) = _neutral_beam_split(
             data.current_drive.p_hcd_primary_extra_heat_mw,
             data.current_drive.f_p_beam_orbit_loss,
             f_p_beam_injected_ions,
         )
-        data.current_drive.p_hcd_beam_injected_total_mw = p_hcd_beam_injected_total_mw
-        data.current_drive.p_beam_orbit_loss_mw = p_beam_orbit_loss_mw
-        data.current_drive.p_hcd_injected_ions_mw = p_hcd_injected_ions_mw
-        data.current_drive.p_hcd_injected_electrons_mw = p_hcd_injected_electrons_mw
         data.current_drive.eta_hcd_primary_injector_wall_plug = (
             data.current_drive.eta_beam_injector_wall_plug
         )

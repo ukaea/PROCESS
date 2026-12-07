@@ -936,9 +936,9 @@ class BlanketLibrary(Model):
         # The topology switch is resolved here; the kernel receives the operand.
 
         (
-            a_blkt_outboard_surface,
-            a_blkt_total_surface,
-            vol_blkt_outboard,
+            self.data.build.a_blkt_outboard_surface,
+            self.data.build.a_blkt_total_surface,
+            self.data.fwbs.vol_blkt_outboard,
             vol_blkt_total,
         ) = _coverage_adjusted_blanket_surfaces_volumes(
             a_inboard_full_coverage=self.data.build.a_blkt_inboard_surface_full_coverage,
@@ -950,9 +950,6 @@ class BlanketLibrary(Model):
             f_a_fw_outboard_hcd=self.data.fwbs.f_a_fw_outboard_hcd,
         )
 
-        self.data.build.a_blkt_outboard_surface = a_blkt_outboard_surface
-        self.data.build.a_blkt_total_surface = a_blkt_total_surface
-        self.data.fwbs.vol_blkt_outboard = vol_blkt_outboard
         self.data.fwbs.vol_blkt_inboard = self.data.fwbs.vol_blkt_inboard_full_coverage
 
         self.data.build.a_blkt_inboard_surface = (
@@ -3884,13 +3881,15 @@ class OutboardBlanket(BlanketLibrary):
         """Calculate basic outboard blanket geometry"""
         self.component_volumes()
 
-        dia_blkt_channel = pipe_hydraulic_diameter(
-            i_channel_shape=1,
-            radius_fw_channel=self.data.fwbs.radius_fw_channel,
-            a_bz_liq=self.data.fwbs.a_bz_liq,
-            b_bz_liq=self.data.fwbs.b_bz_liq,
+        self.data.fwbs.radius_blkt_channel = (
+            pipe_hydraulic_diameter(
+                i_channel_shape=1,
+                radius_fw_channel=self.data.fwbs.radius_fw_channel,
+                a_bz_liq=self.data.fwbs.a_bz_liq,
+                b_bz_liq=self.data.fwbs.b_bz_liq,
+            )
+            / 2
         )
-        self.data.fwbs.radius_blkt_channel = dia_blkt_channel / 2
         (
             self.data.fwbs.radius_blkt_channel_90_bend,
             self.data.fwbs.radius_blkt_channel_180_bend,
@@ -4020,13 +4019,15 @@ class InboardBlanket(BlanketLibrary):
         """Calculate basic inboard blanket geometry"""
         self.component_volumes()
 
-        dia_blkt_channel = pipe_hydraulic_diameter(
-            i_channel_shape=1,
-            radius_fw_channel=self.data.fwbs.radius_fw_channel,
-            a_bz_liq=self.data.fwbs.a_bz_liq,
-            b_bz_liq=self.data.fwbs.b_bz_liq,
+        self.data.fwbs.radius_blkt_channel = (
+            pipe_hydraulic_diameter(
+                i_channel_shape=1,
+                radius_fw_channel=self.data.fwbs.radius_fw_channel,
+                a_bz_liq=self.data.fwbs.a_bz_liq,
+                b_bz_liq=self.data.fwbs.b_bz_liq,
+            )
+            / 2
         )
-        self.data.fwbs.radius_blkt_channel = dia_blkt_channel / 2
         (
             self.data.fwbs.radius_blkt_channel_90_bend,
             self.data.fwbs.radius_blkt_channel_180_bend,

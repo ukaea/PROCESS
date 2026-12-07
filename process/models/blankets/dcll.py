@@ -529,13 +529,15 @@ class DCLL(InboardBlanket, OutboardBlanket):
             dr_fw_plasma_gap_outboard=self.data.build.dr_fw_plasma_gap_outboard,
         )
 
-        dia_blkt_channel = pipe_hydraulic_diameter(
-            i_channel_shape=1,
-            radius_fw_channel=self.data.fwbs.radius_fw_channel,
-            a_bz_liq=self.data.fwbs.a_bz_liq,
-            b_bz_liq=self.data.fwbs.b_bz_liq,
+        self.data.fwbs.radius_blkt_channel = (
+            pipe_hydraulic_diameter(
+                i_channel_shape=1,
+                radius_fw_channel=self.data.fwbs.radius_fw_channel,
+                a_bz_liq=self.data.fwbs.a_bz_liq,
+                b_bz_liq=self.data.fwbs.b_bz_liq,
+            )
+            / 2
         )
-        self.data.fwbs.radius_blkt_channel = dia_blkt_channel / 2
         (
             self.data.fwbs.radius_blkt_channel_90_bend,
             self.data.fwbs.radius_blkt_channel_180_bend,
@@ -584,7 +586,7 @@ class DCLL(InboardBlanket, OutboardBlanket):
 
         # Nuclear heating in the first wall (MW)
         (
-            p_fw_nuclear_heat_total_mw,
+            self.data.fwbs.p_fw_nuclear_heat_total_mw,
             p_blkt_nuclear_heat_total_mw,
             p_blkt_multiplication_mw,
         ) = _nuclear_power(
@@ -593,7 +595,6 @@ class DCLL(InboardBlanket, OutboardBlanket):
             f_p_blkt_multiplication=self.data.fwbs.f_p_blkt_multiplication,
             covf=covf,
         )
-        self.data.fwbs.p_fw_nuclear_heat_total_mw = p_fw_nuclear_heat_total_mw
 
         # Nuclear heating in the blanket with energy multiplication (MW)
         self.data.fwbs.pnuc_blkt_ratio_dcll = 1 - self.data.fwbs.pnuc_fw_ratio_dcll
@@ -622,15 +623,13 @@ class DCLL(InboardBlanket, OutboardBlanket):
         )
 
         # Outboard and inboard first-wall surface power loads (MW)
-        (psurffwo, psurffwi) = _fw_surface_heat_fluxes(
+        (self.data.fwbs.psurffwo, self.data.fwbs.psurffwi) = _fw_surface_heat_fluxes(
             p_fw_rad_total_mw=self.data.fwbs.p_fw_rad_total_mw,
             a_fw_outboard=self.data.first_wall.a_fw_outboard,
             a_fw_total=self.data.first_wall.a_fw_total,
             p_beam_orbit_loss_mw=self.data.current_drive.p_beam_orbit_loss_mw,
             p_fw_alpha_mw=self.data.physics.p_fw_alpha_mw,
         )
-        self.data.fwbs.psurffwo = psurffwo
-        self.data.fwbs.psurffwi = psurffwi
         if output:
             po.osubhd(
                 self.outfile, "DCLL model: Nuclear and Radiation Heating of Components"

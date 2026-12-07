@@ -1550,13 +1550,15 @@ class CCFE_HCPB(OutboardBlanket, InboardBlanket):
             dr_fw_plasma_gap_outboard=self.data.build.dr_fw_plasma_gap_outboard,
         )
 
-        dia_blkt_channel = pipe_hydraulic_diameter(
-            i_channel_shape=1,
-            radius_fw_channel=self.data.fwbs.radius_fw_channel,
-            a_bz_liq=self.data.fwbs.a_bz_liq,
-            b_bz_liq=self.data.fwbs.b_bz_liq,
+        self.data.fwbs.radius_blkt_channel = (
+            pipe_hydraulic_diameter(
+                i_channel_shape=1,
+                radius_fw_channel=self.data.fwbs.radius_fw_channel,
+                a_bz_liq=self.data.fwbs.a_bz_liq,
+                b_bz_liq=self.data.fwbs.b_bz_liq,
+            )
+            / 2
         )
-        self.data.fwbs.radius_blkt_channel = dia_blkt_channel / 2
         (
             self.data.fwbs.radius_blkt_channel_90_bend,
             self.data.fwbs.radius_blkt_channel_180_bend,
@@ -2167,13 +2169,13 @@ class CCFE_HCPB(OutboardBlanket, InboardBlanket):
         # If we have chosen pressurised water as the blanket coolant, set the
         # coolant outlet temperature as 20 deg C below the boiling point
         if self.data.fwbs.i_blkt_coolant_type == CoolantType.WATER:
-            outlet_saturated_fluid_properties = FluidProperties.of(
-                "Water",
-                pressure=self.data.fwbs.pres_blkt_coolant * 1.0e6,
-                vapor_quality=0,
-            )
             self.data.fwbs.temp_blkt_coolant_out = (
-                outlet_saturated_fluid_properties.temperature - 20.0
+                FluidProperties.of(
+                    "Water",
+                    pressure=self.data.fwbs.pres_blkt_coolant * 1.0e6,
+                    vapor_quality=0,
+                ).temperature
+                - 20.0
             )  # in K
 
         # Outboard and inboard first-wall surface power loads (MW)

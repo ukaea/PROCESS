@@ -2466,25 +2466,24 @@ class CICCSuperconductingTFCoil(SuperconductingTFCoil):
         )
 
         # Calculate allowable current density at T = T_peak + T_margin_min
-        margin_superconductor_info = self.tf_cable_in_conduit_superconductor_properties(
-            a_tf_turn_cable_space=self.data.tfcoil.a_tf_turn_cable_space_no_void,
-            a_tf_turn=self.data.tfcoil.a_tf_turn,
-            a_tf_turn_cable_space_effective=d_sc_tf.a_tf_turn_cable_space_effective,
-            f_a_tf_turn_cable_space_cooling=d_sc_tf.f_a_tf_turn_cable_space_cooling,
-            b_tf_inboard_peak=self.data.tfcoil.b_tf_inboard_peak_with_ripple,
-            f_a_tf_turn_cable_copper=self.data.tfcoil.f_a_tf_turn_cable_copper,
-            c_tf_turn=self.data.tfcoil.c_tf_turn,
-            j_tf_wp=self.data.tfcoil.j_tf_wp,
-            i_tf_superconductor=self.data.tfcoil.i_tf_sc_mat,
-            f_strain_scale=self.data.tfcoil.fhts,
-            temp_tf_coolant_peak_field=self.data.tfcoil.temp_tf_operating
-            + self.data.tfcoil.temp_tf_superconductor_margin_min,
-            bcritsc=self.data.tfcoil.bcritsc,
-            tcritsc=self.data.tfcoil.tcritsc,
-            data=self.data,
-        )
         self.data.tfcoil.j_tf_wp_temp_margin_min = (
-            margin_superconductor_info.j_tf_wp_critical
+            self.tf_cable_in_conduit_superconductor_properties(
+                a_tf_turn_cable_space=self.data.tfcoil.a_tf_turn_cable_space_no_void,
+                a_tf_turn=self.data.tfcoil.a_tf_turn,
+                a_tf_turn_cable_space_effective=d_sc_tf.a_tf_turn_cable_space_effective,
+                f_a_tf_turn_cable_space_cooling=d_sc_tf.f_a_tf_turn_cable_space_cooling,
+                b_tf_inboard_peak=self.data.tfcoil.b_tf_inboard_peak_with_ripple,
+                f_a_tf_turn_cable_copper=self.data.tfcoil.f_a_tf_turn_cable_copper,
+                c_tf_turn=self.data.tfcoil.c_tf_turn,
+                j_tf_wp=self.data.tfcoil.j_tf_wp,
+                i_tf_superconductor=self.data.tfcoil.i_tf_sc_mat,
+                f_strain_scale=self.data.tfcoil.fhts,
+                temp_tf_coolant_peak_field=self.data.tfcoil.temp_tf_operating
+                + self.data.tfcoil.temp_tf_superconductor_margin_min,
+                bcritsc=self.data.tfcoil.bcritsc,
+                tcritsc=self.data.tfcoil.tcritsc,
+                data=self.data,
+            ).j_tf_wp_critical
         )
 
         # Calculate critical current density at T = T_peak
@@ -3558,20 +3557,19 @@ class CROCOSuperconductingTFCoil(SuperconductingTFCoil):
 
     def _run_croco_superconductor_limits(self, d_sc_tf):
         """Run croco superconductor limits."""
-        superconductor_margin_properties = self.tf_croco_superconductor_properties(
-            a_tf_turn=self.data.tfcoil.a_tf_turn,
-            b_tf_inboard_peak=self.data.tfcoil.b_tf_inboard_peak_with_ripple,
-            cur_tf_turn=self.data.tfcoil.c_tf_turn,
-            temp_tf_peak=self.data.tfcoil.temp_tf_operating
-            + self.data.tfcoil.temp_tf_superconductor_margin_min,
-            i_tf_superconductor=self.data.tfcoil.i_tf_sc_mat,
-            dr_tf_hts_tape=d_sc_tf.dr_tf_hts_tape,
-            dx_tf_hts_tape_rebco=d_sc_tf.dx_tf_hts_tape_rebco,
-            dx_tf_hts_tape_total=d_sc_tf.dx_tf_hts_tape_total,
-            a_tf_croco_strand=d_sc_tf.a_tf_croco_strand,
-        )
         self.data.tfcoil.j_tf_wp_temp_margin_min = (
-            superconductor_margin_properties.j_tf_wp_critical
+            self.tf_croco_superconductor_properties(
+                a_tf_turn=self.data.tfcoil.a_tf_turn,
+                b_tf_inboard_peak=self.data.tfcoil.b_tf_inboard_peak_with_ripple,
+                cur_tf_turn=self.data.tfcoil.c_tf_turn,
+                temp_tf_peak=self.data.tfcoil.temp_tf_operating
+                + self.data.tfcoil.temp_tf_superconductor_margin_min,
+                i_tf_superconductor=self.data.tfcoil.i_tf_sc_mat,
+                dr_tf_hts_tape=d_sc_tf.dr_tf_hts_tape,
+                dx_tf_hts_tape_rebco=d_sc_tf.dx_tf_hts_tape_rebco,
+                dx_tf_hts_tape_total=d_sc_tf.dx_tf_hts_tape_total,
+                a_tf_croco_strand=d_sc_tf.a_tf_croco_strand,
+            ).j_tf_wp_critical
         )
 
         superconductor_critical_properties = self.tf_croco_superconductor_properties(
@@ -4411,21 +4409,20 @@ class STEPSuperconductingTFCoil(SuperconductingTFCoil):
 
     def _run_step_superconductor_limits(self, d_sc_tf):
         """Calculate STEP superconductor limits and temperature margin."""
-        superconductor_margin_properties = self.tf_step_superconductor_properties(
-            a_tf_turn=self.data.tfcoil.a_tf_turn,
-            b_tf_inboard_peak=self.data.tfcoil.b_tf_inboard_peak_with_ripple,
-            cur_tf_turn=self.data.tfcoil.c_tf_turn,
-            temp_tf_peak=self.data.tfcoil.temp_tf_operating
-            + self.data.tfcoil.temp_tf_superconductor_margin_min,
-            i_tf_superconductor=self.data.tfcoil.i_tf_sc_mat,
-            dr_tf_hts_tape=self.data.superconducting_tfcoil.dr_tf_hts_tape,
-            dx_tf_hts_tape_rebco=self.data.superconducting_tfcoil.dx_tf_hts_tape_rebco,
-            dx_tf_hts_tape_total=self.data.superconducting_tfcoil.dx_tf_hts_tape_total,
-            n_tf_turn_superconducting_strands=self.data.superconducting_tfcoil.n_tf_turn_superconducting_strands,
-        )
-
         self.data.tfcoil.j_tf_wp_temp_margin_min = (
-            superconductor_margin_properties.j_tf_wp_critical
+            # Evaluate at the operating temperature plus the minimum margin.
+            self.tf_step_superconductor_properties(
+                a_tf_turn=self.data.tfcoil.a_tf_turn,
+                b_tf_inboard_peak=self.data.tfcoil.b_tf_inboard_peak_with_ripple,
+                cur_tf_turn=self.data.tfcoil.c_tf_turn,
+                temp_tf_peak=self.data.tfcoil.temp_tf_operating
+                + self.data.tfcoil.temp_tf_superconductor_margin_min,
+                i_tf_superconductor=self.data.tfcoil.i_tf_sc_mat,
+                dr_tf_hts_tape=self.data.superconducting_tfcoil.dr_tf_hts_tape,
+                dx_tf_hts_tape_rebco=self.data.superconducting_tfcoil.dx_tf_hts_tape_rebco,
+                dx_tf_hts_tape_total=self.data.superconducting_tfcoil.dx_tf_hts_tape_total,
+                n_tf_turn_superconducting_strands=self.data.superconducting_tfcoil.n_tf_turn_superconducting_strands,
+            ).j_tf_wp_critical
         )
 
         superconductor_critical_properties = self.tf_step_superconductor_properties(

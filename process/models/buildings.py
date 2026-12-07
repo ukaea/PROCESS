@@ -2217,7 +2217,11 @@ class Buildings(Model):
 
         """
         # Reactor building
-        reactor_hall_w, reactor_hall_l, reactor_hall_h = _chapman_reactor_hall_base(
+        (
+            self.data.buildings.reactor_hall_w,
+            self.data.buildings.reactor_hall_l,
+            self.data.buildings.reactor_hall_h,
+        ) = _chapman_reactor_hall_base(
             self.data.pf_coil.r_pf_coil_outer_max,
             self.data.fwbs.r_cryostat_inboard,
             tf_radial_dim,
@@ -2230,9 +2234,6 @@ class Buildings(Model):
             self.data.buildings.ground_clrnc,
             self.data.buildings.crane_arm_h,
         )
-        self.data.buildings.reactor_hall_w = reactor_hall_w
-        self.data.buildings.reactor_hall_l = reactor_hall_l
-        self.data.buildings.reactor_hall_h = reactor_hall_h
 
         # Heating and Current Drive facility
         # Dimensions based upon estimates from M. Henderson, HCD Development Group

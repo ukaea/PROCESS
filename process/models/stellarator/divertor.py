@@ -299,18 +299,17 @@ def st_div(stellarator, f_output: bool, data: DataStructure):
     f_x = channel_broadening_factor(xi_p, l_p, c_s, Theta)
     l_d = divertor_plate_length(f_x, l_p, Theta, alpha)
 
-    q_div, darea, l_w, a_eff = divertor_plate_area_and_heat_load(
-        data.stellarator.n_res,
-        l_d,
-        l_q,
-        data.stellarator.fdivwet,
-        data.stellarator.f_asym,
-        p_div,
+    (data.divertor.pflux_div_heat_load_mw, darea, l_w, a_eff) = (
+        divertor_plate_area_and_heat_load(
+            data.stellarator.n_res,
+            l_d,
+            l_q,
+            data.stellarator.fdivwet,
+            data.stellarator.f_asym,
+            p_div,
+        )
     )
 
-    # Transfer to global variables
-
-    data.divertor.pflux_div_heat_load_mw = q_div
     data.divertor.a_div_surface_total = darea
 
     data.fwbs.f_ster_div_single = first_wall_area_fraction(

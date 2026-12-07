@@ -621,7 +621,7 @@ class Divertor(Model):
         float
             Divertor heat load for a tight aspect ratio machine.
         """
-        pflux_div_heat_load_mw = _divwade_divertor_heat_load(
+        self.data.divertor.pflux_div_heat_load_mw = _divwade_divertor_heat_load(
             rmajor,
             rminor,
             aspect,
@@ -635,7 +635,6 @@ class Divertor(Model):
             f_p_div_lower_separatrix,
             self.data.divertor.n_divertors,
         )
-        self.data.divertor.pflux_div_heat_load_mw = pflux_div_heat_load_mw
 
         if output:
             po.osubhd(self.outfile, "Divertor Heat Load")

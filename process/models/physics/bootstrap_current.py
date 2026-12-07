@@ -1121,25 +1121,26 @@ class PlasmaBootstrapCurrent(Model):
                 ),
             )
         )
-        sugiyama_h_fraction = _scale_bootstrap_fraction(
-            self.data.current_drive.cboot,
-            self.bootstrap_fraction_sugiyama_h_mode(
-                eps=self.data.physics.eps,
-                beta_poloidal=self.data.physics.beta_poloidal_vol_avg,
-                alphan=self.data.physics.alphan,
-                alphat=self.data.physics.alphat,
-                tbeta=self.data.physics.tbeta,
-                zeff=self.data.physics.n_charge_plasma_effective_vol_avg,
-                q95=self.data.physics.q95,
-                q0=self.data.physics.q0,
-                radius_plasma_pedestal_density_norm=self.data.physics.radius_plasma_pedestal_density_norm,
-                nd_plasma_pedestal_electron=self.data.physics.nd_plasma_pedestal_electron,
-                n_greenwald=self.data.physics.nd_plasma_electron_max_array[6],
-                temp_plasma_pedestal_electron_kev=self.data.physics.temp_plasma_pedestal_electron_kev,
-            ),
+        self.data.current_drive.f_c_plasma_bootstrap_sugiyama_h = (
+            # Store the scaled H-mode candidate before model selection.
+            _scale_bootstrap_fraction(
+                self.data.current_drive.cboot,
+                self.bootstrap_fraction_sugiyama_h_mode(
+                    eps=self.data.physics.eps,
+                    beta_poloidal=self.data.physics.beta_poloidal_vol_avg,
+                    alphan=self.data.physics.alphan,
+                    alphat=self.data.physics.alphat,
+                    tbeta=self.data.physics.tbeta,
+                    zeff=self.data.physics.n_charge_plasma_effective_vol_avg,
+                    q95=self.data.physics.q95,
+                    q0=self.data.physics.q0,
+                    radius_plasma_pedestal_density_norm=self.data.physics.radius_plasma_pedestal_density_norm,
+                    nd_plasma_pedestal_electron=self.data.physics.nd_plasma_pedestal_electron,
+                    n_greenwald=self.data.physics.nd_plasma_electron_max_array[6],
+                    temp_plasma_pedestal_electron_kev=self.data.physics.temp_plasma_pedestal_electron_kev,
+                ),
+            )
         )
-
-        self.data.current_drive.f_c_plasma_bootstrap_sugiyama_h = sugiyama_h_fraction
 
         # Select the fraction only after all candidate calculations and writes.
         try:

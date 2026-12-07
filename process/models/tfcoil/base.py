@@ -1396,14 +1396,15 @@ class TFCoil(Model):
         n_tcool_it = 20
 
         # Coolant channels:
-        acool, dcool, lcool, n_channels = _coolant_channels(
-            self.data.tfcoil.a_cp_cool,
-            self.data.tfcoil.n_tf_coils,
-            self.data.tfcoil.radius_cp_coolant_channel,
-            self.data.build.z_tf_inside_half,
-            self.data.build.dr_tf_outboard,
+        (acool, dcool, lcool, self.data.tfcoil.n_cp_coolant_channels_total) = (
+            _coolant_channels(
+                self.data.tfcoil.a_cp_cool,
+                self.data.tfcoil.n_tf_coils,
+                self.data.tfcoil.radius_cp_coolant_channel,
+                self.data.build.z_tf_inside_half,
+                self.data.build.dr_tf_outboard,
+            )
         )
-        self.data.tfcoil.n_cp_coolant_channels_total = n_channels
         ro = _conductor_cooling_radius(
             self.data.tfcoil.vol_cond_cp,
             self.data.build.z_tf_inside_half,

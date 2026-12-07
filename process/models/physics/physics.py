@@ -2457,14 +2457,17 @@ class Physics(Model):
                         imp, te_profile, self.data
                     )
                 )
-            zeff_profile = _effective_charge_profile(
-                self.data.impurity_radiation.f_nd_impurity_electrons,
-                charge_profiles,
-                te_profile.dtype,
+            self.data.physics.n_charge_plasma_effective_profile = (
+                _effective_charge_profile(
+                    self.data.impurity_radiation.f_nd_impurity_electrons,
+                    charge_profiles,
+                    te_profile.dtype,
+                )
             )
         else:
-            zeff_profile = np.zeros_like(te_profile)
-        self.data.physics.n_charge_plasma_effective_profile = zeff_profile
+            self.data.physics.n_charge_plasma_effective_profile = np.zeros_like(
+                te_profile
+            )
         self.data.impurity_radiation.n_charge_impurity_profile = charge_profiles
 
     def outplas(self):
@@ -4787,12 +4790,9 @@ class PlasmaBeta(Model):
         # =======================================================
 
         # Mirror the pressure profiles to match the doubled toroidal field profile
-        pres_profile_total = _mirror_profile(
-            self.data.physics.pres_plasma_thermal_total_profile
-        )
-
         self.data.physics.beta_thermal_toroidal_profile = _toroidal_beta_profile(
-            pres_profile_total, self.data.physics.b_plasma_toroidal_profile
+            _mirror_profile(self.data.physics.pres_plasma_thermal_total_profile),
+            self.data.physics.b_plasma_toroidal_profile,
         )
 
         # =======================================================

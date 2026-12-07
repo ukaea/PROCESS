@@ -1480,10 +1480,9 @@ class IFE(Model):
         # The HYLIFE-II chamber is assumed to be mostly cylindrical, but
         # with a conical region below the midplane that causes the Flibe
         # to flow downwards and outwards towards the outlet.
-        chvol, fwvol, v1vol, blvol, v2vol, shvol, v3vol = hylife_build_volumes(
+        ife.chvol, fwvol, v1vol, blvol, v2vol, shvol, v3vol = hylife_build_volumes(
             self._radii(), self._zl(), self._zu(), ife.flirad
         )
-        ife.chvol = chvol
         self._store_region_volumes(fwvol, v1vol, blvol, v2vol, shvol, v3vol)
 
         # Material volumes
@@ -1608,12 +1607,14 @@ class IFE(Model):
         # Area
         acurt = bld2019_pump_area(ife.chrad, ife.bldr)
 
-        # Mass Flow
-        mdot = bld2019_mass_flow(vel, ife.blmatf[0, 8], acurt)
-
         # Pump Power (MW)
         ife.lipmw = bld2019_pump_power_mw(
-            mdot, ife.chdzl, ife.chdzu, ife.bldzu, ife.bldzl, ife.etali
+            bld2019_mass_flow(vel, ife.blmatf[0, 8], acurt),
+            ife.chdzl,
+            ife.chdzu,
+            ife.bldzu,
+            ife.bldzl,
+            ife.etali,
         )
 
         # Fall Time

@@ -2008,14 +2008,12 @@ class CurrentDrive(Model):
 
             # Assign outputs for models that return multiple values
             if secondary_cdm.method == CurrentDriveMethodType.NEUTRAL_BEAM:
-                _, f_p_beam_injected_ions, f_p_beam_shine_through = (
+                _, cd.f_p_beam_injected_ions, cd.f_p_beam_shine_through = (
                     self.neutral_beam.iternb()
                     if CurrentDriveModel(cd.i_hcd_secondary)
                     == CurrentDriveModel.ITER_NEUTRAL_BEAM
                     else self.neutral_beam.culnbi()
                 )
-                cd.f_p_beam_injected_ions = f_p_beam_injected_ions
-                cd.f_p_beam_shine_through = f_p_beam_shine_through
 
             # Calculate eta_cd_hcd_secondary based on the selected model
             if cd.i_hcd_secondary in hcd_models:

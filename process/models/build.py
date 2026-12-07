@@ -2032,11 +2032,10 @@ class Build(Model):
             ),
         )
 
-        _, dh_tf_inner_bore = _tf_coil_bore_heights(
+        # Inner vertical dimension of TF coil
+        _, bld.dh_tf_inner_bore = _tf_coil_bore_heights(
             vbuile1, vbuild, self.data.buildings.dz_tf_cryostat, bld.dr_tf_inboard
         )
-        # Inner vertical dimension of TF coil
-        bld.dh_tf_inner_bore = dh_tf_inner_bore
 
         # To calculate vertical offset between TF coil centre and plasma centre
         bld.dz_tf_plasma_centre_offset = _tf_plasma_centre_offset(vbuile1, vbuild)

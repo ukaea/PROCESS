@@ -2045,7 +2045,7 @@ class Availability(Model):
             n_cycles_main,
             n_centre_cols,
             u_planned,
-            t_plant_operational_total_yrs,
+            self.data.costs.t_plant_operational_total_yrs,
         ) = _st_maintenance_cycling(
             self.data.fwbs.life_blkt_fpy,
             self.data.costs.life_div_fpy,
@@ -2054,9 +2054,6 @@ class Availability(Model):
             self.data.costs.life_plant,
             self.data.costs.tmain,
         )
-
-        # Operational time (years)
-        self.data.costs.t_plant_operational_total_yrs = t_plant_operational_total_yrs
 
         if output:
             po.oheadr(self.outfile, "Plant Availability")
