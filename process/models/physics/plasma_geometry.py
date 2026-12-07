@@ -727,19 +727,19 @@ class PlasmaGeom(Model):
         Parameters
         ----------
         a : float
-            Plasma minor radius (m)
+            Plasma minor radius [m].
         kappa : float
-            Plasma separatrix elongation
+            Plasma separatrix elongation.
         triang : float
-            Plasma separatrix triangularity
+            Plasma separatrix triangularity.
 
         Returns
         -------
         tuple
             A tuple containing:
-            - xi (float): Radius of arc describing inboard surface (m)
+            - xi (float): Radius of arc describing inboard surface [m]
             - thetai (float): Half-angle of arc describing inboard surface
-            - xo (float): Radius of arc describing outboard surface (m)
+            - xo (float): Radius of arc describing outboard surface [m]
             - thetao (float): Half-angle of arc describing outboard surface
 
 
@@ -759,18 +759,18 @@ class PlasmaGeom(Model):
         Parameters
         ----------
         xi : float
-            Radius of arc describing inboard surface (m)
+            Radius of arc describing inboard surface [m].
         thetai : float
-            Half-angle of arc describing inboard surface
+            Half-angle of arc describing inboard surface.
         xo : float
-            Radius of arc describing outboard surface (m)
+            Radius of arc describing outboard surface [m].
         thetao : float
-            Half-angle of arc describing outboard surface
+            Half-angle of arc describing outboard surface.
 
         Returns
         -------
         float
-            Poloidal perimeter (m)
+            Poloidal perimeter [m].
         """
         return poloidal_perimeter(xi=xi, thetai=thetai, xo=xo, thetao=thetao)
 
@@ -787,24 +787,24 @@ class PlasmaGeom(Model):
         Parameters
         ----------
         rmajor : float
-            Plasma major radius (m)
+            Plasma major radius [m].
         rminor : float
-            Plasma minor radius (m)
+            Plasma minor radius [m].
         xi : float
-            Radius of arc describing inboard surface (m)
+            Radius of arc describing inboard surface [m].
         thetai : float
-            Half-angle of arc describing inboard surface
+            Half-angle of arc describing inboard surface.
         xo : float
-            Radius of arc describing outboard surface (m)
+            Radius of arc describing outboard surface [m].
         thetao : float
-            Half-angle of arc describing outboard surface
+            Half-angle of arc describing outboard surface.
 
         Returns
         -------
         tuple
             A tuple containing:
-            - xsi (float): Inboard surface area (m^2)
-            - xso (float): Outboard surface area (m^2)
+            - xsi (float): Inboard surface area [m^2]
+            - xso (float): Outboard surface area [m^2]
 
 
         References
@@ -827,22 +827,22 @@ class PlasmaGeom(Model):
         Parameters
         ----------
         rmajor : float
-            Plasma major radius (m)
+            Plasma major radius [m].
         rminor : float
-            Plasma minor radius (m)
+            Plasma minor radius [m].
         xi : float
-            Radius of arc describing inboard surface (m)
+            Radius of arc describing inboard surface [m].
         thetai : float
-            Half-angle of arc describing inboard surface
+            Half-angle of arc describing inboard surface.
         xo : float
-            Radius of arc describing outboard surface (m)
+            Radius of arc describing outboard surface [m].
         thetao : float
-            Half-angle of arc describing outboard surface
+            Half-angle of arc describing outboard surface.
 
         Returns
         -------
         float
-            Plasma volume (m^3)
+            Plasma volume [m^3].
 
 
         References
@@ -866,18 +866,18 @@ class PlasmaGeom(Model):
         Parameters
         ----------
         xi : float
-            Radius of arc describing inboard surface (m)
+            Radius of arc describing inboard surface [m].
         thetai : float
-            Half-angle of arc describing inboard surface
+            Half-angle of arc describing inboard surface.
         xo : float
-            Radius of arc describing outboard surface (m)
+            Radius of arc describing outboard surface [m].
         thetao : float
-            Half-angle of arc describing outboard surface
+            Half-angle of arc describing outboard surface.
 
         Returns
         -------
         float
-            Plasma cross-sectional area (m^2)
+            Plasma cross-sectional area [m^2].
 
 
         References
@@ -895,15 +895,15 @@ class PlasmaGeom(Model):
         Parameters
         ----------
         a : float
-            Plasma minor radius (m)
+            Plasma minor radius [m].
         r0 : float
-            Plasma major radius (m)
+            Plasma major radius [m].
         kappa : float
-            Plasma separatrix elongation
+            Plasma separatrix elongation.
         triang : float
-            Plasma separatrix triangularity
+            Plasma separatrix triangularity.
         square : float
-            Plasma squareness
+            Plasma squareness.
 
         Returns
         -------
@@ -938,15 +938,15 @@ class PlasmaGeom(Model):
         Parameters
         ----------
         vol_plasma :
-            Plasma volume (m³)
+            Plasma volume [m³].
         rmajor :
-            Plasma major radius (m)
+            Plasma major radius [m].
         rminor :
-            Plasma minor radius (m)
+            Plasma minor radius [m].
 
         Returns
         -------
-        kappa_ipb:
+        kappa_ipb :
             The calculated ITER physics basis elongation.
 
         References
@@ -978,14 +978,14 @@ def minor_radius(rmajor: float, aspect: float) -> float:
     Parameters
     ----------
     rmajor : float
-        Plasma major radius (m)
+        Plasma major radius [m].
     aspect : float
-        Aspect ratio
+        Aspect ratio.
 
     Returns
     -------
     float
-        Plasma minor radius (m)
+        Plasma minor radius [m].
     """
     return rmajor / aspect
 
@@ -996,12 +996,12 @@ def inverse_aspect_ratio(aspect: float) -> float:
     Parameters
     ----------
     aspect : float
-        Aspect ratio
+        Aspect ratio.
 
     Returns
     -------
     float
-        Inverse aspect ratio
+        Inverse aspect ratio.
     """
     return 1.0e0 / aspect
 
@@ -1012,12 +1012,12 @@ def scrape_off_layer_thickness(rminor: float) -> float:
     Parameters
     ----------
     rminor : float
-        Plasma minor radius (m)
+        Plasma minor radius [m].
 
     Returns
     -------
     float
-        Scrape-off layer thickness (m)
+        Scrape-off layer thickness [m].
     """
     return 0.1e0 * rminor
 
@@ -1028,14 +1028,14 @@ def x_point_to_95_shape(kappa: float, triang: float) -> tuple[float, float]:
     Parameters
     ----------
     kappa : float
-        Plasma separatrix elongation
+        Plasma separatrix elongation.
     triang : float
-        Plasma separatrix triangularity
+        Plasma separatrix triangularity.
 
     Returns
     -------
     tuple
-        ``(kappa95, triang95)``
+        (kappa95, triang95)
     """
     return kappa / 1.12e0, triang / 1.50e0
 
@@ -1046,14 +1046,14 @@ def zohm_iter_kappa(fkzohm: float, aspect: float) -> float:
     Parameters
     ----------
     fkzohm : float
-        Zohm scaling adjustment factor
+        Zohm scaling adjustment factor.
     aspect : float
-        Aspect ratio
+        Aspect ratio.
 
     Returns
     -------
     float
-        Plasma separatrix elongation
+        Plasma separatrix elongation.
     """
     return fkzohm * min(2.0e0, 1.5e0 + 0.5e0 / (aspect - 1.0e0))
 
@@ -1064,12 +1064,12 @@ def geometry_star_fiesta(eps: float) -> tuple[float, float, float, float, float]
     Parameters
     ----------
     eps : float
-        Inverse aspect ratio
+        Inverse aspect ratio.
 
     Returns
     -------
     tuple
-        ``(q95_min, kappa, triang, kappa95, triang95)``
+        (q95_min, kappa, triang, kappa95, triang95)
     """
     q95_min = 3.0e0 * (1.0e0 + 2.6e0 * eps**2.8e0)
 
@@ -1089,14 +1089,14 @@ def geometry_ipdg89_x_point(kappa: float, triang: float) -> tuple[float, float]:
     Parameters
     ----------
     kappa : float
-        Plasma separatrix elongation
+        Plasma separatrix elongation.
     triang : float
-        Plasma separatrix triangularity
+        Plasma separatrix triangularity.
 
     Returns
     -------
     tuple
-        ``(kappa95, triang95)``
+        (kappa95, triang95)
     """
     return x_point_to_95_shape(kappa=kappa, triang=triang)
 
@@ -1109,16 +1109,16 @@ def geometry_zohm_iter_x_point(
     Parameters
     ----------
     fkzohm : float
-        Zohm scaling adjustment factor
+        Zohm scaling adjustment factor.
     aspect : float
-        Aspect ratio
+        Aspect ratio.
     triang : float
-        Plasma separatrix triangularity
+        Plasma separatrix triangularity.
 
     Returns
     -------
     tuple
-        ``(kappa, kappa95, triang95)``
+        (kappa, kappa95, triang95)
     """
     kappa = zohm_iter_kappa(fkzohm=fkzohm, aspect=aspect)
     kappa95, triang95 = x_point_to_95_shape(kappa=kappa, triang=triang)
@@ -1133,16 +1133,16 @@ def geometry_zohm_iter_95(
     Parameters
     ----------
     fkzohm : float
-        Zohm scaling adjustment factor
+        Zohm scaling adjustment factor.
     aspect : float
-        Aspect ratio
+        Aspect ratio.
     triang95 : float
-        Plasma 95 % surface triangularity
+        Plasma 95 % surface triangularity.
 
     Returns
     -------
     tuple
-        ``(kappa, triang, kappa95)``
+        (kappa, triang, kappa95)
     """
     kappa = zohm_iter_kappa(fkzohm=fkzohm, aspect=aspect)
 
@@ -1159,14 +1159,14 @@ def geometry_ipdg89_95(kappa95: float, triang95: float) -> tuple[float, float]:
     Parameters
     ----------
     kappa95 : float
-        Plasma 95 % surface elongation
+        Plasma 95 % surface elongation.
     triang95 : float
-        Plasma 95 % surface triangularity
+        Plasma 95 % surface triangularity.
 
     Returns
     -------
     tuple
-        ``(kappa, triang)``
+        (kappa, triang)
     """
     return 1.12e0 * kappa95, 1.5e0 * triang95
 
@@ -1177,14 +1177,14 @@ def geometry_mast_data_95(kappa95: float, triang95: float) -> tuple[float, float
     Parameters
     ----------
     kappa95 : float
-        Plasma 95 % surface elongation
+        Plasma 95 % surface elongation.
     triang95 : float
-        Plasma 95 % surface triangularity
+        Plasma 95 % surface triangularity.
 
     Returns
     -------
     tuple
-        ``(kappa, triang)``
+        (kappa, triang)
     """
     kappa = 0.91300e0 * kappa95 + 0.38654e0
     triang = 0.77394e0 * triang95 + 0.18515e0
@@ -1197,14 +1197,14 @@ def geometry_mast_data_x_point(kappa: float, triang: float) -> tuple[float, floa
     Parameters
     ----------
     kappa : float
-        Plasma separatrix elongation
+        Plasma separatrix elongation.
     triang : float
-        Plasma separatrix triangularity
+        Plasma separatrix triangularity.
 
     Returns
     -------
     tuple
-        ``(kappa95, triang95)``
+        (kappa95, triang95)
     """
     kappa95 = (kappa - 0.38654e0) / 0.91300e0
     triang95 = (triang - 0.18515e0) / 0.77394e0
@@ -1217,14 +1217,14 @@ def geometry_fiesta_runs_95(kappa95: float, triang95: float) -> tuple[float, flo
     Parameters
     ----------
     kappa95 : float
-        Plasma 95 % surface elongation
+        Plasma 95 % surface elongation.
     triang95 : float
-        Plasma 95 % surface triangularity
+        Plasma 95 % surface triangularity.
 
     Returns
     -------
     tuple
-        ``(kappa, triang)``
+        (kappa, triang)
     """
     kappa = 0.90698e0 * kappa95 + 0.39467e0
     triang = 1.3799e0 * triang95 + 0.048306e0
@@ -1237,14 +1237,14 @@ def geometry_fiesta_runs_x_point(kappa: float, triang: float) -> tuple[float, fl
     Parameters
     ----------
     kappa : float
-        Plasma separatrix elongation
+        Plasma separatrix elongation.
     triang : float
-        Plasma separatrix triangularity
+        Plasma separatrix triangularity.
 
     Returns
     -------
     tuple
-        ``(kappa95, triang95)``
+        (kappa95, triang95)
     """
     kappa95 = (kappa - 0.39467e0) / 0.90698e0
     triang95 = (triang - 0.048306e0) / 1.3799e0
@@ -1259,16 +1259,16 @@ def geometry_inductance_scaling_x_point(
     Parameters
     ----------
     ind_plasma_internal_norm : float
-        Plasma internal inductance li(3)
+        Plasma internal inductance li(3).
     aspect : float
-        Aspect ratio
+        Aspect ratio.
     triang : float
-        Plasma separatrix triangularity
+        Plasma separatrix triangularity.
 
     Returns
     -------
     tuple
-        ``(kappa, kappa95, triang95)``
+        (kappa, kappa95, triang95)
     """
     kappa = (1.09e0 + 0.26e0 / ind_plasma_internal_norm) * (1.5e0 / aspect) ** 0.4e0
 
@@ -1281,24 +1281,24 @@ def geometry_create_eu_demo_x_point(
 ) -> tuple[float, float, float]:
     """CREATE fit for EU-DEMO-like machines (aspect ratio 2.6 - 3.6).
 
-    Fit coefficients ``a`` to ``f`` are fixed data. Based on fit to CREATE data,
+    Fit coefficients a to f are fixed data. Based on fit to CREATE data,
     Issue #1399, model updated in Issue #1648.
 
     Parameters
     ----------
     aspect : float
-        Aspect ratio
+        Aspect ratio.
     m_s_limit : float
-        Stability margin
+        Stability margin.
     triang : float
-        Plasma separatrix triangularity
+        Plasma separatrix triangularity.
 
     Returns
     -------
     tuple
-        ``(kappa95, kappa, triang95)``; ``kappa95`` includes the correction
+        (kappa95, kappa, triang95); kappa95 includes the correction
         applied above 1.77. A negative square root gives NaN and a NumPy
-        ``RuntimeWarning``, as in the original calculation.
+        RuntimeWarning, as in the original calculation.
     """
     a = 3.68436807e0
     b = -0.27706527e0
@@ -1337,14 +1337,14 @@ def geometry_menard_2016_x_point(
     Parameters
     ----------
     aspect : float
-        Aspect ratio
+        Aspect ratio.
     triang : float
-        Plasma separatrix triangularity
+        Plasma separatrix triangularity.
 
     Returns
     -------
     tuple
-        ``(kappa, kappa95, triang95)``
+        (kappa, kappa95, triang95)
     """
     kappa = 0.95e0 * (1.9e0 + 1.9e0 / aspect**1.4e0)
     kappa95, triang95 = x_point_to_95_shape(kappa=kappa, triang=triang)
@@ -1359,14 +1359,14 @@ def geometry_menard_1997_x_point(
     Parameters
     ----------
     aspect : float
-        Aspect ratio
+        Aspect ratio.
     triang : float
-        Plasma separatrix triangularity
+        Plasma separatrix triangularity.
 
     Returns
     -------
     tuple
-        ``(kappa, kappa95, triang95)``
+        (kappa, kappa95, triang95)
     """
     kappa = 2.93e0 * (1.8e0 / aspect) ** 0.4e0
     kappa95, triang95 = x_point_to_95_shape(kappa=kappa, triang=triang)
@@ -1381,17 +1381,17 @@ def arc_angles_and_radii(
     Parameters
     ----------
     a : float
-        Plasma minor radius (m)
+        Plasma minor radius [m].
     kappa : float
-        Plasma separatrix elongation
+        Plasma separatrix elongation.
     triang : float
-        Plasma separatrix triangularity
+        Plasma separatrix triangularity.
 
     Returns
     -------
     tuple
-        ``(xi, thetai, xo, thetao)``: inboard arc radius (m), inboard half-angle,
-        outboard arc radius (m), outboard half-angle
+        (xi, thetai, xo, thetao): inboard arc radius [m], inboard half-angle,
+        outboard arc radius [m], outboard half-angle.
     """
     t = 1.0e0 - triang
     denomi = (kappa**2 - t**2) / (2.0e0 * t)
@@ -1416,16 +1416,16 @@ def surface_areas(
     Parameters
     ----------
     rmajor : float
-        Plasma major radius (m)
+        Plasma major radius [m].
     rminor : float
-        Plasma minor radius (m)
+        Plasma minor radius [m].
     xi, thetai, xo, thetao : float
-        Arc parameters from ``arc_angles_and_radii``
+        Arc parameters from arc_angles_and_radii
 
     Returns
     -------
     tuple
-        ``(xsi, xso)``: inboard and outboard surface areas (m^2)
+        (xsi, xso): inboard and outboard surface areas [m^2].
     """
     fourpi = 4.0e0 * np.pi
 
@@ -1444,14 +1444,14 @@ def total_surface_area(xsi: float, xso: float) -> float:
     Parameters
     ----------
     xsi : float
-        Inboard surface area (m^2)
+        Inboard surface area [m^2].
     xso : float
-        Outboard surface area (m^2)
+        Outboard surface area [m^2].
 
     Returns
     -------
     float
-        Plasma surface area (m^2)
+        Plasma surface area [m^2].
     """
     return xsi + xso
 
@@ -1462,12 +1462,12 @@ def poloidal_perimeter(xi: float, thetai: float, xo: float, thetao: float) -> fl
     Parameters
     ----------
     xi, thetai, xo, thetao : float
-        Arc parameters from ``arc_angles_and_radii``
+        Arc parameters from arc_angles_and_radii
 
     Returns
     -------
     float
-        Poloidal perimeter (m)
+        Poloidal perimeter [m].
     """
     return 2.0e0 * (xo * thetao + xi * thetai)
 
@@ -1475,21 +1475,21 @@ def poloidal_perimeter(xi: float, thetai: float, xo: float, thetao: float) -> fl
 def arc_plasma_volume(
     rmajor: float, rminor: float, xi: float, thetai: float, xo: float, thetao: float
 ) -> float:
-    """Plasma volume from the two intersecting arcs (before the ``f_vol`` factor).
+    """Plasma volume from the two intersecting arcs (before the f_vol factor).
 
     Parameters
     ----------
     rmajor : float
-        Plasma major radius (m)
+        Plasma major radius [m].
     rminor : float
-        Plasma minor radius (m)
+        Plasma minor radius [m].
     xi, thetai, xo, thetao : float
-        Arc parameters from ``arc_angles_and_radii``
+        Arc parameters from arc_angles_and_radii
 
     Returns
     -------
     float
-        Plasma volume (m^3)
+        Plasma volume [m^3].
     """
     third = 1.0e0 / 3.0e0
 
@@ -1533,23 +1533,23 @@ def scaled_plasma_volume(
     xo: float,
     thetao: float,
 ) -> float:
-    """Plasma volume scaled by the ``f_vol_plasma`` factor.
+    """Plasma volume scaled by the f_vol_plasma factor.
 
     Parameters
     ----------
     f_vol_plasma : float
-        Plasma volume scaling factor
+        Plasma volume scaling factor.
     rmajor : float
-        Plasma major radius (m)
+        Plasma major radius [m].
     rminor : float
-        Plasma minor radius (m)
+        Plasma minor radius [m].
     xi, thetai, xo, thetao : float
-        Arc parameters from ``arc_angles_and_radii``
+        Arc parameters from arc_angles_and_radii
 
     Returns
     -------
     float
-        Plasma volume (m^3)
+        Plasma volume [m^3].
     """
     return f_vol_plasma * arc_plasma_volume(
         rmajor=rmajor, rminor=rminor, xi=xi, thetai=thetai, xo=xo, thetao=thetao
@@ -1562,12 +1562,12 @@ def cross_section_area(xi: float, thetai: float, xo: float, thetao: float) -> fl
     Parameters
     ----------
     xi, thetai, xo, thetao : float
-        Arc parameters from ``arc_angles_and_radii``
+        Arc parameters from arc_angles_and_radii
 
     Returns
     -------
     float
-        Plasma cross-sectional area (m^2)
+        Plasma cross-sectional area [m^2].
     """
     return xo**2 * (thetao - np.cos(thetao) * np.sin(thetao)) + xi**2 * (
         thetai - np.cos(thetai) * np.sin(thetai)
@@ -1582,20 +1582,20 @@ def sauter_geometry_values(
     Parameters
     ----------
     a : float
-        Plasma minor radius (m)
+        Plasma minor radius [m].
     r0 : float
-        Plasma major radius (m)
+        Plasma major radius [m].
     kappa : float
-        Plasma separatrix elongation
+        Plasma separatrix elongation.
     triang : float
-        Plasma separatrix triangularity
+        Plasma separatrix triangularity.
     square : float
-        Plasma squareness
+        Plasma squareness.
 
     Returns
     -------
     tuple
-        ``(len_plasma_poloidal, a_plasma_surface, a_plasma_poloidal, vol_plasma)``
+        (len_plasma_poloidal, a_plasma_surface, a_plasma_poloidal, vol_plasma)
     """
     # Calculate w07 parameter from paper from squareness assuming top-down symmetry
     w07 = square + 1
@@ -1635,16 +1635,16 @@ def iter_physics_basis_elongation(
     Parameters
     ----------
     vol_plasma : float
-        Plasma volume (m^3)
+        Plasma volume [m^3].
     rmajor : float
-        Plasma major radius (m)
+        Plasma major radius [m].
     rminor : float
-        Plasma minor radius (m)
+        Plasma minor radius [m].
 
     Returns
     -------
     float
-        ITER physics basis elongation (kappa_ipb)
+        ITER physics basis elongation (kappa_ipb).
     """
     return (vol_plasma / (2.0 * np.pi * rmajor)) / (np.pi * rminor**2)
 
@@ -1665,20 +1665,20 @@ def surfa(a: float, r: float, k: float, d: float) -> tuple[float, float]:
     Parameters
     ----------
     a : float
-        Plasma minor radius (m)
+        Plasma minor radius [m].
     r : float
-        Plasma major radius (m)
+        Plasma major radius [m].
     k : float
-        Plasma separatrix elongation
+        Plasma separatrix elongation.
     d : float
-        Plasma separatrix triangularity
+        Plasma separatrix triangularity.
 
     Returns
     -------
     tuple
         A tuple containing:
-        - sa (float): Plasma total surface area (m^2)
-        - so (float): Plasma outboard surface area (m^2)
+        - sa (float): Plasma total surface area [m^2]
+        - so (float): Plasma outboard surface area [m^2]
 
 
     References
@@ -1712,16 +1712,16 @@ def perim(a: float, kap: float, tri: float) -> float:
     Parameters
     ----------
     a : float
-        Plasma minor radius (m)
+        Plasma minor radius [m].
     kap : float
-        Plasma separatrix elongation
+        Plasma separatrix elongation.
     tri : float
-        Plasma separatrix triangularity
+        Plasma separatrix triangularity.
 
     Returns
     -------
     float
-        Plasma poloidal perimeter (m)
+        Plasma poloidal perimeter [m].
 
 
     References
@@ -1753,18 +1753,18 @@ def fvol(r: float, a: float, kap: float, tri: float) -> float:
     Parameters
     ----------
     r : float
-        Plasma major radius (m)
+        Plasma major radius [m].
     a : float
-        Plasma minor radius (m)
+        Plasma minor radius [m].
     kap : float
-        Plasma separatrix elongation
+        Plasma separatrix elongation.
     tri : float
-        Plasma separatrix triangularity
+        Plasma separatrix triangularity.
 
     Returns
     -------
     float
-        Plasma volume (m^3)
+        Plasma volume [m^3].
 
 
     References
@@ -1809,16 +1809,16 @@ def xsect0(a: float, kap: float, tri: float) -> float:
     Parameters
     ----------
     a : float
-        Plasma minor radius (m)
+        Plasma minor radius [m].
     kap : float
-        Plasma separatrix elongation
+        Plasma separatrix elongation.
     tri : float
-        Plasma separatrix triangularity
+        Plasma separatrix triangularity.
 
     Returns
     -------
     float
-        Plasma cross-sectional area (m^2)
+        Plasma cross-sectional area [m^2].
 
     References
     ----------

@@ -15,20 +15,20 @@ def _pf_coil_outline(
 
     Parameters
     ----------
-    r:
-        radius of the pf coil [m]
-    z:
-        vertical position of the pf coil [m]
-    dr:
-        radial thickness of the pf coil [m]
-    dz:
-        vertical thickness of the pf coil [m]
+    r :
+        Radius of the pf coil [m].
+    z :
+        Vertical position of the pf coil [m].
+    dr :
+        Radial thickness of the pf coil [m].
+    dz :
+        Vertical thickness of the pf coil [m].
 
     Returns
     -------
     :
-        tuple ``(r_row, z_row)`` of the five outline points in order
-        ``([r_1, r_1, r_2, r_2, r_1], [z_1, z_2, z_2, z_1, z_1])``,
+        Tuple (r_row, z_row) of the five outline points in order
+        ([r_1, r_1, r_2, r_2, r_1], [z_1, z_2, z_2, z_1, z_1]),
         each a fresh list of Python floats. Negative thicknesses are
         neither sorted nor absolute-valued, so the outline may be
         reversed.
@@ -47,18 +47,18 @@ def _central_coil_geometry(
 
     Parameters
     ----------
-    dr_cs_bore:
-        central solenoid inboard radius [m]; passed through unchanged
-    dr_cs:
-        central solenoid thickness [m]; passed through unchanged
-    ohdz:
-        central solenoid vertical thickness [m]; passed through
-        unchanged and only divided by 2, not float()-coerced
+    dr_cs_bore :
+        Central solenoid inboard radius [m]; passed through unchanged.
+    dr_cs :
+        Central solenoid thickness [m]; passed through unchanged.
+    ohdz :
+        Central solenoid vertical thickness [m]; passed through
+        unchanged and only divided by 2, not float()-coerced.
 
     Returns
     -------
     :
-        ``RectangleGeometry`` anchored at ``(dr_cs_bore, -ohdz / 2)``
+        RectangleGeometry anchored at (dr_cs_bore, -ohdz / 2)
     """
     return RectangleGeometry(
         anchor_x=dr_cs_bore, anchor_z=(-ohdz / 2), width=dr_cs, height=ohdz
@@ -79,27 +79,27 @@ def pfcoil_geometry(
 
     Parameters
     ----------
-    coils_r:
-        list of pf coil radii
-    coils_z:
-        list of pf coil vertical positions
-    coils_dr:
-        list of pf coil radial thicknesses
-    coils_dz:
-        list of pf coil vertical thicknesses
-    dr_cs_bore:
-        central solenoid inboard radius
-    dr_cs:
-        central solenoid thickness
-    ohdz:
-        central solenoid vertical thickness
+    coils_r :
+        List of pf coil radii.
+    coils_z :
+        List of pf coil vertical positions.
+    coils_dr :
+        List of pf coil radial thicknesses.
+    coils_dz :
+        List of pf coil vertical thicknesses.
+    dr_cs_bore :
+        Central solenoid inboard radius.
+    dr_cs :
+        Central solenoid thickness.
+    ohdz :
+        Central solenoid vertical thickness.
 
     Returns
     -------
     :
-        tuple containing radial and vertical coordinates for pf coils, and dataclass
+        Tuple containing radial and vertical coordinates for pf coils, and dataclass
         returning coordinates representing a rectangular geometry
-        used to plot the central coil
+        used to plot the central coil.
     """
     r_points = []
     z_points = []

@@ -40,7 +40,7 @@ class WaterUse(Model):
         Parameters
         ----------
         output :
-            indicate whether output should be written to the output file, or not
+            Indicate whether output should be written to the output file, or not.
         """
         wastethermeng = _daily_rejected_heat(
             self.data.heat_transport.p_plant_primary_heat_mw,
@@ -75,9 +75,9 @@ class WaterUse(Model):
 
         Parameters
         ----------
-        wastetherm:
-            thermal energy per day (MJ/day) to be cooled by this system
-        output:
+        wastetherm :
+            Thermal energy per day [MJ/day] to be cooled by this system.
+        output :
 
         """
         (
@@ -114,9 +114,9 @@ class WaterUse(Model):
 
         Parameters
         ----------
-        wastetherm:
-            thermal energy per day (MJ/day) to be cooled by this system
-        output:
+        wastetherm :
+            Thermal energy per day [MJ/day] to be cooled by this system.
+        output :
 
         """
         (
@@ -164,9 +164,9 @@ def _heat_ratio(
     coeffs :
         Cooling water body coefficients (wind function and heat loading fit).
     watertemp :
-        Natural water temperature (degC).
+        Natural water temperature [degC].
     windspeed :
-        Wind speed (m/s).
+        Wind speed [m/s].
 
     Returns
     -------
@@ -198,7 +198,7 @@ def _imp_heatload_conversion(coeffs: "CoolingWaterBodyCoeffs") -> float:
     Returns
     -------
     :
-        Heat loading in cal/(cm2.sec).
+        Heat loading in cal/[cm2.sec].
     """
     return coeffs.heatload * 1e6 * 0.239 / 40469000.0
 
@@ -214,7 +214,7 @@ def _met_heatload_conversion(coeffs: "CoolingWaterBodyCoeffs") -> float:
     Returns
     -------
     :
-        Heat loading in J/(m2.day).
+        Heat loading in J/[m2.day].
     """
     return coeffs.heatload * 1e6 / 4046.85642 * SECDAY
 
@@ -234,20 +234,20 @@ def _delta_e(
     coeffs :
         Cooling water body coefficients (wind function coefficients a, b, c).
     windspeed :
-        Wind speed (m/s).
+        Wind speed [m/s].
     watertempheated :
-        Estimate of the resultant heated water temperature (degC).
+        Estimate of the resultant heated water temperature [degC].
     watertemp :
-        Natural water temperature (degC).
+        Natural water temperature [degC].
     waterdens :
-        Water density (kg/m3).
+        Water density [kg/m3].
     latentheat :
-        Latent heat of evaporation (J/kg).
+        Latent heat of evaporation [J/kg].
 
     Returns
     -------
     :
-        Forced evaporation energy (MJ/day); negative if the heated temperature
+        Forced evaporation energy [MJ/day]; negative if the heated temperature
         estimate falls below the natural temperature (outside the fit's validity).
     """
     # find wind function, m/(day.kPa), applicable to this water body:
@@ -269,21 +269,21 @@ def _cooling_towers(
     Parameters
     ----------
     wastetherm :
-        Thermal energy per day (MJ/day) to be cooled by this system.
+        Thermal energy per day [MJ/day] to be cooled by this system.
     airtemp :
-        Air temperature (degC), used in the evaporation ratio fit.
+        Air temperature [degC], used in the evaporation ratio fit.
     waterdens :
-        Water density (kg/m3).
+        Water density [kg/m3].
     latentheat :
-        Latent heat of evaporation (J/kg).
+        Latent heat of evaporation [J/kg].
 
     Returns
     -------
     :
-        ``(evapratio, volheat, energypervol, volperenergy, evapvol,
-        waterusetower)``: evaporation ratio (-), volumetric heat content
-        (J/m3), energy per volume (J/m3), volume per unit energy (m3/MJ),
-        evaporated water volume (m3/day), and total water withdrawal (m3/day).
+        (evapratio, volheat, energypervol, volperenergy, evapvol,
+        waterusetower): evaporation ratio [-], volumetric heat content
+        [J/m3], energy per volume [J/m3], volume per unit energy [m3/MJ],
+        evaporated water volume [m3/day], and total water withdrawal [m3/day].
     """
     evapratio = 1.0e0 - (
         (-0.000279e0 * airtemp**3 + 0.00109e0 * airtemp**2 - 0.345e0 * airtemp + 26.7e0)
@@ -390,23 +390,23 @@ def _water_body_evap_iteration(
     coeffs :
         Cooling water body coefficients for one cooling body type.
     wastetherm :
-        Thermal energy per day (MJ/day) to be cooled by this system.
+        Thermal energy per day [MJ/day] to be cooled by this system.
     watertemp :
-        Natural water temperature (degC).
+        Natural water temperature [degC].
     windspeed :
-        Wind speed (m/s).
+        Wind speed [m/s].
     waterdens :
-        Water density (kg/m3).
+        Water density [kg/m3].
     latentheat :
-        Latent heat of evaporation (J/kg).
+        Latent heat of evaporation [J/kg].
 
     Returns
     -------
     :
-        ``(evapratio, volheat, energypervol, volperenergy, evapvol)`` for this
-        coefficient set: evaporation ratio (-), volumetric heat content (J/m3),
-        energy per volume (J/m3), volume per unit energy (m3/MJ), evaporated
-        water volume (m3/day).
+        (evapratio, volheat, energypervol, volperenergy, evapvol) for this
+        coefficient set: evaporation ratio [-], volumetric heat content [J/m3],
+        energy per volume [J/m3], volume per unit energy [m3/MJ], evaporated
+        water volume [m3/day].
     """
     # Unfortunately, the source spreadsheet was from the US, so the fits for
     # water body heating due to heat loading and the cooling wind functions
@@ -449,12 +449,12 @@ def _cooling_water_body(
 ) -> tuple[float, float, float, float, float, float, float]:
     """Water evaporated in cooling through water bodies (pond, lake, river).
 
-    Based on Diehl et al. USGS Report 2013-5188; see ``_cooling_water_body_coeffs``.
+    Based on Diehl et al. USGS Report 2013-5188; see _cooling_water_body_coeffs.
     Inputs: the three coefficient sets (icools), wasted heat per day in MJ/day
     (wastetherm), water temperature in degC (watertemp), wind speed in m/s
     (windspeed), water density in kg/m3 (waterdens), latent heat in J/kg
-    (latentheat). Returns ``(evapratio, volheat, energypervol, volperenergy,
-    evapvol, wateruserecirc, wateruseonethru)``: the last iteration's evaporation
+    (latentheat). Returns (evapratio, volheat, energypervol, volperenergy,
+    evapvol, wateruserecirc, wateruseonethru): the last iteration's evaporation
     ratio (-), volumetric heat content (J/m3), energy per volume (J/m3), volume
     per unit energy (m3/MJ), evaporated volume (m3/day), plus recirculating and
     once-through water withdrawals (m3/day), fixed ratios of the three-way
@@ -504,14 +504,14 @@ def _daily_rejected_heat(p_plant_primary_heat_mw: float, eta_turbine: float) -> 
     Parameters
     ----------
     p_plant_primary_heat_mw :
-        Plant primary heat (MW).
+        Plant primary heat [MW].
     eta_turbine :
-        Turbine efficiency (-).
+        Turbine efficiency [-].
 
     Returns
     -------
     :
-        Rejected thermal energy per day (MJ/day).
+        Rejected thermal energy per day [MJ/day].
     """
     rejected_heat = p_plant_primary_heat_mw * (1 - eta_turbine)
 

@@ -74,12 +74,12 @@ def _dpa_fpy(p_fusion_total_mw: float) -> float:
     Parameters
     ----------
     p_fusion_total_mw :
-        Total fusion power (MW)
+        Total fusion power [MW].
 
     Returns
     -------
     :
-        dpa per full power year
+        dpa per full power year.
     """
     ref_fusion_power = 2.0e3  # (MW) fusion power for EU-DEMO
     f_scale = p_fusion_total_mw / ref_fusion_power
@@ -98,18 +98,18 @@ def _blanket_lifetime_fluence(
     Parameters
     ----------
     life_fw_fpy :
-        First wall / blanket lifetime (years), if already calculated
+        First wall / blanket lifetime [years], if already calculated.
     pflux_fw_neutron_mw :
-        Average neutron wall load (MW/m2)
+        Average neutron wall load [MW/m2].
     abktflnc :
-        Allowable blanket neutron fluence (MW-yr/m2)
+        Allowable blanket neutron fluence [MW-yr/m2].
     life_plant :
-        Total plant lifetime (years)
+        Total plant lifetime [years].
 
     Returns
     -------
     :
-        First wall / blanket lifetime (years)
+        First wall / blanket lifetime [years].
     """
     if life_fw_fpy < 0.0001e0:
         return (
@@ -131,18 +131,18 @@ def _blanket_lifetime_dpa(
     Parameters
     ----------
     life_fw_fpy :
-        First wall / blanket lifetime (years), if already calculated
+        First wall / blanket lifetime [years], if already calculated.
     life_dpa :
-        Allowable DPA from DEMO fw/blanket lifetime calculation (dpa)
+        Allowable DPA from DEMO fw/blanket lifetime calculation [dpa].
     dpa_fpy :
-        dpa per full power year
+        dpa per full power year.
     life_plant :
-        Total plant lifetime (years)
+        Total plant lifetime [years].
 
     Returns
     -------
     :
-        First wall / blanket lifetime (years)
+        First wall / blanket lifetime [years].
     """
     if life_fw_fpy < 0.0001e0:
         return min(life_dpa / dpa_fpy, life_plant)
@@ -157,16 +157,16 @@ def _blanket_lifetime_from_fluence(
     Parameters
     ----------
     pflux_fw_neutron_mw :
-        Average neutron wall load (MW/m2)
+        Average neutron wall load [MW/m2].
     abktflnc :
-        Allowable blanket neutron fluence (MW-yr/m2)
+        Allowable blanket neutron fluence [MW-yr/m2].
     life_plant :
-        Total plant lifetime (years)
+        Total plant lifetime [years].
 
     Returns
     -------
     :
-        Blanket lifetime (years)
+        Blanket lifetime [years].
     """
     return min(abktflnc / pflux_fw_neutron_mw, life_plant)
 
@@ -179,16 +179,16 @@ def _blanket_lifetime_from_dpa(
     Parameters
     ----------
     life_dpa :
-        Allowable DPA from DEMO fw/blanket lifetime calculation (dpa)
+        Allowable DPA from DEMO fw/blanket lifetime calculation [dpa].
     dpa_fpy :
-        dpa per full power year
+        dpa per full power year.
     life_plant :
-        Total plant lifetime (years)
+        Total plant lifetime [years].
 
     Returns
     -------
     :
-        Blanket lifetime (years)
+        Blanket lifetime [years].
     """
     return min(life_dpa / dpa_fpy, life_plant)  # DEMO
 
@@ -203,16 +203,16 @@ def _cp_lifetime_superconducting(
     Parameters
     ----------
     life_plant :
-        Total plant lifetime (years)
+        Total plant lifetime [years].
     flu_tf_neutron_fast_max :
-        Max allowed fast neutron fluence on TF coil (n/m2)
+        Max allowed fast neutron fluence on TF coil [n/m2].
     neut_flux_cp :
-        Centrepost TF fast neutron flux (m-2 s-1)
+        Centrepost TF fast neutron flux [m-2 s-1].
 
     Returns
     -------
     :
-        Centrepost lifetime (years)
+        Centrepost lifetime [years].
     """
     if neut_flux_cp <= 0.0:
         return life_plant
@@ -231,16 +231,16 @@ def _cp_lifetime_resistive(
     Parameters
     ----------
     cpstflnc :
-        Allowable ST centrepost neutron fluence (MW-yr/m2)
+        Allowable ST centrepost neutron fluence [MW-yr/m2].
     pflux_fw_neutron_mw :
-        Average neutron wall load (MW/m2)
+        Average neutron wall load [MW/m2].
     life_plant :
-        Total plant lifetime (years)
+        Total plant lifetime [years].
 
     Returns
     -------
     :
-        Centrepost lifetime (years)
+        Centrepost lifetime [years].
     """
     return min(cpstflnc / pflux_fw_neutron_mw, life_plant)
 
@@ -256,16 +256,16 @@ def _divertor_lifetime(
     Parameters
     ----------
     adivflnc :
-        Allowable divertor heat fluence (MW-yr/m2)
+        Allowable divertor heat fluence [MW-yr/m2].
     pflux_div_heat_load_mw :
-        Divertor heat load (MW/m2)
+        Divertor heat load [MW/m2].
     life_plant :
-        Total plant lifetime (years)
+        Total plant lifetime [years].
 
     Returns
     -------
     :
-        Divertor lifetime (years)
+        Divertor lifetime [years].
     """
     return max(0.0, min(adivflnc / pflux_div_heat_load_mw, life_plant))
 
@@ -276,14 +276,14 @@ def _blanket_cycles(life_blkt_fpy: float, t_plant_pulse_total: float) -> float:
     Parameters
     ----------
     life_blkt_fpy :
-        First wall / blanket lifetime (years)
+        First wall / blanket lifetime [years].
     t_plant_pulse_total :
-        Total pulse time (s)
+        Total pulse time [s].
 
     Returns
     -------
     :
-        Number of fusion cycles
+        Number of fusion cycles.
     """
     # Calculate the number of fusion cycles for a given blanket lifetime
     pulse_fpy = t_plant_pulse_total / constants.YEAR_SECONDS
@@ -304,20 +304,20 @@ def _ward_taylor_planned_unavailability(
     Parameters
     ----------
     life_div_fpy :
-        Divertor lifetime (years)
+        Divertor lifetime [years].
     life_blkt_fpy :
-        First wall / blanket lifetime (years)
+        First wall / blanket lifetime [years].
     t_div_replace_yrs :
-        Time needed to replace divertor (years)
+        Time needed to replace divertor [years].
     t_blkt_replace_yrs :
-        Time needed to replace blanket (years)
+        Time needed to replace blanket [years].
     tcomrepl :
-        Time needed to replace blkt + div (years)
+        Time needed to replace blkt + div [years].
 
     Returns
     -------
     :
-        Planned unavailability fraction
+        Planned unavailability fraction.
     """
     # Which component has the shorter life?
     if life_div_fpy < life_blkt_fpy:
@@ -350,24 +350,24 @@ def _ward_taylor_unplanned_unavailability(
     Parameters
     ----------
     uubop :
-        Unplanned unavailability of balance of plant
+        Unplanned unavailability of balance of plant.
     uucd :
-        Unplanned unavailability of current drive
+        Unplanned unavailability of current drive.
     uudiv :
-        Unplanned unavailability of divertor
+        Unplanned unavailability of divertor.
     uufuel :
-        Unplanned unavailability of fuel system
+        Unplanned unavailability of fuel system.
     uufw :
-        Unplanned unavailability of first wall + blanket
+        Unplanned unavailability of first wall + blanket.
     uumag :
-        Unplanned unavailability of magnets
+        Unplanned unavailability of magnets.
     uuves :
-        Unplanned unavailability of vacuum vessel
+        Unplanned unavailability of vacuum vessel.
 
     Returns
     -------
     :
-        Total unplanned unavailability fraction
+        Total unplanned unavailability fraction.
     """
     # Rather than simply summing the individual terms, the following protects
     # against the total availability becoming zero or negative
@@ -387,14 +387,14 @@ def _ward_taylor_total_availability(uplanned: float, uutot: float) -> float:
     Parameters
     ----------
     uplanned :
-        Planned unavailability fraction
+        Planned unavailability fraction.
     uutot :
-        Total unplanned unavailability fraction
+        Total unplanned unavailability fraction.
 
     Returns
     -------
     :
-        Total plant availability fraction
+        Total plant availability fraction.
     """
     # Total availability
     return 1.0e0 - (uplanned + uutot - (uplanned * uutot))
@@ -408,16 +408,16 @@ def _capacity_factor(
     Parameters
     ----------
     f_t_plant_available :
-        Total plant availability fraction
+        Total plant availability fraction.
     t_plant_pulse_burn :
-        Burn time per pulse (s)
+        Burn time per pulse [s].
     t_plant_pulse_total :
-        Total pulse time (s)
+        Total pulse time [s].
 
     Returns
     -------
     :
-        Capacity factor
+        Capacity factor.
     """
     return f_t_plant_available * (t_plant_pulse_burn / t_plant_pulse_total)
 
@@ -430,21 +430,21 @@ def _availability_adjusted_lifetime(
     Parameters
     ----------
     lifetime :
-        Component lifetime (years)
+        Component lifetime [years].
     f_t_plant_available :
-        Total plant availability fraction
+        Total plant availability fraction.
     life_plant :
-        Total plant lifetime (years)
+        Total plant lifetime [years].
 
     Returns
     -------
     :
-        Availability-adjusted lifetime (years)
+        Availability-adjusted lifetime [years].
 
     Raises
     ------
     ZeroDivisionError
-        If ``f_t_plant_available`` is zero (baseline behaviour).
+        If f_t_plant_available is zero (baseline behaviour).
     """
     return min(lifetime / f_t_plant_available, life_plant)
 
@@ -455,14 +455,14 @@ def _operational_time(life_plant: float, u_planned: float) -> float:
     Parameters
     ----------
     life_plant :
-        Total plant lifetime (years)
+        Total plant lifetime [years].
     u_planned :
-        Planned unavailability of plant
+        Planned unavailability of plant.
 
     Returns
     -------
     :
-        Total DT operational time (years)
+        Total DT operational time [years].
     """
     return life_plant * (1.0e0 - u_planned)
 
@@ -478,12 +478,12 @@ def _mttr_blanket(num_rh_systems: float) -> float:
     Parameters
     ----------
     num_rh_systems :
-        Number of remote handling systems
+        Number of remote handling systems.
 
     Returns
     -------
     :
-        Mean time to repair blanket (years)
+        Mean time to repair blanket [years].
     """
     return (21.0e0 * num_rh_systems ** (-0.9e0) + 2.0e0) / 12.0e0
 
@@ -497,12 +497,12 @@ def _mttr_divertor(mttr_blanket: float) -> float:
     Parameters
     ----------
     mttr_blanket :
-        Mean time to repair blanket (years)
+        Mean time to repair blanket [years].
 
     Returns
     -------
     :
-        Mean time to repair divertor (years)
+        Mean time to repair divertor [years].
     """
     return 0.7e0 * mttr_blanket
 
@@ -517,18 +517,18 @@ def _planned_unavailability(
     Parameters
     ----------
     life_div_fpy :
-        Divertor lifetime (years)
+        Divertor lifetime [years].
     life_blkt_fpy :
-        First wall / blanket lifetime (years)
+        First wall / blanket lifetime [years].
     mttr_divertor :
-        Mean time to repair divertor (years)
+        Mean time to repair divertor [years].
     mttr_blanket :
-        Mean time to repair blanket (years)
+        Mean time to repair blanket [years].
 
     Returns
     -------
     :
-        Planned unavailability of plant
+        Planned unavailability of plant.
     """
     # Which component has the shorter life?
     if life_div_fpy < life_blkt_fpy:
@@ -563,22 +563,22 @@ def _unplanned_unavailability_magnets(
     Parameters
     ----------
     t_plant_operational_total_yrs :
-        Total DT operational time (years)
+        Total DT operational time [years].
     temp_tf_superconductor_margin :
-        TF superconductor temperature margin (K)
+        TF superconductor temperature margin [K].
     temp_tf_superconductor_margin_min :
-        Minimum allowed TF superconductor temperature margin (K)
+        Minimum allowed TF superconductor temperature margin [K].
     temp_cs_superconductor_margin_min :
-        Minimum allowed CS superconductor temperature margin (K)
+        Minimum allowed CS superconductor temperature margin [K].
     conf_mag :
-        c parameter, determining the temp margin where lifetime declines
+        c parameter, determining the temp margin where lifetime declines.
 
     Returns
     -------
-    u_unplanned_magnets:
-        Magnets unplanned unavailability
-    tmargmin:
-        minimum temperature margin (K)
+    u_unplanned_magnets :
+        Magnets unplanned unavailability.
+    tmargmin :
+        Minimum temperature margin [K].
     """
     # Magnet temperature margin limit (K)
     # Use the lower of the two values.  Issue #527
@@ -624,24 +624,24 @@ def _unplanned_unavailability_divertor(
     Parameters
     ----------
     life_div_fpy :
-        Divertor lifetime (years)
+        Divertor lifetime [years].
     t_plant_pulse_total :
-        Total pulse time (s)
+        Total pulse time [s].
     div_prob_fail :
-        Probability of failure per operational day
+        Probability of failure per operational day.
     div_umain_time :
-        Repair time (years)
+        Repair time [years].
     div_nref :
-        Reference value for cycle life
+        Reference value for cycle life.
     div_nu :
-        The cycle when failure is 100% certain
+        The cycle when failure is 100% certain.
 
     Returns
     -------
-    u_unplanned_div:
-        Divertor unplanned unavailability and number of cycles between
-    n:
-        planned replacements
+    u_unplanned_div :
+        Divertor unplanned unavailability and number of cycles between.
+    n :
+        Planned replacements.
     """
     # Calculate cycle limit in terms of days
     # Number of cycles between planned blanket replacements, N
@@ -691,25 +691,25 @@ def _unplanned_unavailability_fwbs(
     Parameters
     ----------
     life_blkt_fpy :
-        First wall / blanket lifetime (years)
+        First wall / blanket lifetime [years].
     t_plant_pulse_total :
-        Total pulse time (s)
+        Total pulse time [s].
     fwbs_prob_fail :
-        Probability of failure per operational day
+        Probability of failure per operational day.
     fwbs_umain_time :
-        Repair time (years)
+        Repair time [years].
     fwbs_nref :
-        Reference value for cycle life
+        Reference value for cycle life.
     fwbs_nu :
-        The cycle when failure is 100% certain
+        The cycle when failure is 100% certain.
 
     Returns
     -------
-    u_unplanned_fwbs:
-        First wall / blanket unplanned unavailability
-    n:
-        number of cycles
-        between planned replacements
+    u_unplanned_fwbs :
+        First wall / blanket unplanned unavailability.
+    n :
+        Number of cycles
+        between planned replacements.
     """
     # Calculate cycle limit in terms of days
 
@@ -751,13 +751,13 @@ def _unplanned_unavailability_bop(
     Parameters
     ----------
     t_plant_operational_total_yrs :
-        Total DT operational time (years)
+        Total DT operational time [years].
 
     Returns
     -------
     (bop_fail_rate, bop_num_failures, bop_mttr, u_unplanned_bop)
         Balance of plant failure rate (1/h), number of failures in lifetime,
-        mean time to repair (years) and unplanned unavailability
+        mean time to repair [years] and unplanned unavailability.
     """
     # Balance of plant failure rate (failures per hour)
     # ENEA study WP13-DTM02-T01
@@ -815,21 +815,21 @@ def _unplanned_unavailability_vacuum(
     Parameters
     ----------
     life_plant :
-        Total plant lifetime (years)
+        Total plant lifetime [years].
     t_plant_operational_total_yrs :
-        Total DT operational time (years)
+        Total DT operational time [years].
     num_rh_systems :
-        Number of remote handling systems
+        Number of remote handling systems.
     n_vac_pumps_high :
-        Number of pumps (excluding redundant pumps)
+        Number of pumps (excluding redundant pumps).
     redun_vac :
-        Number of redundant pumps
+        Number of redundant pumps.
 
     Returns
     -------
     (u_unplanned_vacuum, t_down)
         Vacuum unplanned unavailability and total unplanned down-time due to
-        pumps, excl fixed 0.5% (years)
+        pumps, excl fixed 0.5% [years].
     """
     # Number of shutdowns
     n_shutdown: int = round(
@@ -888,7 +888,7 @@ def _unplanned_unavailability_total(*unavailabilities: float) -> float:
     Parameters
     ----------
     unavailabilities :
-        Unplanned unavailability terms, in baseline summation order
+        Unplanned unavailability terms, in baseline summation order.
 
     Returns
     -------
@@ -906,9 +906,9 @@ def _plant_availability(u_planned: float, u_unplanned: float) -> float:
     Parameters
     ----------
     u_planned :
-        Planned unavailability of plant
+        Planned unavailability of plant.
     u_unplanned :
-        Total unplanned unavailability
+        Total unplanned unavailability.
 
     Returns
     -------
@@ -923,9 +923,9 @@ def _redundant_pump_count(n_vac_pumps_high: int, redun_vacp: float) -> int:
     Parameters
     ----------
     n_vac_pumps_high :
-        Number of pumps (excluding redundant pumps)
+        Number of pumps (excluding redundant pumps).
     redun_vacp :
-        Percentage of pumps that are redundant
+        Percentage of pumps that are redundant.
 
     Returns
     -------
@@ -947,25 +947,25 @@ def _st_maintenance_cycling(
     Parameters
     ----------
     life_blkt_fpy :
-        First wall / blanket lifetime (years)
+        First wall / blanket lifetime [years].
     life_div_fpy :
-        Divertor lifetime (years)
+        Divertor lifetime [years].
     cplife :
-        Centrepost lifetime (years)
+        Centrepost lifetime [years].
     life_hcd_fpy :
-        Heating/CD system lifetime (years)
+        Heating/CD system lifetime [years].
     life_plant :
-        Total plant lifetime (years)
+        Total plant lifetime [years].
     tmain :
-        Maintenance time for replacing CP (years)
+        Maintenance time for replacing CP [years].
 
     Returns
     -------
     (maint_cycle, n_cycles_main, n_centre_cols, u_planned,
     t_plant_operational_total_yrs)
-        Length of maintenance cycle (years), number of maintenance cycles
+        Length of maintenance cycle [years], number of maintenance cycles
         over lifetime, number of centre columns over lifetime, planned
-        unavailability, and total DT operational time (years)
+        unavailability, and total DT operational time [years].
     """
     # Time for a maintenance cycle (years)
     # Shortest component lifetime + time to replace
@@ -1024,7 +1024,7 @@ class Availability(Model):
         Parameters
         ----------
         output :
-            indicate whether output should be written to the output file, or not
+            Indicate whether output should be written to the output file, or not.
 
         Raises
         ------
@@ -1118,7 +1118,7 @@ class Availability(Model):
         Parameters
         ----------
         output :
-            indicate whether output should be written to the output file, or not
+            Indicate whether output should be written to the output file, or not.
         """
         # Full power lifetime (in years)
         if self.data.ife.ife != 1:
@@ -1336,7 +1336,7 @@ class Availability(Model):
         Parameters
         ----------
         output :
-            indicate whether output should be written to the output file, or not
+            Indicate whether output should be written to the output file, or not.
         """
         # Plant Availability
 
@@ -1509,12 +1509,12 @@ class Availability(Model):
         Parameters
         ----------
         output :
-            indicate whether output should be written to the output file, or not
+            Indicate whether output should be written to the output file, or not.
 
         Returns
         -------
         float
-            planned unavailability of plant
+            Planned unavailability of plant.
         """
         # Full power lifetimes (in years) !
 
@@ -1640,12 +1640,12 @@ class Availability(Model):
         Parameters
         ----------
         output :
-            indicate whether output should be written to the output file, or not
+            Indicate whether output should be written to the output file, or not.
 
         Returns
         -------
         float
-            unplanned unavailability of magnets
+            Unplanned unavailability of magnets.
         """
         u_unplanned_magnets, tmargmin = _unplanned_unavailability_magnets(
             self.data.costs.t_plant_operational_total_yrs,
@@ -1695,12 +1695,12 @@ class Availability(Model):
         Parameters
         ----------
         output :
-            indicate whether output should be written to the output file, or not
+            Indicate whether output should be written to the output file, or not.
 
         Returns
         -------
         float
-            unplanned unavailability of the divertor
+            Unplanned unavailability of the divertor.
         """
         u_unplanned_div, n = _unplanned_unavailability_divertor(
             self.data.costs.life_div_fpy,
@@ -1774,12 +1774,12 @@ class Availability(Model):
         Parameters
         ----------
         output :
-            indicate whether output should be written to the output file, or not
+            Indicate whether output should be written to the output file, or not.
 
         Returns
         -------
         float
-            unplanned unavailability of first wall and blanket
+            Unplanned unavailability of first wall and blanket.
         """
         u_unplanned_fwbs, n = _unplanned_unavailability_fwbs(
             self.data.fwbs.life_blkt_fpy,
@@ -1856,12 +1856,12 @@ class Availability(Model):
         Parameters
         ----------
         output :
-            indicate whether output should be written to the output file, or not
+            Indicate whether output should be written to the output file, or not.
 
         Returns
         -------
         float
-            unplanned unavailability of balance of plant
+            Unplanned unavailability of balance of plant.
         """
         (bop_fail_rate, bop_num_failures, bop_mttr, u_unplanned_bop) = (
             _unplanned_unavailability_bop(self.data.costs.t_plant_operational_total_yrs)
@@ -1907,7 +1907,7 @@ class Availability(Model):
         Returns
         -------
         float
-            unplanned unavailability of hcd
+            Unplanned unavailability of hcd.
         """
         return _unplanned_unavailability_hcd()
 
@@ -1924,12 +1924,12 @@ class Availability(Model):
         Parameters
         ----------
         output :
-            indicate whether output should be written to the output file, or not
+            Indicate whether output should be written to the output file, or not.
 
         Returns
         -------
         float
-            unplanned unavailability of vacuum system
+            Unplanned unavailability of vacuum system.
         """
         u_unplanned_vacuum, t_down = _unplanned_unavailability_vacuum(
             self.data.costs.life_plant,
@@ -2290,7 +2290,7 @@ class Availability(Model):
         Returns
         -------
         float
-            CP lifetime
+            CP lifetime.
         """
         # SC magnets CP lifetime
         if self.data.tfcoil.i_tf_sup == TFConductorModel.SUPERCONDUCTING:
@@ -2316,7 +2316,7 @@ class Availability(Model):
         Returns
         -------
         float
-            Divertor lifetime
+            Divertor lifetime.
         """
         # Divertor lifetime
         return _divertor_lifetime(

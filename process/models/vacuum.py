@@ -249,8 +249,8 @@ class Vacuum(Model):
 
         Parameters
         ----------
-        output:
-            indicate whether output should be written to the output file, or not
+        output :
+            Indicate whether output should be written to the output file, or not.
 
         """
         # (should be) NBI gas load (deuterons/second)
@@ -316,12 +316,12 @@ class Vacuum(Model):
         Parameters
         ----------
         output :
-            indicate whether output should be written to the output file, or not
+            Indicate whether output should be written to the output file, or not.
 
         Returns
         -------
-        npump:
-            number of pumps for pumpdown and steady-state
+        npump :
+            Number of pumps for pumpdown and steady-state.
         """
         # One ITER cryopump has a throughput of 50 Pa m3/s (issue #304).
         n_iter_vacuum_pumps = _steady_pump_count(
@@ -422,50 +422,50 @@ class Vacuum(Model):
         Parameters
         ----------
         pfusmw : float
-            Fusion power (MW)
+            Fusion power [MW].
         r0 : float
-            Major radius (m)
+            Major radius [m].
         aw : float
-            Minor radius (m)
+            Minor radius [m].
         dsol :
-            Scrape-off layer average width (m)
+            Scrape-off layer average width [m].
         plasma_sarea :
-            Plasma surface area (m2)
+            Plasma surface area [m2].
         plasma_vol :
-            Plasma volume (m3)
+            Plasma volume [m3].
         thshldo :
-            Outboard shield thickness (m)
+            Outboard shield thickness [m].
         thshldi :
-            Inboard shield thickness (m)
+            Inboard shield thickness [m].
         thtf :
-            TF coil thickness (m)
+            TF coil thickness [m].
         ritf :
-            Radius of inboard TF leg point nearest plasma (m)
+            Radius of inboard TF leg point nearest plasma [m].
         n_tf_coils :
-            Number of TF coils
+            Number of TF coils.
         t_plant_pulse_dwell :
-            Dwell time between pulses (s)
+            Dwell time between pulses [s].
         nplasma :
-            Plasma density (m**-3)
+            Plasma density [m**-3].
         ndiv :
             Number of divertors with pumping (single null = 1, double null = 2 if
-            pumping provided at both locations)
+            pumping provided at both locations).
         qtorus :
-            Gas load  from NBI (deuterons/second)
+            Gas load  from NBI [deuterons/second].
         gasld :
-            Total D-T gas load (kg/s)
+            Total D-T gas load [kg/s].
         output :
-            indicate whether output should be written to the output file, or not
+            Indicate whether output should be written to the output file, or not.
 
 
         Returns
         -------
         :
-            pumpn (`float`) - Number of high vacuum pumps
+            Pumpn (`float`) - Number of high vacuum pumps
             - nduct (`int`) - Number of ducts
-            - dlscalc (`float`) - Duct-length equivalent for costing purposes (m)
-            - mvdsh (`float`) - Mass of a single vacuum duct shield (kg)
-            - dimax (`float`) -  Diameter of passage from divertor to pumping ducts (m)
+            - dlscalc (`float`) - Duct-length equivalent for costing purposes [m]
+            - mvdsh (`float`) - Mass of a single vacuum duct shield [kg]
+            - dimax (`float`) -  Diameter of passage from divertor to pumping ducts [m]
         """
         k = 1.38e-23  # Boltzmann's constant (J/K)
         densh = 7900.0e0  # Density of shielding material (kg/m2)
@@ -969,27 +969,27 @@ class VacuumVessel(Model):
 
         Parameters
         ----------
-        z_tf_inside_half:
+        z_tf_inside_half :
 
-        dz_shld_vv_gap:
+        dz_shld_vv_gap :
 
-        dz_vv_lower:
+        dz_vv_lower :
 
-        n_divertors: int :
+        n_divertors : int
 
-        dz_blkt_upper:
+        dz_blkt_upper :
 
-        dz_shld_upper:
+        dz_shld_upper :
 
-        z_plasma_xpoint_upper:
+        z_plasma_xpoint_upper :
 
-        dr_fw_plasma_gap_inboard:
+        dr_fw_plasma_gap_inboard :
 
-        dr_fw_plasma_gap_outboard:
+        dr_fw_plasma_gap_outboard :
 
-        dr_fw_inboard:
+        dr_fw_inboard :
 
-        dr_fw_outboard:
+        dr_fw_outboard :
 
         """
         z_bottom = _vessel_bottom(z_tf_inside_half, dz_shld_vv_gap, dz_vv_lower)
@@ -1022,19 +1022,19 @@ class VacuumVessel(Model):
 
         Parameters
         ----------
-        r_shld_inboard_inner:
+        r_shld_inboard_inner :
 
-        r_shld_outboard_outer:
+        r_shld_outboard_outer :
 
-        dz_vv_half:
+        dz_vv_half :
 
-        dr_vv_inboard:
+        dr_vv_inboard :
 
-        dr_vv_outboard:
+        dr_vv_outboard :
 
-        dz_vv_upper:
+        dz_vv_upper :
 
-        dz_vv_lower:
+        dz_vv_lower :
 
         """
         return _dshaped_vessel_volumes(
@@ -1064,25 +1064,25 @@ class VacuumVessel(Model):
 
         Parameters
         ----------
-        rmajor:
+        rmajor :
 
-        rminor:
+        rminor :
 
-        triang:
+        triang :
 
-        r_shld_inboard_inner:
+        r_shld_inboard_inner :
 
-        r_shld_outboard_outer:
+        r_shld_outboard_outer :
 
-        dz_vv_half:
+        dz_vv_half :
 
-        dr_vv_inboard:
+        dr_vv_inboard :
 
-        dr_vv_outboard:
+        dr_vv_outboard :
 
-        dz_vv_upper:
+        dz_vv_upper :
 
-        dz_vv_lower:
+        dz_vv_lower :
 
         """
         return _elliptical_vessel_volumes(

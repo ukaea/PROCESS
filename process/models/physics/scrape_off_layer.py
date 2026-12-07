@@ -24,18 +24,18 @@ def _eich2013_sol_power_decay_length(
     Parameters
     ----------
     p_plasma_separatrix_mw : float
-        Power crossing the separatrix (Pₛₑₚ) [MW]
+        Power crossing the separatrix (Pₛₑₚ) [MW].
     rmajor : float
-        Major radius of the plasma (R₀) [m]
+        Major radius of the plasma (R₀) [m].
     b_plasma_surface_poloidal_average : float
-        Poloidal magnetic field at the plasma surface (⟨Bₚₒₗ(a)⟩) [T]
+        Poloidal magnetic field at the plasma surface (⟨Bₚₒₗ(a)⟩) [T].
     aspect : float
-        Aspect ratio of the plasma (A)
+        Aspect ratio of the plasma (A).
 
     Returns
     -------
     float
-        Eich 2013 SOL power decay length (λ_q) [m]
+        Eich 2013 SOL power decay length (λ_q) [m].
 
     Notes
     -----
@@ -66,14 +66,14 @@ def _mast2014_sol_power_decay_length_1(
     Parameters
     ----------
     p_plasma_separatrix_mw : float
-        Power crossing the separatrix (Pₛₑₚ) [MW]
+        Power crossing the separatrix (Pₛₑₚ) [MW].
     b_plasma_surface_poloidal_average : float
-        Poloidal magnetic field at the plasma surface (⟨Bₚₒₗ(a)⟩) [T]
+        Poloidal magnetic field at the plasma surface (⟨Bₚₒₗ(a)⟩) [T].
 
     Returns
     -------
     float
-        MAST 2014 SOL power decay length (λ_q) [m]
+        MAST 2014 SOL power decay length (λ_q) [m].
 
     Notes
     -----
@@ -101,14 +101,14 @@ def _mast2014_sol_power_decay_length_2(
     Parameters
     ----------
     p_plasma_separatrix_mw : float
-        Power crossing the separatrix (Pₛₑₚ) [MW]
+        Power crossing the separatrix (Pₛₑₚ) [MW].
     cur_plasma_ma : float
-        Plasma current (Iₚ) [MA]
+        Plasma current (Iₚ) [MA].
 
     Returns
     -------
     float
-        MAST 2014 SOL power decay length (λ_q) [m]
+        MAST 2014 SOL power decay length (λ_q) [m].
 
 
     References
@@ -130,16 +130,16 @@ def _eich2011_jet_sol_power_decay_length(
     Parameters
     ----------
     b_plasma_toroidal_on_axis : float
-        Toroidal magnetic field at the plasma axis (Bᴛ(R₀)) [T]
+        Toroidal magnetic field at the plasma axis (Bᴛ(R₀)) [T].
     q_cyl : float
-        Cylindrical safety factor (q_cyl) [-]
+        Cylindrical safety factor (q_cyl) [-].
     p_plasma_separatrix_mw : float
-        Power crossing the separatrix (Pₛₑₚ) [MW]
+        Power crossing the separatrix (Pₛₑₚ) [MW].
 
     Returns
     -------
     float
-        Eich 2011 JET SOL power decay length (λ_q) [m]
+        Eich 2011 JET SOL power decay length (λ_q) [m].
 
     Notes
     -----
@@ -174,18 +174,18 @@ def _eich2011_jet_asdex_sol_power_decay_length(
     Parameters
     ----------
     b_plasma_toroidal_on_axis : float
-        Toroidal magnetic field at the plasma axis (Bᴛ(R₀)) [T]
+        Toroidal magnetic field at the plasma axis (Bᴛ(R₀)) [T].
     q_cyl : float
-        Cylindrical safety factor (q_cyl) [-]
+        Cylindrical safety factor (q_cyl) [-].
     p_plasma_separatrix_mw : float
-        Power crossing the separatrix (Pₛₑₚ) [MW]
+        Power crossing the separatrix (Pₛₑₚ) [MW].
     rmajor : float
-        Major radius of the plasma (R₀) [m]
+        Major radius of the plasma (R₀) [m].
 
     Returns
     -------
     float
-        Eich 2011 JET + ASDEX Upgrade SOL power decay length (λ_q) [m]
+        Eich 2011 JET + ASDEX Upgrade SOL power decay length (λ_q) [m].
 
     Notes
     -----
@@ -222,20 +222,20 @@ def _upstream_sol_outboard_parallel_area(
     Parameters
     ----------
     rmajor : float
-        Major radius of the plasma (R₀) [m]
+        Major radius of the plasma (R₀) [m].
     rminor : float
-        Minor radius of the plasma (a) [m]
+        Minor radius of the plasma (a) [m].
     len_plasma_sol_power_decay : float
-        Power decay length (λ_q) [m]
+        Power decay length (λ_q) [m].
     b_plasma_outboard_total : float
-        Total magnetic field at the plasma outboard (Bₜₒₜ(R₀+a)) [T]
+        Total magnetic field at the plasma outboard (Bₜₒₜ(R₀+a)) [T].
     b_plasma_surface_poloidal_average : float
-        Poloidal magnetic field at the plasma surface (⟨Bₚₒₗ(a)⟩) [T]
+        Poloidal magnetic field at the plasma surface (⟨Bₚₒₗ(a)⟩) [T].
 
     Returns
     -------
     float
-        Upstream outboard SOL parallel area (Aₗₗ,ᵤ) [m²]
+        Upstream outboard SOL parallel area (Aₗₗ,ᵤ) [m²].
 
     References
     ----------
@@ -266,20 +266,20 @@ def _outboard_midplane_near_sol_radial_profile(
     Parameters
     ----------
     rmajor : float
-        Major radius of the plasma (R₀) [m]
+        Major radius of the plasma (R₀) [m].
     rminor : float
-        Minor radius of the plasma (a) [m]
+        Minor radius of the plasma (a) [m].
     len_plasma_sol_power_decay : float
-        Power decay length (λ_q) [m]
+        Power decay length (λ_q) [m].
     pflux_plasma_outboard_sol_parallel_mw : float
-        Parallel power flux at the outboard midplane (qₗₗ,ᵤ) [MW/m²]
-    r : float|np.ndarray
-        Radial position(s) at which to calculate the SOL profile [m]
+        Parallel power flux at the outboard midplane (qₗₗ,ᵤ) [MW/m²].
+    r : float | np.ndarray
+        Radial position(s) at which to calculate the SOL profile [m].
 
     Returns
     -------
     float|np.ndarray
-        Outboard midplane SOL radial profile (qₗₗ(r)) [MW/m²]
+        Outboard midplane SOL radial profile (qₗₗ(r)) [MW/m²].
 
     Raises
     ------
@@ -332,26 +332,26 @@ def _eich_target_heat_flux_profile(
     Parameters
     ----------
     rmajor : float
-        Major radius of the plasma (R₀) [m]
+        Major radius of the plasma (R₀) [m].
     rminor : float
-        Minor radius of the plasma (a) [m]
+        Minor radius of the plasma (a) [m].
     pflux_plasma_sol_parallel_mw : float
-        Parallel power flux at the outboard midplane (qₗₗ,ᵤ) [MW/m²]
+        Parallel power flux at the outboard midplane (qₗₗ,ᵤ) [MW/m²].
     len_plasma_sol_power_decay : float
-        Power decay length (λ_q) [m]
+        Power decay length (λ_q) [m].
     f_b_div_flux_expansion : float
-        Divertor flux expansion factor (fₓ) [-]
+        Divertor flux expansion factor (fₓ) [-].
     len_plasma_sol_power_spreading : float
-        Power spreading length in the divertor (S) [m]
+        Power spreading length in the divertor (S) [m].
     pflux_target_background_heat_flux_mw : float
-        Background heat flux at the divertor target [MW/m²]
-    r : float|np.ndarray
-        Radial position(s) at which to calculate the target heat flux profile [m]
+        Background heat flux at the divertor target [MW/m²].
+    r : float | np.ndarray
+        Radial position(s) at which to calculate the target heat flux profile [m].
 
     Returns
     -------
     float|np.ndarray
-        Eich parallel target heat flux profile (qₗₗ,ₜ(r)) [MW/m²]
+        Eich parallel target heat flux profile (qₗₗ,ₜ(r)) [MW/m²].
 
     Notes
     -----
@@ -403,18 +403,18 @@ def _scarabosio2015_power_spreading_factor(
     Parameters
     ----------
     p_plasma_separatrix_mw : float
-        Power crossing the separatrix (Pₛₑₚ) [MW]
+        Power crossing the separatrix (Pₛₑₚ) [MW].
     b_plasma_surface_poloidal_average : float
-        Poloidal magnetic field at the plasma surface (Bₚₒₗ(a))  [T]
+        Poloidal magnetic field at the plasma surface (Bₚₒₗ(a))  [T].
     nd_plasma_separatrix_electron_19 : float
-        Electron density at the separatrix (nₑ,ₛₑₚ) [10¹⁹ m⁻³]
+        Electron density at the separatrix (nₑ,ₛₑₚ) [10¹⁹ m⁻³].
     rmajor : float
-        Major radius of the plasma (R₀) [m]
+        Major radius of the plasma (R₀) [m].
 
     Returns
     -------
     float
-        Scarabosio 2015 H-mode power spreading factor (S) [m]
+        Scarabosio 2015 H-mode power spreading factor (S) [m].
 
     Notes
     -----
@@ -694,7 +694,7 @@ class ScrapeOffLayer(Model):
     ) -> float:
         """Calculate the Eich 2013 SOL power decay length (λ_q) [m].
 
-        See ``_eich2013_sol_power_decay_length`` for parameters and references.
+        See _eich2013_sol_power_decay_length for parameters and references.
         """
         return _eich2013_sol_power_decay_length(
             p_plasma_separatrix_mw=p_plasma_separatrix_mw,
@@ -709,7 +709,7 @@ class ScrapeOffLayer(Model):
     ) -> float:
         """Calculate the MAST 2014 SOL power decay length (λ_q) [m].
 
-        See ``_mast2014_sol_power_decay_length_1`` for parameters and references.
+        See _mast2014_sol_power_decay_length_1 for parameters and references.
         """
         return _mast2014_sol_power_decay_length_1(
             p_plasma_separatrix_mw=p_plasma_separatrix_mw,
@@ -722,7 +722,7 @@ class ScrapeOffLayer(Model):
     ) -> float:
         """Calculate the MAST 2014 SOL power decay length (λ_q) [m].
 
-        See ``_mast2014_sol_power_decay_length_2`` for parameters and references.
+        See _mast2014_sol_power_decay_length_2 for parameters and references.
         """
         return _mast2014_sol_power_decay_length_2(
             p_plasma_separatrix_mw=p_plasma_separatrix_mw, cur_plasma_ma=cur_plasma_ma
@@ -734,7 +734,7 @@ class ScrapeOffLayer(Model):
     ) -> float:
         """Calculate the Eich 2011 JET SOL power decay length (λ_q) [m].
 
-        See ``_eich2011_jet_sol_power_decay_length`` for parameters and references.
+        See _eich2011_jet_sol_power_decay_length for parameters and references.
         """
         return _eich2011_jet_sol_power_decay_length(
             b_plasma_toroidal_on_axis=b_plasma_toroidal_on_axis,
@@ -751,7 +751,7 @@ class ScrapeOffLayer(Model):
     ) -> float:
         """Calculate the Eich 2011 JET + ASDEX Upgrade SOL power decay length (λ_q) [m].
 
-        See ``_eich2011_jet_asdex_sol_power_decay_length`` for parameters and references.
+        See _eich2011_jet_asdex_sol_power_decay_length for parameters and references.
         """
         return _eich2011_jet_asdex_sol_power_decay_length(
             b_plasma_toroidal_on_axis=b_plasma_toroidal_on_axis,
@@ -770,7 +770,7 @@ class ScrapeOffLayer(Model):
     ) -> float:
         """Calculate the outboard SOL upstream parallel area (Aₗₗ,ᵤ) [m²].
 
-        See ``_upstream_sol_outboard_parallel_area`` for parameters and references.
+        See _upstream_sol_outboard_parallel_area for parameters and references.
         """
         return _upstream_sol_outboard_parallel_area(
             rmajor=rmajor,
@@ -790,7 +790,7 @@ class ScrapeOffLayer(Model):
     ) -> float | np.ndarray:
         """Calculate the outboard midplane near SOL radial profile (qₗₗ(r)) [MW/m²].
 
-        See ``_outboard_midplane_near_sol_radial_profile`` for parameters and references.
+        See _outboard_midplane_near_sol_radial_profile for parameters and references.
         """
         return _outboard_midplane_near_sol_radial_profile(
             rmajor=rmajor,
@@ -813,7 +813,7 @@ class ScrapeOffLayer(Model):
     ) -> float | np.ndarray:
         """Calculate the Eich parallel target heat flux profile (qₗₗ,ₜ(r)) [MW/m²].
 
-        See ``_eich_target_heat_flux_profile`` for parameters and references.
+        See _eich_target_heat_flux_profile for parameters and references.
         """
         return _eich_target_heat_flux_profile(
             rmajor=rmajor,
@@ -835,7 +835,7 @@ class ScrapeOffLayer(Model):
     ) -> float:
         """Calculate the Scarabosio 2015 H-mode power spreading factor (S) [m].
 
-        See ``_scarabosio2015_power_spreading_factor`` for parameters and references.
+        See _scarabosio2015_power_spreading_factor for parameters and references.
         """
         return _scarabosio2015_power_spreading_factor(
             p_plasma_separatrix_mw=p_plasma_separatrix_mw,

@@ -339,29 +339,29 @@ class PlasmaConfinementTransition(Model):
 
         Parameters
         ----------
-        nd_plasma_electron_line:
-            Line-averaged electron density [m⁻³]
-        b_plasma_toroidal_on_axis:
-            Toroidal field on axis [T]
-        rmajor:
-            Plasma major radius [m]
-        rminor:
-            Plasma minor radius [m]
-        kappa:
-            Plasma elongation
-        a_plasma_surface:
-            Plasma surface area [m²]
-        m_ions_total_amu:
-            Average mass of all ions [amu]
-        aspect:
-            Aspect ratio
-        plasma_current:
-            Plasma current [A]
+        nd_plasma_electron_line :
+            Line-averaged electron density [m⁻³].
+        b_plasma_toroidal_on_axis :
+            Toroidal field on axis [T].
+        rmajor :
+            Plasma major radius [m].
+        rminor :
+            Plasma minor radius [m].
+        kappa :
+            Plasma elongation.
+        a_plasma_surface :
+            Plasma surface area [m²].
+        m_ions_total_amu :
+            Average mass of all ions [amu].
+        aspect :
+            Aspect ratio.
+        plasma_current :
+            Plasma current [A].
 
         Returns
         -------
-        list[float]
-            Array of power thresholds
+        :
+            Array of power thresholds.
 
         """
         dnla20 = 1e-20 * nd_plasma_electron_line
@@ -848,17 +848,17 @@ class PlasmaConfinementTransition(Model):
 
         Parameters
         ----------
-        dnla20:
+        dnla20 :
             Line averaged electron density in units of [10²⁰m⁻³].
-        b_plasma_toroidal_on_axis:
-            Toroidal magnetic field [T]
-        rmajor:
-            Plasma major radius [m]
+        b_plasma_toroidal_on_axis :
+            Toroidal magnetic field [T].
+        rmajor :
+            Plasma major radius [m].
 
         Returns
         -------
-        float
-            The ITER-1996 L-H transition power threshold [MW]
+        :
+            The ITER-1996 L-H transition power threshold [MW].
 
         References
         ----------
@@ -880,17 +880,17 @@ class PlasmaConfinementTransition(Model):
 
         Parameters
         ----------
-        dnla20:
+        dnla20 :
             Line averaged electron density in units of [10²⁰m⁻³].
-        b_plasma_toroidal_on_axis:
-            Toroidal magnetic field [T]
-        rmajor:
-            Plasma major radius [m]
+        b_plasma_toroidal_on_axis :
+            Toroidal magnetic field [T].
+        rmajor :
+            Plasma major radius [m].
 
         Returns
         -------
-        float
-            The ITER-1996 L-H transition power threshold [MW]
+        :
+            The ITER-1996 L-H transition power threshold [MW].
 
         References
         ----------
@@ -912,17 +912,17 @@ class PlasmaConfinementTransition(Model):
 
         Parameters
         ----------
-        dnla20:
+        dnla20 :
             Line averaged electron density in units of [10²⁰m⁻³].
-        b_plasma_toroidal_on_axis:
-            Toroidal magnetic field [T]
-        rmajor:
-            Plasma major radius [m]
+        b_plasma_toroidal_on_axis :
+            Toroidal magnetic field [T].
+        rmajor :
+            Plasma major radius [m].
 
         Returns
         -------
-        float
-            The ITER-1996 L-H transition power threshold [MW]
+        :
+            The ITER-1996 L-H transition power threshold [MW].
 
         References
         ----------
@@ -944,17 +944,17 @@ class PlasmaConfinementTransition(Model):
 
         Parameters
         ----------
-        dnla20:
+        dnla20 :
             Line averaged electron density in units of [10²⁰m⁻³].
-        b_plasma_toroidal_on_axis:
-            Toroidal magnetic field [T]
-        rmajor:
-            Plasma major radius [m]
+        b_plasma_toroidal_on_axis :
+            Toroidal magnetic field [T].
+        rmajor :
+            Plasma major radius [m].
 
         Returns
         -------
-        float
-            The Snipes 1997 L-H transition power threshold [MW]
+        :
+            The Snipes 1997 L-H transition power threshold [MW].
 
         References
         ----------
@@ -976,19 +976,19 @@ class PlasmaConfinementTransition(Model):
 
         Parameters
         ----------
-        dnla20:
+        dnla20 :
             Line averaged electron density in units of [10²⁰m⁻³].
-        b_plasma_toroidal_on_axis:
-            Toroidal magnetic field [T]
-        rmajor:
-            Plasma major radius [m]
-        kappa:
-            Plasma elongation
+        b_plasma_toroidal_on_axis :
+            Toroidal magnetic field [T].
+        rmajor :
+            Plasma major radius [m].
+        kappa :
+            Plasma elongation.
 
         Returns
         -------
-        float
-            The Snipes 1997 L-H transition power threshold with kappa factor [MW]
+        :
+            The Snipes 1997 L-H transition power threshold with kappa factor [MW].
 
         References
         ----------
@@ -1012,19 +1012,19 @@ class PlasmaConfinementTransition(Model):
 
         Parameters
         ----------
-        dnla20:
+        dnla20 :
             Line averaged electron density in units of [10²⁰m⁻³].
-        b_plasma_toroidal_on_axis:
-            Toroidal magnetic field [T]
-        a_plasma_surface:
-            Plasma surface area [m²]
-        m_ions_total_amu:
-            Total ion mass in atomic mass units [amu]
+        b_plasma_toroidal_on_axis :
+            Toroidal magnetic field [T].
+        a_plasma_surface :
+            Plasma surface area [m²].
+        m_ions_total_amu :
+            Total ion mass in atomic mass units [amu].
 
         Returns
         -------
-        float
-            The Martin L-H transition power threshold [MW]
+        :
+            The Martin L-H transition power threshold [MW].
 
         Notes
         -----
@@ -1058,19 +1058,19 @@ class PlasmaConfinementTransition(Model):
 
         Parameters
         ----------
-        dnla20:
+        dnla20 :
             Line averaged electron density in units of [10²⁰m⁻³].
-        b_plasma_toroidal_on_axis:
-            Toroidal magnetic field [T]
-        a_plasma_surface:
-            Plasma surface area [m²]
-        m_ions_total_amu:
-            Total ion mass in atomic mass units [amu]
+        b_plasma_toroidal_on_axis :
+            Toroidal magnetic field [T].
+        a_plasma_surface :
+            Plasma surface area [m²].
+        m_ions_total_amu :
+            Total ion mass in atomic mass units [amu].
 
         Returns
         -------
-        float
-            The Martin L-H transition power threshold [MW]
+        :
+            The Martin L-H transition power threshold [MW].
 
         Notes
         -----
@@ -1103,19 +1103,19 @@ class PlasmaConfinementTransition(Model):
 
         Parameters
         ----------
-        dnla20:
-            Line averaged electron density in units of [10²⁰m⁻³]
-        b_plasma_toroidal_on_axis:
-            Toroidal magnetic field [T]
-        a_plasma_surface:
-            Plasma surface area [m²]
-        m_ions_total_amu:
-            Total ion mass in atomic mass units [amu]
+        dnla20 :
+            Line averaged electron density in units of [10²⁰m⁻³].
+        b_plasma_toroidal_on_axis :
+            Toroidal magnetic field [T].
+        a_plasma_surface :
+            Plasma surface area [m²].
+        m_ions_total_amu :
+            Total ion mass in atomic mass units [amu].
 
         Returns
         -------
-        float
-            The Martin L-H transition power threshold [MW]
+        :
+            The Martin L-H transition power threshold [MW].
 
         Notes
         -----
@@ -1149,21 +1149,21 @@ class PlasmaConfinementTransition(Model):
 
         Parameters
         ----------
-        dnla20:
-            Line averaged electron density in units of [10²⁰m⁻³]
-        b_plasma_toroidal_on_axis:
-            Toroidal magnetic field [T]
-        rmajor:
-            Plasma major radius [m]
-        rminor:
-            Plasma minor radius [m]
-        m_ions_total_amu:
-            Total ion mass in atomic mass units [amu]
+        dnla20 :
+            Line averaged electron density in units of [10²⁰m⁻³].
+        b_plasma_toroidal_on_axis :
+            Toroidal magnetic field [T].
+        rmajor :
+            Plasma major radius [m].
+        rminor :
+            Plasma minor radius [m].
+        m_ions_total_amu :
+            Total ion mass in atomic mass units [amu].
 
         Returns
         -------
-        float
-            The Snipes 2000 L-H transition power threshold [MW]
+        :
+            The Snipes 2000 L-H transition power threshold [MW].
 
         Notes
         -----
@@ -1196,21 +1196,21 @@ class PlasmaConfinementTransition(Model):
 
         Parameters
         ----------
-        dnla20:
-            Line averaged electron density in units of [10²⁰m⁻³]
-        b_plasma_toroidal_on_axis:
-            Toroidal magnetic field [T]
-        rmajor:
-            Plasma major radius [m]
-        rminor:
-            Plasma minor radius [m]
-        m_ions_total_amu:
-            Total ion mass in atomic mass units [amu]
+        dnla20 :
+            Line averaged electron density in units of [10²⁰m⁻³].
+        b_plasma_toroidal_on_axis :
+            Toroidal magnetic field [T].
+        rmajor :
+            Plasma major radius [m].
+        rminor :
+            Plasma minor radius [m].
+        m_ions_total_amu :
+            Total ion mass in atomic mass units [amu].
 
         Returns
         -------
-        float
-            The Snipes 2000 L-H transition power threshold [MW]
+        :
+            The Snipes 2000 L-H transition power threshold [MW].
 
         Notes
         -----
@@ -1244,21 +1244,21 @@ class PlasmaConfinementTransition(Model):
 
         Parameters
         ----------
-        dnla20:
+        dnla20 :
             Line averaged electron density in units of [10²⁰m⁻³].
-        b_plasma_toroidal_on_axis:
-            Toroidal magnetic field [T]
-        rmajor:
-            Plasma major radius [m]
-        rminor:
-            Plasma minor radius [m]
-        m_ions_total_amu:
-            Total ion mass in atomic mass units [amu]
+        b_plasma_toroidal_on_axis :
+            Toroidal magnetic field [T].
+        rmajor :
+            Plasma major radius [m].
+        rminor :
+            Plasma minor radius [m].
+        m_ions_total_amu :
+            Total ion mass in atomic mass units [amu].
 
         Returns
         -------
-        float
-            The Snipes 2000 L-H transition power threshold [MW]
+        :
+            The Snipes 2000 L-H transition power threshold [MW].
 
         Notes
         -----
@@ -1292,19 +1292,19 @@ class PlasmaConfinementTransition(Model):
 
         Parameters
         ----------
-        dnla20:
+        dnla20 :
             Line averaged electron density in units of [10²⁰m⁻³].
-        b_plasma_toroidal_on_axis:
-            Toroidal magnetic field [T]
-        rmajor:
-            Plasma major radius [m]
-        m_ions_total_amu:
-            Total ion mass in atomic mass units [amu]
+        b_plasma_toroidal_on_axis :
+            Toroidal magnetic field [T].
+        rmajor :
+            Plasma major radius [m].
+        m_ions_total_amu :
+            Total ion mass in atomic mass units [amu].
 
         Returns
         -------
-        float
-            The Snipes 2000 L-H transition power threshold with CD factor [MW]
+        :
+            The Snipes 2000 L-H transition power threshold with CD factor [MW].
 
         Notes
         -----
@@ -1338,19 +1338,19 @@ class PlasmaConfinementTransition(Model):
 
         Parameters
         ----------
-        dnla20:
+        dnla20 :
             Line averaged electron density in units of [10²⁰m⁻³].
-        b_plasma_toroidal_on_axis:
-            Toroidal magnetic field [T]
-        rmajor:
-            Plasma major radius [m]
-        m_ions_total_amu:
-            Total ion mass in atomic mass units [amu]
+        b_plasma_toroidal_on_axis :
+            Toroidal magnetic field [T].
+        rmajor :
+            Plasma major radius [m].
+        m_ions_total_amu :
+            Total ion mass in atomic mass units [amu].
 
         Returns
         -------
-        float
-            The Snipes 2000 L-H transition power threshold with CD factor [MW]
+        :
+            The Snipes 2000 L-H transition power threshold with CD factor [MW].
 
         Notes
         -----
@@ -1384,19 +1384,19 @@ class PlasmaConfinementTransition(Model):
 
         Parameters
         ----------
-        dnla20:
+        dnla20 :
             Line averaged electron density in units of [10²⁰m⁻³].
-        b_plasma_toroidal_on_axis:
-            Toroidal magnetic field [T]
-        rmajor:
-            Plasma major radius [m]
-        m_ions_total_amu:
-            Total ion mass in atomic mass units [amu]
+        b_plasma_toroidal_on_axis :
+            Toroidal magnetic field [T].
+        rmajor :
+            Plasma major radius [m].
+        m_ions_total_amu :
+            Total ion mass in atomic mass units [amu].
 
         Returns
         -------
-        float
-            The Snipes 2000 L-H transition power threshold with CD factor [MW]
+        :
+            The Snipes 2000 L-H transition power threshold with CD factor [MW].
 
         Notes
         -----
@@ -1424,15 +1424,15 @@ class PlasmaConfinementTransition(Model):
 
         Parameters
         ----------
-        plasma_current:
-            Plasma current [A]
-        dnla20:
+        plasma_current :
+            Plasma current [A].
+        dnla20 :
             Line averaged electron density in units of [10²⁰m⁻³].
 
         Returns
         -------
-        float
-            The Hubbard 2012 L-I transition power threshold [MW]
+        :
+            The Hubbard 2012 L-I transition power threshold [MW].
 
         References
         ----------
@@ -1450,15 +1450,15 @@ class PlasmaConfinementTransition(Model):
 
         Parameters
         ----------
-        plasma_current:
-            Plasma current [A]
-        dnla20:
+        plasma_current :
+            Plasma current [A].
+        dnla20 :
             Line averaged electron density in units of [10²⁰m⁻³].
 
         Returns
         -------
-        float
-            The Hubbard 2012 L-I transition power threshold [MW]
+        :
+            The Hubbard 2012 L-I transition power threshold [MW].
 
         References
         ----------
@@ -1476,15 +1476,15 @@ class PlasmaConfinementTransition(Model):
 
         Parameters
         ----------
-        plasma_current:
-            Plasma current [A]
-        dnla20:
+        plasma_current :
+            Plasma current [A].
+        dnla20 :
             Line averaged electron density in units of [10²⁰m⁻³].
 
         Returns
         -------
-        float
-            The Hubbard 2012 L-I transition power threshold [MW]
+        :
+            The Hubbard 2012 L-I transition power threshold [MW].
 
         References
         ----------
@@ -1504,17 +1504,17 @@ class PlasmaConfinementTransition(Model):
 
         Parameters
         ----------
-        dnla20:
+        dnla20 :
             Line averaged electron density in units of [10²⁰m⁻³].
-        a_plasma_surface:
-            Plasma surface area [m²]
-        b_plasma_toroidal_on_axis:
-            Toroidal magnetic field [T]
+        a_plasma_surface :
+            Plasma surface area [m²].
+        b_plasma_toroidal_on_axis :
+            Toroidal magnetic field [T].
 
         Returns
         -------
-        float
-            The Hubbard 2017 L-I transition power threshold [MW]
+        :
+            The Hubbard 2017 L-I transition power threshold [MW].
 
         Notes
         -----
@@ -1542,21 +1542,21 @@ class PlasmaConfinementTransition(Model):
 
         Parameters
         ----------
-        dnla20:
+        dnla20 :
             Line averaged electron density in units of [10²⁰m⁻³].
-        b_plasma_toroidal_on_axis:
-            Toroidal magnetic field [T]
-        a_plasma_surface:
-            Plasma surface area [m²]
-        m_ions_total_amu:
-            Total ion mass in atomic mass units [amu]
-        aspect:
-            Plasma aspect ratio
+        b_plasma_toroidal_on_axis :
+            Toroidal magnetic field [T].
+        a_plasma_surface :
+            Plasma surface area [m²].
+        m_ions_total_amu :
+            Total ion mass in atomic mass units [amu].
+        aspect :
+            Plasma aspect ratio.
 
         Returns
         -------
-        float
-            The Martin L-H transition power threshold [MW]
+        :
+            The Martin L-H transition power threshold [MW].
 
         Notes
         -----
@@ -1600,21 +1600,21 @@ class PlasmaConfinementTransition(Model):
 
         Parameters
         ----------
-        dnla20:
+        dnla20 :
             Line averaged electron density in units of [10²⁰m⁻³].
-        b_plasma_toroidal_on_axis:
+        b_plasma_toroidal_on_axis :
             Toroidal magnetic field [T].
-        a_plasma_surface:
+        a_plasma_surface :
             Plasma surface area [m²].
-        m_ions_total_amu:
+        m_ions_total_amu :
             Total ion mass in atomic mass units [amu].
-        aspect:
+        aspect :
             Plasma aspect ratio [-].
 
         Returns
         -------
-        float
-            The Martin L-H transition power threshold [MW]
+        :
+            The Martin L-H transition power threshold [MW].
 
         Notes
         -----
@@ -1658,21 +1658,21 @@ class PlasmaConfinementTransition(Model):
 
         Parameters
         ----------
-        dnla20:
+        dnla20 :
             Line averaged electron density in units of [10²⁰m⁻³].
-        b_plasma_toroidal_on_axis:
+        b_plasma_toroidal_on_axis :
             Toroidal magnetic field [T].
-        a_plasma_surface:
+        a_plasma_surface :
             Plasma surface area [m²].
-        m_ions_total_amu:
+        m_ions_total_amu :
             Total ion mass in atomic mass units [amu].
-        aspect:
+        aspect :
             Plasma aspect ratio [-].
 
         Returns
         -------
-        float
-            The Martin L-H transition power threshold [MW]
+        :
+            The Martin L-H transition power threshold [MW].
 
         Notes
         -----

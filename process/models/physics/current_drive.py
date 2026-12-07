@@ -41,37 +41,37 @@ def _etanb2(
 
     Parameters
     ----------
-    m_beam_amu:
-        Beam ion mass [amu]
-    alphan:
-        Density profile factor [-]
-    alphat:
-        Temperature profile factor [-]
-    aspect:
-        Aspect ratio [-]
-    nd_plasma_electrons_vol_avg:
-        Volume averaged electron density [m⁻³]
-    nd_plasma_electron_line:
-        Line averaged electron density [m⁻³]
-    e_beam_kev:
-        Neutral beam energy [keV]
-    f_radius_beam_tangency_rmajor:
-        R_tangent / R_major for neutral beam injection [-]
-    fshine:
-        Shine-through fraction of beam [-]
-    rmajor:
-        Plasma major radius [m]
-    rminor:
-        Plasma minor radius [m]
-    temp_plasma_electron_density_weighted_kev:
-        Density weighted average electron temperature [keV]
-    zeff:
-        Plasma effective charge [-]
+    m_beam_amu :
+        Beam ion mass [amu].
+    alphan :
+        Density profile factor [-].
+    alphat :
+        Temperature profile factor [-].
+    aspect :
+        Aspect ratio [-].
+    nd_plasma_electrons_vol_avg :
+        Volume averaged electron density [m⁻³].
+    nd_plasma_electron_line :
+        Line averaged electron density [m⁻³].
+    e_beam_kev :
+        Neutral beam energy [keV].
+    f_radius_beam_tangency_rmajor :
+        R_tangent / R_major for neutral beam injection [-].
+    fshine :
+        Shine-through fraction of beam [-].
+    rmajor :
+        Plasma major radius [m].
+    rminor :
+        Plasma minor radius [m].
+    temp_plasma_electron_density_weighted_kev :
+        Density weighted average electron temperature [keV].
+    zeff :
+        Plasma effective charge [-].
 
     Returns
     -------
     :
-        Current drive efficiency (A/W)
+        Current drive efficiency [A/W].
 
 
     Raises
@@ -196,30 +196,30 @@ def _etanb(
 
     Parameters
     ----------
-    m_beam_amu:
-        beam ion mass [amu]
-    alphan:
-        density profile factor [-]
-    alphat:
-        temperature profile factor [-]
-    aspect:
-        aspect ratio [-]
-    nd_plasma_electrons_vol_avg:
-        volume averaged electron density [m⁻³]
-    ebeam:
-        neutral beam energy [keV]
-    rmajor:
-        plasma major radius [m]
-    temp_plasma_electron_density_weighted_kev:
-        density weighted average electron temp. [keV]
-    zeff:
-        plasma effective charge [-]
+    m_beam_amu :
+        Beam ion mass [amu].
+    alphan :
+        Density profile factor [-].
+    alphat :
+        Temperature profile factor [-].
+    aspect :
+        aspect ratio [-].
+    nd_plasma_electrons_vol_avg :
+        Volume averaged electron density [m⁻³].
+    ebeam :
+        Neutral beam energy [keV].
+    rmajor :
+        Plasma major radius [m].
+    temp_plasma_electron_density_weighted_kev :
+        Density weighted average electron temp. [keV].
+    zeff :
+        Plasma effective charge [-].
 
 
     Returns
     -------
     :
-        neutral beam current drive efficiency [A/W]
+        Neutral beam current drive efficiency [A/W].
 
     Notes
     -----
@@ -274,26 +274,26 @@ def _sigbeam(
 
     Parameters
     ----------
-    eb:
-        beam energy [keV/amu]
-    te:
-        electron temperature [keV]
-    ne:
-        electron density [10²⁰m⁻³]
-    rnhe:
-        alpha density / ne [-]
-    rnc:
-        carbon density /ne [-]
-    rno:
-        oxygen density /ne [-]
-    rnfe:
-        iron density /ne [-]
+    eb :
+        Beam energy [keV/amu].
+    te :
+        Electron temperature [keV].
+    ne :
+        Electron density [10²⁰m⁻³].
+    rnhe :
+        Alpha density / ne [-].
+    rnc :
+        Carbon density /ne [-].
+    rno :
+        Oxygen density /ne [-].
+    rnfe :
+        Iron density /ne [-].
 
 
     Returns
     -------
     :
-        stopping cross-section [m²]
+        Stopping cross-section [m²].
 
     Notes
     -----
@@ -370,21 +370,21 @@ def _xlmbdabi(mb: float, mth: float, eb: float, t: float, nelec: float) -> float
 
     Parameters
     ----------
-    mb:
-        mass of fast particle [units of proton mass]
-    mth:
-        mass of background ions [units of proton mass]
-    eb:
-        energy of fast particle [keV]
-    t:
-        density weighted average electron temp. [keV]
-    nelec:
-        volume averaged electron density [m⁻³]
+    mb :
+        Mass of fast particle [units of proton mass].
+    mth :
+        Mass of background ions [units of proton mass].
+    eb :
+        Energy of fast particle [keV].
+    t :
+        Density weighted average electron temp. [keV].
+    nelec :
+        Volume averaged electron density [m⁻³].
 
     Returns
     -------
     :
-        Coulomb logarithm for ion-ion collisions [-]
+        Coulomb logarithm for ion-ion collisions [-].
 
     References
     ----------
@@ -407,13 +407,13 @@ def _electron_cyclotron_fenstermacher(
 
     Parameters
     ----------
-    temp_plasma_electron_density_weighted_kev: float
+    temp_plasma_electron_density_weighted_kev :
         Density weighted average electron temperature [keV].
-    rmajor: float
+    rmajor :
         Major radius of the plasma [m].
-    dene20: float
+    dene20 :
         Volume averaged electron density [10²⁰ m⁻³].
-    dlamee: float
+    dlamee :
         Electron collision frequency [s⁻¹].
 
     Returns
@@ -450,17 +450,17 @@ def _legend(zlocal, arg):
 
     Parameters
     ----------
-    zlocal:
-        Local plasma effective charge
-    arg:
-        Argument of Legendre function
+    zlocal :
+        Local plasma effective charge.
+    arg :
+        Argument of Legendre function.
 
     Returns
     -------
-    palpha:
-        Value of Legendre function
-    palphap:
-        Derivative of Legendre function
+    palpha :
+        Value of Legendre function.
+    palphap :
+        Derivative of Legendre function.
 
     Raises
     ------
@@ -516,13 +516,13 @@ def _ion_cyclotron_ipdg89(
 
     Parameters
     ----------
-    temp_plasma_electron_density_weighted_kev: float
+    temp_plasma_electron_density_weighted_kev :
         Density weighted average electron temperature [keV].
-    zeff: float
-        Plasma effective charge [-]
-    rmajor: float
+    zeff :
+        Plasma effective charge [-].
+    rmajor :
         Major radius of the plasma [m].
-    dene20: float
+    dene20 :
         Volume averaged electron density [10²⁰ m⁻³].
 
     Returns
@@ -567,17 +567,17 @@ def _electron_bernstein_freethy(
 
     Parameters
     ----------
-    te: float
+    te :
         Volume averaged electron temperature [keV].
-    rmajor: float
+    rmajor :
         Major radius of the plasma [m].
-    dene20: float
+    dene20 :
         Volume averaged electron density [10²⁰ m⁻³].
-    b_plasma_toroidal_on_axis: float
+    b_plasma_toroidal_on_axis :
         Toroidal magnetic field [T].
-    n_ecrh_harmonic: int
+    n_ecrh_harmonic :
         Cyclotron harmonic number (fundamental used as default).
-    xi_ebw: float
+    xi_ebw :
         Scaling factor for EBW efficiency.
 
     Returns
@@ -638,11 +638,11 @@ def _lower_hybrid_fenstermacher(te: float, rmajor: float, dene20: float) -> floa
 
     Parameters
     ----------
-    te: float
+    te :
         Volume averaged electron temperature [keV].
-    rmajor: float
+    rmajor :
         Major radius of the plasma [m].
-    dene20: float
+    dene20 :
         Volume averaged electron density [10²⁰ m⁻³].
 
     Returns
@@ -675,16 +675,16 @@ def _lower_hybrid_ehst(
 
     Parameters
     ----------
-    te: float
+    te :
         Volume averaged electron temperature [keV].
-    beta: float
-        Plasma beta value (ratio of plasma pressure to magnetic pressure) [-]
-    rmajor: float
+    beta :
+        Plasma beta value (ratio of plasma pressure to magnetic pressure) [-].
+    rmajor :
         Major radius of the plasma [m].
-    dene20: float
+    dene20 :
         Volume averaged electron density [10²⁰ m⁻³].
-    zeff: float
-        Plasma effective charge [-]
+    zeff :
+        Plasma effective charge [-].
 
     Returns
     -------
@@ -720,11 +720,11 @@ def _calculate_normalised_current_drive_efficiency(
 
     Parameters
     ----------
-    eta_cd_hcd:
+    eta_cd_hcd :
         Absolute current drive efficiency in A/W.
-    nd_plasma_electrons_vol_avg:
+    nd_plasma_electrons_vol_avg :
         Volume averaged electron density in m⁻³.
-    rmajor:
+    rmajor :
         Major radius of the plasma in meters.
 
     Returns
@@ -749,13 +749,13 @@ def _calculate_dimensionless_current_drive_efficiency(
 
     Parameters
     ----------
-    nd_plasma_electrons_vol_avg:
+    nd_plasma_electrons_vol_avg :
         Volume averaged electron density in m^-3.
-    rmajor:
+    rmajor :
         Major radius of the plasma in meters.
-    temp_plasma_electron_vol_avg_kev:
+    temp_plasma_electron_vol_avg_kev :
         Volume averaged electron temperature in keV.
-    eta_cd_hcd
+    eta_cd_hcd :
         Absolute current drive efficiency in A/W.
 
     Returns
@@ -921,7 +921,7 @@ def _nb_power_partition(
     -------
     tuple
         (shine-through [MW], first orbit loss [MW], power coupled to plasma [MW],
-        power to ions [MW], power to electrons [MW])
+        power to ions [MW], power to electrons [MW]).
     """
     p_shine_through_mw = p_total_injected_mw * f_p_beam_shine_through
     p_orbit_loss_mw = f_p_beam_orbit_loss * (p_total_injected_mw - p_shine_through_mw)
@@ -994,8 +994,8 @@ def _eccdef_efficiency(
     palphas: float,
 ) -> float:
     """Normalised ECCD efficiency at one poloidal angle [A/W m^-2], given the
-    Legendre function value and derivative at lambda = 1 (``legend_lam``) and the
-    value at lambda_s (``palphas``).
+    Legendre function value and derivative at lambda = 1 (legend_lam) and the
+    value at lambda_s (palphas).
 
     Raises
     ------
@@ -1229,12 +1229,12 @@ class NeutralBeam(Model):
 
         Returns
         -------
-        effnbss:
-            neutral beam current drive efficiency [A/W]
-        f_p_beam_injected_ions:
-            fraction of NB power given to ions [-]
-        fshine:
-             shine-through fraction of beam [-]
+        effnbss :
+            Neutral beam current drive efficiency [A/W].
+        f_p_beam_injected_ions :
+            Fraction of NB power given to ions [-].
+        fshine :
+             shine-through fraction of beam [-].
 
         Raises
         ------
@@ -1307,12 +1307,12 @@ class NeutralBeam(Model):
 
         Returns
         -------
-        effnbss:
-            neutral beam current drive efficiency [A/W]
-        f_p_beam_injected_ions:
-            fraction of NB power given to ions [-]
-        fshine:
-            shine-through fraction of beam [-]
+        effnbss :
+            Neutral beam current drive efficiency [A/W].
+        f_p_beam_injected_ions :
+            Fraction of NB power given to ions [-].
+        fshine :
+            shine-through fraction of beam [-].
 
         Raises
         ------
@@ -1407,23 +1407,23 @@ class NeutralBeam(Model):
 
         Parameters
         ----------
-        afast:
-            mass of fast particle [units of proton mass]
-        efast:
-            energy of fast particle [keV]
-        te:
-            density weighted average electron temp. [keV]
-        ne:
-            volume averaged electron density [m⁻³]
-        n_charge_plasma_effective_mass_weighted_vol_avg:
-            mass weighted plasma effective charge [-]
-        xlmbda:
-            ion-electron coulomb logarithm [-]
+        afast :
+            Mass of fast particle [units of proton mass].
+        efast :
+            Energy of fast particle [keV].
+        te :
+            Density weighted average electron temp. [keV].
+        ne :
+            Volume averaged electron density [m⁻³].
+        n_charge_plasma_effective_mass_weighted_vol_avg :
+            Mass weighted plasma effective charge [-].
+        xlmbda :
+            ion-electron coulomb logarithm [-].
 
         Returns
         -------
-        f_p_beam_injected_ions:
-             fraction of fast particle energy coupled to ions
+        f_p_beam_injected_ions :
+             Fraction of fast particle energy coupled to ions.
 
         Notes
         -----
@@ -1466,7 +1466,7 @@ class ElectronCyclotron(Model):
         Returns
         -------
         :
-            electron cyclotron current drive efficiency [A/W]
+            Electron cyclotron current drive efficiency [A/W].
 
         References
         ----------
@@ -1543,16 +1543,16 @@ class ElectronCyclotron(Model):
 
         Parameters
         ----------
-        tlocal:
+        tlocal :
             Local electron temperature [keV].
-        epsloc:
+        epsloc :
             Local inverse aspect ratio.
-        zlocal:
+        zlocal :
             Local plasma effective charge.
-        cosang:
+        cosang :
             Cosine of the poloidal angle at which ECCD takes place.
             (+1 outside, -1 inside).
-        coulog:
+        coulog :
             Local coulomb logarithm for ion-electron collisions.
 
         Returns
@@ -1607,19 +1607,19 @@ class ElectronCyclotron(Model):
 
         Parameters
         ----------
-        te: float
+        te :
             Volume averaged electron temperature [keV].
-        zeff: float
+        zeff :
             Plasma effective charge [-].
-        rmajor: float
+        rmajor :
             Major radius of the plasma [m].
-        nd_plasma_electrons_vol_avg: float
+        nd_plasma_electrons_vol_avg :
             Volume averaged electron density [m⁻³].
-        b_plasma_toroidal_on_axis: float
+        b_plasma_toroidal_on_axis :
             Toroidal magnetic field [T].
-        n_ecrh_harmonic: int
+        n_ecrh_harmonic :
             Cyclotron harmonic number [-] (fundamental used as default).
-        i_ecrh_wave_mode: int
+        i_ecrh_wave_mode :
             Wave mode switch [-] (0 for O-mode, 1 for X-mode).
 
         Returns
@@ -1702,14 +1702,10 @@ class LowerHybrid(Model):
         This routine calculates the current drive parameters for a
         lower hybrid system, based on the AEA FUS 172 model.
 
-        Parameters
-        ----------
-        None
-
         Returns
         -------
         :
-            Lower hybrid current drive efficiency [A/W]
+            Lower hybrid current drive efficiency [A/W].
 
         Raises
         ------
@@ -1814,15 +1810,15 @@ class LowerHybrid(Model):
 
         Parameters
         ----------
-        drfind:
-            correction to parallel refractive index
-        rratio:
-            guess for radius of penetration / rminor
+        drfind :
+            Correction to parallel refractive index.
+        rratio :
+            Guess for radius of penetration / rminor.
 
         Returns
         -------
-        ediff:
-            difference between the E values [keV]
+        ediff :
+            Difference between the E values [keV].
 
         Notes
         -----

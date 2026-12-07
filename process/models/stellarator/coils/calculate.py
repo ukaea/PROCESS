@@ -31,10 +31,10 @@ def st_coil(stellarator, output: bool, data: DataStructure):
     ----------
     stellarator :
 
-    output:
+    output :
 
-    data: DataStructure
-        data structure object to provide model data
+    data : DataStructure
+        data structure object to provide model data.
 
     """
     r_coil_major = data.stellarator.r_coil_major
@@ -234,8 +234,8 @@ def calculate_coil_coil_toroidal_gap(r_coil_major, r_coil_minor, data: DataStruc
 
     r_coil_minor :
 
-    data: DataStructure
-        data structure object
+    data : DataStructure
+        data structure object.
 
     """
     # [m] Toroidal gap between two coil filaments
@@ -294,8 +294,8 @@ def calculate_inductance(r_coil_minor, data: DataStructure):
     ----------
     r_coil_minor :
 
-    data: DataStructure
-        data structure object
+    data : DataStructure
+        data structure object.
     """
     return (
         data.stellarator_config.stella_config_inductance
@@ -312,8 +312,8 @@ def calculate_stored_magnetic_energy(r_coil_minor, data: DataStructure):
     ----------
     r_coil_minor :
 
-    data: DataStructure
-        data structure object
+    data : DataStructure
+        data structure object.
     """
     data.tfcoil.e_tf_magnetic_stored_total_gj = (
         0.5e0

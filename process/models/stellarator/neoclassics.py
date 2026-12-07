@@ -105,23 +105,23 @@ def _profile_values_from_process(
 ) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
     """Parabolic density and temperature profiles from on-axis values.
 
-    Parameters are PROCESS on-axis plasma values; ``rho`` is the normalised
-    radius and ``rminor`` the minor radius [m].
+    Parameters are PROCESS on-axis plasma values; rho is the normalised
+    radius and rminor the minor radius [m].
 
     Returns
     -------
     dens : np.ndarray, shape (4,), float64
-        Density of electron, deuterium, tritium and alpha [m⁻³]
+        Density of electron, deuterium, tritium and alpha [m⁻³].
     temp : np.ndarray, shape (4,), float64
-        Temperature of electron, deuterium, tritium and alpha [J]
+        Temperature of electron, deuterium, tritium and alpha [J].
     dr_dens : np.ndarray, shape (4,), float64
-        Radial derivative of the density [m⁻⁴]
+        Radial derivative of the density [m⁻⁴].
     dr_temp : np.ndarray, shape (4,), float64
-        Radial derivative of the temperature [J/m]
+        Radial derivative of the temperature [J/m].
 
-    For ``rho > 1`` the fractional power of a negative base is a Python
-    complex power, so the returned arrays are complex128; for ``rho == 1``
-    with ``alphan < 1`` the call raises ``ZeroDivisionError``.
+    For rho > 1 the fractional power of a negative base is a Python
+    complex power, so the returned arrays are complex128; for rho == 1
+    with alphan < 1 the call raises ZeroDivisionError.
     """
     t_suffix = (1 - rho**2) ** alphat * KEV
 
@@ -165,9 +165,9 @@ def _calc_kt(roots: np.ndarray, temperatures: np.ndarray) -> np.ndarray:
     Parameters
     ----------
     roots : np.ndarray, shape (30,)
-        Gauss-Laguerre roots (dimensionless)
+        Gauss-Laguerre roots [dimensionless].
     temperatures : np.ndarray, shape (4,)
-        Species temperatures [J]
+        Species temperatures [J].
 
     Returns
     -------
@@ -182,9 +182,9 @@ def _nu_erf(xk, expxk):
     Parameters
     ----------
     xk : np.ndarray
-        Squared thermal-speed ratios (dimensionless)
+        Squared thermal-speed ratios [dimensionless].
     expxk : np.ndarray, same shape as xk
-        ``exp(-xk)``, possibly clipped to zero
+        exp(-xk), possibly clipped to zero.
 
     Returns
     -------
@@ -211,13 +211,13 @@ def _calc_nu(mass, densities, temperatures, roots) -> np.ndarray:
     Parameters
     ----------
     mass : np.ndarray, shape (4,)
-        Species masses [kg]
+        Species masses [kg].
     densities : np.ndarray, shape (4,)
-        Species densities [m⁻³]
+        Species densities [m⁻³].
     temperatures : np.ndarray, shape (4,)
-        Species temperatures [J]
+        Species temperatures [J].
     roots : np.ndarray, shape (30,)
-        Gauss-Laguerre roots (dimensionless)
+        Gauss-Laguerre roots [dimensionless].
 
     Returns
     -------
@@ -259,17 +259,17 @@ def _calc_nu_star(roots, temperatures, mass, nu, rmajor, iota) -> np.ndarray:
     Parameters
     ----------
     roots : np.ndarray, shape (30,)
-        Gauss-Laguerre roots (dimensionless)
+        Gauss-Laguerre roots [dimensionless].
     temperatures : np.ndarray, shape (4,)
-        Species temperatures [J]
+        Species temperatures [J].
     mass : np.ndarray, shape (4,)
-        Species masses [kg]
+        Species masses [kg].
     nu : np.ndarray, shape (4, 30)
-        90-degree deflection frequency [s⁻¹]
+        90-degree deflection frequency [s⁻¹].
     rmajor : float
-        Major radius [m]
+        Major radius [m].
     iota : float
-        Iota, i.e. 1/safety factor (dimensionless)
+        Iota, i.e. 1/safety factor [dimensionless].
 
     Returns
     -------
@@ -299,23 +299,23 @@ def _calc_nu_star_fromT(
     Parameters
     ----------
     iota : float
-        Iota, i.e. 1/safety factor (dimensionless)
+        Iota, i.e. 1/safety factor [dimensionless].
     mass : np.ndarray, shape (4,)
-        Species masses [kg]
+        Species masses [kg].
     temp_plasma_electron_vol_avg_kev : float
-        Volume-averaged electron temperature [keV]
+        Volume-averaged electron temperature [keV].
     temp_plasma_ion_vol_avg_kev : float
-        Volume-averaged ion temperature [keV]
+        Volume-averaged ion temperature [keV].
     nd_plasma_electrons_vol_avg : float
-        Volume-averaged electron density [m⁻³]
+        Volume-averaged electron density [m⁻³].
     nd_plasma_fuel_ions_vol_avg : float
-        Volume-averaged fuel ion density [m⁻³]
+        Volume-averaged fuel ion density [m⁻³].
     f_plasma_fuel_deuterium : float
-        Deuterium fraction of the fuel (dimensionless)
+        Deuterium fraction of the fuel [dimensionless].
     nd_plasma_alphas_thermal_vol_avg : float
-        Volume-averaged thermal alpha density [m⁻³]
+        Volume-averaged thermal alpha density [m⁻³].
     rmajor : float
-        Major radius [m]
+        Major radius [m].
 
     Returns
     -------
@@ -378,13 +378,13 @@ def _calc_vd(roots, temperatures, rmajor, b_plasma_toroidal_on_axis) -> np.ndarr
     Parameters
     ----------
     roots : np.ndarray, shape (30,)
-        Gauss-Laguerre roots (dimensionless)
+        Gauss-Laguerre roots [dimensionless].
     temperatures : np.ndarray, shape (4,)
-        Species temperatures [J]
+        Species temperatures [J].
     rmajor : float
-        Major radius [m]
+        Major radius [m].
     b_plasma_toroidal_on_axis : float
-        On-axis toroidal magnetic field [T]
+        On-axis toroidal magnetic field [T].
 
     Returns
     -------
@@ -406,15 +406,15 @@ def _calc_d11_plateau(kt, mass, vd, rmajor, iota) -> np.ndarray:
     Parameters
     ----------
     kt : np.ndarray, shape (4, 30)
-        Thermal energy on the GL grid [J]
+        Thermal energy on the GL grid [J].
     mass : np.ndarray, shape (4,)
-        Species masses [kg]
+        Species masses [kg].
     vd : np.ndarray, shape (4, 30)
-        Drift velocity on the GL grid [m/s]
+        Drift velocity on the GL grid [m/s].
     rmajor : float
-        Major radius [m]
+        Major radius [m].
     iota : float
-        Iota, i.e. 1/safety factor (dimensionless)
+        Iota, i.e. 1/safety factor [dimensionless].
 
     Returns
     -------
@@ -433,12 +433,12 @@ def _calc_d11_mono(eps_eff, vd, nu) -> np.ndarray:
     Parameters
     ----------
     eps_eff : float
-        Effective ripple (dimensionless); negative values give complex128
-        results via the Python complex power
+        Effective ripple [dimensionless]; negative values give complex128
+        results via the Python complex power.
     vd : np.ndarray, shape (4, 30)
-        Drift velocity on the GL grid [m/s]
+        Drift velocity on the GL grid [m/s].
     nu : np.ndarray, shape (4, 30)
-        90-degree deflection frequency [s⁻¹]
+        90-degree deflection frequency [s⁻¹].
 
     Returns
     -------
@@ -450,7 +450,7 @@ def _calc_d11_mono(eps_eff, vd, nu) -> np.ndarray:
 def _calc_integrated_radial_transport_coeffs(
     index, d11_mono, roots, weights
 ) -> np.ndarray:
-    """Integrated radial transport coefficient for power ``index``.
+    """Integrated radial transport coefficient for power index.
 
     It uses Gauss laguerre integration
     https://en.wikipedia.org/wiki/Gauss%E2%80%93Laguerre_quadrature
@@ -458,13 +458,13 @@ def _calc_integrated_radial_transport_coeffs(
     Parameters
     ----------
     index : int
-        Root power exponent (the coefficient d11`index`)
+        Root power exponent (the coefficient d11`index`).
     d11_mono : np.ndarray, shape (4, 30)
-        Monoenergetic transport coefficients on the GL grid
+        Monoenergetic transport coefficients on the GL grid.
     roots : np.ndarray, shape (30,)
-        Gauss-Laguerre roots (dimensionless)
+        Gauss-Laguerre roots [dimensionless].
     weights : np.ndarray, shape (30,)
-        Gauss-Laguerre weights (dimensionless)
+        Gauss-Laguerre weights [dimensionless].
 
     Returns
     -------
@@ -483,19 +483,19 @@ def _calc_gamma_flux(
     Parameters
     ----------
     densities : np.ndarray, shape (4,)
-        Species densities [m⁻³]
+        Species densities [m⁻³].
     temperatures : np.ndarray, shape (4,)
-        Species temperatures [J]
+        Species temperatures [J].
     dr_densities : np.ndarray, shape (4,)
-        Radial density derivatives
+        Radial density derivatives.
     dr_temperatures : np.ndarray, shape (4,)
-        Radial temperature derivatives
+        Radial temperature derivatives.
     d111 : np.ndarray, shape (4,)
-        Integrated transport coefficient (n=1) per species
+        Integrated transport coefficient (n=1) per species.
     d112 : np.ndarray, shape (4,)
-        Integrated transport coefficient (n=2) per species
+        Integrated transport coefficient (n=2) per species.
     er : float
-        Radial electrical field [V/m]
+        Radial electrical field [V/m].
 
     Returns
     -------
@@ -521,19 +521,19 @@ def _calc_q_flux(
     Parameters
     ----------
     densities : np.ndarray, shape (4,)
-        Species densities [m⁻³]
+        Species densities [m⁻³].
     temperatures : np.ndarray, shape (4,)
-        Species temperatures [J]
+        Species temperatures [J].
     dr_densities : np.ndarray, shape (4,)
-        Radial density derivatives
+        Radial density derivatives.
     dr_temperatures : np.ndarray, shape (4,)
-        Radial temperature derivatives
+        Radial temperature derivatives.
     d112 : np.ndarray, shape (4,)
-        Integrated transport coefficient (n=2) per species
+        Integrated transport coefficient (n=2) per species.
     d113 : np.ndarray, shape (4,)
-        Integrated transport coefficient (n=3) per species
+        Integrated transport coefficient (n=3) per species.
     er : float
-        Radial electrical field [V/m]
+        Radial electrical field [V/m].
 
     Returns
     -------
@@ -567,42 +567,42 @@ def _calc_neoclassics_components(
     dr_temperatures,
     dr_densities,
 ):
-    """Neoclassical return components assembled by ``calc_neoclassics``.
+    """Neoclassical return components assembled by calc_neoclassics.
 
     Parameters
     ----------
     f_p_alpha_plasma_deposited : float
-        Fraction of deposited alpha power (dimensionless)
+        Fraction of deposited alpha power [dimensionless].
     pden_alpha_total_vol_avg_mw : float
-        Volume-averaged total alpha power density [MW/m³]
+        Volume-averaged total alpha power density [MW/m³].
     pden_plasma_core_rad_reduced_vol_avg_mw : float
-        Volume-averaged reduced core radiation power density [MW/m³]
+        Volume-averaged reduced core radiation power density [MW/m³].
     vol_plasma : float
-        Plasma volume [m³]
+        Plasma volume [m³].
     a_plasma_surface : float
-        Plasma surface area [m²]
+        Plasma surface area [m²].
     radius_plasma_core_norm : float
-        Normalised plasma core radius (dimensionless)
+        Normalised plasma core radius [dimensionless].
     gamma_flux : np.ndarray, shape (4,)
-        Particle flux per species (index 0 is used)
+        Particle flux per species (index 0 is used).
     q_flux : np.ndarray, shape (4,)
-        Energy flux per species [W/m²] (index 0 is used)
+        Energy flux per species [W/m²] (index 0 is used).
     temperatures : np.ndarray, shape (4,)
-        Species temperatures [J] (index 0 is used)
+        Species temperatures [J] (index 0 is used).
     m_fuel_amu : float
-        Fuel mass in atomic mass units (dimensionless)
+        Fuel mass in atomic mass units [dimensionless].
     densities : np.ndarray, shape (4,)
-        Species densities [m⁻³] (index 0 is used)
+        Species densities [m⁻³] (index 0 is used).
     dr_temperatures : np.ndarray, shape (4,)
-        Radial temperature derivatives (index 0 is used)
+        Radial temperature derivatives (index 0 is used).
     dr_densities : np.ndarray, shape (4,)
-        Radial density derivatives (index 0 is used)
+        Radial density derivatives (index 0 is used).
 
     Returns
     -------
     tuple
-        ``(q_PROCESS, q_PROCESS_r1, total_q_neo_e, q_neo_e, g_neo_e,
-        dndt_neo_e, dmdt_neo_fuel_from_e, chi_neo_e)``
+        (q_PROCESS, q_PROCESS_r1, total_q_neo_e, q_neo_e, g_neo_e,
+        dndt_neo_e, dmdt_neo_fuel_from_e, chi_neo_e)
     """
     q_PROCESS_r1 = (
         (
@@ -665,36 +665,36 @@ def _st_calc_eff_chi(
     Parameters
     ----------
     vol_plasma : float
-        Plasma volume [m³]
+        Plasma volume [m³].
     f_st_rmajor : float
-        Stellarator major radius scaling factor (dimensionless)
+        Stellarator major radius scaling factor [dimensionless].
     radius_plasma_core_norm : float
-        Normalised plasma core radius (dimensionless)
+        Normalised plasma core radius [dimensionless].
     rminor : float
-        Minor radius [m]
+        Minor radius [m].
     stella_config_rminor_ref : float
-        Reference minor radius from the stellarator config [m]
+        Reference minor radius from the stellarator config [m].
     a_plasma_surface : float
-        Plasma surface area [m²]
+        Plasma surface area [m²].
     f_p_alpha_plasma_deposited : float
-        Fraction of deposited alpha power (dimensionless)
+        Fraction of deposited alpha power [dimensionless].
     pden_alpha_total_vol_avg_mw : float
-        Volume-averaged total alpha power density [MW/m³]
+        Volume-averaged total alpha power density [MW/m³].
     pden_plasma_core_rad_reduced_vol_avg_mw : float
-        Volume-averaged reduced core radiation power density [MW/m³]
+        Volume-averaged reduced core radiation power density [MW/m³].
     nd_plasma_electron_on_axis : float
-        On-axis electron density [m⁻³]
+        On-axis electron density [m⁻³].
     temp_plasma_electron_on_axis_kev : float
-        On-axis electron temperature [keV]
+        On-axis electron temperature [keV].
     alphan : float
-        Density profile exponent (dimensionless)
+        Density profile exponent [dimensionless].
     alphat : float
-        Temperature profile exponent (dimensionless)
+        Temperature profile exponent [dimensionless].
 
     Returns
     -------
     float
-        Effective thermal diffusivity (dimensionless in this context)
+        Effective thermal diffusivity (dimensionless in this context).
     """
     volscaling = (
         vol_plasma
@@ -840,14 +840,14 @@ class Neoclassics(Model):
 
         Returns
         -------
-        dens:
-            density of electron, deuterium, tritum and alpha [m⁻³]
-        temp:
-            temperature of electron, deuterium, tritum and alpha [J]
-        dr_dens:
-            derivative density of electron, deuterium, tritum and alpha [m⁻³]
-        dr_temp:
-            derivative temperature of electron, deuterium, tritum and alpha [J]
+        dens :
+            Density of electron, deuterium, tritum and alpha [m⁻³].
+        temp :
+            Temperature of electron, deuterium, tritum and alpha [J].
+        dr_dens :
+            Derivative density of electron, deuterium, tritum and alpha [m⁻³].
+        dr_temp :
+            Derivative temperature of electron, deuterium, tritum and alpha [J].
         """
         return _profile_values_from_process(
             rho,
@@ -1010,7 +1010,7 @@ class Neoclassics(Model):
 
         Parameters
         ----------
-        index:
+        index :
 
         """
         return _calc_integrated_radial_transport_coeffs(

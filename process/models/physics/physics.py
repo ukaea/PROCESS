@@ -92,7 +92,7 @@ def calculate_cylindrical_safety_factor(
     Returns
     -------
     float
-        Cylindrical safety factor (dimensionless).
+        Cylindrical safety factor [dimensionless].
 
     Notes
     -----
@@ -130,24 +130,24 @@ def rether(
     Parameters
     ----------
     alphan :
-        density profile index
+        Density profile index.
     alphat :
-        temperature profile index
+        Temperature profile index.
     nd_plasma_electrons_vol_avg :
-        electron density (/m3)
+        Electron density [/m3].
     dlamie :
-        ion-electron coulomb logarithm
+        ion-electron coulomb logarithm.
     te :
-        electron temperature (keV)
+        Electron temperature [keV].
     temp_plasma_ion_vol_avg_kev :
-        ion temperature (keV)
+        Ion temperature [keV].
     n_charge_plasma_effective_mass_weighted_vol_avg :
-        mass weighted plasma effective charge
+        Mass weighted plasma effective charge.
 
     Returns
     -------
-    pden_ion_electron_equilibration_mw  :
-        ion/electron equilibration power (MW/m3)
+    pden_ion_electron_equilibration_mw :
+        ion/electron equilibration power [MW/m3].
 
     """
     profie = (1.0 + alphan) ** 2 / (
@@ -177,13 +177,13 @@ def ps_fraction_scene(beta: float) -> float:
     Parameters
     ----------
     beta :
-        the plasma beta value
+        The plasma beta value.
 
 
     Returns
     -------
     :
-        the Pfirsch-Schlüter current fraction
+        The Pfirsch-Schlüter current fraction.
 
     """
     return -9e-2 * beta
@@ -231,8 +231,8 @@ def _phyaux(
 ) -> tuple[float, float, float, float, float, float, float]:
     """Return burnup, merit, fusion and fuelling rates, burn rate, and alpha times.
 
-    ``densities`` contains fuel ions, total and alpha reaction rates per m³,
-    and thermal alpha ions, in that order. ``confinement`` contains the energy
+    densities contains fuel ions, total and alpha reaction rates per m³,
+    and thermal alpha ions, in that order. confinement contains the energy
     confinement time (s) and the particle-to-energy confinement ratio.
     """
     (
@@ -297,19 +297,19 @@ def _calculate_plasma_masses(
     Parameters
     ----------
     m_fuel_amu : float
-        Average mass of fuel (amu).
+        Average mass of fuel [amu].
     m_ions_total_amu : float
-        Average mass of all ions (amu).
+        Average mass of all ions [amu].
     nd_plasma_ions_total_vol_avg : float
-        Total ion density (/m3).
+        Total ion density [/m3].
     nd_plasma_fuel_ions_vol_avg : float
-        Fuel ion density (/m3).
+        Fuel ion density [/m3].
     nd_plasma_alphas_thermal_vol_avg : float
-        Alpha ash density (/m3).
+        Alpha ash density [/m3].
     vol_plasma : float
-        Plasma volume (m3).
+        Plasma volume [m3].
     nd_plasma_electrons_vol_avg : float
-        Volume averaged electron density (/m3).
+        Volume averaged electron density [/m3].
 
     Returns
     -------
@@ -359,18 +359,18 @@ def _calculate_total_plasma_heating_power(
     f_p_alpha_plasma_deposited : float
         Fraction of alpha power deposited in plasma.
     p_alpha_total_mw : float
-        Total alpha power (MW).
+        Total alpha power [MW].
     p_non_alpha_charged_mw : float
-        Non-alpha charged particle heating power (MW).
+        Non-alpha charged particle heating power [MW].
     p_plasma_ohmic_mw : float
-        Ohmic heating power (MW).
+        Ohmic heating power [MW].
     p_hcd_injected_total_mw : float
-        Total heating power from HCD injection (MW).
+        Total heating power from HCD injection [MW].
 
     Returns
     -------
     float
-        Total plasma heating power (MW).
+        Total plasma heating power [MW].
     """
     return (
         f_p_alpha_plasma_deposited * p_alpha_total_mw
@@ -400,8 +400,8 @@ def _calculate_stored_thermal_energy(
     -------
     tuple[float, float]
         A tuple containing:
-        - Volume averaged thermal energy density (J/m³).
-        - Total stored thermal energy in the plasma (J).
+        - Volume averaged thermal energy density [J/m³].
+        - Total stored thermal energy in the plasma [J].
 
     """
     eden_plasma_thermal_vol_avg = (
@@ -795,9 +795,9 @@ def _alpha_energy_partition(
 
     Parameters
     ----------
-    temp_plasma_electron_vol_avg_kev:
+    temp_plasma_electron_vol_avg_kev :
         Volume-averaged electron temperature [keV].
-    pc:
+    pc :
         Resolved dimensionless profile factor.
     """
     f_alpha_electron = 0.88155 * np.exp(-temp_plasma_electron_vol_avg_kev * pc / 67.4036)
@@ -2342,31 +2342,31 @@ class Physics(Model):
         kappa95 : float
             Plasma elongation at 95% surface.
         plasma_current : float
-            Plasma current (A).
+            Plasma current [A].
         rmajor : float
-            Major radius (m).
+            Major radius [m].
         rminor : float
-            Minor radius (m).
+            Minor radius [m].
         temp_plasma_electron_density_weighted_kev : float
-            Density weighted average electron temperature (keV).
+            Density weighted average electron temperature [keV].
         vol_plasma : float
-            Plasma volume (m^3).
+            Plasma volume [m^3].
         zeff : float
             Plasma effective charge.
-        plasma_res_factor: float
-            plasma resistivity pre-factor
-        aspect: float
-            aspect ratio
+        plasma_res_factor : float
+            Plasma resistivity pre-factor.
+        aspect : float
+            aspect ratio.
 
         Returns
         -------
         Tuple[float, float, float, float]
             Tuple containing:
             - pden_plasma_ohmic_mw (float): Ohmic heating power per unit
-              volume (MW/m^3).
-            - p_plasma_ohmic_mw (float): Total ohmic heating power (MW).
+              volume [MW/m^3].
+            - p_plasma_ohmic_mw (float): Total ohmic heating power [MW].
             - f_res_plasma_neo (float): Neo-classical resistivity enhancement factor.
-            - res_plasma (float): Plasma resistance (ohm).
+            - res_plasma (float): Plasma resistance [ohm].
 
         References
         ----------
@@ -3866,11 +3866,11 @@ def res_diff_time(rmajor, res_plasma, kappa95):
     Parameters
     ----------
     rmajor :
-        plasma major radius (m)
+        Plasma major radius [m].
     res_plasma :
-        plasma resistivity (Ohms)
+        Plasma resistivity [Ohms].
     kappa95 :
-        plasma elongation at 95% flux surface
+        Plasma elongation at 95% flux surface.
 
     """
     return 2 * constants.RMU0 * rmajor / (res_plasma * kappa95)
@@ -3887,21 +3887,21 @@ def reinke_tsep(b_plasma_toroidal_on_axis, flh, qstar, rmajor, eps, fgw, kappa, 
     ----------
     ---------_
     b_plasma_toroidal_on_axis :
-        toroidal field on axis (T)
+        Toroidal field on axis [T].
     flh :
-        fraction of Psep/P_LH
+        Fraction of Psep/P_LH.
     qstar :
-        safety factor similar to q95 (see #707)
+        Safety factor similar to q95 (see #707).
     rmajor :
-        major radius (m)
+        Major radius [m].
     eps :
-        inverse aspect ratio
+        Inverse aspect ratio.
     fgw :
-        ratio of volume averaged density to n_GW
+        Ratio of volume averaged density to n_GW.
     kappa :
-        elongation
+        Elongation.
     lhat :
-        connection length factor
+        Connection length factor.
     """
     kappa_0 = 2.0e3  # Stangeby W/m/eV^(7/2)
 
@@ -3975,14 +3975,14 @@ def _calculate_plasma_beta(
     Parameters
     ----------
     pres_plasma : float | np.ndarray
-        Plasma pressure (in Pascals).
+        Plasma pressure [Pa].
     b_field : float | np.ndarray
-        Magnetic field strength (in Tesla).
+        Magnetic field strength [T].
 
     Returns
     -------
     float | np.ndarray
-        The plasma beta (dimensionless).
+        The plasma beta [dimensionless].
     """
     return 2 * constants.RMU0 * pres_plasma / (b_field**2)
 
@@ -3994,7 +3994,7 @@ def _calculate_beta_norm_max_wesson(ind_plasma_internal_norm: float) -> float:
     Parameters
     ----------
     ind_plasma_internal_norm : float
-        Plasma normalised internal inductance
+        Plasma normalised internal inductance.
 
 
     Returns
@@ -4028,7 +4028,7 @@ def _calculate_beta_norm_max_original(eps: float) -> float:
     Parameters
     ----------
     eps : float
-        Plasma normalised internal inductance
+        Plasma normalised internal inductance.
 
     Returns
     -------
@@ -4049,7 +4049,7 @@ def _calculate_beta_norm_max_menard(eps: float) -> float:
     Parameters
     ----------
     eps : float
-        Plasma normalised internal inductance
+        Plasma normalised internal inductance.
 
     Returns
     -------
@@ -4083,14 +4083,14 @@ def _calculate_beta_norm_max_tholerus(
     c_beta : float
         Pressure peaking factor coefficient.
     pres_plasma_on_axis : float
-        Central plasma pressure (Pa).
+        Central plasma pressure [Pa].
     pres_plasma_vol_avg : float
-        Volume-averaged plasma pressure (Pa).
-    c_beta: float :
+        Volume-averaged plasma pressure [Pa].
+    c_beta : float
 
-    pres_plasma_on_axis: float :
+    pres_plasma_on_axis : float
 
-    pres_plasma_vol_avg: float :
+    pres_plasma_vol_avg : float
 
 
     Returns
@@ -4177,11 +4177,11 @@ def _calculate_normalised_beta(
     beta : float
         Plasma beta (fraction).
     rminor : float
-        Plasma minor radius (m).
+        Plasma minor radius [m].
     c_plasma : float
-        Plasma current (A).
+        Plasma current [A].
     b_field : float
-        Magnetic field (T).
+        Magnetic field [T].
 
     Returns
     -------
@@ -4210,14 +4210,14 @@ def _calculate_plasma_energy_from_beta(
     beta : float
         Plasma beta (fraction).
     b_field : float
-        Magnetic field (T).
+        Magnetic field [T].
     vol_plasma : float
-        Plasma volume (m³).
+        Plasma volume [m³].
 
     Returns
     -------
     float
-        Plasma energy (J).
+        Plasma energy [J].
     """
     return (1.5e0 * beta * b_field**2) / (2.0e0 * constants.RMU0) * vol_plasma
 
@@ -4290,7 +4290,7 @@ def _calculate_poloidal_beta(
     Parameters
     ----------
     b_plasma_poloidal_average : float
-        The average poloidal magnetic field of the plasma (in Tesla).
+        The average poloidal magnetic field of the plasma [T].
     beta : float
         The plasma beta, a dimensionless parameter representing the ratio of plasma
         pressure to magnetic pressure.
@@ -4334,9 +4334,9 @@ def _calculate_volt_second_requirements(
 ) -> tuple[float, float, float, float, float, float, float, float]:
     """Return internal flux, total inductance, five fluxes, and loop voltage.
 
-    Fluxes are in Wb, inductance in H, and voltage in V. ``geometry`` is
-    (eps, kappa, rmajor in m), ``current_fractions`` is (inductive, Ejima),
-    and ``timing`` is (fusion ramp, burn), both in seconds.
+    Fluxes are in Wb, inductance in H, and voltage in V. geometry is
+    (eps, kappa, rmajor in m), current_fractions is (inductive, Ejima),
+    and timing is (fusion ramp, burn), both in seconds.
 
     See Ejima et al. (1982), doi:10.1088/0029-5515/22/10/006, and Jardin
     et al. (1994), doi:10.1088/0029-5515/34/8/i07.
@@ -4381,13 +4381,13 @@ def _calculate_normalised_internal_inductance_iter_3(
     Parameters
     ----------
     b_plasma_poloidal_vol_avg : float
-        Volume-averaged poloidal magnetic field (T).
+        Volume-averaged poloidal magnetic field [T].
     c_plasma : float
-        Plasma current (A).
+        Plasma current [A].
     vol_plasma : float
-        Plasma volume (m^3).
+        Plasma volume [m^3].
     rmajor : float
-        Plasma major radius (m).
+        Plasma major radius [m].
 
     Returns
     -------
@@ -4626,10 +4626,10 @@ class PlasmaBeta(Model):
 
         Parameters
         ----------
-        model: BetaNormMaxModel :
+        model : BetaNormMaxModel
 
-        physics_data: PhysicsData
-            data structure object containing physics data
+        physics_data : PhysicsData
+            Data structure object containing physics data.
         """
         model_map = {
             BetaNormMaxModel.USER_INPUT: physics_data.beta_norm_max,
@@ -4940,27 +4940,27 @@ class PlasmaBeta(Model):
         Parameters
         ----------
         b_plasma_poloidal_average : float
-            Poloidal field (T).
+            Poloidal field [T].
         b_plasma_toroidal_on_axis : float
-            Toroidal field on axis (T).
+            Toroidal field on axis [T].
         nd_plasma_electrons_vol_avg : float
-            Electron density (m⁻³).
+            Electron density [m⁻³].
         nd_plasma_fuel_ions_vol_avg : float
-            Fuel ion density (m⁻³).
+            Fuel ion density [m⁻³].
         nd_plasma_ions_total_vol_avg : float
-            Total ion density (m⁻³).
+            Total ion density [m⁻³].
         temp_plasma_electron_density_weighted_kev : float
-            Density-weighted electron temperature (keV).
+            Density-weighted electron temperature [keV].
         temp_plasma_ion_density_weighted_kev : float
-            Density-weighted ion temperature (keV).
+            Density-weighted ion temperature [keV].
         pden_alpha_total_vol_avg_mw : float
-            Alpha power per unit volume, from beams and plasma (MW/m³).
+            Alpha power per unit volume, from beams and plasma [MW/m³].
         pden_plasma_alpha_vol_avg_mw : float
-            Alpha power per unit volume just from plasma (MW/m³).
+            Alpha power per unit volume just from plasma [MW/m³].
         i_beta_fast_alpha : int
             Switch for fast alpha pressure method.
-        f_plasma_fuel_deuterium: float
-            Plasma deuterium fuel fraction
+        f_plasma_fuel_deuterium : float
+            Plasma deuterium fuel fraction.
 
         Returns
         -------
@@ -5391,7 +5391,7 @@ class PlasmaInductance(Model):
 
         Parameters
         ----------
-        model: IndInternalNormModel :
+        model : IndInternalNormModel
         """
         model_map = {
             IndInternalNormModel.USER_INPUT: self.data.physics.ind_plasma_internal_norm,
@@ -5607,7 +5607,7 @@ def _calculate_debye_length(
     temp_plasma_species_kev : float | np.ndarray
         Species temperature in keV.
     nd_plasma_species : float | np.ndarray
-        Species number density (/m^3).
+        Species number density [/m^3].
 
     Returns
     -------
@@ -5633,7 +5633,7 @@ def _calculate_lorentz_factor(velocity: float | np.ndarray) -> float | np.ndarra
     Returns
     -------
     float | np.ndarray
-        Lorentz factor (dimensionless).
+        Lorentz factor [dimensionless].
 
     """
     return 1 / (1 - (velocity / constants.SPEED_LIGHT) ** 2) ** 0.5
@@ -5681,7 +5681,7 @@ def _calculate_coulomb_log_from_impact(
     Returns
     -------
     float
-        Coulomb logarithm (dimensionless).
+        Coulomb logarithm [dimensionless].
 
     """
     return np.log(impact_param_max / impact_param_min)
@@ -5700,9 +5700,9 @@ def _calculate_classical_distance_of_closest_approach(
         Charge of particle 1 in units of elementary charge.
     charge2 :
         Charge of particle 2 in units of elementary charge.
-    m_reduced:
+    m_reduced :
         Reduced mass of the two-particle system in kg.
-    vel_relative:
+    vel_relative :
         Relative velocity of the two particles in m/s.
 
     Returns
@@ -5731,7 +5731,7 @@ def _calculate_debroglie_wavelength(
     Returns
     -------
     float | np.ndarray
-        de Broglie wavelength in meters.
+        De Broglie wavelength in meters.
 
 
     Note
@@ -5752,11 +5752,11 @@ def _calculate_plasma_frequency(
     Parameters
     ----------
     nd_particle : float | np.ndarray
-        Number density of the particle species (/m^3).
+        Number density of the particle species [/m^3].
     m_particle : float
-        Mass of the particle species (kg).
+        Mass of the particle species [kg].
     z_particle : float
-        Charge state of the particle species (dimensionless).
+        Charge state of the particle species [dimensionless].
 
     Returns
     -------
@@ -5779,11 +5779,11 @@ def _calculate_larmor_frequency(
     Parameters
     ----------
     b_field : float | np.ndarray
-        Magnetic field strength (T).
+        Magnetic field strength [T].
     m_particle : float
-        Mass of the particle species (kg).
+        Mass of the particle species [kg].
     z_particle : float
-        Charge state of the particle species (dimensionless).
+        Charge state of the particle species [dimensionless].
 
     Returns
     -------
@@ -5803,9 +5803,9 @@ def _calculate_upper_hybrid_frequency(
     Parameters
     ----------
     freq_plasma : float | np.ndarray
-        Plasma frequency of the particle species (Hz).
+        Plasma frequency of the particle species [Hz].
     freq_larmor : float | np.ndarray
-        Larmor frequency of the particle species (Hz).
+        Larmor frequency of the particle species [Hz].
 
     Returns
     -------
@@ -5824,9 +5824,9 @@ def _calculate_larmor_radius(
     Parameters
     ----------
     vel_perp : float | np.ndarray
-        Perpendicular velocity of the particle to the magnetic field (m/s).
+        Perpendicular velocity of the particle to the magnetic field [m/s].
     freq_larmor : float
-        Larmor frequency of the particle (Hz).
+        Larmor frequency of the particle [Hz].
 
     Returns
     -------
@@ -5843,14 +5843,14 @@ def _calculate_reduced_mass(mass1: float, mass2: float) -> float:
 
     Parameters
     ----------
-    mass1:
-        Mass of particle 1 (kg).
-    mass2:
-        Mass of particle 2 (kg).
+    mass1 :
+        Mass of particle 1 [kg].
+    mass2 :
+        Mass of particle 2 [kg].
 
     Returns
     -------
-        Reduced mass (kg).
+        Reduced mass [kg].
     """
     return (mass1 * mass2) / (mass1 + mass2)
 
@@ -5864,14 +5864,14 @@ def _calculate_average_relative_velocity(
 
     Parameters
     ----------
-    velocity_1:
-        Velocity of particle 1 (m/s).
-    velocity_2:
-        Velocity of particle 2 (m/s).
+    velocity_1 :
+        Velocity of particle 1 [m/s].
+    velocity_2 :
+        Velocity of particle 2 [m/s].
 
     Returns
     -------
-        Average relative velocity (m/s).
+        Average relative velocity [m/s].
     """
     return np.sqrt(velocity_1**2 + velocity_2**2)
 
@@ -5889,14 +5889,14 @@ def _calculate_electron_electron_collision_time(
     temp_plasma_electron_kev : float | np.ndarray
         Electron temperature in keV.
     nd_plasma_electrons : float | np.ndarray
-        Electron density (m^-3).
+        Electron density [m^-3].
     plasma_coulomb_log_electron_electron : float | np.ndarray
         Coulomb logarithm for electron-electron collisions.
 
     Returns
     -------
     float | np.ndarray
-        Electron-electron collision time (s).
+        Electron-electron collision time [s].
     """
     return (
         12
@@ -5926,7 +5926,7 @@ def _calculate_electron_ion_collision_time(
     temp_plasma_electron_kev : float | np.ndarray
         Electron temperature in keV.
     nd_plasma_ions : float | np.ndarray
-        Ion density (m^-3).
+        Ion density [m^-3].
     plasma_coulomb_log_electron_ion : float | np.ndarray
         Coulomb logarithm for electron-ion collisions.
     n_charge_ion : float
@@ -5935,7 +5935,7 @@ def _calculate_electron_ion_collision_time(
     Returns
     -------
     float | np.ndarray
-        Electron-ion collision time (s).
+        Electron-ion collision time [s].
     """
     return (
         12
@@ -5966,20 +5966,20 @@ def _calculate_spitzer_ion_slowing_down_time(
     Parameters
     ----------
     m_ion : float
-        Mass of the ion (kg).
+        Mass of the ion [kg].
     plasma_coulomb_log_electron_ion : float | np.ndarray
         Coulomb logarithm for electron-ion collisions.
     temp_plasma_electrons_kev : float | np.ndarray
         Electron temperature in keV.
     nd_plasma_electrons : float | np.ndarray
-        Electron density (m^-3).
+        Electron density [m^-3].
     n_charge_ion : float
         Charge number (Z) of the ion.
 
     Returns
     -------
     float | np.ndarray
-        Spitzer slowing down time (s).
+        Spitzer slowing down time [s].
     """
     return (
         (3 * (2 * np.pi) ** 1.5 * constants.EPSILON0**2)

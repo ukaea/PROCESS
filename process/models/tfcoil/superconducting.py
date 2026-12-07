@@ -1392,39 +1392,39 @@ class SuperconductingTFCoil(TFCoil):
 
         Parameters
         ----------
-        c_tf_turn:
-            Operating current (A)
-        e_tf_coil_magnetic_stored:
-            Energy stored in one TF coil (J)
-        a_tf_turn_cable_space:
-            Cable space - inside area (m²)
-        a_tf_turn:
-            Area per turn (i.e. entire cable) (m²)
-        t_tf_quench_dump:
-            Dump time (s)
-        f_a_tf_turn_cable_space_cooling:
-            Fraction of cable space containing coolant
-        f_a_tf_turn_cable_copper:
-            Fraction of conductor cable that is copper
-        temp_tf_coolant_peak_field:
-            Helium temperature at peak field point (K)
-        temp_tf_conductor_quench_max:
-            Maximum conductor temperature during quench (K)
-        b_tf_inboard_peak:
-            Peak magnetic field at conductor (T)
-        cu_rrr:
-            Copper residual-resistance-ratio
-        t_tf_quench_detection:
-            Quench detection time (s)
-        flu_tf_neutron_fast_max:
-            End-of-life neutron fluence in the copper (1/m²)
+        c_tf_turn :
+            Operating current [A].
+        e_tf_coil_magnetic_stored :
+            Energy stored in one TF coil [J].
+        a_tf_turn_cable_space :
+            Cable space - inside area [m²].
+        a_tf_turn :
+            Area per turn (i.e. entire cable) [m²].
+        t_tf_quench_dump :
+            Dump time [s].
+        f_a_tf_turn_cable_space_cooling :
+            Fraction of cable space containing coolant.
+        f_a_tf_turn_cable_copper :
+            Fraction of conductor cable that is copper.
+        temp_tf_coolant_peak_field :
+            Helium temperature at peak field point [K].
+        temp_tf_conductor_quench_max :
+            Maximum conductor temperature during quench [K].
+        b_tf_inboard_peak :
+            Peak magnetic field at conductor [T].
+        cu_rrr :
+            Copper residual-resistance-ratio.
+        t_tf_quench_detection :
+            Quench detection time [s].
+        flu_tf_neutron_fast_max :
+            End-of-life neutron fluence in the copper [1/m²].
 
         Returns
         -------
         tuple[float, float]
             j_tf_wp_quench_protection_max (float): Winding pack current density from
-            temperature rise protection (A/m²)
-            - v_tf_dump_voltage_peak (float): Discharge voltage imposed on a TF coil (V)
+            temperature rise protection [A/m²]
+            - v_tf_dump_voltage_peak (float): Discharge voltage imposed on a TF coil [V]
 
         References
         ----------
@@ -1547,23 +1547,23 @@ class SuperconductingTFCoil(TFCoil):
 
         Parameters
         ----------
-        n_tf_coils:
+        n_tf_coils :
             Number of TF coils.
-        dx_tf_wp_primary_toroidal:
-            Width of plasma-facing face of winding pack (m).
-        dr_tf_wp_no_insulation:
+        dx_tf_wp_primary_toroidal :
+            Width of plasma-facing face of winding pack [m].
+        dr_tf_wp_no_insulation :
             Radial thickness of winding pack with no insulation
-            (e.g. conductor region) (m).
-        r_tf_wp_inboard_centre:
-            Major radius of centre of winding pack (m).
-        b_tf_inboard_peak_symmetric:
-            Nominal (axisymmetric) peak toroidal field (T).
+            (e.g. conductor region) [m].
+        r_tf_wp_inboard_centre :
+            Major radius of centre of winding pack [m].
+        b_tf_inboard_peak_symmetric :
+            Nominal (axisymmetric) peak toroidal field [T].
 
         Returns
         -------
-        float:
+        float :
             Peak toroidal field at the outboard edge of the inboard TF coil winding
-            pack, including ripple (T).
+            pack, including ripple [T].
 
 
 
@@ -1627,23 +1627,23 @@ class SuperconductingTFCoil(TFCoil):
 
         Parameters
         ----------
-        i_tf_wp_geom:
+        i_tf_wp_geom :
             - 0: Rectangular
             - 1: Double rectangular
             - 2: Trapezoidal
-        r_tf_inboard_in:
+        r_tf_inboard_in :
             Inboard inner radius [m].
-        dr_tf_nose_case:
+        dr_tf_nose_case :
             Radial thickness of nose case [m].
-        dr_tf_wp_with_insulation:
+        dr_tf_wp_with_insulation :
             Radial thickness of winding pack including insulation [m].
-        tan_theta_coil:
+        tan_theta_coil :
             Tangent of coil half angle [-].
-        dx_tf_side_case_min:
+        dx_tf_side_case_min :
             Side case thickness [m].
-        dx_tf_wp_insulation:
+        dx_tf_wp_insulation :
             Insulation thickness [m].
-        dx_tf_wp_insertion_gap:
+        dx_tf_wp_insertion_gap :
             Insertion gap thickness [m].
 
         Returns
@@ -1786,36 +1786,36 @@ class SuperconductingTFCoil(TFCoil):
 
         Parameters
         ----------
-        i_tf_wp_geom:
+        i_tf_wp_geom :
             Index specifying winding pack geometry (0: rectangular, 1: double
             rectangular, else: trapezoidal).
-        i_tf_case_geom:
+        i_tf_case_geom :
             Index specifying case geometry (0: circular, else: straight).
-        a_tf_inboard_total:
+        a_tf_inboard_total :
             Total inboard area for TF coils [m²].
-        n_tf_coils:
+        n_tf_coils :
             Number of TF coils.
-        a_tf_wp_with_insulation:
+        a_tf_wp_with_insulation :
             Area of winding pack with insulation [m²].
-        a_tf_leg_outboard:
+        a_tf_leg_outboard :
             Outboard leg cross-sectional area [m²].
-        rad_tf_coil_inboard_toroidal_half:
+        rad_tf_coil_inboard_toroidal_half :
             Half toroidal radius of inboard coil [m].
-        r_tf_inboard_out:
+        r_tf_inboard_out :
             Outer radius of inboard TF coil [m].
-        tan_theta_coil:
+        tan_theta_coil :
             Tangent of coil angle theta.
-        r_tf_wp_inboard_outer:
+        r_tf_wp_inboard_outer :
             Outer radius of inboard winding pack [m].
-        dr_tf_plasma_case:
+        dr_tf_plasma_case :
             Radial thickness of plasma case [m].
-        r_tf_wp_inboard_inner:
+        r_tf_wp_inboard_inner :
             Inner radius of inboard winding pack [m].
-        r_tf_inboard_in:
+        r_tf_inboard_in :
             Inner radius of inboard TF coil [m].
-        dx_tf_side_case_min:
+        dx_tf_side_case_min :
             Minimum lateral casing thickness [m].
-        dr_tf_wp_with_insulation:
+        dr_tf_wp_with_insulation :
             Radial thickness of winding pack with insulation [m].
 
         Returns
@@ -2053,7 +2053,7 @@ class SuperconductingTFCoil(TFCoil):
 
         Parameters
         ----------
-        i_tf_superconductor:
+        i_tf_superconductor :
             Switch for conductor type:
             - 1: ITER Nb3Sn, standard parameters
             - 2: Bi-2212 High Temperature Superconductor
@@ -2063,20 +2063,20 @@ class SuperconductingTFCoil(TFCoil):
             - 7: Durham Ginzburg-Landau Nb-Ti parameterisation
             - 8: Durham Ginzburg-Landau critical surface model for REBCO
             - 9: Hazelton experimental data + Zhai conceptual model for REBCO
-        j_superconductor:
-            Current density in superconductor (A/m²).
-        b_tf_inboard_peak:
-            Peak field at conductor (T).
-        strain:
+        j_superconductor :
+            Current density in superconductor [A/m²].
+        b_tf_inboard_peak :
+            Peak field at conductor [T].
+        strain :
             Strain on superconductor.
-        bc20m:
-            Critical field at zero temperature and strain (T).
-        tc0m:
-            Critical temperature at zero field and strain (K).
-        c0:
-            Constant used in NbTi critical current density calculation (A/m²).
-        temp_tf_coolant_peak_field:
-            He temperature at peak field point (K).
+        bc20m :
+            Critical field at zero temperature and strain [T].
+        tc0m :
+            Critical temperature at zero field and strain [K].
+        c0 :
+            Constant used in NbTi critical current density calculation [A/m²].
+        temp_tf_coolant_peak_field :
+            He temperature at peak field point [K].
 
         Returns
         -------
@@ -2271,7 +2271,7 @@ class CICCSuperconductingTFCoil(SuperconductingTFCoil):
 
         Parameters
         ----------
-        output:
+        output :
             If True, print the results of the calculations.
 
         Raises
@@ -2611,23 +2611,23 @@ class CICCSuperconductingTFCoil(SuperconductingTFCoil):
 
         Parameters
         ----------
-        a_tf_turn_cable_space:
-            Cable space - inside area (m²).
-        a_tf_turn:
-            Area per turn (i.e. entire jacketed conductor) (m²).
-        a_tf_turn_cable_space_effective:
-            Effective cable space area per turn (m²).
-        f_a_tf_turn_cable_space_cooling:
+        a_tf_turn_cable_space :
+            Cable space - inside area [m²].
+        a_tf_turn :
+            Area per turn (i.e. entire jacketed conductor) [m²].
+        a_tf_turn_cable_space_effective :
+            Effective cable space area per turn [m²].
+        f_a_tf_turn_cable_space_cooling :
             Fraction of cable space used for cooling.
-        b_tf_inboard_peak:
-            Peak field at conductor (T).
-        f_a_tf_turn_cable_copper:
+        b_tf_inboard_peak :
+            Peak field at conductor [T].
+        f_a_tf_turn_cable_copper :
             Fraction of conductor that is copper.
-        c_tf_turn:
-            Operating current per turn (A).
-        j_tf_wp:
-            Actual winding pack current density (A/m²).
-        i_tf_superconductor:
+        c_tf_turn :
+            Operating current per turn [A].
+        j_tf_wp :
+            Actual winding pack current density [A/m²].
+        i_tf_superconductor :
             Switch for conductor type:
             - 1: ITER Nb3Sn, standard parameters
             - 2: Bi-2212 High Temperature Superconductor
@@ -2637,22 +2637,22 @@ class CICCSuperconductingTFCoil(SuperconductingTFCoil):
             - 7: Durham Ginzburg-Landau Nb-Ti parameterisation
             - 8: Durham Ginzburg-Landau critical surface model for REBCO
             - 9: Hazelton experimental data + Zhai conceptual model for REBCO
-        f_strain_scale:
+        f_strain_scale :
             Adjustment factor (<= 1) to account for strain, radiation damage,
             fatigue or AC losses.
-        temp_tf_coolant_peak_field:
-            He temperature at peak field point (K).
-        bcritsc:
-            Critical field at zero temperature and strain (T)
+        temp_tf_coolant_peak_field :
+            He temperature at peak field point [K].
+        bcritsc :
+            Critical field at zero temperature and strain [T]
             (used only if i_tf_superconductor=4).
-        tcritsc:
-            Critical temperature at zero field and strain (K)
+        tcritsc :
+            Critical temperature at zero field and strain [K]
             (used only if i_tf_superconductor=4).
 
         Returns
         -------
         :
-            Superconducting TF coil limits dataclass
+            Superconducting TF coil limits dataclass.
 
         Raises
         ------
@@ -2807,10 +2807,10 @@ class CICCSuperconductingTFCoil(SuperconductingTFCoil):
 
         Parameters
         ----------
-        a_cable_space:
-            Total cross-sectional area available for the cable (in m²).
-        dia_superconductor_strand:
-            Diameter of a single superconducting strand (in meters).
+        a_cable_space :
+            Total cross-sectional area available for the cable [m²].
+        dia_superconductor_strand :
+            Diameter of a single superconducting strand [m].
 
         Returns
         -------
@@ -2835,22 +2835,22 @@ class CICCSuperconductingTFCoil(SuperconductingTFCoil):
 
         Parameters
         ----------
-        n_tf_coils: int :
-            n_tf_coils: Number of TF coils.
-        n_tf_coil_turns: int :
-            n_tf_coil_turns: Total number of turns in the TF coil winding pack.
-        len_tf_coil:
-            len_tf_coil: Length of a single TF coil (in meters).
-        n_tf_turn_superconducting_cables: int :
-            n_tf_turn_superconducting_cables: Number of superconducting cables per turn
+        n_tf_coils : int
+            Number of TF coils.
+        n_tf_coil_turns : int
+            Total number of turns in the TF coil winding pack.
+        len_tf_coil :
+            Length of a single TF coil [m].
+        n_tf_turn_superconducting_cables : int
+            Number of superconducting cables per turn
             in the TF coil.
 
         Returns
         -------
         tuple[float, float]
             Tuple containing:
-            - Length of superconductor in one TF coil (in meters).
-            - Total length of superconductor in all TF coils (in meters).
+            - Length of superconductor in one TF coil [m].
+            - Total length of superconductor in all TF coils [m].
         """
         return _tf_superconductor_lengths(
             n_tf_coils, n_tf_coil_turns, len_tf_coil, n_tf_turn_superconducting_cables
@@ -2880,46 +2880,46 @@ class CICCSuperconductingTFCoil(SuperconductingTFCoil):
 
         Parameters
         ----------
-        j_tf_wp:
-            Current density in the TF winding pack (in A/m²).
+        j_tf_wp :
+            Current density in the TF winding pack [A/m²].
 
-        dx_tf_turn_steel:
-            Thickness of the steel layer in the TF turn (in meters).
+        dx_tf_turn_steel :
+            Thickness of the steel layer in the TF turn [m].
 
-        dx_tf_turn_insulation:
-            Thickness of the insulation layer in the TF turn (in meters).
+        dx_tf_turn_insulation :
+            Thickness of the insulation layer in the TF turn [m].
 
-        dx_tf_turn_general:
-            General dimension of the TF turn (in meters).
+        dx_tf_turn_general :
+            General dimension of the TF turn [m].
 
-        c_tf_turn:
-            Current per turn in the TF coil (in Amperes).
+        c_tf_turn :
+            Current per turn in the TF coil [A].
 
-        i_dx_tf_turn_general_input:
+        i_dx_tf_turn_general_input :
             Flag indicating if the general turn dimension is provided as input.
 
-        i_dx_tf_turn_cable_space_general_input:
+        i_dx_tf_turn_cable_space_general_input :
             Flag indicating if the cable space dimension is provided as input.
 
-        dx_tf_turn_cable_space_general:
-            General dimension of the cable space in the TF turn (in meters).
+        dx_tf_turn_cable_space_general :
+            General dimension of the cable space in the TF turn [m].
 
-        layer_ins:
-            Thickness of the insulation layer in the TF turn (in meters).
+        layer_ins :
+            Thickness of the insulation layer in the TF turn [m].
 
-        a_tf_wp_no_insulation:
-            Area of the TF winding pack without insulation (in square meters).
+        a_tf_wp_no_insulation :
+            Area of the TF winding pack without insulation [m²].
 
-        dia_tf_turn_coolant_channel:
-            Diameter of the coolant channel in the TF turn (in meters).
+        dia_tf_turn_coolant_channel :
+            Diameter of the coolant channel in the TF turn [m].
 
-        f_a_tf_turn_cable_space_extra_void:
+        f_a_tf_turn_cable_space_extra_void :
             Fraction of extra void space in the cable space of the TF turn.
 
         Returns
         -------
         :
-            CICC Average Turn Geometry
+            CICC Average Turn Geometry.
 
         """
         # Turn dimension is a an input
@@ -3031,29 +3031,29 @@ class CICCSuperconductingTFCoil(SuperconductingTFCoil):
 
         Parameters
         ----------
-        dr_tf_wp_with_insulation:
+        dr_tf_wp_with_insulation :
             Radial thickness of winding pack with insulation [m].
-        dx_tf_wp_insulation:
+        dx_tf_wp_insulation :
             Thickness of winding pack insulation [m].
-        dx_tf_wp_insertion_gap:
+        dx_tf_wp_insertion_gap :
             Thickness of winding pack insertion gap [m].
-        n_tf_wp_layers:
+        n_tf_wp_layers :
             Number of winding pack layers (radial direction).
-        dx_tf_wp_toroidal_min:
+        dx_tf_wp_toroidal_min :
             Minimum toroidal thickness of winding pack [m].
-        n_tf_wp_pancakes:
+        n_tf_wp_pancakes :
             Number of winding pack pancakes (toroidal direction).
-        c_tf_coil:
+        c_tf_coil :
             Total TF coil current [A].
-        dx_tf_turn_steel:
+        dx_tf_turn_steel :
             Thickness of turn steel [m].
-        dx_tf_turn_insulation:
+        dx_tf_turn_insulation :
             Thickness of turn insulation [m].
 
         Returns
         -------
         :
-            CICC Integer turn geometry
+            CICC Integer turn geometry.
         """
         # Radius of rounded corners in the cable space [m]
         radius_tf_turn_cable_space_corners = _integer_cable_corner_radius(
@@ -3346,7 +3346,7 @@ class CROCOSuperconductingTFCoil(SuperconductingTFCoil):
 
         Parameters
         ----------
-        output:
+        output :
             If True, print the results of the calculations.
 
         Raises
@@ -3701,31 +3701,31 @@ class CROCOSuperconductingTFCoil(SuperconductingTFCoil):
 
         Parameters
         ----------
-        j_tf_wp:
-            Current density in the TF winding pack (in A/m²).
-        dx_tf_turn_steel:
-            Thickness of the steel layer in the TF turn (in meters).
-        dx_tf_turn_insulation:
-            Thickness of the insulation layer in the TF turn (in meters).
+        j_tf_wp :
+            Current density in the TF winding pack [A/m²].
+        dx_tf_turn_steel :
+            Thickness of the steel layer in the TF turn [m].
+        dx_tf_turn_insulation :
+            Thickness of the insulation layer in the TF turn [m].
         dx_tf_turn_general :
-            General dimension of the TF turn (in meters).
-        c_tf_turn:
-            Current per turn in the TF coil (in Amperes).
-        i_dx_tf_turn_general_input:
+            General dimension of the TF turn [m].
+        c_tf_turn :
+            Current per turn in the TF coil [A].
+        i_dx_tf_turn_general_input :
             Flag indicating if the general turn dimension is provided as input.
-        i_dx_tf_turn_cable_space_general_input:
+        i_dx_tf_turn_cable_space_general_input :
             Flag indicating if the cable space dimension is provided as input.
-        dx_tf_turn_cable_space_general:
-            General dimension of the cable space in the TF turn (in meters).
-        layer_ins:
-            Thickness of the insulation layer in the TF turn (in meters).
-        a_tf_wp_no_insulation:
-            Area of the TF winding pack without insulation (in square meters).
+        dx_tf_turn_cable_space_general :
+            General dimension of the cable space in the TF turn [m].
+        layer_ins :
+            Thickness of the insulation layer in the TF turn [m].
+        a_tf_wp_no_insulation :
+            Area of the TF winding pack without insulation [m²].
 
         Returns
         -------
         :
-             A dataclass containing the calculated geometry of the TF turn
+             A dataclass containing the calculated geometry of the TF turn.
         """
         # Turn dimension is a an input
         if i_dx_tf_turn_general_input:
@@ -3784,28 +3784,28 @@ class CROCOSuperconductingTFCoil(SuperconductingTFCoil):
         Parameters
         ----------
         a_tf_turn :
-            Cross-sectional area of the TF turn (m²)
+            Cross-sectional area of the TF turn [m²].
         b_tf_inboard_peak :
-            Peak field at conductor (T)
+            Peak field at conductor [T].
         cur_tf_turn :
-            Operating current per turn (A)
+            Operating current per turn [A].
         temp_tf_peak :
-            Coil temperature at peak field point (K)
+            Coil temperature at peak field point [K].
         i_tf_superconductor :
             Integer identifier for the superconductor material model to use.
         dr_tf_hts_tape :
-            Thickness of the HTS tape (m)
+            Thickness of the HTS tape [m].
         dx_tf_hts_tape_rebco :
-            Width of the REBCO layer in the HTS tape (m)
+            Width of the REBCO layer in the HTS tape [m].
         dx_tf_hts_tape_total :
-            Total width of the HTS tape (m)
+            Total width of the HTS tape [m].
         a_tf_croco_strand :
-            Cross-sectional area of a CroCo strand (m²)
+            Cross-sectional area of a CroCo strand [m²].
 
         Returns
         -------
         :
-            CroCo TF superconductor limits dataclass
+            CroCo TF superconductor limits dataclass.
 
         Raises
         ------
@@ -3927,15 +3927,15 @@ class CROCOSuperconductingTFCoil(SuperconductingTFCoil):
 
         Parameters
         ----------
-        dx_tf_turn_conduit_full_average:
-            Thickness of the conductor in the TF turn (in meters).
-        dx_tf_turn_steel:
-            Thickness of the steel layer in the TF turn (in meters).
+        dx_tf_turn_conduit_full_average :
+            Thickness of the conductor in the TF turn [m].
+        dx_tf_turn_steel :
+            Thickness of the steel layer in the TF turn [m].
 
         Returns
         -------
         :
-            croco cable space geometry dataclass
+            Croco cable space geometry dataclass.
         """
         return _tf_turn_croco_cable_space_properties(
             dx_tf_turn_conduit_full_average, dx_tf_turn_steel
@@ -4236,7 +4236,7 @@ class STEPSuperconductingTFCoil(SuperconductingTFCoil):
 
         Parameters
         ----------
-        output:
+        output :
             If True, print the results of the calculations.
 
 
@@ -4550,27 +4550,27 @@ class STEPSuperconductingTFCoil(SuperconductingTFCoil):
 
         Parameters
         ----------
-        dr_tf_wp_with_insulation:
+        dr_tf_wp_with_insulation :
             Radial thickness of the winding pack including insulation [m].
-        dx_tf_wp_insulation:
+        dx_tf_wp_insulation :
             Thickness of winding-pack insulation [m].
-        dx_tf_wp_insertion_gap:
+        dx_tf_wp_insertion_gap :
             Insertion gap thickness inside the winding pack [m].
-        n_tf_wp_layers:
+        n_tf_wp_layers :
             Number of radial layers (turn rows).
-        dx_tf_wp_toroidal_min:
+        dx_tf_wp_toroidal_min :
             Minimum toroidal thickness of the winding pack [m].
-        n_tf_wp_pancakes:
+        n_tf_wp_pancakes :
             Number of toroidal pancakes per radial layer.
-        c_tf_coil:
+        c_tf_coil :
             Total TF coil current [A].
-        dx_tf_turn_insulation:
+        dx_tf_turn_insulation :
             Thickness of the turn (intra-turn) insulation [m].
 
         Returns
         -------
         :
-            STEPIntegerTurnGeometry
+            STEPIntegerTurnGeometry.
 
         Notes
         -----
@@ -4682,21 +4682,21 @@ class STEPSuperconductingTFCoil(SuperconductingTFCoil):
 
         Parameters
         ----------
-        dia_tf_turn_coolant_channel:
+        dia_tf_turn_coolant_channel :
             Diameter of the coolant channel in a TF coil turn [m].
-        n_tf_coil_turns:
+        n_tf_coil_turns :
             Number of turns in the TF coil.
-        a_tf_turn_tape_stack:
+        a_tf_turn_tape_stack :
             Area of the tape stack in a single TF coil turn [m²].
-        a_tf_turn_insulation:
+        a_tf_turn_insulation :
             Area of the insulation in a single TF coil turn [m²].
-        a_tf_coil_inboard_case:
+        a_tf_coil_inboard_case :
             Area of the inboard case of the TF coil [m²].
-        n_tf_coils:
+        n_tf_coils :
             Number of TF coils.
-        a_tf_inboard_total:
+        a_tf_inboard_total :
             Total area of the inboard section of the TF coil [m²].
-        a_tf_wp_ground_insulation:
+        a_tf_wp_ground_insulation :
             Area of the ground insulation in the winding pack [m²].
 
         Returns
@@ -4737,28 +4737,28 @@ class STEPSuperconductingTFCoil(SuperconductingTFCoil):
         Parameters
         ----------
         a_tf_turn :
-            Cross-sectional area of the TF turn [m²]
+            Cross-sectional area of the TF turn [m²].
         b_tf_inboard_peak :
-            Peak field at conductor [T]
+            Peak field at conductor [T].
         cur_tf_turn :
-            Operating current per turn [A]
+            Operating current per turn [A].
         temp_tf_peak :
-            Coil temperature at peak field point [K]
+            Coil temperature at peak field point [K].
         i_tf_superconductor :
             Integer identifier for the superconductor material model to use.
         dr_tf_hts_tape :
-            Thickness of the HTS tape [m]
+            Thickness of the HTS tape [m].
         dx_tf_hts_tape_rebco :
-            Width of the REBCO layer in the HTS tape [m]
+            Width of the REBCO layer in the HTS tape [m].
         dx_tf_hts_tape_total :
-            Total width of the HTS tape [m]
+            Total width of the HTS tape [m].
         n_tf_turn_superconducting_strands :
-            Number of HTS tapes stacked in the turn
+            Number of HTS tapes stacked in the turn.
 
         Returns
         -------
         :
-            TFSuperconductorLimits
+            TFSuperconductorLimits.
 
         Raises
         ------
@@ -4877,9 +4877,9 @@ class STEPSuperconductingTFCoil(SuperconductingTFCoil):
 
         Parameters
         ----------
-        dx_tape_stack:
+        dx_tape_stack :
             Available height for the tape stack [m]. Must be >= 0.
-        dx_hts_tape:
+        dx_hts_tape :
             Height of a single HTS tape [m]. Must be > 0.
 
         Returns
@@ -4948,22 +4948,22 @@ class STEPSuperconductingTFCoil(SuperconductingTFCoil):
 
         Parameters
         ----------
-        n_tf_coils:
-            n_tf_coils: Number of TF coils.
-        n_tf_coil_turns:
-            n_tf_coil_turns: Total number of turns in the TF coil winding pack.
-        len_tf_coil:
-            len_tf_coil: Length of a single TF coil (in meters).
-        n_tf_turn_superconducting_strands:
-            n_tf_turn_superconducting_strands: Number of superconducting tapes/strands
+        n_tf_coils :
+            Number of TF coils.
+        n_tf_coil_turns :
+            Total number of turns in the TF coil winding pack.
+        len_tf_coil :
+            Length of a single TF coil [m].
+        n_tf_turn_superconducting_strands :
+            Number of superconducting tapes/strands
             per turn in the TF coil.
 
         Returns
         -------
         tuple[float, float]
             Tuple containing:
-            - Length of superconductor in one TF coil (in meters).
-            - Total length of superconductor in all TF coils (in meters).
+            - Length of superconductor in one TF coil [m].
+            - Total length of superconductor in all TF coils [m].
         """
         return _tf_superconductor_lengths(
             n_tf_coils, n_tf_coil_turns, len_tf_coil, n_tf_turn_superconducting_strands
@@ -5083,14 +5083,14 @@ def lambda_term(tau: float, omega: float) -> float:
     Parameters
     ----------
     tau :
-        tau_{s,k} = (R_{s,k} - R_{c,k}) / R_k
+        tau_{s,k} = (R_{s,k} - R_{c,k}) / R_k.
     omega :
-        omega_k = R_{c,k}/R_k
+        omega_k = R_{c,k}/R_k.
 
     Returns
     -------
     :
-        integral
+        Integral.
     """
     p = 1.0 - omega**2.0
 
@@ -5116,21 +5116,21 @@ def _theta_factor_integral(
     Parameters
     ----------
     ro_vv :
-        the radius of the outboard edge of the VV CCL
+        The radius of the outboard edge of the VV CCL.
     ri_vv :
-        the radius of the inboard edge of the VV CCL
+        The radius of the inboard edge of the VV CCL.
     rm_vv :
-        the radius where the maximum height of the VV CCL occurs
+        The radius where the maximum height of the VV CCL occurs.
     h_vv :
-        the maximum height of the VV CCL
+        The maximum height of the VV CCL.
     theta1_vv :
-        the polar angle of the point at which one circular arc is
-        joined to another circular arc in the approximation to the VV CCL
+        The polar angle of the point at which one circular arc is
+        joined to another circular arc in the approximation to the VV CCL.
 
     Returns
     -------
     :
-        theta factor.
+        Theta factor.
     """
     omega, tau, zc3 = _theta_arc_geometry(h_vv, ri_vv, rm_vv, ro_vv, theta1_vv)
 
@@ -5235,28 +5235,28 @@ def vv_stress_on_quench(
     Parameters
     ----------
     coil :
-        Tf coil properties on the CCL
+        Tf coil properties on the CCL.
     vv :
-        VV properties on the CCL
+        VV properties on the CCL.
     n_tf_coils :
-        the number of TF coils
+        The number of TF coils.
     n_tf_coil_turns :
-        the number of turns per TF coil
+        The number of turns per TF coil.
     s_rp :
-        the cross-sectional area of the radial plates of the TF coil
+        The cross-sectional area of the radial plates of the TF coil.
     s_cc :
-        the cross-sectional area of the TF coil case
+        The cross-sectional area of the TF coil case.
     taud :
-        the discharge time of the TF coil when quench occurs
+        The discharge time of the TF coil when quench occurs.
     i_op :
-        the 'normal' operating current of the TF coil
+        The 'normal' operating current of the TF coil.
     d_vv :
-        the thickness of the vacuum vessel shell
+        The thickness of the vacuum vessel shell.
 
     Returns
     -------
     :
-        the maximum stress experienced by the vacuum vessel
+        The maximum stress experienced by the vacuum vessel.
 
     Notes
     -----
@@ -5343,15 +5343,15 @@ def _inductance_factor(
     Parameters
     ----------
     H :
-        the maximum height of the structure
+        The maximum height of the structure.
     ri :
-        the radius of the inboard side of the structure CCL
+        The radius of the inboard side of the structure CCL.
     ro :
-        the radius of the outboard side of the structure CCL
+        The radius of the outboard side of the structure CCL.
     rm :
-        the radius at which `H` occurs
+        The radius at which `H` occurs.
     theta1 :
-        the polar angle of the point at which one circular arc is
+        The polar angle of the point at which one circular arc is
         joined to another circular arc in the approximation to the structure CCL,
         using an arbitrary origin of coordinates (Rc2, Zc2).
     """
@@ -5818,13 +5818,13 @@ def _tf_superconductor_lengths(
 
     Parameters
     ----------
-    n_tf_coils:
+    n_tf_coils :
         Number of TF coils.
-    n_tf_coil_turns:
+    n_tf_coil_turns :
         Number of turns in each TF coil.
-    len_tf_coil:
+    len_tf_coil :
         Path length of one turn [m], including any caller-specific adjustment.
-    n_superconducting_elements_per_turn:
+    n_superconducting_elements_per_turn :
         Resolved number of parallel cables or tapes per turn.
     """
     len_tf_coil_superconductor = (

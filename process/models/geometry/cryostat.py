@@ -12,17 +12,17 @@ def cryostat_geometry(
 
     Parameters
     ----------
-    r_cryostat_inboard:
-        cryostat internal radius
-    dr_cryostat:
-        external cryostat thickness
-    z_cryostat_half_inside:
-        cryostat internal half-height
+    r_cryostat_inboard :
+        Cryostat internal radius.
+    dr_cryostat :
+        External cryostat thickness.
+    z_cryostat_half_inside :
+        Cryostat internal half-height.
 
     Returns
     -------
     :
-        list of RectangleGeometry - dataclass returning rectangular geometry parameters
+        List of RectangleGeometry - dataclass returning rectangular geometry parameters.
     """
     # The cryostat is represented by 4 rectangular sections as follows:
 

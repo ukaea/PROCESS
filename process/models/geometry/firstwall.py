@@ -26,26 +26,26 @@ def _first_wall_upper_surfaces(
 
     Parameters
     ----------
-    radx_outer:
-        outboard radius of outer surface of first wall (m)
-    rminx_outer:
-        inboard radius of outer surface of first wall (m)
-    radx_inner:
-        outboard radius of inner surface of first wall (m)
-    rminx_inner:
-        inboard radius of inner surface of first wall (m)
-    triang:
-        plasma triangularity (dimensionless)
-    dz_fw_upper:
-        top first wall vertical thickness (m)
+    radx_outer :
+        Outboard radius of outer surface of first wall [m].
+    rminx_outer :
+        Inboard radius of outer surface of first wall [m].
+    radx_inner :
+        Outboard radius of inner surface of first wall [m].
+    rminx_inner :
+        Inboard radius of inner surface of first wall [m].
+    triang :
+        Plasma triangularity [dimensionless].
+    dz_fw_upper :
+        Top first wall vertical thickness [m].
 
     Returns
     -------
     :
-        ``(rs_upper_outboard, zs_upper_outboard, rs_upper_inboard,
-        zs_upper_inboard)``: radial and vertical coordinates of the half thin
+        (rs_upper_outboard, zs_upper_outboard, rs_upper_inboard,
+        zs_upper_inboard): radial and vertical coordinates of the half thin
         D-sections of the upper first wall outer and inner surfaces, each a
-        50-point ``float64`` array (m)
+        50-point float64 array [m].
     """
     # Upper first wall: outer surface
     kapx = dz_fw_upper / rminx_outer
@@ -80,36 +80,36 @@ def _first_wall_single_null(
 
     Parameters
     ----------
-    rs_upper_outboard:
-        radial coordinates of the upper first wall outer surface (m)
-    zs_upper_outboard:
-        vertical coordinates of the upper first wall outer surface (m)
-    rs_upper_inboard:
-        radial coordinates of the upper first wall inner surface (m)
-    zs_upper_inboard:
-        vertical coordinates of the upper first wall inner surface (m)
-    triang:
-        plasma triangularity (dimensionless)
-    dz_divertor:
-        vertical gap of the lower divertor (m)
-    dz_blkt_upper:
-        top blanket vertical thickness (m)
-    c_blnkith:
-        inboard blanket vertical thickness (m)
-    c_fwoth:
-        outboard first wall vertical thickness (m)
-    dr_fw_inboard:
-        inboard first wall radial thickness (m)
-    dr_fw_outboard:
-        outboard first wall radial thickness (m)
-    tfwvt:
-        top first wall vertical thickness (m)
+    rs_upper_outboard :
+        Radial coordinates of the upper first wall outer surface [m].
+    zs_upper_outboard :
+        Vertical coordinates of the upper first wall outer surface [m].
+    rs_upper_inboard :
+        Radial coordinates of the upper first wall inner surface [m].
+    zs_upper_inboard :
+        Vertical coordinates of the upper first wall inner surface [m].
+    triang :
+        Plasma triangularity [dimensionless].
+    dz_divertor :
+        Vertical gap of the lower divertor [m].
+    dz_blkt_upper :
+        Top blanket vertical thickness [m].
+    c_blnkith :
+        Inboard blanket vertical thickness [m].
+    c_fwoth :
+        Outboard first wall vertical thickness [m].
+    dr_fw_inboard :
+        Inboard first wall radial thickness [m].
+    dr_fw_outboard :
+        Outboard first wall radial thickness [m].
+    tfwvt :
+        Top first wall vertical thickness [m].
 
     Returns
     -------
     :
-        ``(rs, zs)``: radial and vertical coordinates of the closed single null
-        first wall contour, each a 300-point ``float64`` array (m)
+        (rs, zs): radial and vertical coordinates of the closed single null
+        first wall contour, each a 300-point float64 array [m].
     """
     # Lower first wall
     top_point = dz_divertor + dz_blkt_upper
@@ -145,28 +145,28 @@ def first_wall_geometry_lower(
 
     Parameters
     ----------
-    triang:
-        plasma triangularity
-    c_blnkith:
-        inboard blanket vertical thickness
-    c_fwoth:
-        outboard first wall vertical thickness
-    dr_fw_inboard:
-        inboard first wall radial thickness
-    dr_fw_outboard:
-        outboard first wall radial thickness
-    tfwvt:
-        top first wall vertical thickness
-    top_point:
-        top point for plotdhgap, equal to
+    triang :
+        Plasma triangularity.
+    c_blnkith :
+        Inboard blanket vertical thickness.
+    c_fwoth :
+        Outboard first wall vertical thickness.
+    dr_fw_inboard :
+        Inboard first wall radial thickness.
+    dr_fw_outboard :
+        Outboard first wall radial thickness.
+    tfwvt :
+        Top first wall vertical thickness.
+    top_point :
+        Top point for plotdhgap, equal to.
 
     Returns
     -------
     :
-        tuple containing the R coordinates for the outboard,
+        Tuple containing the R coordinates for the outboard,
         Z coordinates for the outboard,
         R coordinates for the inboard,
-        Z coordinates for the inboard of the first wall geometry below the midplane
+        Z coordinates for the inboard of the first wall geometry below the midplane.
     """
     # Lower first wall
     return gapped_half_sections(
@@ -193,28 +193,28 @@ def _first_wall_double_null(
 
     Parameters
     ----------
-    dz_divertor:
-        vertical gap of the lower divertor (m)
-    triang:
-        plasma triangularity (dimensionless)
-    dz_blkt_upper:
-        top blanket vertical thickness (m)
-    c_blnkith:
-        inboard blanket vertical thickness (m)
-    c_fwoth:
-        outboard first wall vertical thickness (m)
-    dr_fw_inboard:
-        inboard first wall radial thickness (m)
-    dr_fw_outboard:
-        outboard first wall radial thickness (m)
-    tfwvt:
-        top first wall vertical thickness (m)
+    dz_divertor :
+        Vertical gap of the lower divertor [m].
+    triang :
+        Plasma triangularity [dimensionless].
+    dz_blkt_upper :
+        Top blanket vertical thickness [m].
+    c_blnkith :
+        Inboard blanket vertical thickness [m].
+    c_fwoth :
+        Outboard first wall vertical thickness [m].
+    dr_fw_inboard :
+        Inboard first wall radial thickness [m].
+    dr_fw_outboard :
+        Outboard first wall radial thickness [m].
+    tfwvt :
+        Top first wall vertical thickness [m].
 
     Returns
     -------
     :
-        ``(rs, zs)``: each a list of two 200-point ``float64`` arrays (m),
-        outboard then inboard radial and vertical coordinates
+        (rs, zs): each a list of two 200-point float64 arrays [m],
+        outboard then inboard radial and vertical coordinates.
     """
     # Lower first wall
     top_point = dz_divertor + dz_blkt_upper
@@ -270,37 +270,37 @@ def first_wall_geometry_single_null(
 
     Parameters
     ----------
-    radx_outer:
-        outboard radius of outer surface of first wall
-    rminx_outer:
-        inboard radius of outer surface of first wall
-    radx_inner:
-        outboard radius of inner surface of first wall
-    rminx_inner:
-        inboard radius of inner surface of first wall
-    cumulative_upper:
-        cumulative vertical thicknesses of components above the midplane
-    triang:
-        plasma triangularity
-    cumulative_lower:
-        cumulative vertical thicknesses of components below the midplane
-    dz_blkt_upper:
-        top blanket vertical thickness
-    c_blnkith:
-        inboard blanket vertical thickness
-    c_fwoth:
-        outboard first wall vertical thickness
-    dr_fw_inboard:
-        inboard first wall radial thickness
-    dr_fw_outboard:
-        outboard first wall radial thickness
-    tfwvt:
-        top first wall vertical thickness
+    radx_outer :
+        Outboard radius of outer surface of first wall.
+    rminx_outer :
+        Inboard radius of outer surface of first wall.
+    radx_inner :
+        Outboard radius of inner surface of first wall.
+    rminx_inner :
+        Inboard radius of inner surface of first wall.
+    cumulative_upper :
+        Cumulative vertical thicknesses of components above the midplane.
+    triang :
+        Plasma triangularity.
+    cumulative_lower :
+        Cumulative vertical thicknesses of components below the midplane.
+    dz_blkt_upper :
+        Top blanket vertical thickness.
+    c_blnkith :
+        Inboard blanket vertical thickness.
+    c_fwoth :
+        Outboard first wall vertical thickness.
+    dr_fw_inboard :
+        Inboard first wall radial thickness.
+    dr_fw_outboard :
+        Outboard first wall radial thickness.
+    tfwvt :
+        Top first wall vertical thickness.
 
     Returns
     -------
     :
-        dataclass returning radial and vertical coordinates
+        Dataclass returning radial and vertical coordinates.
     """
     (rs_upper_outboard, zs_upper_outboard, rs_upper_inboard, zs_upper_inboard) = (
         _first_wall_upper_surfaces(
@@ -347,27 +347,27 @@ def first_wall_geometry_double_null(
 
     Parameters
     ----------
-    cumulative_lower:
-        cumulative vertical thicknesses of components below the midplane
-    triang:
-        plasma triangularity
-    dz_blkt_upper:
-        top blanket vertical thickness
-    c_blnkith:
-        inboard blanket vertical thickness
-    c_fwoth:
-        outboard first wall vertical thickness
-    dr_fw_inboard:
-        inboard first wall radial thickness
-    dr_fw_outboard:
-        outboard first wall radial thickness
-    tfwvt:
-        top first wall vertical thickness
+    cumulative_lower :
+        Cumulative vertical thicknesses of components below the midplane.
+    triang :
+        Plasma triangularity.
+    dz_blkt_upper :
+        Top blanket vertical thickness.
+    c_blnkith :
+        Inboard blanket vertical thickness.
+    c_fwoth :
+        Outboard first wall vertical thickness.
+    dr_fw_inboard :
+        Inboard first wall radial thickness.
+    dr_fw_outboard :
+        Outboard first wall radial thickness.
+    tfwvt :
+        Top first wall vertical thickness.
 
     Returns
     -------
     :
-        dataclass returning radial and vertical coordinates
+        Dataclass returning radial and vertical coordinates.
     """
     rs, zs = _first_wall_double_null(
         dz_divertor=cumulative_lower["dz_divertor"],

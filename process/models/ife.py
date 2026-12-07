@@ -5,8 +5,8 @@ This module contains routines for calculating the
 parameters of an Inertial Fusion Energy power plant.
 
 The numerical calculations are module-level kernels that receive explicit
-numerical operands and return results. The ``IFE`` class is the calling
-adapter: it owns model selection (``ifetyp``/``ifedrv``/``fbreed``/``ireactor``
+numerical operands and return results. The IFE class is the calling
+adapter: it owns model selection (ifetyp/ifedrv/fbreed/ireactor
 dispatch and validation), state reads and writes, warnings/errors and output.
 """
 
@@ -49,12 +49,12 @@ def radial_build_radii(chrad, fwdr, v1dr, bldr, v2dr, shdr, v3dr):
     ----------
     chrad, fwdr, v1dr, bldr, v2dr, shdr, v3dr : float
         Chamber radius and radial thicknesses of the first wall, void 1,
-        blanket, void 2, shield and void 3 (m).
+        blanket, void 2, shield and void 3 [m].
 
     Returns
     -------
     tuple[float, ...]
-        ``(r1, ..., r7)`` (m).
+        (r1, ..., r7) [m].
     """
     r1 = chrad
     r2 = r1 + fwdr
@@ -72,12 +72,12 @@ def vertical_build_below(chdzl, fwdzl, v1dzl, bldzl, v2dzl, shdzl, v3dzl):
     Parameters
     ----------
     chdzl, fwdzl, v1dzl, bldzl, v2dzl, shdzl, v3dzl : float
-        Vertical thicknesses below the midplane (m).
+        Vertical thicknesses below the midplane [m].
 
     Returns
     -------
     tuple[float, ...]
-        ``(zl1, ..., zl7)`` (m).
+        (zl1, ..., zl7) [m].
     """
     zl1 = chdzl
     zl2 = zl1 + fwdzl
@@ -90,17 +90,17 @@ def vertical_build_below(chdzl, fwdzl, v1dzl, bldzl, v2dzl, shdzl, v3dzl):
 
 
 def vertical_build_above_six(chdzu, fwdzu, v1dzu, bldzu, v2dzu, shdzu):
-    """Upper vertical build boundaries ``zu1`` to ``zu6`` above the midplane.
+    """Upper vertical build boundaries zu1 to zu6 above the midplane.
 
     Parameters
     ----------
     chdzu, fwdzu, v1dzu, bldzu, v2dzu, shdzu : float
-        Vertical thicknesses above the midplane (m).
+        Vertical thicknesses above the midplane [m].
 
     Returns
     -------
     tuple[float, ...]
-        ``(zu1, ..., zu6)`` (m).
+        (zu1, ..., zu6) [m].
     """
     zu1 = chdzu
     zu2 = zu1 + fwdzu
@@ -112,28 +112,28 @@ def vertical_build_above_six(chdzu, fwdzu, v1dzu, bldzu, v2dzu, shdzu):
 
 
 def vertical_build_top(zu6, v3dzu):
-    """Top of the device above the midplane, ``zu7`` (m)."""
+    """Top of the device above the midplane, zu7 (m)."""
     return zu6 + v3dzu
 
 
 def generic_build_volumes(radii, zl, zu):
-    """Component volumes of the generic (``ifetyp`` other than 1-4) build.
+    """Component volumes of the generic (ifetyp other than 1-4) build.
 
     Parameters
     ----------
     radii : tuple[float, ...]
-        ``(r1, ..., r7)`` radial build (m).
+        (r1, ..., r7) radial build [m].
     zl : tuple[float, ...]
-        ``(zl1, ..., zl7)`` vertical build below the midplane (m).
+        (zl1, ..., zl7) vertical build below the midplane [m].
     zu : tuple[float, ...]
-        ``(zu1, ..., zu7)`` vertical build above the midplane (m).
+        (zu1, ..., zu7) vertical build above the midplane [m].
 
     Returns
     -------
     tuple
-        ``(chvol, fwvol, v1vol, blvol, v2vol, shvol, v3vol)`` where ``chvol``
-        is a float and each other entry is a 3-tuple ``(side, top, bottom)``
-        (m3).
+        (chvol, fwvol, v1vol, blvol, v2vol, shvol, v3vol) where chvol
+        is a float and each other entry is a 3-tuple (side, top, bottom)
+        [m3].
     """
     r1, r2, r3, r4, r5, r6, r7 = radii
     zl1, zl2, zl3, zl4, zl5, zl6, zl7 = zl
@@ -194,7 +194,7 @@ def sombrero_chamber_volume(r1, chcylh, chrad):
 
 
 def sombrero_first_wall_volumes(r1, r2, chcylh, chrad, fwdzu, fwdzl):
-    """SOMBRERO first wall volumes ``(side, top, bottom)`` (m3)."""
+    """SOMBRERO first wall volumes (side, top, bottom) (m3)."""
     side = np.pi * (r2 * r2 - r1 * r1) * chcylh
     top = (1.0 / 3.0) * np.pi * (r2 * r2 * (chrad + fwdzu) - r1 * r1 * chrad)
     bottom = (1.0 / 3.0) * np.pi * (r2 * r2 * (chrad + fwdzl) - r1 * r1 * chrad)
@@ -202,9 +202,9 @@ def sombrero_first_wall_volumes(r1, r2, chcylh, chrad, fwdzu, fwdzl):
 
 
 def sombrero_first_void_volumes(r2, r3, chcylh, chrad, fwdz, v1dz):
-    """SOMBRERO first void volumes ``(side, top, bottom)`` (m3).
+    """SOMBRERO first void volumes (side, top, bottom) (m3).
 
-    ``fwdz`` and ``v1dz`` are ``(upper, lower)`` vertical thicknesses.
+    ``fwdz`` and ``v1dz`` are (upper, lower) vertical thicknesses.
     """
     fwdzu, fwdzl = fwdz
     v1dzu, v1dzl = v1dz
@@ -248,8 +248,8 @@ def sombrero_blanket_bottom_base(r3, r4, chrad, fwdzl, v1dzl, bldzl):
 def sombrero_cap_height(chrad, vertical, radial, cap_radius):
     """Height of a SOMBRERO blanket cap cylinder, by similar triangles (m).
 
-    ``vertical`` is ``(fwdz, v1dz, bldz)`` and ``radial`` is ``(fwdr, v1dr, bldr)``.
-    Raises ``ZeroDivisionError`` for a zero radial denominator, as the
+    vertical is (fwdz, v1dz, bldz) and radial is (fwdr, v1dr, bldr).
+    Raises ZeroDivisionError for a zero radial denominator, as the
     original expression does.
     """
     fwdz, v1dz, bldz = vertical
@@ -263,10 +263,10 @@ def sombrero_cap_volume(cap_radius, cap_height):
 
 
 def sombrero_second_void_volumes(radii, zl, zu, chamber, fwvol, v1vol, blvol):
-    """SOMBRERO second void volumes ``(side, top, bottom)`` (m3).
+    """SOMBRERO second void volumes (side, top, bottom) (m3).
 
-    ``chamber`` is ``(chdzu, chdzl, chrad, chcylh)``. ``fwvol``, ``v1vol`` and
-    ``blvol`` are read-only ``(side, top, bottom)`` sequences; the blanket values
+    chamber is (chdzu, chdzl, chrad, chcylh). fwvol, v1vol and
+    blvol are read-only (side, top, bottom) sequences; the blanket values
     must already include the cap corrections.
     """
     r1, _r2, _r3, r4, r5, _r6, _r7 = radii
@@ -284,7 +284,7 @@ def sombrero_second_void_volumes(radii, zl, zu, chamber, fwvol, v1vol, blvol):
 
 
 def sombrero_shield_volumes(r5, r6, zu5, zu6, zl5, zl6):
-    """SOMBRERO shield volumes ``(side, top, bottom)`` (m3)."""
+    """SOMBRERO shield volumes (side, top, bottom) (m3)."""
     side = np.pi * (r6 * r6 - r5 * r5) * (zu6 + zl6)
     top = np.pi * r5 * r5 * (zu6 - zu5)
     bottom = np.pi * r5 * r5 * (zl6 - zl5)
@@ -292,7 +292,7 @@ def sombrero_shield_volumes(r5, r6, zu5, zu6, zl5, zl6):
 
 
 def sombrero_third_void_volumes(r6, r7, zu6, zu7, zl6, zl7):
-    """SOMBRERO third void volumes ``(side, top, bottom)`` (m3)."""
+    """SOMBRERO third void volumes (side, top, bottom) (m3)."""
     side = np.pi * (r7 * r7 - r6 * r6) * (zu7 + zl7)
     top = np.pi * r6 * r6 * (zu7 - zu6)
     bottom = np.pi * r6 * r6 * (zl7 - zl6)
@@ -309,8 +309,8 @@ def hylife_build_volumes(radii, zl, zu, flirad):
 
     Returns
     -------
-    tuple
-        ``(chvol, fwvol, v1vol, blvol, v2vol, shvol, v3vol)``; see
+    :
+        (chvol, fwvol, v1vol, blvol, v2vol, shvol, v3vol); see
         :func:`generic_build_volumes`.
     """
     r1, r2, r3, r4, r5, r6, r7 = radii
@@ -425,10 +425,10 @@ def bld2019_third_void_height(zu6, zl6, trcl, stcl):
 def bld2019_build_volumes(radii, zl, zu, flirad, chrad, chdz, shield_dims):
     """Component volumes of the 2019 build.
 
-    ``chdz`` is ``(chdzl, chdzu)`` and ``shield_dims`` is
-    ``(shdr, shdzu, bldzu)``. Returns
-    ``(chvol, fwvol, v1vol, blvol, v2vol, shvol, v3vol)``; the 2019 build
-    sets ``v2vol`` top and bottom to zero.
+    chdz is (chdzl, chdzu) and shield_dims is
+    (shdr, shdzu, bldzu). Returns
+    (chvol, fwvol, v1vol, blvol, v2vol, shvol, v3vol); the 2019 build
+    sets v2vol top and bottom to zero.
     """
     chdzl, chdzu = chdz
     shdr, shdzu, bldzu = shield_dims
@@ -493,7 +493,7 @@ def osiris_fw_solid_angle(zl1, r1):
 
 
 def sector_wall_load_mw(p_fusion_total_mw, sang, a_fw_total):
-    """Neutron wall load for a first wall subtending solid angle ``sang`` (MW/m2)."""
+    """Neutron wall load for a first wall subtending solid angle sang (MW/m2)."""
     return p_fusion_total_mw * 0.5 * sang / a_fw_total
 
 
@@ -505,7 +505,7 @@ def total_wall_load_mw(p_fusion_total_mw, a_fw_total):
 def _interpolate_gain_efficiency(edrive, gain_table, efficiency_table):
     """Linear interpolation/extrapolation of gain and driver efficiency.
 
-    The tables hold data for ``edrive`` = 1 MJ, 2 MJ, ..., 10 MJ. Values are
+    The tables hold data for edrive = 1 MJ, 2 MJ, ..., 10 MJ. Values are
     floored at 0.01.
     """
     e = 1.0e-6 * edrive
@@ -546,7 +546,7 @@ def driver_gain_efficiency(edrive, gainve, etave):
     Parameters
     ----------
     edrive : float
-        Driver energy (J).
+        Driver energy [J].
     gainve : array-like, shape (10,)
         Gain vs driver energy data at 1 MJ to 10 MJ.
     etave : array-like, shape (10,)
@@ -554,8 +554,9 @@ def driver_gain_efficiency(edrive, gainve, etave):
 
     Returns
     -------
-    tuple[float, float]
-        ``(gain, etadrv)``.
+    gain:
+
+    etadrv:
     """
     return _interpolate_gain_efficiency(edrive, gainve, etave)
 
@@ -566,12 +567,12 @@ def laser_driver_gain_efficiency(edrive):
     Parameters
     ----------
     edrive : float
-        Driver energy (J).
+        Driver energy [J].
 
     Returns
     -------
     tuple[float, float]
-        ``(gain, etadrv)``.
+        (gain, etadrv).
     """
     # GVE(K): target gain at EDRIVE = K MegaJoules
     gve = [63.0, 95.0, 112.0, 125.0, 136.0, 144.0, 151.0, 157.0, 162.0, 166.0]
@@ -588,12 +589,12 @@ def ion_driver_gain_efficiency(edrive):
     Parameters
     ----------
     edrive : float
-        Driver energy (J).
+        Driver energy [J].
 
     Returns
     -------
     tuple[float, float]
-        ``(gain, etadrv)``.
+        (gain, etadrv).
     """
     # NOTE: TN and SM agree that the "incomplete" IONDRV model should
     # be removed. It is impossible to use without modifications to the
@@ -642,9 +643,9 @@ def target_factory_power_mw(ptargf, reprat):
 
 
 def material_densities(den_steel):
-    """Material densities (kg/m3) indexed by material number (see ``MATERIALS``).
+    """Material densities (kg/m3) indexed by material number (see MATERIALS).
 
-    ``den_steel`` is the steel density read from the fwbs variables.
+    den_steel is the steel density read from the fwbs variables.
     """
     return np.array([0.0, den_steel, 2300.0, 2020.0, 2010.0, 2400.0, 1.517, 55.0, 512.0])
 
@@ -652,8 +653,8 @@ def material_densities(den_steel):
 def material_masses(volumes, densities):
     """Material masses (kg) from material volumes and densities.
 
-    ``volumes`` has shape ``(MAXMAT + 1,)`` or ``(3, MAXMAT + 1)``; the
-    densities have shape ``(MAXMAT + 1,)`` and broadcast along materials.
+    volumes has shape (MAXMAT + 1,) or (3, MAXMAT + 1); the
+    densities have shape (MAXMAT + 1,) and broadcast along materials.
     """
     return volumes * densities
 
@@ -664,7 +665,7 @@ def component_mass_totals(fwmatm, blmatm, shmatm):
     Returns
     -------
     tuple[float, float, float]
-        ``(m_fw_total, m_blkt_total, whtshld)``.
+        (m_fw_total, m_blkt_total, whtshld).
     """
     m_fw_total = 0.0
     m_blkt_total = 0.0
@@ -706,9 +707,9 @@ def flibe_inventory_mass(chmatm, fwmatm, v1matm, blmatm, v2matm, shmatm, v3matm)
 
 
 def core_breeder_fraction_scaling(mflibe, m_blkt_li2o, m_blkt_lithium, fbreed):
-    """Scale breeder inventories by ``1 / (1 - fbreed)`` (kg).
+    """Scale breeder inventories by 1 / (1 - fbreed) (kg).
 
-    ``fbreed`` must already be validated by the caller.
+    fbreed must already be validated by the caller.
     """
     return (
         mflibe / (1.0 - fbreed),
@@ -750,7 +751,7 @@ def standard_blanket_heat_mw(p_plant_primary_heat_mw, p_fw_div_heat_deposited_mw
 
 
 def lost_fusion_power_mw(priheat, p_plant_primary_heat_mw):
-    """Fusion power lost via holes (MW); equal to ``priheat * fhole``."""
+    """Fusion power lost via holes (MW); equal to priheat * fhole."""
     return priheat - p_plant_primary_heat_mw
 
 
@@ -777,7 +778,7 @@ def cryogenic_helium_power(p_cryo_plant_electric_mw):
 def pulsed_power_load_mw(terms):
     """Total pulsed power system load (MW).
 
-    ``terms`` are summed left to right in the order: cryogenic plant, vacuum
+    terms are summed left to right in the order: cryogenic plant, vacuum
     pumps, target delivery, target factory, heat transport pumps, tritium
     plant, driver wall plug, base load, floor load, lithium pump.
     """
@@ -821,7 +822,7 @@ def watts_to_megawatts(power_w):
 def secondary_heat_mw(terms):
     """Total secondary heat removal (MW).
 
-    ``terms`` are summed left to right in the order: driver heat loss, nuclear
+    terms are summed left to right in the order: driver heat loss, nuclear
     loss, facilities, vacuum pumps, tritium plant, delivery system, target
     factory, cryogenic plant, heat transport pumps.
     """
@@ -854,7 +855,7 @@ def reactor_building_volumes(r7, zl7, zu7, rbwt, rbrt, fndt):
     Returns
     -------
     tuple[float, float]
-        ``(vrci, rbv)``: internal and external volumes.
+        (vrci, rbv): internal and external volumes.
     """
     hrbi = zl7 + zu7
     wrbi = r7
@@ -871,8 +872,8 @@ def reactor_building_volumes(r7, zl7, zu7, rbwt, rbrt, fndt):
 def maintenance_building_volumes(r6, zl6, zu6, dims, shield):
     """Maintenance building and warm shop volumes (m3).
 
-    ``dims`` is ``(trcl, hccl, hcwt, stcl, fndt)`` and ``shield`` is
-    ``(wgt2, whtshld)``. Returns ``(rmbv, wsv)``.
+    dims is (trcl, hccl, hcwt, stcl, fndt) and shield is
+    (wgt2, whtshld). Returns (rmbv, wsv).
     """
     trcl, hccl, hcwt, stcl, fndt = dims
     wgt2, whtshld = shield
@@ -912,7 +913,7 @@ def cryogenic_building_volume(helpow):
 def effective_floor_area(volumes):
     """Effective floor area for the AC power module (m2).
 
-    ``volumes`` is ``(rbv, rmbv, wsv, triv, elev, conv, cryv, admv, shov)``
+    volumes is (rbv, rmbv, wsv, triv, elev, conv, cryv, admv, shov)
     (m3), summed left to right.
     """
     return reduce(operator.add, volumes) / 6.0
@@ -924,19 +925,19 @@ def total_nuclear_building_volume(vrci, rmbv, wsv, triv, cryv):
 
 
 def clipped_material_volume(volume, fractions):
-    """Material volumes ``max(0, volume * fraction)`` for one region (m3).
+    """Material volumes max(0, volume * fraction) for one region (m3).
 
     Parameters
     ----------
     volume : float
-        Volume of the region (m3).
+        Volume of the region [m3].
     fractions : array, shape (n_materials,)
         Material fractions of the region.
 
     Returns
     -------
     numpy.ndarray, shape (n_materials,)
-        Non-negative material volumes (m3).
+        Non-negative material volumes [m3].
     """
     material_volumes = volume * np.asarray(fractions)
     # Match max(0.0, value), including NaN and negative zero.
@@ -944,19 +945,19 @@ def clipped_material_volume(volume, fractions):
 
 
 def clipped_region_material_volumes(volumes, fractions):
-    """Material volumes for a region set, ``max(0, volume * fraction)`` (m3).
+    """Material volumes for a region set, max(0, volume * fraction) (m3).
 
     Parameters
     ----------
     volumes : array, shape (3,)
-        Volumes of the side, top and bottom parts of the region (m3).
+        Volumes of the side, top and bottom parts of the region [m3].
     fractions : array, shape (3, n_materials)
         Material fractions of each part.
 
     Returns
     -------
     numpy.ndarray, shape (3, n_materials)
-        Non-negative material volumes (m3).
+        Non-negative material volumes [m3].
     """
     material_volumes = np.asarray(volumes)[:, None] * fractions
     return np.where(material_volumes > 0.0, material_volumes, 0.0).astype(np.float64)
@@ -977,10 +978,10 @@ class IFE(Model):
         ----------
         availability :
             A pointer to the availability model, allowing use of availability's
-            variables/methods
+            variables/methods.
         costs :
             A pointer to the costs model, allowing the use of costs'
-            variables/methods
+            variables/methods.
         """
         self.outfile: int = constants.NOUT
         self.availability = availability
@@ -1001,8 +1002,8 @@ class IFE(Model):
 
         Parameters
         ----------
-        output:
-            indicate whether output should be written to the output file, or not
+        output :
+            Indicate whether output should be written to the output file, or not.
 
         """
         # Device build
@@ -1049,22 +1050,22 @@ class IFE(Model):
     # -- adapter helpers: store kernel results into state at the call site --
 
     def _store_radii(self, radii):
-        """Store the radial build ``(r1, ..., r7)``."""
+        """Store the radial build (r1, ..., r7)."""
         ife = self.data.ife
         ife.r1, ife.r2, ife.r3, ife.r4, ife.r5, ife.r6, ife.r7 = radii
 
     def _store_vertical_below(self, zl):
-        """Store the vertical build below the midplane ``(zl1, ..., zl7)``."""
+        """Store the vertical build below the midplane (zl1, ..., zl7)."""
         ife = self.data.ife
         ife.zl1, ife.zl2, ife.zl3, ife.zl4, ife.zl5, ife.zl6, ife.zl7 = zl
 
     def _store_vertical_above_six(self, zu):
-        """Store the vertical build above the midplane ``(zu1, ..., zu6)``."""
+        """Store the vertical build above the midplane (zu1, ..., zu6)."""
         ife = self.data.ife
         ife.zu1, ife.zu2, ife.zu3, ife.zu4, ife.zu5, ife.zu6 = zu
 
     def _radii(self):
-        """Current radial build as a tuple ``(r1, ..., r7)``."""
+        """Current radial build as a tuple (r1, ..., r7)."""
         ife = self.data.ife
         return (ife.r1, ife.r2, ife.r3, ife.r4, ife.r5, ife.r6, ife.r7)
 
@@ -1079,7 +1080,7 @@ class IFE(Model):
         return (ife.zu1, ife.zu2, ife.zu3, ife.zu4, ife.zu5, ife.zu6, ife.zu7)
 
     def _store_region_volumes(self, fwvol, v1vol, blvol, v2vol, shvol, v3vol):
-        """Store the region volumes ``(side, top, bottom)`` of each component."""
+        """Store the region volumes (side, top, bottom) of each component."""
         ife = self.data.ife
         ife.fwvol[:] = fwvol
         ife.v1vol[:] = v1vol
@@ -1089,7 +1090,7 @@ class IFE(Model):
         ife.v3vol[:] = v3vol
 
     def _store_material_volumes(self, chvol, n_materials):
-        """Store clipped material volumes for the first ``n_materials`` materials.
+        """Store clipped material volumes for the first n_materials materials.
 
         The chamber volume is passed explicitly because some builds keep it as
         a local value rather than storing it in the state.
@@ -1129,8 +1130,8 @@ class IFE(Model):
 
         Parameters
         ----------
-        output:
-            boolean to control writing of output to outfile/mfile
+        output :
+            Boolean to control writing of output to outfile/mfile.
         """
         match self.data.ife.ifetyp:
             case 1:
@@ -1177,7 +1178,7 @@ class IFE(Model):
             process_output.ovarre(self.outfile, f"{title} (m)", f"({name})", thickness)
 
     def _output_vertical_build(self):
-        """Write the vertical build records (midplane layout for ``ifetyp == 4``)."""
+        """Write the vertical build records (midplane layout for ifetyp == 4)."""
         vertical_build_data = [
             ["Base of device", None, 0.0, -self.data.ife.zl7],
             ["Void 3 lower", "v3dzl", self.data.ife.v3dzl, -self.data.ife.zl6],
@@ -1213,7 +1214,7 @@ class IFE(Model):
                 )
 
     def _output_vertical_build_midplane(self, vertical_build_data):
-        """Write the midplane and edge vertical build records (``ifetyp == 4``)."""
+        """Write the midplane and edge vertical build records (ifetyp == 4)."""
         process_output.oheadr(self.outfile, "Vertical build - Midplane")
         process_output.write(
             self.outfile, "\t" * 20 + "Thickness (m)" + "\t" * 3 + "Radius (m)"
@@ -1361,7 +1362,7 @@ class IFE(Model):
         """SOMBRERO first wall, first void and blanket volumes (with cap corrections).
 
         Writes are ordered so that the blanket cap height, which can raise
-        ``ZeroDivisionError``, sees the same partial state as the baseline.
+        ZeroDivisionError, sees the same partial state as the baseline.
         """
         ife = self.data.ife
 
@@ -1589,7 +1590,7 @@ class IFE(Model):
 
         The lithium fraction is written before the blanket thickness, and the
         pump quantities before the reactor head fraction, which can raise
-        ``ZeroDivisionError``; the order matches the baseline.
+        ZeroDivisionError; the order matches the baseline.
         """
         ife = self.data.ife
 
@@ -1714,8 +1715,8 @@ class IFE(Model):
 
         Parameters
         ----------
-        output:
-             (Default value = False)
+        output :
+             (Default value = False).
 
         Raises
         ------
@@ -1798,7 +1799,7 @@ class IFE(Model):
             )
 
     def _output_driver_physics(self):
-        """Write the physics and driver records (``ifephy(output=True)``)."""
+        """Write the physics and driver records (ifephy(output=True))."""
         ife = self.data.ife
         physics = self.data.physics
 
@@ -1843,8 +1844,8 @@ class IFE(Model):
 
         Parameters
         ----------
-        edrive:
-            Driver energy (J)
+        edrive :
+            Driver energy [J].
         gainve(10):
             Gain vs energy data
         etave(10):
@@ -1852,10 +1853,10 @@ class IFE(Model):
 
         Returns
         -------
-        gain   :
-            Target gain
+        gain :
+            Target gain.
         etadrv :
-            Driver efficiency
+            Driver efficiency.
 
         Notes
         -----
@@ -1874,8 +1875,8 @@ class IFE(Model):
 
         Parameters
         ----------
-        edrive:
-            Driver energy (J)
+        edrive :
+            Driver energy [J].
 
         Returns
         -------
@@ -1903,8 +1904,8 @@ class IFE(Model):
 
         Parameters
         ----------
-        edrive:
-            Driver energy (J)
+        edrive :
+            Driver energy [J].
 
         Returns
         -------
@@ -1969,8 +1970,8 @@ class IFE(Model):
 
         Parameters
         ----------
-        output:
-             (Default value = False)
+        output :
+             (Default value = False).
 
         Raises
         ------
@@ -2174,8 +2175,8 @@ class IFE(Model):
 
         Parameters
         ----------
-        output:
-             (Default value = False)
+        output :
+             (Default value = False).
         """
         ife = self.data.ife
         fwbs = self.data.fwbs
@@ -2209,7 +2210,7 @@ class IFE(Model):
             self._output_reactor_powers()
 
     def _store_net_electric_power(self):
-        """Store gross, recirculating and net electric power (``ireactor == 1``)."""
+        """Store gross, recirculating and net electric power (ireactor == 1)."""
         ife = self.data.ife
         heat = self.data.heat_transport
 
@@ -2234,7 +2235,7 @@ class IFE(Model):
         )
 
     def _output_heat_flows(self):
-        """Write the primary and secondary heat records (``ireactor == 1``)."""
+        """Write the primary and secondary heat records (ireactor == 1)."""
         ife = self.data.ife
         fwbs = self.data.fwbs
         heat = self.data.heat_transport
@@ -2293,7 +2294,7 @@ class IFE(Model):
         process_output.oblnkl(self.outfile)
 
     def _output_heat_removal(self):
-        """Write the heat removal records (``ireactor == 1``)."""
+        """Write the heat removal records (ireactor == 1)."""
         ife = self.data.ife
         heat = self.data.heat_transport
 
@@ -2341,7 +2342,7 @@ class IFE(Model):
         )
 
     def _output_reactor_powers(self):
-        """Write the reactor power summary records (``ireactor == 1``)."""
+        """Write the reactor power summary records (ireactor == 1)."""
         heat = self.data.heat_transport
 
         if self.data.costs.ireactor == 1:
@@ -2375,8 +2376,8 @@ class IFE(Model):
 
         Parameters
         ----------
-        output:
-             (Default value = False)
+        output :
+             (Default value = False).
         """
         ife = self.data.ife
         buildings = self.data.buildings
@@ -2427,7 +2428,7 @@ class IFE(Model):
         self._output_ac_totals()
 
     def _output_ac_power(self, basemw, pmwpm2, pump_power_mw):
-        """Write the AC load records (``ifeacp(output=True)``)."""
+        """Write the AC load records (ifeacp(output=True))."""
         ife = self.data.ife
         buildings = self.data.buildings
         heat = self.data.heat_transport
@@ -2485,7 +2486,7 @@ class IFE(Model):
             )
 
     def _output_ac_totals(self):
-        """Write the total AC power records (``ifeacp(output=True)``)."""
+        """Write the total AC power records (ifeacp(output=True))."""
         heat = self.data.heat_transport
 
         process_output.oblnkl(self.outfile)
@@ -2514,8 +2515,8 @@ class IFE(Model):
 
         Parameters
         ----------
-        output:
-             (Default value = False)
+        output :
+             (Default value = False).
         """
         buildings = self.data.buildings
 
@@ -2540,7 +2541,7 @@ class IFE(Model):
         Returns
         -------
         tuple[float, float, float, float, float, float]
-            ``(vrci, rbv, rmbv, wsv, cryv, elev)`` for the output records.
+            (vrci, rbv, rmbv, wsv, cryv, elev) for the output records.
         """
         ife = self.data.ife
         buildings = self.data.buildings
@@ -2587,7 +2588,7 @@ class IFE(Model):
         Returns
         -------
         tuple[float, float]
-            ``(rmbv, wsv)`` for the building volume records.
+            (rmbv, wsv) for the building volume records.
         """
         ife = self.data.ife
         buildings = self.data.buildings

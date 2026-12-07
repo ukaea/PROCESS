@@ -47,11 +47,11 @@ def _coverage_factor(
 
     Parameters
     ----------
-    n_divertors:
+    n_divertors :
         Number of divertors.
-    f_ster_div_single:
+    f_ster_div_single :
         Solid angle fraction taken by one divertor.
-    f_a_fw_outboard_hcd:
+    f_a_fw_outboard_hcd :
         Fraction of outboard first wall area covered by HCD and diagnostics.
 
     Returns
@@ -72,13 +72,13 @@ def _nuclear_power(
 
     Parameters
     ----------
-    p_neutron_total_mw:
-        Total neutron power (MW).
-    pnuc_fw_ratio_dcll:
+    p_neutron_total_mw :
+        Total neutron power [MW].
+    pnuc_fw_ratio_dcll :
         Fraction of nuclear power deposited in the first wall.
-    f_p_blkt_multiplication:
+    f_p_blkt_multiplication :
         Blanket energy multiplication factor.
-    covf:
+    covf :
         Blanket coverage factor.
 
     Returns
@@ -573,7 +573,7 @@ class DCLL(InboardBlanket, OutboardBlanket):
 
         Parameters
         ----------
-        output:
+        output :
 
         """
         covf = _coverage_factor(
@@ -911,7 +911,7 @@ class DCLL(InboardBlanket, OutboardBlanket):
 
         Parameters
         ----------
-        output:
+        output :
 
         """
         # If there are FCIs then how much of the radial build is FCI?

@@ -101,7 +101,7 @@ class Structure(Model):
         Parameters
         ----------
         output :
-            indicate whether output should be written to the output file, or not
+            Indicate whether output should be written to the output file, or not.
         """
         # Total weight of the PF coil conductor and its structure
         total_weight_pf = (
@@ -166,52 +166,52 @@ class Structure(Model):
 
         Parameters
         ----------
-        ai:
-            plasma current (max design value) (A)
-        r0:
-            plasma major radius (m)
-        a:
-            plasma minor radius (m)
-        akappa:
-            plasma elongation
-        b0:
-            axial B-field (T)
+        ai :
+            Plasma current (max design value) [A].
+        r0 :
+            Plasma major radius [m].
+        a :
+            Plasma minor radius [m].
+        akappa :
+            Plasma elongation.
+        b0 :
+            Axial B-field [T].
         i_tf_sup :
-            switch denoting whether TF coils are superconducting
+            Switch denoting whether TF coils are superconducting.
         i_pf_conductor :
-            switch denoting whether PF & CS coils are resistive
-        tf_h_width:
-            TF coil horizontal dr_bore (m)
-        tfhmax:
-            TF coil max height (m)
-        shldmass:
-            total mass of shield (kg)
-        dvrtmass:
-            total mass of divertor and assoc. structure (kg)
-        pfmass:
-            total mass of PF coils plus cases (kg)
-        tfmass:
-            total mass of TF coils plus cases (kg)
-        blmass:
-            blanket mass (kg)
-        m_fw_total:
-            first wall mass (kg)
-        m_fw_blkt_div_coolant_total:
-            total water coolant mass (kg)
-        dewmass:
-            vacuum vessel + cryostat mass (kg)
+            Switch denoting whether PF & CS coils are resistive.
+        tf_h_width :
+            TF coil horizontal dr_bore [m].
+        tfhmax :
+            TF coil max height [m].
+        shldmass :
+            Total mass of shield [kg].
+        dvrtmass :
+            Total mass of divertor and assoc. structure [kg].
+        pfmass :
+            Total mass of PF coils plus cases [kg].
+        tfmass :
+            Total mass of TF coils plus cases [kg].
+        blmass :
+            Blanket mass [kg].
+        m_fw_total :
+            First wall mass [kg].
+        m_fw_blkt_div_coolant_total :
+            Total water coolant mass [kg].
+        dewmass :
+            Vacuum vessel + cryostat mass [kg].
         output :
-            indicate whether output should be written to the output file, or not
+            Indicate whether output should be written to the output file, or not.
 
 
         Returns
         -------
         :
-            fncmass (`float`) mass of outer pf coil support fence (kg)
-            - aintmass (`float`) mass of intercoil support (kg)
-            - clgsmass (`float`) coil gravity support mass (kg)
-            - coldmass (`float`) total mass of cryogenic temp. stuff (kg)
-            - gsm (`float`) gravity support for magnets, and shield/blanket (kg)
+            Fncmass (`float`) mass of outer pf coil support fence [kg]
+            - aintmass (`float`) mass of intercoil support [kg]
+            - clgsmass (`float`) coil gravity support mass [kg]
+            - coldmass (`float`) total mass of cryogenic temp. stuff [kg]
+            - gsm (`float`) gravity support for magnets, and shield/blanket [kg]
         """
         fncmass, aintmass = _fence_and_intercoil_mass(ai, r0, a, akappa, b0, tf_h_width)
         if np.isinf(aintmass):

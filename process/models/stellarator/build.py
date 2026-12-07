@@ -7,15 +7,15 @@ from process.core.data_structure.base import DataStructure
 def _left_associative_sum(terms: tuple[float, ...]) -> float:
     """Add the terms left-to-right in the baseline expression order.
 
-    The explicit loop (not ``sum``) preserves the baseline floating-point
+    The explicit loop (not sum) preserves the baseline floating-point
     association bit-for-bit: CPython 3.12+ uses compensated (Neumaier)
-    summation inside ``sum`` for floats, which changes the last bits for
+    summation inside sum for floats, which changes the last bits for
     some inputs.
 
     Parameters
     ----------
     terms :
-        fixed-order numeric terms (same units), added left-to-right
+        fixed-order numeric terms (same units), added left-to-right.
 
     Returns
     -------
@@ -44,13 +44,13 @@ def _inboard_outboard_blanket_thicknesses(
     Parameters
     ----------
     blbuith, blbmith, blbpith :
-        inboard upper, middle and lower sub-assembly thicknesses (m)
+        Inboard upper, middle and lower sub-assembly thicknesses [m].
     blbuoth, blbmoth, blbpoth :
-        outboard upper, middle and lower sub-assembly thicknesses (m)
+        Outboard upper, middle and lower sub-assembly thicknesses [m].
 
     Returns
     -------
-    tuple of (inboard, outboard) blanket thicknesses (m)
+    tuple of (inboard, outboard) blanket thicknesses [m]
     """
     return (blbuith + blbmith + blbpith, blbuoth + blbmoth + blbpoth)
 
@@ -63,11 +63,11 @@ def _upper_shield_thickness(dr_shld_inboard: float, dr_shld_outboard: float) -> 
     Parameters
     ----------
     dr_shld_inboard, dr_shld_outboard :
-        inboard and outboard shield radial thicknesses (m)
+        Inboard and outboard shield radial thicknesses [m].
 
     Returns
     -------
-    upper shield thickness (m)
+    upper shield thickness [m]
     """
     return 0.5e0 * (dr_shld_inboard + dr_shld_outboard)
 
@@ -82,11 +82,11 @@ def _top_bottom_blanket_thickness(
     Parameters
     ----------
     dr_blkt_inboard, dr_blkt_outboard :
-        inboard and outboard blanket radial thicknesses (m)
+        Inboard and outboard blanket radial thicknesses [m].
 
     Returns
     -------
-    top/bottom blanket thickness (m)
+    top/bottom blanket thickness [m]
     """
     return 0.5e0 * (dr_blkt_inboard + dr_blkt_outboard)
 
@@ -99,13 +99,13 @@ def _first_wall_radial_thickness(radius_fw_channel: float, dr_fw_wall: float) ->
     Parameters
     ----------
     radius_fw_channel :
-        first wall coolant channel width (m)
+        First wall coolant channel width [m].
     dr_fw_wall :
-        first wall material thickness (m)
+        First wall material thickness [m].
 
     Returns
     -------
-    radial first wall thickness (m)
+    radial first wall thickness [m]
     """
     return 2.0e0 * radius_fw_channel + 2.0e0 * dr_fw_wall
 
@@ -118,16 +118,16 @@ def _dr_bore(rmajor: float, inboard_terms: tuple[float, ...]) -> float:
     Parameters
     ----------
     rmajor :
-        major radius (m)
+        Major radius [m].
     inboard_terms :
-        inboard radial build thicknesses in fixed order (m): dr_cs,
+        Inboard radial build thicknesses in fixed order [m]: dr_cs,
         dr_cs_tf_gap, dr_tf_inboard, dr_shld_vv_gap_inboard, dr_vv_inboard,
         dr_shld_inboard, dr_blkt_inboard, dr_fw_inboard,
-        dr_fw_plasma_gap_inboard, rminor
+        dr_fw_plasma_gap_inboard, rminor.
 
     Returns
     -------
-    machine bore radius (m)
+    machine bore radius [m]
     """
     return rmajor - _left_associative_sum(inboard_terms)
 
@@ -145,16 +145,16 @@ def _radial_build_to_plasma_centre(
     Parameters
     ----------
     dr_bore :
-        committed machine bore radius (m)
+        Committed machine bore radius [m].
     inboard_terms :
-        inboard radial build thicknesses in fixed order (m): dr_cs,
+        Inboard radial build thicknesses in fixed order [m]: dr_cs,
         dr_cs_tf_gap, dr_tf_inboard, dr_shld_vv_gap_inboard, dr_vv_inboard,
         dr_shld_inboard, dr_blkt_inboard, dr_fw_inboard,
-        dr_fw_plasma_gap_inboard, rminor
+        dr_fw_plasma_gap_inboard, rminor.
 
     Returns
     -------
-    radial build to plasma centre (m)
+    radial build to plasma centre [m]
     """
     return _left_associative_sum((dr_bore, *inboard_terms))
 
@@ -178,11 +178,11 @@ def _required_radial_space(
     ----------
     dr_tf_inboard, dr_shld_vv_gap_inboard, dr_vv_inboard, dr_shld_inboard,
     dr_blkt_inboard, dr_fw_inboard, dr_fw_plasma_gap_inboard :
-        inboard radial build thicknesses (m)
+        Inboard radial build thicknesses [m].
 
     Returns
     -------
-    required radial space (m)
+    required radial space [m]
     """
     return (
         dr_tf_inboard / 2.0e0
@@ -208,22 +208,22 @@ def _available_radial_space(
     Parameters
     ----------
     r_coil_minor :
-        stellarator coil minor radius (m)
+        Stellarator coil minor radius [m].
     f_coil_shape :
-        stellarator coil shape factor (-)
+        Stellarator coil shape factor [-].
     rminor :
-        minor radius (m)
+        Minor radius [m].
     stella_config_derivative_min_lcfs_coils_dist :
         derivative_min_LCFS_coils_dist for how strong the stellarator shape
-        changes wrt to aspect ratio
+        changes wrt to aspect ratio.
     f_st_rmajor :
-        stellarator major radius fraction (-)
+        Stellarator major radius fraction [-].
     stella_config_rminor_ref :
-        reference minor radius (m)
+        Reference minor radius [m].
 
     Returns
     -------
-    available radial space (m)
+    available radial space [m]
     """
     return (
         r_coil_minor * f_coil_shape - rminor
@@ -245,13 +245,13 @@ def _inboard_shield_inner_radius(
     Parameters
     ----------
     rmajor, rminor :
-        major and minor radii (m)
+        Major and minor radii [m].
     dr_fw_plasma_gap_inboard, dr_fw_inboard, dr_blkt_inboard, dr_shld_inboard :
-        inboard radial build thicknesses (m)
+        Inboard radial build thicknesses [m].
 
     Returns
     -------
-    radius to inner edge of inboard shield (m)
+    radius to inner edge of inboard shield [m]
     """
     return (
         rmajor
@@ -276,14 +276,14 @@ def _outboard_shield_outer_radius(
     Parameters
     ----------
     rmajor, rminor :
-        major and minor radii (m)
+        Major and minor radii [m].
     dr_fw_plasma_gap_outboard, dr_fw_outboard, dr_blkt_outboard,
     dr_shld_outboard :
-        outboard radial build thicknesses (m)
+        Outboard radial build thicknesses [m].
 
     Returns
     -------
-    radius to outer edge of outboard shield (m)
+    radius to outer edge of outboard shield [m]
     """
     return (
         rmajor
@@ -306,17 +306,17 @@ def _outboard_tf_leg_mid_radius(
     Parameters
     ----------
     r_shld_outboard_outer :
-        radius to outer edge of outboard shield (m)
+        Radius to outer edge of outboard shield [m].
     dr_vv_outboard :
-        outboard vacuum vessel thickness (m)
+        Outboard vacuum vessel thickness [m].
     dr_shld_vv_gap_outboard :
-        outboard shield/vacuum vessel gap (m)
+        Outboard shield/vacuum vessel gap [m].
     dr_tf_outboard :
-        outboard TF coil leg thickness (m)
+        Outboard TF coil leg thickness [m].
 
     Returns
     -------
-    radius to centre of outboard TF coil legs (m)
+    radius to centre of outboard TF coil legs [m]
     """
     return (
         r_shld_outboard_outer
@@ -337,17 +337,17 @@ def _tf_inside_half_height(
     Parameters
     ----------
     inboard_terms :
-        inboard build terms in fixed order (m): dr_shld_vv_gap_inboard,
+        Inboard build terms in fixed order [m]: dr_shld_vv_gap_inboard,
         dr_vv_inboard, dr_shld_inboard, dr_blkt_inboard, dr_fw_inboard,
-        dr_fw_plasma_gap_inboard, rminor
+        dr_fw_plasma_gap_inboard, rminor.
     outboard_terms :
-        outboard build terms in fixed order (m): rminor,
+        Outboard build terms in fixed order [m]: rminor,
         dr_fw_plasma_gap_outboard, dr_fw_outboard, dr_blkt_outboard,
-        dr_shld_outboard, dr_vv_outboard, dr_shld_vv_gap_outboard
+        dr_shld_outboard, dr_vv_outboard, dr_shld_vv_gap_outboard.
 
     Returns
     -------
-    height to inside edge of TF coil (m)
+    height to inside edge of TF coil [m]
     """
     return 0.5e0 * (
         _left_associative_sum(inboard_terms) + _left_associative_sum(outboard_terms)
@@ -367,15 +367,15 @@ def _first_wall_gross_area(
     Parameters
     ----------
     a_plasma_surface :
-        plasma surface area (m^2)
+        Plasma surface area [m^2].
     rminor :
-        minor radius (m)
+        Minor radius [m].
     dr_fw_plasma_gap_inboard, dr_fw_plasma_gap_outboard :
-        inboard and outboard first wall plasma gaps (m)
+        Inboard and outboard first wall plasma gaps [m].
 
     Returns
     -------
-    gross first wall area (m^2)
+    gross first wall area [m^2]
     """
     # Average minor radius of the first wall
     awall = rminor + 0.5e0 * (dr_fw_plasma_gap_inboard + dr_fw_plasma_gap_outboard)
@@ -388,13 +388,13 @@ def _first_wall_area_fhole_only(a_fw_total: float, fhole: float) -> float:
     Parameters
     ----------
     a_fw_total :
-        gross first wall area (m^2)
+        Gross first wall area [m^2].
     fhole :
-        fractional first wall area lost to the central hole (-)
+        Fractional first wall area lost to the central hole [-].
 
     Returns
     -------
-    reduced first wall area (m^2)
+    reduced first wall area [m^2]
     """
     return (1.0e0 - fhole) * a_fw_total
 
@@ -408,17 +408,17 @@ def _first_wall_area_fhole_divertor_hcd(
     Parameters
     ----------
     a_fw_total :
-        gross first wall area (m^2)
+        Gross first wall area [m^2].
     fhole :
-        fractional first wall area lost to the central hole (-)
+        Fractional first wall area lost to the central hole [-].
     f_ster_div_single :
-        fractional first wall area lost to the single null divertor (-)
+        Fractional first wall area lost to the single null divertor [-].
     f_a_fw_outboard_hcd :
-        fractional first wall area lost to outboard HCD (-)
+        Fractional first wall area lost to outboard HCD [-].
 
     Returns
     -------
-    reduced first wall area (m^2)
+    reduced first wall area [m^2]
     """
     return (1.0e0 - fhole - f_ster_div_single - f_a_fw_outboard_hcd) * a_fw_total
 
@@ -435,10 +435,10 @@ def st_build(stellarator, f_output: bool, data: DataStructure):
     ----------
     stellarator :
 
-    f_output:
+    f_output :
 
-    data: DataStructure
-        data structure object to provide model data
+    data : DataStructure
+        data structure object to provide model data.
 
     """
     if data.fwbs.blktmodel > 0:

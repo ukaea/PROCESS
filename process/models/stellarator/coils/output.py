@@ -95,8 +95,8 @@ def write(  # noqa: PLR0917
 
     quench_voltage :
 
-    data:
-        data structure object
+    data :
+        data structure object.
 
     """
     po.oheadr(stellarator.outfile, "Modular Coils")

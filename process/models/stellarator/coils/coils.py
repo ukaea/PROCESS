@@ -178,20 +178,20 @@ def intersect(x1, y1, x2, y2, xin):
     Parameters
     ----------
     x1 :
-        x values for first curve
+        x values for first curve.
     y1 :
-        y values for first curve
+        y values for first curve.
     x2 :
-        x values for first curve
+        x values for first curve.
     y2 :
-        y values for first curve
+        y values for first curve.
     xin :
-        initial guess for intersection point
+        Initial guess for intersection point.
 
     Returns
     -------
     :
-        x value at point of intersection on exit
+        x value at point of intersection on exit.
 
     """
     x = xin
@@ -291,8 +291,8 @@ def bmax_from_awp(
 
     r_coil_minor :
 
-    data: DataStructure
-        data structure object
+    data : DataStructure
+        data structure object.
     """
     return (
         2e-1  # this is mu x 1e6, to use current in MA

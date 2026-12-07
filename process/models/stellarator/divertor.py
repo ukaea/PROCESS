@@ -13,14 +13,14 @@ def sound_speed(t_scrape: float, m_fuel_amu: float) -> float:
     Parameters
     ----------
     t_scrape :
-        Divertor plasma temperature (eV)
+        Divertor plasma temperature [eV].
     m_fuel_amu :
-        Fuel particle mass (amu)
+        Fuel particle mass [amu].
 
     Returns
     -------
     c_s :
-        Sound speed of particles (m/s)
+        Sound speed of particles [m/s].
     """
     # Scrape-off temperature in Joules
 
@@ -37,18 +37,18 @@ def island_width(bmn: float, r: float, shear: float, n_res: float) -> float:
     Parameters
     ----------
     bmn :
-        Relative radial field perturbation
+        Relative radial field perturbation.
     r :
-        Major radius (m)
+        Major radius [m].
     shear :
-        Magnetic shear (/m)
+        Magnetic shear [/m].
     n_res :
-        Toroidal resonance number
+        Toroidal resonance number.
 
     Returns
     -------
     w_r :
-        Island size (m)
+        Island size [m].
     """
     # Island size (m)
 
@@ -61,14 +61,14 @@ def x_point_to_plate_distance(f_w: float, w_r: float) -> float:
     Parameters
     ----------
     f_w :
-        Island size fraction factor
+        Island size fraction factor.
     w_r :
-        Island size (m)
+        Island size [m].
 
     Returns
     -------
     delta :
-        Perpendicular (to plate) distance from X-point to divertor plate (m)
+        Perpendicular (to plate) distance from X-point to divertor plate [m].
     """
     # Perpendicular (to plate) distance from X-point to divertor plate (m)
 
@@ -81,16 +81,16 @@ def plate_length_along_plasma(r: float, m_res: float, n_res: float) -> float:
     Parameters
     ----------
     r :
-        Major radius (m)
+        Major radius [m].
     m_res :
-        Poloidal resonance number
+        Poloidal resonance number.
     n_res :
-        Toroidal resonance number
+        Toroidal resonance number.
 
     Returns
     -------
     l_p :
-        Length 'along' plasma (m)
+        Length 'along' plasma [m].
     """
     # Length 'along' plasma (m)
 
@@ -103,14 +103,14 @@ def connection_length(delta: float, theta: float) -> float:
     Parameters
     ----------
     delta :
-        Perpendicular (to plate) distance from X-point to divertor plate (m)
+        Perpendicular (to plate) distance from X-point to divertor plate [m].
     theta :
-        Field line pitch (rad)
+        Field line pitch [rad].
 
     Returns
     -------
     l_x_t :
-        Connection length from X-point to divertor plate (m)
+        Connection length from X-point to divertor plate [m].
     """
     # Connection length from X-point to divertor plate (m)
 
@@ -123,16 +123,16 @@ def power_decay_length(xi_p: float, l_x_t: float, c_s: float) -> float:
     Parameters
     ----------
     xi_p :
-        Perp. heat transport coefficient (m2/s)
+        Perp. heat transport coefficient [m2/s].
     l_x_t :
-        Connection length from X-point to divertor plate (m)
+        Connection length from X-point to divertor plate [m].
     c_s :
-        Sound speed of particles (m/s)
+        Sound speed of particles [m/s].
 
     Returns
     -------
     l_q :
-        Power decay length (m)
+        Power decay length [m].
     """
     # Power decay length (m)
 
@@ -147,18 +147,18 @@ def channel_broadening_factor(
     Parameters
     ----------
     xi_p :
-        Perp. heat transport coefficient (m2/s)
+        Perp. heat transport coefficient [m2/s].
     l_p :
-        Length 'along' plasma (m)
+        Length 'along' plasma [m].
     c_s :
-        Sound speed of particles (m/s)
+        Sound speed of particles [m/s].
     theta :
-        Field line pitch (rad)
+        Field line pitch [rad].
 
     Returns
     -------
     f_x :
-        Channel broadening factor
+        Channel broadening factor.
     """
     # Channel broadening length (m)
 
@@ -175,18 +175,18 @@ def divertor_plate_length(f_x: float, l_p: float, theta: float, alpha: float) ->
     Parameters
     ----------
     f_x :
-        Channel broadening factor
+        Channel broadening factor.
     l_p :
-        Length 'along' plasma (m)
+        Length 'along' plasma [m].
     theta :
-        Field line pitch (rad)
+        Field line pitch [rad].
     alpha :
-        Angle of incidence (rad)
+        Angle of incidence [rad].
 
     Returns
     -------
     l_d :
-        Length of a single divertor plate (m)
+        Length of a single divertor plate [m].
     """
     # Length of a single divertor plate (m)
 
@@ -201,28 +201,28 @@ def divertor_plate_area_and_heat_load(
     Parameters
     ----------
     n_res :
-        Toroidal resonance number
+        Toroidal resonance number.
     l_d :
-        Length of a single divertor plate (m)
+        Length of a single divertor plate [m].
     l_q :
-        Power decay length (m)
+        Power decay length [m].
     fdivwet :
-        Wetted area fraction of total plate area
+        Wetted area fraction of total plate area.
     f_asym :
-        Heat load peaking factor
+        Heat load peaking factor.
     p_div :
-        Power to divertor (MW)
+        Power to divertor [MW].
 
     Returns
     -------
     q_div :
-        Divertor heat load (MW/m2)
+        Divertor heat load [MW/m2].
     darea :
-        Total area of the divertor plates (m2)
+        Total area of the divertor plates [m2].
     l_w :
-        Divertor plate width (m)
+        Divertor plate width [m].
     a_eff :
-        Wetted area (m2)
+        Wetted area [m2].
     """
     # Total length of divertor plates (m)
 
@@ -251,14 +251,14 @@ def first_wall_area_fraction(darea: float, a_fw_total: float) -> float:
     Parameters
     ----------
     darea :
-        Total area of the divertor plates (m2)
+        Total area of the divertor plates [m2].
     a_fw_total :
-        Total first-wall area (m2)
+        Total first-wall area [m2].
 
     Returns
     -------
     fraction :
-        Divertor plate area fraction of the total first-wall area
+        Divertor plate area fraction of the total first-wall area.
     """
     return darea / a_fw_total
 
@@ -271,11 +271,11 @@ def st_div(stellarator, f_output: bool, data: DataStructure):
     Parameters
     ----------
     stellarator :
-        An object containing stellarator configuration and output handle
-    f_output:
+        An object containing stellarator configuration and output handle.
+    f_output :
 
-    data: DataStructure
-        data structure object to provide model data
+    data : DataStructure
+        data structure object to provide model data.
 
     References
     ----------
@@ -328,14 +328,14 @@ def _divertor_output_records(plate_geometry, data: DataStructure):
     ----------
     plate_geometry :
         Divertor geometry values as
-        ``(a_eff, l_d, l_w, f_x, l_q, w_r, Delta)``
-    data: DataStructure
-        data structure object
+        (a_eff, l_d, l_w, f_x, l_q, w_r, Delta)
+    data : DataStructure
+        data structure object.
 
     Returns
     -------
     records :
-        Ordered ``(description, varname, value)`` records for ``po.ovarre``
+        Ordered (description, varname, value) records for po.ovarre
     """
     a_eff, l_d, l_w, f_x, l_q, w_r, Delta = plate_geometry
     p_div = data.physics.p_plasma_separatrix_mw
@@ -388,12 +388,12 @@ def output(stellarator, plate_geometry, data: DataStructure):
     Parameters
     ----------
     stellarator :
-        An object containing stellarator configuration and output handle
+        An object containing stellarator configuration and output handle.
     plate_geometry :
         Divertor geometry values as
-        ``(a_eff, l_d, l_w, f_x, l_q, w_r, Delta)``
-    data: DataStructure
-        data structure object
+        (a_eff, l_d, l_w, f_x, l_q, w_r, Delta)
+    data : DataStructure
+        data structure object.
 
     """
     po.oheadr(stellarator.outfile, "Divertor")

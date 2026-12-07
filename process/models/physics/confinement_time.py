@@ -153,11 +153,11 @@ def _calculate_double_and_triple_product(
 
     Parameters
     ----------
-    nd_plasma_electrons_vol_avg:
+    nd_plasma_electrons_vol_avg :
         Volume averaged electron density [m⁻³].
-    temp_plasma_electrons_vol_avg_kev:
+    temp_plasma_electrons_vol_avg_kev :
         Volume averaged electron temperature [keV].
-    t_energy_confinement:
+    t_energy_confinement :
         Energy confinement time [s].
     """
     ntau = t_energy_confinement * nd_plasma_electrons_vol_avg
@@ -265,61 +265,61 @@ class PlasmaConfinementTime(Model):
         Parameters
         ----------
         m_fuel_amu :
-            Average mass of fuel [amu]
+            Average mass of fuel [amu].
         p_alpha_total_mw :
-            Alpha particle power [MW]
+            Alpha particle power [MW].
         aspect :
-            Aspect ratio [-]
+            Aspect ratio [-].
         b_plasma_toroidal_on_axis :
-            Toroidal field on axis [T]
+            Toroidal field on axis [T].
         nd_plasma_electrons_vol_avg :
-            Volume averaged electron density [/m³]
+            Volume averaged electron density [/m³].
         nd_plasma_electron_line :
-            Line-averaged electron density [/m³]
+            Line-averaged electron density [/m³].
         eps :
-            Inverse aspect ratio [-]
+            Inverse aspect ratio [-].
         hfact :
-            H factor on energy confinement scalings [-]
+            H factor on energy confinement scalings [-].
         i_confinement_time :
-            Switch for energy confinement scaling to use [-]
+            Switch for energy confinement scaling to use [-].
         i_plasma_ignited :
-            Switch for ignited calculation [-]
+            Switch for ignited calculation [-].
         kappa :
-            Plasma elongation [-]
+            Plasma elongation [-].
         kappa95 :
-            Plasma elongation at 95% surface [-]
+            Plasma elongation at 95% surface [-].
         p_non_alpha_charged_mw :
-            Non-alpha charged particle fusion power [MW]
+            Non-alpha charged particle fusion power [MW].
         p_hcd_injected_total_mw :
-            Auxiliary power to ions and electrons [MW]
+            Auxiliary power to ions and electrons [MW].
         plasma_current :
-            Plasma current [A]
+            Plasma current [A].
         pden_plasma_core_rad_reduced_vol_avg_mw :
-            Total reduced core radiation power [MW/m³]
+            Total reduced core radiation power [MW/m³].
         q95 :
             Edge safety factor (tokamaks), or rotational transform iotabar
-            (stellarators) [-]
+            (stellarators) [-].
         qstar :
-            Equivalent cylindrical edge safety factor [-]
+            Equivalent cylindrical edge safety factor [-].
         rmajor :
-            Plasma major radius [m]
+            Plasma major radius [m].
         rminor :
-            Plasma minor radius [m]
+            Plasma minor radius [m].
         temp_plasma_electron_density_weighted_kev :
-            Density weighted average electron temperature [keV]
+            Density weighted average electron temperature [keV].
         vol_plasma :
-            Plasma volume [m³]
+            Plasma volume [m³].
         zeff :
-            Plasma effective charge [-]
+            Plasma effective charge [-].
         eden_plasma_electrons_thermal_vol_avg :
-            Volume averaged electron thermal energy density [J/m³]
+            Volume averaged electron thermal energy density [J/m³].
         eden_plasma_ions_thermal_vol_avg :
-            Volume averaged ion thermal energy density [J/m³]
+            Volume averaged ion thermal energy density [J/m³].
 
         Returns
         -------
         ConfinementTimeData
-            Dataclass containing confinement time model calculation parameters
+            Dataclass containing confinement time model calculation parameters.
 
         Raises
         ------
@@ -1219,14 +1219,13 @@ class PlasmaConfinementTime(Model):
 
             Parameters
             ----------
-            hfact:
+            hfact :
                 H-factor to be used in the calculation.
-            hfact: float :
 
 
             Returns
             -------
-            float
+            :
                 The difference between the calculated power and the required power for
                 balance.
 
@@ -2506,26 +2505,26 @@ class PlasmaConfinementTime(Model):
         Parameters
         ----------
         cur_plasma_ma :
-            Plasma current [MA]
+            Plasma current [MA].
         b_plasma_toroidal_on_axis :
-            Toroidal magnetic field [T]
+            Toroidal magnetic field [T].
         nd_plasma_electron_line_19 :
-            Line averaged electron density [10¹⁹ m⁻³]
+            Line averaged electron density [10¹⁹ m⁻³].
         p_plasma_loss_mw :
-            Net Heating power [MW]
+            Net Heating power [MW].
         rmajor :
-            Plasma major radius [m]
+            Plasma major radius [m].
         kappa_ipb :
-            IPB specific plasma separatrix elongation [-]
+            IPB specific plasma separatrix elongation [-].
         aspect :
-            Aspect ratio [-]
+            Aspect ratio [-].
         afuel :
-            Fuel atomic mass number [-]
+            Fuel atomic mass number [-].
 
         Returns
         -------
         :
-            float: Menard NSTX-Petty hybrid confinement time [s]
+            float: Menard NSTX-Petty hybrid confinement time [s].
 
         Notes
         -----
@@ -2695,18 +2694,18 @@ def _neo_alcator_confinement_time(
     Parameters
     ----------
     dene20 :
-        Volume averaged electron density [10²⁰ m⁻³]
+        Volume averaged electron density [10²⁰ m⁻³].
     rminor :
-        Plasma minor radius [m]
+        Plasma minor radius [m].
     rmajor :
-        Plasma major radius [m]
+        Plasma major radius [m].
     qstar :
-        Equivalent cylindrical edge safety factor [-]
+        Equivalent cylindrical edge safety factor [-].
 
     Returns
     -------
     :
-        float: Neo-Alcator confinement time [s]
+        float: Neo-Alcator confinement time [s].
 
 
     References
@@ -2726,16 +2725,16 @@ def _mirnov_confinement_time(
     Parameters
     ----------
     rminor :
-        Plasma minor radius [m]
+        Plasma minor radius [m].
     kappa95 :
-        Plasma elongation at 95% flux surface [-]
+        Plasma elongation at 95% flux surface [-].
     cur_plasma_ma :
-        Plasma current [MA]
+        Plasma current [MA].
 
     Returns
     -------
     :
-        float: Mirnov scaling confinement time [s]
+        float: Mirnov scaling confinement time [s].
 
     References
     ----------
@@ -2760,24 +2759,24 @@ def _merezhkin_muhkovatov_confinement_time(
     Parameters
     ----------
     rmajor :
-        Plasma major radius [m]
+        Plasma major radius [m].
     rminor :
-        Plasma minor radius [m]
+        Plasma minor radius [m].
     kappa95 :
-        Plasma elongation at 95% flux surface [-]
+        Plasma elongation at 95% flux surface [-].
     qstar :
-        Equivalent cylindrical edge safety factor [-]
+        Equivalent cylindrical edge safety factor [-].
     nd_plasma_electron_line_20 :
-        Line averaged electron density [10²⁰ m⁻³]
+        Line averaged electron density [10²⁰ m⁻³].
     afuel :
-        Fuel atomic mass number [-]
+        Fuel atomic mass number [-].
     ten :
-        Electron temperature [keV]
+        Electron temperature [keV].
 
     Returns
     -------
     :
-        float: Merezhkin-Mukhovatov confinement time [s]
+        float: Merezhkin-Mukhovatov confinement time [s].
 
 
     References
@@ -2810,20 +2809,20 @@ def _shimomura_confinement_time(
     Parameters
     ----------
     rmajor :
-        Plasma major radius [m]
+        Plasma major radius [m].
     rminor :
-        Plasma minor radius [m]
+        Plasma minor radius [m].
     b_plasma_toroidal_on_axis :
-        Toroidal magnetic field [T]
+        Toroidal magnetic field [T].
     kappa95 :
-        Plasma elongation at 95% flux surface [-]
+        Plasma elongation at 95% flux surface [-].
     afuel :
-        Fuel atomic mass number [-]
+        Fuel atomic mass number [-].
 
     Returns
     -------
     :
-        float: Shimomura confinement time [s]
+        float: Shimomura confinement time [s].
 
     References
     ----------
@@ -2856,26 +2855,26 @@ def _kaye_goldston_confinement_time(
     Parameters
     ----------
     kappa95 :
-        Plasma elongation at 95% flux surface [-]
+        Plasma elongation at 95% flux surface [-].
     cur_plasma_ma :
-        Plasma current [MA]
+        Plasma current [MA].
     n20 :
-        Volume averaged electron density [10²⁰ m⁻³]
+        Volume averaged electron density [10²⁰ m⁻³].
     rmajor :
-        Plasma major radius [m]
+        Plasma major radius [m].
     afuel :
-        Fuel atomic mass number [-]
+        Fuel atomic mass number [-].
     b_plasma_toroidal_on_axis :
-        Toroidal magnetic field [T]
+        Toroidal magnetic field [T].
     rminor :
-        Plasma minor radius [m]
+        Plasma minor radius [m].
     p_plasma_loss_mw :
-        Net Heating power [MW]
+        Net Heating power [MW].
 
     Returns
     -------
     :
-        float: Kaye-Goldston confinement time [s]
+        float: Kaye-Goldston confinement time [s].
 
     Notes
     -----
@@ -2915,26 +2914,26 @@ def _iter_89p_confinement_time(
     Parameters
     ----------
     cur_plasma_ma :
-        Plasma current [MA]
+        Plasma current [MA].
     rmajor :
-        Plasma major radius [m]
+        Plasma major radius [m].
     rminor :
-        Plasma minor radius [m]
+        Plasma minor radius [m].
     kappa :
-        Plasma elongation [-]
+        Plasma elongation [-].
     nd_plasma_electron_line_20 :
-        Line averaged electron density [10²⁰ m⁻³]
+        Line averaged electron density [10²⁰ m⁻³].
     b_plasma_toroidal_on_axis :
-        Toroidal magnetic field [T]
+        Toroidal magnetic field [T].
     afuel :
-        Fuel atomic mass number [-]
+        Fuel atomic mass number [-].
     p_plasma_loss_mw :
-        Net Heating power [MW]
+        Net Heating power [MW].
 
     Returns
     -------
     :
-        float: ITER 89-P confinement time [s]
+        float: ITER 89-P confinement time [s].
 
 
     References
@@ -2975,26 +2974,26 @@ def _iter_89_0_confinement_time(
     Parameters
     ----------
     cur_plasma_ma :
-        Plasma current [MA]
+        Plasma current [MA].
     rmajor :
-        Plasma major radius [m]
+        Plasma major radius [m].
     rminor :
-        Plasma minor radius [m]
+        Plasma minor radius [m].
     kappa :
-        Plasma elongation [-]
+        Plasma elongation [-].
     nd_plasma_electron_line_20 :
-        Line averaged electron density [10²⁰ m⁻³]
+        Line averaged electron density [10²⁰ m⁻³].
     b_plasma_toroidal_on_axis :
-        Toroidal magnetic field [T]
+        Toroidal magnetic field [T].
     afuel :
-        Fuel atomic mass number [-]
+        Fuel atomic mass number [-].
     p_plasma_loss_mw :
-        Net Heating power [MW]
+        Net Heating power [MW].
 
     Returns
     -------
     :
-        float: ITER 89-O confinement time [s]
+        float: ITER 89-O confinement time [s].
 
     References
     ----------
@@ -3039,28 +3038,28 @@ def _rebut_lallia_confinement_time(
     Parameters
     ----------
     rminor :
-        Plasma minor radius [m]
+        Plasma minor radius [m].
     rmajor :
-        Plasma major radius [m]
+        Plasma major radius [m].
     kappa :
-        Plasma elongation at 95% flux surface [-]
+        Plasma elongation at 95% flux surface [-].
     afuel :
-        Fuel atomic mass number [-]
+        Fuel atomic mass number [-].
     cur_plasma_ma :
-        Plasma current [MA]
+        Plasma current [MA].
     zeff :
-        Effective charge [-]
+        Effective charge [-].
     nd_plasma_electron_line_20 :
-        Line averaged electron density [10²⁰ m⁻³]
+        Line averaged electron density [10²⁰ m⁻³].
     b_plasma_toroidal_on_axis :
-        Toroidal magnetic field [T]
+        Toroidal magnetic field [T].
     p_plasma_loss_mw :
-        Net Heating power [MW]
+        Net Heating power [MW].
 
     Returns
     -------
     :
-        float: Rebut-Lallia confinement time [s]
+        float: Rebut-Lallia confinement time [s].
 
 
     References
@@ -3095,22 +3094,22 @@ def _goldston_confinement_time(
     Parameters
     ----------
     cur_plasma_ma :
-        Plasma current [MA]
+        Plasma current [MA].
     rmajor :
-        Plasma major radius [m]
+        Plasma major radius [m].
     rminor :
-        Plasma minor radius [m]
+        Plasma minor radius [m].
     kappa95 :
-        Plasma elongation at 95% flux surface [-]
+        Plasma elongation at 95% flux surface [-].
     afuel :
-        Fuel atomic mass number [-]
+        Fuel atomic mass number [-].
     p_plasma_loss_mw :
-        Net Heating power [MW]
+        Net Heating power [MW].
 
     Returns
     -------
     :
-        float: Goldston confinement time [s]
+        float: Goldston confinement time [s].
 
     References
     ----------
@@ -3145,28 +3144,28 @@ def _t10_confinement_time(
     Parameters
     ----------
     nd_plasma_electron_line_20 :
-        Line averaged electron density [10²⁰ m⁻³]
+        Line averaged electron density [10²⁰ m⁻³].
     rmajor :
-        Plasma major radius [m]
+        Plasma major radius [m].
     qstar :
-        Equivalent cylindrical edge safety factor [-]
+        Equivalent cylindrical edge safety factor [-].
     b_plasma_toroidal_on_axis :
-        Toroidal magnetic field [T]
+        Toroidal magnetic field [T].
     rminor :
-        Plasma minor radius [m]
+        Plasma minor radius [m].
     kappa95 :
-        Plasma elongation at 95% flux surface [-]
+        Plasma elongation at 95% flux surface [-].
     p_plasma_loss_mw :
-        Net Heating power [MW]
+        Net Heating power [MW].
     zeff :
-        Effective charge [-]
+        Effective charge [-].
     cur_plasma_ma :
-        Plasma current [MA]
+        Plasma current [MA].
 
     Returns
     -------
     :
-        float: T-10 confinement time [s]
+        float: T-10 confinement time [s].
 
     References
     ----------
@@ -3208,30 +3207,30 @@ def _jaeri_confinement_time(
     Parameters
     ----------
     kappa95 :
-        Plasma elongation at 95% flux surface [-]
+        Plasma elongation at 95% flux surface [-].
     rminor :
-        Plasma minor radius [m]
+        Plasma minor radius [m].
     afuel :
-        Fuel atomic mass number [-]
+        Fuel atomic mass number [-].
     n20 :
-        Volume averaged electron density [10²⁰ m⁻³]
+        Volume averaged electron density [10²⁰ m⁻³].
     cur_plasma_ma :
-        Plasma current [MA]
+        Plasma current [MA].
     b_plasma_toroidal_on_axis :
-        Toroidal magnetic field [T]
+        Toroidal magnetic field [T].
     rmajor :
-        Plasma major radius [m]
+        Plasma major radius [m].
     qstar :
-        Equivalent cylindrical edge safety factor [-]
+        Equivalent cylindrical edge safety factor [-].
     zeff :
-        Effective charge [-]
+        Effective charge [-].
     p_plasma_loss_mw :
-        Net Heating power [MW]
+        Net Heating power [MW].
 
     Returns
     -------
     :
-        float: JAERI confinement time [s]
+        float: JAERI confinement time [s].
 
     References
     ----------
@@ -3275,26 +3274,26 @@ def _kaye_big_confinement_time(
     Parameters
     ----------
     rmajor :
-        Plasma major radius [m]
+        Plasma major radius [m].
     rminor :
-        Plasma minor radius [m]
+        Plasma minor radius [m].
     b_plasma_toroidal_on_axis :
-        Toroidal magnetic field [T]
+        Toroidal magnetic field [T].
     kappa95 :
-        Plasma elongation at 95% flux surface [-]
+        Plasma elongation at 95% flux surface [-].
     cur_plasma_ma :
-        Plasma current [MA]
+        Plasma current [MA].
     n20 :
-        Volume averaged electron density [10²⁰ m⁻³]
+        Volume averaged electron density [10²⁰ m⁻³].
     afuel :
-        Fuel atomic mass number [-]
+        Fuel atomic mass number [-].
     p_plasma_loss_mw :
-        Net Heating power [MW]
+        Net Heating power [MW].
 
     Returns
     -------
     :
-        float: Kaye-Big confinement time [s]
+        float: Kaye-Big confinement time [s].
 
 
     References
@@ -3331,26 +3330,26 @@ def _iter_h90_p_confinement_time(
     Parameters
     ----------
     cur_plasma_ma :
-        Plasma current [MA]
+        Plasma current [MA].
     rmajor :
-        Plasma major radius [m]
+        Plasma major radius [m].
     rminor :
-        Plasma minor radius [m]
+        Plasma minor radius [m].
     kappa :
-        Plasma elongation [-]
+        Plasma elongation [-].
     nd_plasma_electron_line_20 :
-        Line averaged electron density [10²⁰ m⁻³]
+        Line averaged electron density [10²⁰ m⁻³].
     b_plasma_toroidal_on_axis :
-        Toroidal magnetic field [T]
+        Toroidal magnetic field [T].
     afuel :
-        Fuel atomic mass number [-]
+        Fuel atomic mass number [-].
     p_plasma_loss_mw :
-        Net Heating power [MW]
+        Net Heating power [MW].
 
     Returns
     -------
     :
-        float: ITER H90-P confinement time [s]
+        float: ITER H90-P confinement time [s].
 
 
     References
@@ -3385,24 +3384,24 @@ def _riedel_l_confinement_time(
     Parameters
     ----------
     cur_plasma_ma :
-        Plasma current [MA]
+        Plasma current [MA].
     rmajor :
-        Plasma major radius [m]
+        Plasma major radius [m].
     rminor :
-        Plasma minor radius [m]
+        Plasma minor radius [m].
     kappa95 :
-        Plasma elongation at 95% flux surface [-]
+        Plasma elongation at 95% flux surface [-].
     nd_plasma_electron_line_20 :
-        Line averaged electron density [10²⁰ m⁻³]
+        Line averaged electron density [10²⁰ m⁻³].
     b_plasma_toroidal_on_axis :
-        Toroidal magnetic field [T]
+        Toroidal magnetic field [T].
     p_plasma_loss_mw :
-        Net Heating power [MW]
+        Net Heating power [MW].
 
     Returns
     -------
     :
-        float: Riedel confinement time [s]
+        float: Riedel confinement time [s].
 
     References
     ----------
@@ -3436,26 +3435,26 @@ def _christiansen_confinement_time(
     Parameters
     ----------
     cur_plasma_ma :
-        Plasma current [MA]
+        Plasma current [MA].
     rmajor :
-        Plasma major radius [m]
+        Plasma major radius [m].
     rminor :
-        Plasma minor radius [m]
+        Plasma minor radius [m].
     kappa95 :
-        Plasma elongation at 95% flux surface [-]
+        Plasma elongation at 95% flux surface [-].
     nd_plasma_electron_line_20 :
-        Line averaged electron density [10²⁰ m⁻³]
+        Line averaged electron density [10²⁰ m⁻³].
     b_plasma_toroidal_on_axis :
-        Toroidal magnetic field [T]
+        Toroidal magnetic field [T].
     p_plasma_loss_mw :
-        Net Heating power [MW]
+        Net Heating power [MW].
     afuel :
-        Fuel atomic mass number [-]
+        Fuel atomic mass number [-].
 
     Returns
     -------
     :
-        float: Christiansen confinement time [s]
+        float: Christiansen confinement time [s].
 
     References
     ----------
@@ -3488,24 +3487,24 @@ def _lackner_gottardi_confinement_time(
     Parameters
     ----------
     cur_plasma_ma :
-        Plasma current [MA]
+        Plasma current [MA].
     rmajor :
-        Plasma major radius [m]
+        Plasma major radius [m].
     rminor :
-        Plasma minor radius [m]
+        Plasma minor radius [m].
     kappa95 :
-        Plasma elongation at 95% flux surface [-]
+        Plasma elongation at 95% flux surface [-].
     nd_plasma_electron_line_20 :
-        Line averaged electron density [10²⁰ m⁻³]
+        Line averaged electron density [10²⁰ m⁻³].
     b_plasma_toroidal_on_axis :
-        Toroidal magnetic field [T]
+        Toroidal magnetic field [T].
     p_plasma_loss_mw :
-        Net Heating power [MW]
+        Net Heating power [MW].
 
     Returns
     -------
     :
-        float: Lackner-Gottardi confinement time [s]
+        float: Lackner-Gottardi confinement time [s].
 
     References
     ----------
@@ -3545,24 +3544,24 @@ def _neo_kaye_confinement_time(
     Parameters
     ----------
     cur_plasma_ma :
-        Plasma current [MA]
+        Plasma current [MA].
     rmajor :
-        Plasma major radius [m]
+        Plasma major radius [m].
     rminor :
-        Plasma minor radius [m]
+        Plasma minor radius [m].
     kappa95 :
-        Plasma elongation at 95% flux surface [-]
+        Plasma elongation at 95% flux surface [-].
     nd_plasma_electron_line_20 :
-        Line averaged electron density [10²⁰ m⁻³]
+        Line averaged electron density [10²⁰ m⁻³].
     b_plasma_toroidal_on_axis :
-        Toroidal magnetic field [T]
+        Toroidal magnetic field [T].
     p_plasma_loss_mw :
-        Net Heating power [MW]
+        Net Heating power [MW].
 
     Returns
     -------
     :
-        float: Neo-Kaye confinement time [s]
+        float: Neo-Kaye confinement time [s].
 
 
     References
@@ -3597,26 +3596,26 @@ def _riedel_h_confinement_time(
     Parameters
     ----------
     cur_plasma_ma :
-        Plasma current [MA]
+        Plasma current [MA].
     rmajor :
-        Plasma major radius [m]
+        Plasma major radius [m].
     rminor :
-        Plasma minor radius [m]
+        Plasma minor radius [m].
     kappa95 :
-        Plasma elongation at 95% flux surface [-]
+        Plasma elongation at 95% flux surface [-].
     nd_plasma_electron_line_20 :
-        Line averaged electron density [10²⁰ m⁻³]
+        Line averaged electron density [10²⁰ m⁻³].
     b_plasma_toroidal_on_axis :
-        Toroidal magnetic field [T]
+        Toroidal magnetic field [T].
     afuel :
-        Fuel atomic mass number [-]
+        Fuel atomic mass number [-].
     p_plasma_loss_mw :
-        Net Heating power [MW]
+        Net Heating power [MW].
 
     Returns
     -------
     :
-        float: Riedel H-mode confinement time [s]
+        float: Riedel H-mode confinement time [s].
 
     References
     ----------
@@ -3649,22 +3648,22 @@ def _iter_h90_p_amended_confinement_time(
     Parameters
     ----------
     cur_plasma_ma :
-        Plasma current [MA]
+        Plasma current [MA].
     b_plasma_toroidal_on_axis :
-        Toroidal magnetic field [T]
+        Toroidal magnetic field [T].
     afuel :
-        Fuel atomic mass number [-]
+        Fuel atomic mass number [-].
     rmajor :
-        Plasma major radius [m]
+        Plasma major radius [m].
     p_plasma_loss_mw :
-        Net Heating power [MW]
+        Net Heating power [MW].
     kappa :
-        Plasma elongation [-]
+        Plasma elongation [-].
 
     Returns
     -------
     :
-        float: Amended ITER H90-P confinement time [s]
+        float: Amended ITER H90-P confinement time [s].
 
     References
     ----------
@@ -3694,20 +3693,20 @@ def _sudo_et_al_confinement_time(
     Parameters
     ----------
     rmajor :
-        Plasma major radius [m]
+        Plasma major radius [m].
     rminor :
-        Plasma minor radius [m]
+        Plasma minor radius [m].
     nd_plasma_electron_line_20 :
-        Line averaged electron density [10²⁰ m⁻³]
+        Line averaged electron density [10²⁰ m⁻³].
     b_plasma_toroidal_on_axis :
-        Toroidal magnetic field [T]
+        Toroidal magnetic field [T].
     p_plasma_loss_mw :
-        Net Heating power [MW]
+        Net Heating power [MW].
 
     Returns
     -------
     :
-        float: Sudo et al. confinement time [s]
+        float: Sudo et al. confinement time [s].
 
     References
     ----------
@@ -3737,20 +3736,20 @@ def _gyro_reduced_bohm_confinement_time(
     Parameters
     ----------
     b_plasma_toroidal_on_axis :
-        Toroidal magnetic field [T]
+        Toroidal magnetic field [T].
     nd_plasma_electron_line_20 :
-        Line averaged electron density [10²⁰ m⁻³]
+        Line averaged electron density [10²⁰ m⁻³].
     p_plasma_loss_mw :
-        Net Heating power [MW]
+        Net Heating power [MW].
     rminor :
-        Plasma minor radius [m]
+        Plasma minor radius [m].
     rmajor :
-        Plasma major radius [m]
+        Plasma major radius [m].
 
     Returns
     -------
     :
-        float: Gyro-reduced Bohm confinement time [s]
+        float: Gyro-reduced Bohm confinement time [s].
 
     References
     ----------
@@ -3780,22 +3779,22 @@ def _lackner_gottardi_stellarator_confinement_time(
     Parameters
     ----------
     rmajor :
-        Plasma major radius [m]
+        Plasma major radius [m].
     rminor :
-        Plasma minor radius [m]
+        Plasma minor radius [m].
     nd_plasma_electron_line_20 :
-        Line averaged electron density [10²⁰ m⁻³]
+        Line averaged electron density [10²⁰ m⁻³].
     b_plasma_toroidal_on_axis :
-        Toroidal magnetic field [T]
+        Toroidal magnetic field [T].
     p_plasma_loss_mw :
-        Net Heating power [MW]
+        Net Heating power [MW].
     q :
-        Edge safety factor [-]
+        Edge safety factor [-].
 
     Returns
     -------
     :
-        float: Lackner-Gottardi stellarator confinement time [s]
+        float: Lackner-Gottardi stellarator confinement time [s].
 
     References
     ----------
@@ -3829,26 +3828,26 @@ def _iter_93h_confinement_time(
     Parameters
     ----------
     cur_plasma_ma :
-        Plasma current [MA]
+        Plasma current [MA].
     b_plasma_toroidal_on_axis :
-        Toroidal magnetic field [T]
+        Toroidal magnetic field [T].
     p_plasma_loss_mw :
-        Net Heating power [MW]
+        Net Heating power [MW].
     afuel :
-        Fuel atomic mass number [-]
+        Fuel atomic mass number [-].
     rmajor :
-        Plasma major radius [m]
+        Plasma major radius [m].
     nd_plasma_electron_line_20 :
-        Line averaged electron density [10²⁰ m⁻³]
+        Line averaged electron density [10²⁰ m⁻³].
     aspect :
-        Aspect ratio [-]
+        Aspect ratio [-].
     kappa :
-        Plasma elongation [-]
+        Plasma elongation [-].
 
     Returns
     -------
     :
-        float: ITER-93H confinement time [s]
+        float: ITER-93H confinement time [s].
 
     References
     ----------
@@ -3884,26 +3883,26 @@ def _iter_h97p_confinement_time(
     Parameters
     ----------
     cur_plasma_ma :
-        Plasma current [MA]
+        Plasma current [MA].
     b_plasma_toroidal_on_axis :
-        Toroidal magnetic field [T]
+        Toroidal magnetic field [T].
     p_plasma_loss_mw :
-        Net Heating power [MW]
+        Net Heating power [MW].
     nd_plasma_electron_line_19 :
-        Line averaged electron density [10¹⁹ m⁻³]
+        Line averaged electron density [10¹⁹ m⁻³].
     rmajor :
-        Plasma major radius [m]
+        Plasma major radius [m].
     aspect :
-        Aspect ratio [-]
+        Aspect ratio [-].
     kappa :
-        Plasma elongation [-]
+        Plasma elongation [-].
     afuel :
-        Fuel atomic mass number [-]
+        Fuel atomic mass number [-].
 
     Returns
     -------
     :
-        float: ITER H97-P confinement time [s]
+        float: ITER H97-P confinement time [s].
 
     References
     ----------
@@ -3940,26 +3939,26 @@ def _iter_h97p_elmy_confinement_time(
     Parameters
     ----------
     cur_plasma_ma :
-        Plasma current [MA]
+        Plasma current [MA].
     b_plasma_toroidal_on_axis :
-        Toroidal magnetic field [T]
+        Toroidal magnetic field [T].
     p_plasma_loss_mw :
-        Net Heating power [MW]
+        Net Heating power [MW].
     nd_plasma_electron_line_19 :
-        Line averaged electron density [10¹⁹ m⁻³]
+        Line averaged electron density [10¹⁹ m⁻³].
     rmajor :
-        Plasma major radius [m]
+        Plasma major radius [m].
     aspect :
-        Aspect ratio [-]
+        Aspect ratio [-].
     kappa :
-        Plasma elongation [-]
+        Plasma elongation [-].
     afuel :
-        Fuel atomic mass number [-]
+        Fuel atomic mass number [-].
 
     Returns
     -------
     :
-        float: ITER H97-P(y) confinement time [s]
+        float: ITER H97-P(y) confinement time [s].
 
     References
     ----------
@@ -4000,26 +3999,26 @@ def _iter_96p_confinement_time(
     Parameters
     ----------
     cur_plasma_ma :
-        Plasma current [MA]
+        Plasma current [MA].
     b_plasma_toroidal_on_axis :
-        Toroidal magnetic field [T]
+        Toroidal magnetic field [T].
     kappa95 :
-        Plasma elongation at 95% flux surface [-]
+        Plasma elongation at 95% flux surface [-].
     rmajor :
-        Plasma major radius [m]
+        Plasma major radius [m].
     aspect :
-        Aspect ratio [-]
+        Aspect ratio [-].
     nd_plasma_electron_line_19 :
-        Line averaged electron density [10¹⁹ m⁻³]
+        Line averaged electron density [10¹⁹ m⁻³].
     afuel :
-        Fuel atomic mass number [-]
+        Fuel atomic mass number [-].
     p_plasma_loss_mw :
-        Net Heating power [MW]
+        Net Heating power [MW].
 
     Returns
     -------
     :
-        float: ITER-96P confinement time [s]
+        float: ITER-96P confinement time [s].
 
     Notes
     -----
@@ -4059,26 +4058,26 @@ def _valovic_elmy_confinement_time(
     Parameters
     ----------
     cur_plasma_ma :
-        Plasma current [MA]
+        Plasma current [MA].
     b_plasma_toroidal_on_axis :
-        Toroidal magnetic field [T]
+        Toroidal magnetic field [T].
     nd_plasma_electron_line_19 :
-        Line averaged electron density [10¹⁹ m⁻³]
+        Line averaged electron density [10¹⁹ m⁻³].
     afuel :
-        Fuel atomic mass number [-]
+        Fuel atomic mass number [-].
     rmajor :
-        Plasma major radius [m]
+        Plasma major radius [m].
     rminor :
-        Plasma minor radius [m]
+        Plasma minor radius [m].
     kappa :
-        Plasma elongation [-]
+        Plasma elongation [-].
     p_plasma_loss_mw :
-        Net Heating power [MW]
+        Net Heating power [MW].
 
     Returns
     -------
     :
-        float: Valovic modified ELMy-H mode confinement time [s]
+        float: Valovic modified ELMy-H mode confinement time [s].
     """
     return (
         0.067e0
@@ -4108,26 +4107,26 @@ def _kaye_confinement_time(
     Parameters
     ----------
     cur_plasma_ma :
-        Plasma current [MA]
+        Plasma current [MA].
     b_plasma_toroidal_on_axis :
-        Toroidal magnetic field [T]
+        Toroidal magnetic field [T].
     kappa :
-        Plasma elongation [-]
+        Plasma elongation [-].
     rmajor :
-        Plasma major radius [m]
+        Plasma major radius [m].
     aspect :
-        Aspect ratio [-]
+        Aspect ratio [-].
     nd_plasma_electron_line_19 :
-        Line averaged electron density [10¹⁹ m⁻³]
+        Line averaged electron density [10¹⁹ m⁻³].
     afuel :
-        Fuel atomic mass number [-]
+        Fuel atomic mass number [-].
     p_plasma_loss_mw :
-        Net Heating power [MW]
+        Net Heating power [MW].
 
     Returns
     -------
     :
-        float: Kaye PPPL Workshop confinement time [s]
+        float: Kaye PPPL Workshop confinement time [s].
 
     References
     ----------
@@ -4161,26 +4160,26 @@ def _iter_pb98py_confinement_time(
     Parameters
     ----------
     cur_plasma_ma :
-        Plasma current [MA]
+        Plasma current [MA].
     b_plasma_toroidal_on_axis :
-        Toroidal magnetic field [T]
+        Toroidal magnetic field [T].
     nd_plasma_electron_line_19 :
-        Line averaged electron density [10¹⁹ m⁻³]
+        Line averaged electron density [10¹⁹ m⁻³].
     p_plasma_loss_mw :
-        Net Heating power [MW]
+        Net Heating power [MW].
     rmajor :
-        Plasma major radius [m]
+        Plasma major radius [m].
     kappa :
-        Plasma separatrix elongation [-]
+        Plasma separatrix elongation [-].
     aspect :
-        Aspect ratio [-]
+        Aspect ratio [-].
     afuel :
-        Fuel atomic mass number [-]
+        Fuel atomic mass number [-].
 
     Returns
     -------
     :
-        float: ITERH-PB98P(y) ELMy H-mode confinement time [s]
+        float: ITERH-PB98P(y) ELMy H-mode confinement time [s].
     """
     return (
         0.0615e0
@@ -4210,26 +4209,26 @@ def _iter_ipb98y_confinement_time(
     Parameters
     ----------
     cur_plasma_ma :
-        Plasma current [MA]
+        Plasma current [MA].
     b_plasma_toroidal_on_axis :
-        Toroidal magnetic field [T]
+        Toroidal magnetic field [T].
     nd_plasma_electron_line_19 :
-        Line averaged electron density [10¹⁹ m⁻³]
+        Line averaged electron density [10¹⁹ m⁻³].
     p_plasma_loss_mw :
-        Net Heating power [MW]
+        Net Heating power [MW].
     rmajor :
-        Plasma major radius [m]
+        Plasma major radius [m].
     kappa :
-        IPB sprcific plasma separatrix elongation [-]
+        IPB sprcific plasma separatrix elongation [-].
     aspect :
-        Aspect ratio [-]
+        Aspect ratio [-].
     afuel :
-        Fuel atomic mass number [-]
+        Fuel atomic mass number [-].
 
     Returns
     -------
     :
-        float: IPB98(y) ELMy H-mode confinement time [s]
+        float: IPB98(y) ELMy H-mode confinement time [s].
 
     Notes
     -----
@@ -4277,26 +4276,26 @@ def _iter_ipb98y1_confinement_time(
     Parameters
     ----------
     cur_plasma_ma :
-        Plasma current [MA]
+        Plasma current [MA].
     b_plasma_toroidal_on_axis :
-        Toroidal magnetic field [T]
+        Toroidal magnetic field [T].
     nd_plasma_electron_line_19 :
-        Line averaged electron density [10¹⁹ m⁻³]
+        Line averaged electron density [10¹⁹ m⁻³].
     p_plasma_loss_mw :
-        Net Heating power [MW]
+        Net Heating power [MW].
     rmajor :
-        Plasma major radius [m]
+        Plasma major radius [m].
     kappa_ipb :
-        IPB specific plasma separatrix elongation [-]
+        IPB specific plasma separatrix elongation [-].
     aspect :
-        Aspect ratio [-]
+        Aspect ratio [-].
     afuel :
-        Fuel atomic mass number [-]
+        Fuel atomic mass number [-].
 
     Returns
     -------
     :
-        float: IPB98(y,1) ELMy H-mode confinement time [s]
+        float: IPB98(y,1) ELMy H-mode confinement time [s].
 
     Notes
     -----
@@ -4343,26 +4342,26 @@ def _iter_ipb98y2_confinement_time(
     Parameters
     ----------
     cur_plasma_ma :
-        Plasma current [MA]
+        Plasma current [MA].
     b_plasma_toroidal_on_axis :
-        Toroidal magnetic field [T]
+        Toroidal magnetic field [T].
     nd_plasma_electron_line_19 :
-        Line averaged electron density [10¹⁹ m⁻³]
+        Line averaged electron density [10¹⁹ m⁻³].
     p_plasma_loss_mw :
-        Net Heating power [MW]
+        Net Heating power [MW].
     rmajor :
-        Plasma major radius [m]
+        Plasma major radius [m].
     kappa_ipb :
-        IPB specific plasma separatrix elongation [-]
+        IPB specific plasma separatrix elongation [-].
     aspect :
-        Aspect ratio [-]
+        Aspect ratio [-].
     afuel :
-        Fuel atomic mass number [-]
+        Fuel atomic mass number [-].
 
     Returns
     -------
     :
-        float: IPB98(y,2) ELMy H-mode confinement time [s]
+        float: IPB98(y,2) ELMy H-mode confinement time [s].
 
     Notes
     -----
@@ -4409,26 +4408,26 @@ def _iter_ipb98y3_confinement_time(
     Parameters
     ----------
     cur_plasma_ma :
-        Plasma current [MA]
+        Plasma current [MA].
     b_plasma_toroidal_on_axis :
-        Toroidal magnetic field [T]
+        Toroidal magnetic field [T].
     nd_plasma_electron_line_19 :
-        Line averaged electron density [10¹⁹ m⁻³]
+        Line averaged electron density [10¹⁹ m⁻³].
     p_plasma_loss_mw :
-        Net Heating power [MW]
+        Net Heating power [MW].
     rmajor :
-        Plasma major radius [m]
+        Plasma major radius [m].
     kappa_ipb :
-        IPB specific plasma separatrix elongation [-]
+        IPB specific plasma separatrix elongation [-].
     aspect :
-        Aspect ratio [-]
+        Aspect ratio [-].
     afuel :
-        Fuel atomic mass number [-]
+        Fuel atomic mass number [-].
 
     Returns
     -------
     :
-        float: IPB98(y,3) ELMy H-mode confinement time [s]
+        float: IPB98(y,3) ELMy H-mode confinement time [s].
 
     Notes
     -----
@@ -4475,26 +4474,26 @@ def _iter_ipb98y4_confinement_time(
     Parameters
     ----------
     cur_plasma_ma :
-        Plasma current [MA]
+        Plasma current [MA].
     b_plasma_toroidal_on_axis :
-        Toroidal magnetic field [T]
+        Toroidal magnetic field [T].
     nd_plasma_electron_line_19 :
-        Line averaged electron density [10¹⁹ m⁻³]
+        Line averaged electron density [10¹⁹ m⁻³].
     p_plasma_loss_mw :
-        Net Heating power [MW]
+        Net Heating power [MW].
     rmajor :
-        Plasma major radius [m]
+        Plasma major radius [m].
     kappa_ipb :
-        IPB specific plasma separatrix elongation [-]
+        IPB specific plasma separatrix elongation [-].
     aspect :
-        Aspect ratio [-]
+        Aspect ratio [-].
     afuel :
-        Fuel atomic mass number [-]
+        Fuel atomic mass number [-].
 
     Returns
     -------
     :
-        float: IPB98(y,4) ELMy H-mode confinement time [s]
+        float: IPB98(y,4) ELMy H-mode confinement time [s].
 
     Notes
     -----
@@ -4539,22 +4538,22 @@ def _iss95_stellarator_confinement_time(
     Parameters
     ----------
     rminor :
-        Plasma minor radius [m]
+        Plasma minor radius [m].
     rmajor :
-        Plasma major radius [m]
+        Plasma major radius [m].
     nd_plasma_electron_line_19 :
-        Line averaged electron density [10¹⁹ m⁻³]
+        Line averaged electron density [10¹⁹ m⁻³].
     b_plasma_toroidal_on_axis :
-        Toroidal magnetic field [T]
+        Toroidal magnetic field [T].
     p_plasma_loss_mw :
-        Net Heating power [MW]
+        Net Heating power [MW].
     iotabar :
-        Rotational transform [-]
+        Rotational transform [-].
 
     Returns
     -------
     :
-        float: ISS95 stellarator confinement time [s]
+        float: ISS95 stellarator confinement time [s].
 
     References
     ----------
@@ -4586,22 +4585,22 @@ def _iss04_stellarator_confinement_time(
     Parameters
     ----------
     rminor :
-        Plasma minor radius [m]
+        Plasma minor radius [m].
     rmajor :
-        Plasma major radius [m]
+        Plasma major radius [m].
     nd_plasma_electron_line_19 :
-        Line averaged electron density [10¹⁹ m⁻³]
+        Line averaged electron density [10¹⁹ m⁻³].
     b_plasma_toroidal_on_axis :
-        Toroidal magnetic field [T]
+        Toroidal magnetic field [T].
     p_plasma_loss_mw :
-        Net Heating power [MW]
+        Net Heating power [MW].
     iotabar :
-        Rotational transform [-]
+        Rotational transform [-].
 
     Returns
     -------
     :
-        float: ISS04 stellarator confinement time [s]
+        float: ISS04 stellarator confinement time [s].
 
     References
     ----------
@@ -4636,26 +4635,26 @@ def _ds03_confinement_time(
     Parameters
     ----------
     cur_plasma_ma :
-        Plasma current [MA]
+        Plasma current [MA].
     b_plasma_toroidal_on_axis :
-        Toroidal magnetic field [T]
+        Toroidal magnetic field [T].
     nd_plasma_electron_line_19 :
-        Line averaged electron density [10¹⁹ m⁻³]
+        Line averaged electron density [10¹⁹ m⁻³].
     p_plasma_loss_mw :
-        Net Heating power [MW]
+        Net Heating power [MW].
     rmajor :
-        Plasma major radius [m]
+        Plasma major radius [m].
     kappa95 :
-        Plasma elongation at 95% flux surface [-]
+        Plasma elongation at 95% flux surface [-].
     aspect :
-        Aspect ratio [-]
+        Aspect ratio [-].
     afuel :
-        Fuel atomic mass number [-]
+        Fuel atomic mass number [-].
 
     Returns
     -------
     :
-        float: DS03 beta-independent H-mode confinement time [s]
+        float: DS03 beta-independent H-mode confinement time [s].
 
     References
     ----------
@@ -4690,22 +4689,22 @@ def _murari_confinement_time(
     Parameters
     ----------
     cur_plasma_ma :
-        Plasma current [MA]
+        Plasma current [MA].
     rmajor :
-        Plasma major radius [m]
+        Plasma major radius [m].
     kappa_ipb :
-        IPB specific plasma separatrix elongation [-]
+        IPB specific plasma separatrix elongation [-].
     nd_plasma_electron_line_19 :
-        Line averaged electron density [10¹⁹ m⁻³]
+        Line averaged electron density [10¹⁹ m⁻³].
     b_plasma_toroidal_on_axis :
-        Toroidal magnetic field [T]
+        Toroidal magnetic field [T].
     p_plasma_loss_mw :
-        Net Heating power [MW]
+        Net Heating power [MW].
 
     Returns
     -------
     :
-        float: Murari confinement time [s]
+        float: Murari confinement time [s].
 
     Notes
     -----
@@ -4758,24 +4757,24 @@ def _petty08_confinement_time(
     Parameters
     ----------
     cur_plasma_ma :
-        Plasma current [MA]
+        Plasma current [MA].
     b_plasma_toroidal_on_axis :
-        Toroidal magnetic field [T]
+        Toroidal magnetic field [T].
     nd_plasma_electron_line_19 :
-        Line averaged electron density [10¹⁹ m⁻³]
+        Line averaged electron density [10¹⁹ m⁻³].
     p_plasma_loss_mw :
-        Net Heating power [MW]
+        Net Heating power [MW].
     rmajor :
-        Plasma major radius [m]
+        Plasma major radius [m].
     kappa_ipb :
-        IPB specific plasma separatrix elongation [-]
+        IPB specific plasma separatrix elongation [-].
     aspect :
-        Aspect ratio [-]
+        Aspect ratio [-].
 
     Returns
     -------
     :
-        float: Petty08 confinement time [s]
+        float: Petty08 confinement time [s].
 
     Notes
     -----
@@ -4823,32 +4822,32 @@ def _lang_high_density_confinement_time(
     Parameters
     ----------
     plasma_current :
-        Plasma current [A]
+        Plasma current [A].
     b_plasma_toroidal_on_axis :
-        Toroidal magnetic field [T]
+        Toroidal magnetic field [T].
     nd_plasma_electron_line :
-        Line averaged electron density [m⁻³]
+        Line averaged electron density [m⁻³].
     p_plasma_loss_mw :
-        Net Heating power [MW]
+        Net Heating power [MW].
     rmajor :
-        Plasma major radius [m]
+        Plasma major radius [m].
     rminor :
-        Plasma minor radius [m]
+        Plasma minor radius [m].
     q :
-        Safety factor [-]
+        Safety factor [-].
     qstar :
-        Equivalent cylindrical edge safety factor [-]
+        Equivalent cylindrical edge safety factor [-].
     aspect :
-        Aspect ratio [-]
+        Aspect ratio [-].
     afuel :
-        Fuel atomic mass number [-]
+        Fuel atomic mass number [-].
     kappa_ipb :
-        Plasma elongation at 95% flux surface [-]
+        Plasma elongation at 95% flux surface [-].
 
     Returns
     -------
     :
-        float: High density relevant confinement time [s]
+        float: High density relevant confinement time [s].
 
     References
     ----------
@@ -4887,18 +4886,18 @@ def _hubbard_nominal_confinement_time(
     Parameters
     ----------
     cur_plasma_ma :
-        Plasma current [MA]
+        Plasma current [MA].
     b_plasma_toroidal_on_axis :
-        Toroidal magnetic field [T]
+        Toroidal magnetic field [T].
     nd_plasma_electron_line_20 :
-        Line averaged electron density [10²⁰ m⁻³]
+        Line averaged electron density [10²⁰ m⁻³].
     p_plasma_loss_mw :
-        Net Heating power [MW]
+        Net Heating power [MW].
 
     Returns
     -------
     :
-        float: Hubbard confinement time [s]
+        float: Hubbard confinement time [s].
 
     References
     ----------
@@ -4927,18 +4926,18 @@ def _hubbard_lower_confinement_time(
     Parameters
     ----------
     cur_plasma_ma :
-        Plasma current [MA]
+        Plasma current [MA].
     b_plasma_toroidal_on_axis :
-        Toroidal magnetic field [T]
+        Toroidal magnetic field [T].
     nd_plasma_electron_line_20 :
-        Line averaged electron density [10²⁰ m⁻³]
+        Line averaged electron density [10²⁰ m⁻³].
     p_plasma_loss_mw :
-        Net Heating power [MW]
+        Net Heating power [MW].
 
     Returns
     -------
     :
-        float: Hubbard confinement time [s]
+        float: Hubbard confinement time [s].
 
     References
     ----------
@@ -4967,18 +4966,18 @@ def _hubbard_upper_confinement_time(
     Parameters
     ----------
     cur_plasma_ma :
-        Plasma current [MA]
+        Plasma current [MA].
     b_plasma_toroidal_on_axis :
-        Toroidal magnetic field [T]
+        Toroidal magnetic field [T].
     nd_plasma_electron_line_20 :
-        Line averaged electron density [10²⁰ m⁻³]
+        Line averaged electron density [10²⁰ m⁻³].
     p_plasma_loss_mw :
-        Net Heating power [MW]
+        Net Heating power [MW].
 
     Returns
     -------
     :
-        float: Hubbard confinement time [s]
+        float: Hubbard confinement time [s].
 
     References
     ----------
@@ -5011,26 +5010,26 @@ def _menard_nstx_confinement_time(
     Parameters
     ----------
     cur_plasma_ma :
-        Plasma current [MA]
+        Plasma current [MA].
     b_plasma_toroidal_on_axis :
-        Toroidal magnetic field [T]
+        Toroidal magnetic field [T].
     nd_plasma_electron_line_19 :
-        Line averaged electron density [10¹⁹ m⁻³]
+        Line averaged electron density [10¹⁹ m⁻³].
     p_plasma_loss_mw :
-        Net Heating power [MW]
+        Net Heating power [MW].
     rmajor :
-        Plasma major radius [m]
+        Plasma major radius [m].
     kappa_ipb :
-        IPB specific plasma separatrix elongation [-]
+        IPB specific plasma separatrix elongation [-].
     aspect :
-        Aspect ratio [-]
+        Aspect ratio [-].
     afuel :
-        Fuel atomic mass number [-]
+        Fuel atomic mass number [-].
 
     Returns
     -------
     :
-        float: Menard NSTX ELMy H-mode confinement time [s]
+        float: Menard NSTX ELMy H-mode confinement time [s].
 
     Notes
     -----
@@ -5076,20 +5075,20 @@ def _nstx_gyro_bohm_confinement_time(
     Parameters
     ----------
     cur_plasma_ma :
-        Plasma current [MA]
+        Plasma current [MA].
     b_plasma_toroidal_on_axis :
-        Toroidal magnetic field [T]
+        Toroidal magnetic field [T].
     p_plasma_loss_mw :
-        Net Heating power [MW]
+        Net Heating power [MW].
     rmajor :
-        Plasma major radius [m]
+        Plasma major radius [m].
     nd_plasma_electron_line_20 :
-        Line averaged electron density [10²⁰ m⁻³]
+        Line averaged electron density [10²⁰ m⁻³].
 
     Returns
     -------
     :
-        float: NSTX gyro-Bohm confinement time [s]
+        float: NSTX gyro-Bohm confinement time [s].
 
     References
     ----------
@@ -5125,28 +5124,28 @@ def _itpa20_confinement_time(
     Parameters
     ----------
     cur_plasma_ma :
-        Plasma current [MA]
+        Plasma current [MA].
     b_plasma_toroidal_on_axis :
-        Toroidal magnetic field [T]
+        Toroidal magnetic field [T].
     nd_plasma_electron_line_19 :
-        Central line-averaged electron density [10¹⁹ m⁻³]
+        Central line-averaged electron density [10¹⁹ m⁻³].
     p_plasma_loss_mw :
-        Thermal power lost due to transport through the LCFS [MW]
+        Thermal power lost due to transport through the LCFS [MW].
     rmajor :
-        Plasma major radius [m]
+        Plasma major radius [m].
     triang :
-        Triangularity [-]
+        Triangularity [-].
     kappa_ipb :
-        IPB specific plasma separatrix elongation [-]
+        IPB specific plasma separatrix elongation [-].
     eps :
-        Inverse aspect ratio [-]
+        Inverse aspect ratio [-].
     aion :
-        Average mass of all ions [amu]
+        Average mass of all ions [amu].
 
     Returns
     -------
     :
-        float: ITPA20 confinement time [s]
+        float: ITPA20 confinement time [s].
 
     Notes
     -----
@@ -5191,26 +5190,26 @@ def _itpa20_il_confinement_time(
     Parameters
     ----------
     cur_plasma_ma :
-        Plasma current [MA]
+        Plasma current [MA].
     b_plasma_toroidal_on_axis :
-        Toroidal magnetic field [T]
+        Toroidal magnetic field [T].
     p_plasma_loss_mw :
-        Thermal power lost due to transport through the LCFS [MW]
+        Thermal power lost due to transport through the LCFS [MW].
     nd_plasma_electron_line_19 :
-        Central line-averaged electron density [10¹⁹ m⁻³]
+        Central line-averaged electron density [10¹⁹ m⁻³].
     aion :
-        Average mass of all ions [amu]
+        Average mass of all ions [amu].
     rmajor :
-        Plasma major radius [m]
+        Plasma major radius [m].
     triang :
-        Triangularity [-]
+        Triangularity [-].
     kappa_ipb :
-        IPB specific plasma separatrix elongation [-]
+        IPB specific plasma separatrix elongation [-].
 
     Returns
     -------
     :
-        float: ITPA20-IL confinement time [s]
+        float: ITPA20-IL confinement time [s].
 
     Notes
     -----
@@ -5249,18 +5248,18 @@ def _ncst_confinement_time(
     Parameters
     ----------
     cur_plasma_ma :
-        Plasma current [MA]
+        Plasma current [MA].
     b_plasma_toroidal_on_axis :
-        Toroidal magnetic field [T]
+        Toroidal magnetic field [T].
     p_plasma_loss_mw :
-        Thermal power lost due to transport through the LCFS [MW]
+        Thermal power lost due to transport through the LCFS [MW].
     nd_plasma_electron_line_19 :
-        Central line-averaged electron density [10¹⁹ m⁻³]
+        Central line-averaged electron density [10¹⁹ m⁻³].
 
     Returns
     -------
     :
-        float: NCST confinement time [s]
+        float: NCST confinement time [s].
 
     Notes
     -----
@@ -5295,13 +5294,13 @@ def _paz_soldan_nt_confinement_time(
     Parameters
     ----------
     cur_plasma_ma :
-        Plasma current [MA]
+        Plasma current [MA].
     b_plasma_toroidal_on_axis :
-        Toroidal magnetic field [T]
+        Toroidal magnetic field [T].
     p_plasma_loss_mw :
-        Thermal power lost due to transport through the LCFS [MW]
+        Thermal power lost due to transport through the LCFS [MW].
     nd_plasma_electron_line_19 :
-        Central line-averaged electron density [10¹⁹ m⁻³]
+        Central line-averaged electron density [10¹⁹ m⁻³].
 
     Returns
     -------

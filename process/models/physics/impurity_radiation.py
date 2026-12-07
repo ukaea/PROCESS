@@ -82,12 +82,12 @@ def read_impurity_file(impurity_file: Path):
 
     Parameters
     ----------
-    impurity_file : Path
+    impurity_file :
         Path to the impurity data file to read.
 
     Returns
     -------
-    list[ImpurityDataHeader]
+    :
         A list of ImpurityDataHeader objects representing the headers and
         associated data in the impurity data file.
     """
@@ -102,12 +102,12 @@ def parse_impurity_file_lines(lines: list[str]) -> list[ImpurityDataHeader]:
 
     Parameters
     ----------
-    lines : list[str]
-        Lines of the impurity data file, as returned by ``readlines()``.
+    lines :
+        Lines of the impurity data file, as returned by readlines().
 
     Returns
     -------
-    list[ImpurityDataHeader]
+    :
         Headers in file order, each carrying the numeric tokens that follow it.
     """
     file_contents: list[ImpurityDataHeader] = []
@@ -144,15 +144,15 @@ def init_imp_element(
     Parameters
     ----------
     n_species_index : int
-        Position of species in impurity array
+        Position of species in impurity array.
     name_label : str
-        Species name
+        Species name.
     len_tab : int
-        Length of temperature and Lz tables
+        Length of temperature and Lz tables.
     error : int
-        Error flag; 0 = okay, 1 = missing impurity data
+        Error flag; 0 = okay, 1 = missing impurity data.
     data : DataStructure
-        Data structure containing impurity radiation information
+        Data structure containing impurity radiation information.
 
     Raises
     ------
@@ -234,16 +234,17 @@ def create_f_rad_core_profile(
 
     Parameters
     ----------
-    rho: np.array
-        normalised minor radius
-    radius_plasma_core_norm: float
-        normalised radius defining the 'core' region
-    f_p_plasma_core_rad_reduction: float
-        fraction of radiation from the core region
+    rho :
+        Normalised minor radius.
+    radius_plasma_core_norm :
+        Normalised radius defining the 'core' region.
+    f_p_plasma_core_rad_reduction :
+        Fraction of radiation from the core region.
 
     Returns
     -------
-        f_rad_core_profile - array filled with the f_p_plasma_core_rad_reduction
+    f_rad_core_profile:
+        array filled with the f_p_plasma_core_rad_reduction
     """
     f_rad_core_profile = np.zeros(len(rho))
     rho_mask = rho < radius_plasma_core_norm
@@ -260,17 +261,17 @@ def calculate_average_charge_at_temp(
 
     Parameters
     ----------
-    imp_element_index:
-        Impurity element index
-    temp_electron_kev:
-        electron temperature [keV]
-    data:
-        DataStructure containing impurity radiation data
+    imp_element_index :
+        Impurity element index.
+    temp_electron_kev :
+        Electron temperature [keV].
+    data :
+        DataStructure containing impurity radiation data.
 
     Returns
     -------
     numpy.array
-        zav_of_te - electron temperature dependent average atomic charge [-]
+        zav_of_te - electron temperature dependent average atomic charge [-].
     """
     return _calculate_average_charge_at_temp_compiled(
         imp_element_index=imp_element_index,
@@ -294,24 +295,24 @@ def _calculate_average_charge_at_temp_compiled(
 
     Parameters
     ----------
-    imp_element_index:
-        Impurity element index [-]
-    temp_electron_kev:
-        electron temperature [keV]
-    temp_impurity_keV_array:
-        2D array of impurity temperatures [keV] for each impurity element
-    impurity_arr_zav:
+    imp_element_index :
+        Impurity element index [-].
+    temp_electron_kev :
+        Electron temperature [keV].
+    temp_impurity_keV_array :
+        2D array of impurity temperatures [keV] for each impurity element.
+    impurity_arr_zav :
         2D array of average charge values for each impurity element at the corresponding
-        temperatures in temp_impurity_keV_array [-]
-    impurity_arr_len_tab:
+        temperatures in temp_impurity_keV_array [-].
+    impurity_arr_len_tab :
         1D array of the length of the temperature and average charge tables for each
-        impurity element [-]
+        impurity element [-].
 
     Returns
     -------
-    n_charge_impurity_average:
-        electron temperature dependent average atomic charge of impurity element at the
-        given temperature(s) [-]
+    n_charge_impurity_average :
+        Electron temperature dependent average atomic charge of impurity element at the
+        given temperature(s) [-].
 
     """
     bins = temp_impurity_keV_array[imp_element_index]
@@ -367,12 +368,12 @@ def calculate_impurity_radiation_power_density(
 
     Parameters
     ----------
-    imp_element_index:
-        Impurity element index
-    nd_electron_profile:
-        electron density profile [m⁻³]
-    temp_electron_profile_kev:
-        electron temperature profile [keV]
+    imp_element_index :
+        Impurity element index.
+    nd_electron_profile :
+        Electron density profile [m⁻³].
+    temp_electron_profile_kev :
+        Electron temperature profile [keV].
 
     Returns
     -------
@@ -409,23 +410,23 @@ def calculate_impurity_radiation_power_density_kernel(
 
     Parameters
     ----------
-    f_nd_impurity : float
-        Impurity electron density fraction fᵢ [-]
-    table_length : int
-        Number of valid entries in the temperature table
-    temp_impurity_keV_row : np.ndarray
-        Temperature table for the element [keV], full row
-    pden_impurity_lz_nd_temp_row : np.ndarray
-        L(Z, Tₑ) loss function table for the element [W m³], full row
-    nd_electron_profile : np.ndarray
-        Electron density profile [m⁻³]
-    temp_electron_profile_kev : np.ndarray
-        Electron temperature profile [keV]
+    f_nd_impurity :
+        Impurity electron density fraction fᵢ [-].
+    table_length :
+        Number of valid entries in the temperature table.
+    temp_impurity_keV_row :
+        Temperature table for the element [keV], full row.
+    pden_impurity_lz_nd_temp_row :
+        L(Z, Tₑ) loss function table for the element [W m³], full row.
+    nd_electron_profile :
+        Electron density profile [m⁻³].
+    temp_electron_profile_kev :
+        Electron temperature profile [keV].
 
     Returns
     -------
-    np.ndarray
-        Total impurity radiation density [W/m³]
+    :
+        Total impurity radiation density [W/m³].
     """
     bins = temp_impurity_keV_row[:table_length]
     indices = np.digitize(temp_electron_profile_kev, bins)
@@ -458,12 +459,12 @@ def select_active_impurity_indices(f_nd_impurity_electrons: np.ndarray) -> np.nd
 
     Parameters
     ----------
-    f_nd_impurity_electrons : np.ndarray
-        Impurity electron density fractions fᵢ [-]
+    f_nd_impurity_electrons :
+        Impurity electron density fractions fᵢ [-].
 
     Returns
     -------
-    np.ndarray
+    :
         Indices of species whose fraction is greater than 1e-30.
     """
     return np.nonzero(f_nd_impurity_electrons > 1.0e-30)[0]
@@ -479,19 +480,19 @@ def calculate_core_edge_radiation_profiles(
 
     Parameters
     ----------
-    pden_impurity_radiation_profile : np.ndarray
-        Total impurity radiation power density profile [MW/m³]
-    rho : np.ndarray
-        Normalised minor radius grid [-]
-    radius_plasma_core_norm : float
-        Normalised radius defining the core region [-]
-    f_p_plasma_core_rad_reduction : float
-        Core radiation reduction factor [-]
+    pden_impurity_radiation_profile :
+        Total impurity radiation power density profile [MW/m³].
+    rho :
+        Normalised minor radius grid [-].
+    radius_plasma_core_norm :
+        Normalised radius defining the core region [-].
+    f_p_plasma_core_rad_reduction :
+        Core radiation reduction factor [-].
 
     Returns
     -------
-    tuple[np.ndarray, np.ndarray, np.ndarray]
-        Reduced core profile, full core profile and edge profile [MW/m³]
+    :
+        Reduced core profile, full core profile and edge profile [MW/m³].
     """
     pden_impurity_core_rad_reduced_profile = pden_impurity_radiation_profile * (
         create_f_rad_core_profile(
@@ -529,17 +530,17 @@ def calculate_vol_avg_radiation_mw(
 
     Parameters
     ----------
-    profile_x : np.ndarray
-        Normalised radius grid [-]
-    profile_y : np.ndarray
-        Radiation power density profile [W/m³]
-    profile_dx : float | None
-        Grid spacing passed to ``calculate_vol_avg_of_profile``
+    profile_x :
+        Normalised radius grid [-].
+    profile_y :
+        Radiation power density profile [W/m³].
+    profile_dx :
+        Grid spacing passed to calculate_vol_avg_of_profile
 
     Returns
     -------
-    float
-        Volume-averaged radiation power density [MW/m³]
+    :
+        Volume-averaged radiation power density [MW/m³].
     """
     # 1e-6 converts from W/m³ to MW/m³
     return 1.0e-6 * calculate_vol_avg_of_profile(
@@ -556,16 +557,16 @@ def is_core_edge_total_consistent(
 
     Parameters
     ----------
-    pden_core_vol_avg_mw : float
-        Volume-averaged core radiation power density [MW/m³]
-    pden_edge_vol_avg_mw : float
-        Volume-averaged edge radiation power density [MW/m³]
-    pden_total_vol_avg_mw : float
-        Volume-averaged total radiation power density [MW/m³]
+    pden_core_vol_avg_mw :
+        Volume-averaged core radiation power density [MW/m³].
+    pden_edge_vol_avg_mw :
+        Volume-averaged edge radiation power density [MW/m³].
+    pden_total_vol_avg_mw :
+        Volume-averaged total radiation power density [MW/m³].
 
     Returns
     -------
-    bool
+    :
         True if edge + core is close to the total (rtol=1e-9, atol=1e-12).
     """
     return bool(
@@ -692,8 +693,8 @@ class ImpurityRadiation:
 
         Parameters
         ----------
-        imp_element_index:
-            Index used to access different impurity radiation elements
+        imp_element_index :
+            Index used to access different impurity radiation elements.
 
         """
         pden_impurity_radiation_profile = calculate_impurity_radiation_power_density(

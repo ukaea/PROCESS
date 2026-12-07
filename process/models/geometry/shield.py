@@ -18,19 +18,19 @@ def _shield_section_vertices(
     """Radial and vertical vertices of one shield side
 
     Computes the elongation scale of one radial side of the shield from its
-    cumulative vertical thickness ``dz`` and inboard radius ``rminx``, then
-    returns the half thin D-section vertices of that side via ``dh_vertices``.
+    cumulative vertical thickness dz and inboard radius rminx, then
+    returns the half thin D-section vertices of that side via dh_vertices.
 
     Parameters
     ----------
-    dz:
-        cumulative vertical thickness of the side [m]
-    radx:
-        outboard radius of the side [m]
-    rminx:
-        inboard radius of the side [m]
-    triang:
-        plasma triangularity
+    dz :
+        Cumulative vertical thickness of the side [m].
+    radx :
+        Outboard radius of the side [m].
+    rminx :
+        Inboard radius of the side [m].
+    triang :
+        Plasma triangularity.
 
     Returns
     -------
@@ -62,20 +62,20 @@ def _shield_single_null_geometry(
 
     Parameters
     ----------
-    rs_lower_inboard, zs_lower_inboard:
-        lower inboard section (50,) float64 [m]
-    rs_lower_outboard, zs_lower_outboard:
-        lower outboard section (50,) float64 [m]
-    rs_upper_outboard, zs_upper_outboard:
-        upper outboard section (50,) float64 [m]
-    rs_upper_inboard, zs_upper_inboard:
-        upper inboard section (50,) float64 [m]
+    rs_lower_inboard, zs_lower_inboard :
+        Lower inboard section (50,) float64 [m].
+    rs_lower_outboard, zs_lower_outboard :
+        Lower outboard section (50,) float64 [m].
+    rs_upper_outboard, zs_upper_outboard :
+        Upper outboard section (50,) float64 [m].
+    rs_upper_inboard, zs_upper_inboard :
+        Upper inboard section (50,) float64 [m].
 
     Returns
     -------
     : (
-        radial outline (200,) float64 [m],
-        vertical outline (200,) float64 [m]
+        Radial outline (200,) float64 [m],
+        vertical outline (200,) float64 [m].
     )
     """
     return assemble_four_arc_outline(
@@ -98,10 +98,10 @@ def _shield_double_null_geometry(
 
     Parameters
     ----------
-    rs_lower_outboard, zs_lower_outboard:
-        lower outboard section (50,) float64 [m]
-    rs_lower_inboard, zs_lower_inboard:
-        lower inboard section (50,) float64 [m]
+    rs_lower_outboard, zs_lower_outboard :
+        Lower outboard section (50,) float64 [m].
+    rs_lower_inboard, zs_lower_inboard :
+        Lower inboard section (50,) float64 [m].
 
     Returns
     -------
@@ -130,23 +130,23 @@ def shield_geometry_single_null(
 
     Parameters
     ----------
-    cumulative_upper:
-        cumulative vertical thicknesses of components above the midplane
-    radx_far:
-        outboard radius of outer surface of shield
-    rminx_far:
-        inboard radius of outer surface of shield
-    radx_near:
-        outboard radius of inner surface of shield
-    rminx_near:
-        inboard radius of inner surface of shield
-    triang:
-        plasma triangularity
+    cumulative_upper :
+        Cumulative vertical thicknesses of components above the midplane.
+    radx_far :
+        Outboard radius of outer surface of shield.
+    rminx_far :
+        Inboard radius of outer surface of shield.
+    radx_near :
+        Outboard radius of inner surface of shield.
+    rminx_near :
+        Inboard radius of inner surface of shield.
+    triang :
+        Plasma triangularity.
 
     Returns
     -------
     :
-        dataclass returning radial and vertical coordinates
+        Dataclass returning radial and vertical coordinates.
     """
     # Upper shield
     # Side furthest from plasma
@@ -197,26 +197,26 @@ def shield_geometry_lower(
 
     Parameters
     ----------
-    cumulative_lower:
-        cumulative vertical thicknesses of components below the midplane
-    radx_far:
-        outboard radius of outer surface of shield
-    rminx_far:
-        inboard radius of outer surface of shield
-    radx_near:
-        outboard radius of inner surface of shield
-    rminx_near:
-        inboard radius of inner surface of shield
-    triang:
-        plasma triangularity
+    cumulative_lower :
+        Cumulative vertical thicknesses of components below the midplane.
+    radx_far :
+        Outboard radius of outer surface of shield.
+    rminx_far :
+        Inboard radius of outer surface of shield.
+    radx_near :
+        Outboard radius of inner surface of shield.
+    rminx_near :
+        Inboard radius of inner surface of shield.
+    triang :
+        Plasma triangularity.
 
     Returns
     -------
     :
-        tuple containing the R coordinates for the outboard,
+        Tuple containing the R coordinates for the outboard,
         Z coordinates for the outboard,
         R coordinates for the inboard,
-        Z coordinates for the inboard of the shield geometry below the midplane
+        Z coordinates for the inboard of the shield geometry below the midplane.
     """
     # Side furthest from plasma
     rs_lower_outboard, zs_lower_outboard = _shield_section_vertices(
@@ -246,23 +246,23 @@ def shield_geometry_double_null(
 
     Parameters
     ----------
-    cumulative_lower:
-        cumulative vertical thicknesses of components below the midplane
-    radx_far:
-        outboard radius of outer surface of shield
-    rminx_far:
-        inboard radius of outer surface of shield
-    radx_near:
-        outboard radius of inner surface of shield
-    rminx_near:
-        inboard radius of inner surface of shield
-    triang:
-        plasma triangularity
+    cumulative_lower :
+        Cumulative vertical thicknesses of components below the midplane.
+    radx_far :
+        Outboard radius of outer surface of shield.
+    rminx_far :
+        Inboard radius of outer surface of shield.
+    radx_near :
+        Outboard radius of inner surface of shield.
+    rminx_near :
+        Inboard radius of inner surface of shield.
+    triang :
+        Plasma triangularity.
 
     Returns
     -------
     :
-        dataclass returning radial and vertical coordinates
+        Dataclass returning radial and vertical coordinates.
     """
     # Lower shield
     (rs_lower_outboard, zs_lower_outboard, rs_lower_inboard, zs_lower_inboard) = (

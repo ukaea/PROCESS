@@ -114,7 +114,7 @@ def _coverage_adjusted_blanket_surfaces_volumes(
     -------
     :
         (a_blkt_outboard_surface, a_blkt_total_surface,
-        vol_blkt_outboard, vol_blkt_total)
+        vol_blkt_outboard, vol_blkt_total).
     """
     f_ster_div_surface = n_divertors * f_ster_div_volume
     a_blkt_outboard_surface = (
@@ -589,31 +589,31 @@ class BlanketLibrary(Model):
 
         Parameters
         ----------
-        z_plasma_xpoint_lower:
-            Lower vertical position of the plasma x-point (m)
-        dz_xpoint_divertor:
-            Vertical distance from x-point to divertor (m)
-        dz_divertor:
-            Vertical thickness of the divertor (m)
-        z_plasma_xpoint_upper:
-            Upper vertical position of the plasma x-point (m)
-        dr_fw_plasma_gap_inboard:
-            Radial gap between first wall and plasma on inboard side (m)
-        dr_fw_plasma_gap_outboard:
-            Radial gap between first wall and plasma on outboard side (m)
-        dr_fw_inboard:
-            Radial thickness of the first wall on inboard side (m)
-        dr_fw_outboard:
-            Radial thickness of the first wall on outboard side (m)
-        dz_blkt_upper:
-            Vertical thickness of the upper blanket (m)
-        n_divertors:
-            Number of divertors (1 for single null, 2 for double null)
+        z_plasma_xpoint_lower :
+            Lower vertical position of the plasma x-point [m].
+        dz_xpoint_divertor :
+            Vertical distance from x-point to divertor [m].
+        dz_divertor :
+            Vertical thickness of the divertor [m].
+        z_plasma_xpoint_upper :
+            Upper vertical position of the plasma x-point [m].
+        dr_fw_plasma_gap_inboard :
+            Radial gap between first wall and plasma on inboard side [m].
+        dr_fw_plasma_gap_outboard :
+            Radial gap between first wall and plasma on outboard side [m].
+        dr_fw_inboard :
+            Radial thickness of the first wall on inboard side [m].
+        dr_fw_outboard :
+            Radial thickness of the first wall on outboard side [m].
+        dz_blkt_upper :
+            Vertical thickness of the upper blanket [m].
+        n_divertors :
+            Number of divertors (1 for single null, 2 for double null).
 
         Returns
         -------
         float
-            Calculated blanket half-height (m)
+            Calculated blanket half-height [m].
         """
         # Calculate component internal lower half-height (m)
         # Blanket
@@ -657,31 +657,31 @@ class BlanketLibrary(Model):
 
         Parameters
         ----------
-        r_shld_inboard_inner:
-            Inner radius of inboard shield (m)
-        dr_shld_inboard:
-            Thickness of inboard shield (m)
-        dr_blkt_inboard:
-            Thickness of inboard blanket (m)
-        dr_fw_inboard:
-            Thickness of inboard first wall (m)
-        dr_fw_plasma_gap_inboard:
-            Radial gap between inboard first wall and plasma (m)
-        rminor:
-            Minor radius of the plasma (m)
-        dr_fw_plasma_gap_outboard:
-            Radial gap between outboard first wall and plasma (m)
-        dr_fw_outboard:
-            Thickness of outboard first wall (m)
-        dz_blkt_half:
-            Half-height of the blanket (m)
+        r_shld_inboard_inner :
+            Inner radius of inboard shield [m].
+        dr_shld_inboard :
+            Thickness of inboard shield [m].
+        dr_blkt_inboard :
+            Thickness of inboard blanket [m].
+        dr_fw_inboard :
+            Thickness of inboard first wall [m].
+        dr_fw_plasma_gap_inboard :
+            Radial gap between inboard first wall and plasma [m].
+        rminor :
+            Minor radius of the plasma [m].
+        dr_fw_plasma_gap_outboard :
+            Radial gap between outboard first wall and plasma [m].
+        dr_fw_outboard :
+            Thickness of outboard first wall [m].
+        dz_blkt_half :
+            Half-height of the blanket [m].
 
         Returns
         -------
         :
-            Tuple containing inboard blanket surface area (m²),
-            outboard blanket surface area (m²),
-            and total blanket surface area (m²)
+            Tuple containing inboard blanket surface area [m²],
+            outboard blanket surface area [m²],
+            and total blanket surface area [m²].
         """
         # Calculate major radius to outer edge of inboard ...
         # ... section (m)
@@ -725,34 +725,34 @@ class BlanketLibrary(Model):
 
         Parameters
         ----------
-        r_shld_inboard_inner:
-            Inner radius of inboard shield (m)
-        dr_shld_inboard:
-            Thickness of inboard shield (m)
-        dr_blkt_inboard:
-            Thickness of inboard blanket (m)
-        dr_fw_inboard:
-            Thickness of inboard first wall (m)
-        dr_fw_plasma_gap_inboard:
-            Radial gap between inboard first wall and plasma (m)
-        rminor:
-            Minor radius of the plasma (m)
-        dr_fw_plasma_gap_outboard:
-            Radial gap between outboard first wall and plasma (m)
-        dr_fw_outboard:
-            Thickness of outboard first wall (m)
-        dz_blkt_half:
-            Half-height of the blanket (m)
-        dr_blkt_outboard:
-            Thickness of outboard blanket (m)
-        dz_blkt_upper:
-            Upper vertical thickness of the blanket (m)
+        r_shld_inboard_inner :
+            Inner radius of inboard shield [m].
+        dr_shld_inboard :
+            Thickness of inboard shield [m].
+        dr_blkt_inboard :
+            Thickness of inboard blanket [m].
+        dr_fw_inboard :
+            Thickness of inboard first wall [m].
+        dr_fw_plasma_gap_inboard :
+            Radial gap between inboard first wall and plasma [m].
+        rminor :
+            Minor radius of the plasma [m].
+        dr_fw_plasma_gap_outboard :
+            Radial gap between outboard first wall and plasma [m].
+        dr_fw_outboard :
+            Thickness of outboard first wall [m].
+        dz_blkt_half :
+            Half-height of the blanket [m].
+        dr_blkt_outboard :
+            Thickness of outboard blanket [m].
+        dz_blkt_upper :
+            Upper vertical thickness of the blanket [m].
 
         Returns
         -------
         tuple[float, float, float]
-            Tuple containing inboard blanket volume (m³), outboard blanket volume (m³),
-            and total blanket volume (m³)
+            Tuple containing inboard blanket volume [m³], outboard blanket volume [m³],
+            and total blanket volume [m³].
         """
         # Calculate major radius to outer edge of inboard ...
         # ... section (m)
@@ -798,33 +798,33 @@ class BlanketLibrary(Model):
 
         Parameters
         ----------
-        rmajor:
-            Major radius of the plasma (m)
-        rminor:
-            Minor radius of the plasma (m)
-        triang:
-            Triangularity of the plasma
-        r_shld_inboard_inner:
-            Inner radius of inboard shield (m)
-        dr_shld_inboard:
-            Thickness of inboard shield (m)
-        dr_blkt_inboard:
-            Thickness of inboard blanket (m)
-        r_shld_outboard_outer:
-            Outer radius of outboard shield (m)
-        dr_shld_outboard:
-            Thickness of outboard shield (m)
-        dr_blkt_outboard:
-            Thickness of outboard blanket (m)
-        dz_blkt_half:
-            Half-height of the blanket (m)
+        rmajor :
+            Major radius of the plasma [m].
+        rminor :
+            Minor radius of the plasma [m].
+        triang :
+            Triangularity of the plasma.
+        r_shld_inboard_inner :
+            Inner radius of inboard shield [m].
+        dr_shld_inboard :
+            Thickness of inboard shield [m].
+        dr_blkt_inboard :
+            Thickness of inboard blanket [m].
+        r_shld_outboard_outer :
+            Outer radius of outboard shield [m].
+        dr_shld_outboard :
+            Thickness of outboard shield [m].
+        dr_blkt_outboard :
+            Thickness of outboard blanket [m].
+        dz_blkt_half :
+            Half-height of the blanket [m].
 
         Returns
         -------
         :
-            Tuple containing inboard blanket surface area (m²),
-            outboard blanket surface area (m²),
-            and total blanket surface area (m²)
+            Tuple containing inboard blanket surface area [m²],
+            outboard blanket surface area [m²],
+            and total blanket surface area [m²].
         """
         # Major radius to centre of inboard and outboard ellipses (m)
         # (coincident in radius with top of plasma)
@@ -868,34 +868,34 @@ class BlanketLibrary(Model):
 
         Parameters
         ----------
-        rmajor:
-            Major radius of the plasma (m)
-        rminor:
-            Minor radius of the plasma (m)
-        triang:
-            Triangularity of the plasma
-        r_shld_inboard_inner:
-            Inner radius of inboard shield (m)
-        dr_shld_inboard:
-            Thickness of inboard shield (m)
-        dr_blkt_inboard:
-            Thickness of inboard blanket (m)
-        r_shld_outboard_outer:
-            Outer radius of outboard shield (m)
-        dr_shld_outboard:
-            Thickness of outboard shield (m)
-        dr_blkt_outboard:
-            Thickness of outboard blanket (m)
-        dz_blkt_half:
-            Half-height of the blanket (m)
-        dz_blkt_upper:
-            Upper vertical thickness of the blanket (m)
+        rmajor :
+            Major radius of the plasma [m].
+        rminor :
+            Minor radius of the plasma [m].
+        triang :
+            Triangularity of the plasma.
+        r_shld_inboard_inner :
+            Inner radius of inboard shield [m].
+        dr_shld_inboard :
+            Thickness of inboard shield [m].
+        dr_blkt_inboard :
+            Thickness of inboard blanket [m].
+        r_shld_outboard_outer :
+            Outer radius of outboard shield [m].
+        dr_shld_outboard :
+            Thickness of outboard shield [m].
+        dr_blkt_outboard :
+            Thickness of outboard blanket [m].
+        dz_blkt_half :
+            Half-height of the blanket [m].
+        dz_blkt_upper :
+            Upper vertical thickness of the blanket [m].
 
         Returns
         -------
         tuple[float, float, float]
-            Tuple containing inboard blanket volume (m³), outboard blanket volume (m³),
-            and total blanket volume (m³)
+            Tuple containing inboard blanket volume [m³], outboard blanket volume [m³],
+            and total blanket volume [m³].
         """
         # Major radius to centre of inboard and outboard ellipses (m)
         # (coincident in radius with top of plasma)
@@ -1075,7 +1075,7 @@ class BlanketLibrary(Model):
 
         Parameters
         ----------
-        output:
+        output :
 
         Raises
         ------
@@ -1467,7 +1467,7 @@ class BlanketLibrary(Model):
 
         Parameters
         ----------
-        output:
+        output :
 
         """
         npoltoti = 0
@@ -2022,14 +2022,14 @@ class BlanketLibrary(Model):
         Parameters
         ----------
         dz_blkt_half :
-            Half-height of the blanket module (m)
+            Half-height of the blanket module [m].
         n_blkt_inboard_modules_poloidal :
-            Number of inboard blanket modules in poloidal direction
+            Number of inboard blanket modules in poloidal direction.
 
         Returns
         -------
         :
-            Segment length of inboard blanket module in poloidal direction (m)
+            Segment length of inboard blanket module in poloidal direction [m].
         """
         # D-shaped machine
         # Segment vertical inboard surface (m)
@@ -2050,24 +2050,24 @@ class BlanketLibrary(Model):
         Parameters
         ----------
         n_blkt_outboard_modules_poloidal :
-            Number of outboard blanket modules in poloidal direction
+            Number of outboard blanket modules in poloidal direction.
         dr_fw_plasma_gap_inboard :
-            Radial gap between inboard first wall and plasma (m)
+            Radial gap between inboard first wall and plasma [m].
         rminor :
-            Minor radius of the plasma (m)
+            Minor radius of the plasma [m].
         dr_fw_plasma_gap_outboard :
-            Radial gap between outboard first wall and plasma (m)
+            Radial gap between outboard first wall and plasma [m].
         dz_blkt_half :
-            Half-height of the blanket module (m)
+            Half-height of the blanket module [m].
         n_divertors :
-            Number of divertors (1 for single null, 2 for double null)
+            Number of divertors (1 for single null, 2 for double null).
         f_ster_div_single :
-            Fractional poloidal length of the divertor in single null configuration
+            Fractional poloidal length of the divertor in single null configuration.
 
         Returns
         -------
         :
-            Segment length of outboard blanket module in poloidal direction (m)
+            Segment length of outboard blanket module in poloidal direction [m].
         """
         # Calculate perimeter of ellipse that defines the internal
         # surface of the outboard first wall / blanket
@@ -2105,26 +2105,26 @@ class BlanketLibrary(Model):
         Parameters
         ----------
         rmajor :
-            Major radius of the plasma (m)
+            Major radius of the plasma [m].
         rminor :
-            Minor radius of the plasma (m)
+            Minor radius of the plasma [m].
         triang :
-            Triangularity of the plasma
+            Triangularity of the plasma.
         dr_fw_plasma_gap_inboard :
-            Radial gap between inboard first wall and plasma (m)
+            Radial gap between inboard first wall and plasma [m].
         dz_blkt_half :
-            Half-height of the blanket module (m)
+            Half-height of the blanket module [m].
         n_blkt_inboard_modules_poloidal :
-            Number of inboard blanket modules in poloidal direction
+            Number of inboard blanket modules in poloidal direction.
         n_divertors :
-            Number of divertors (1 for single null, 2 for double null)
+            Number of divertors (1 for single null, 2 for double null).
         f_ster_div_single :
-            Fractional poloidal length of the divertor in single null configuration
+            Fractional poloidal length of the divertor in single null configuration.
 
         Returns
         -------
         :
-            Segment length of inboard blanket module in poloidal direction (m)
+            Segment length of inboard blanket module in poloidal direction [m].
         """
         # Major radius where half-ellipses 'meet' (m)
         r1 = rmajor - rminor * triang
@@ -2165,26 +2165,26 @@ class BlanketLibrary(Model):
         Parameters
         ----------
         rmajor :
-            Major radius of the plasma (m)
+            Major radius of the plasma [m].
         rminor :
-            Minor radius of the plasma (m)
+            Minor radius of the plasma [m].
         triang :
-            Triangularity of the plasma
+            Triangularity of the plasma.
         dz_blkt_half :
-            Half-height of the blanket module (m)
+            Half-height of the blanket module [m].
         dr_fw_plasma_gap_outboard :
-            Radial gap between outboard first wall and plasma (m)
+            Radial gap between outboard first wall and plasma [m].
         n_blkt_outboard_modules_poloidal :
-            Number of outboard blanket modules in poloidal direction
+            Number of outboard blanket modules in poloidal direction.
         n_divertors :
-            Number of divertors (1 for single null, 2 for double null)
+            Number of divertors (1 for single null, 2 for double null).
         f_ster_div_single :
-            Fractional poloidal length of the divertor in single null configuration
+            Fractional poloidal length of the divertor in single null configuration.
 
         Returns
         -------
         :
-            Segment length of outboard blanket module in poloidal direction (m)
+            Segment length of outboard blanket module in poloidal direction [m].
         """
         # Major radius where half-ellipses 'meet' (m)
         r1 = rmajor - rminor * triang
@@ -2218,8 +2218,8 @@ class BlanketLibrary(Model):
 
         Parameters
         ----------
-        output:
-             (Default value = False)
+        output :
+             (Default value = False).
 
         References
         ----------
@@ -2450,9 +2450,9 @@ class BlanketLibrary(Model):
             1: circle (primary)
             2: rectangle (secondary)
         mass_flow_rate :
-            Coolant mass flow rate per pipe (kg/s)
+            Coolant mass flow rate per pipe [kg/s].
         flow_density :
-            Coolant density
+            Coolant density.
 
         Raises
         ------
@@ -2529,7 +2529,7 @@ class BlanketLibrary(Model):
 
         Parameters
         ----------
-        output:
+        output :
 
         """  # noqa: E501
         ######################################################
@@ -3302,35 +3302,35 @@ class BlanketLibrary(Model):
 
         Parameters
         ----------
-        output:
+        output :
             Whether to write output to file.
-        icoolpump:
+        icoolpump :
             Switch for coolant type (1=primary He/H2O, 2=secondary PbLi/Li).
-        vel_coolant:
-            Coolant flow velocity (m/s).
-        len_pipe:
-            Total flow length along pipe (m).
-        n_pipe_90_deg_bends:
+        vel_coolant :
+            Coolant flow velocity [m/s].
+        len_pipe :
+            Total flow length along pipe [m].
+        n_pipe_90_deg_bends :
             Number of 90 degree bends in pipe.
-        n_pipe_180_deg_bends:
+        n_pipe_180_deg_bends :
             Number of 180 degree bends in pipe.
-        den_coolant:
-            Coolant density (kg/m³).
-        visc_coolant_dynamic:
-            Coolant dynamic viscosity (Pa s).
-        coolant_electrical_conductivity:
-            Coolant electrical conductivity (A V⁻¹ m⁻¹).
-        pol_channel_length:
-            Length of poloidal channel section (m).
-        nopolchan:
+        den_coolant :
+            Coolant density [kg/m³].
+        visc_coolant_dynamic :
+            Coolant dynamic viscosity [Pa s].
+        coolant_electrical_conductivity :
+            Coolant electrical conductivity [A V⁻¹ m⁻¹].
+        pol_channel_length :
+            Length of poloidal channel section [m].
+        nopolchan :
             Number of poloidal channel sections.
-        label:
+        label :
             Description label for output.
 
         Returns
         -------
         tuple
-            Total pressure drop (Pa) and friction loss parameters.
+            Total pressure drop [Pa] and friction loss parameters.
         """
         radius_pipe_90_deg_bend, radius_pipe_180_deg_bend = calculate_pipe_bend_radius(
             i_ps=icoolpump,
@@ -3395,19 +3395,19 @@ class BlanketLibrary(Model):
         Parameters
         ----------
         vel :
-            liquid metal coolant/breeder flow velocity (m/s)
+            Liquid metal coolant/breeder flow velocity [m/s].
         vsc :
-            liquid metal visosity
+            Liquid metal visosity.
         conduct_liq :
-            liquid metal conductivity
+            Liquid metal conductivity.
         l_channel :
-            length long poloidal sections of channel
+            Length long poloidal sections of channel.
         num_pol :
-            number long poloidal sections of channel
+            Number long poloidal sections of channel.
         label :
-            description of calculation
-        output: bool
-             (Default value = False)
+            Description of calculation.
+        output : bool
+             (Default value = False).
 
         References
         ----------
@@ -3909,15 +3909,15 @@ class OutboardBlanket(BlanketLibrary):
 
         Parameters
         ----------
-        n_divertors:
+        n_divertors :
             Number of divertors in the design (1 or 2).
-        deg_div_poloidal_plasma:
-            Poloidal angle subtended by the divertor at the plasma mid-plane (degrees).
+        deg_div_poloidal_plasma :
+            Poloidal angle subtended by the divertor at the plasma mid-plane [degrees].
 
         Returns
         -------
         float
-            Poloidal angle subtended by outboard blanket at plasma mid-plane (degrees).
+            Poloidal angle subtended by outboard blanket at plasma mid-plane [degrees].
 
         Raises
         ------
@@ -3954,20 +3954,20 @@ class OutboardBlanket(BlanketLibrary):
         Parameters
         ----------
         rminor :
-            Plasma minor radius (m).
+            Plasma minor radius [m].
         dr_blkt_outboard :
-            Radial thickness of outboard blanket (m).
+            Radial thickness of outboard blanket [m].
         dz_blkt_half :
-            Vertical half-height of outboard blanket (m).
+            Vertical half-height of outboard blanket [m].
         dr_fw_plasma_gap_outboard :
-            Outboard first wall to plasma gap (m).
+            Outboard first wall to plasma gap [m].
         dr_fw_outboard :
-            Radial thickness of outboard first wall (m).
+            Radial thickness of outboard first wall [m].
 
         Returns
         -------
         deg_blkt_outboard_poloidal_plasma :
-            Poloidal angle subtended by outboard blanket at plasma mid-plane (degrees).
+            Poloidal angle subtended by outboard blanket at plasma mid-plane [degrees].
         """
         return np.degrees(
             2.0
@@ -3994,19 +3994,19 @@ class OutboardBlanket(BlanketLibrary):
 
         Parameters
         ----------
-        n_blkt_outboard_modules_toroidal:
+        n_blkt_outboard_modules_toroidal :
             Number of outboard blanket modules in the toroidal direction.
-        rmajor:
-            Major radius (m).
-        rminor:
-            Minor radius (m).
-        dr_fw_plasma_gap_outboard:
-            Outboard first wall to plasma gap (m).
+        rmajor :
+            Major radius [m].
+        rminor :
+            Minor radius [m].
+        dr_fw_plasma_gap_outboard :
+            Outboard first wall to plasma gap [m].
 
         Returns
         -------
         float
-            Length of outboard blanket segment in the toroidal direction (m).
+            Length of outboard blanket segment in the toroidal direction [m].
         """
         return (
             2.0 * np.pi * (rmajor + rminor + dr_fw_plasma_gap_outboard)
@@ -4050,16 +4050,16 @@ class InboardBlanket(BlanketLibrary):
         Parameters
         ----------
         rminor :
-            Plasma minor radius (m).
+            Plasma minor radius [m].
         dz_blkt_half :
-            Vertical half-height of inboard blanket (m).
+            Vertical half-height of inboard blanket [m].
         dr_fw_plasma_gap_inboard :
-            Inboard first wall to plasma gap (m).
+            Inboard first wall to plasma gap [m].
 
         Returns
         -------
         deg_blkt_inboard_poloidal_plasma :
-            Poloidal angle subtended by inboard blanket at plasma mid-plane (degrees).
+            Poloidal angle subtended by inboard blanket at plasma mid-plane [degrees].
         """
         return np.degrees(
             2.0 * np.arctan(dz_blkt_half / (rminor + dr_fw_plasma_gap_inboard))
@@ -4077,19 +4077,19 @@ class InboardBlanket(BlanketLibrary):
 
         Parameters
         ----------
-        n_blkt_inboard_modules_toroidal:
+        n_blkt_inboard_modules_toroidal :
             Number of inboard blanket modules in the toroidal direction.
-        rmajor:
-            Major radius (m).
-        rminor:
-            Minor radius (m).
-        dr_fw_plasma_gap_inboard:
-            Inboard first wall to plasma gap (m).
+        rmajor :
+            Major radius [m].
+        rminor :
+            Minor radius [m].
+        dr_fw_plasma_gap_inboard :
+            Inboard first wall to plasma gap [m].
 
         Returns
         -------
         float
-            Length of inboard blanket segment in the toroidal direction (m).
+            Length of inboard blanket segment in the toroidal direction [m].
         """
         return (
             2.0 * np.pi * (rmajor + rminor + dr_fw_plasma_gap_inboard)

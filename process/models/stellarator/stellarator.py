@@ -63,18 +63,18 @@ def _st_geom_scaling(
 
     Parameters
     ----------
-    f_st_rmajor, f_st_rminor:
-        Major and minor radius size scaling factors (dimensionless).
-    rminor:
-        Plasma minor radius (m).
-    vol_plasma_ref, plasma_surface_ref:
-        Reference plasma volume (m3) and surface area (m2).
+    f_st_rmajor, f_st_rminor :
+        Major and minor radius size scaling factors [dimensionless].
+    rminor :
+        Plasma minor radius [m].
+    vol_plasma_ref, plasma_surface_ref :
+        Reference plasma volume [m3] and surface area [m2].
 
     Returns
     -------
     vol_plasma, a_plasma_surface, a_plasma_poloidal, a_plasma_surface_outboard
-        Plasma volume (m3), scaled surface area (m2), approximated poloidal
-        cross-section area (m2), and outboard surface area (m2, average,
+        Plasma volume [m3], scaled surface area [m2], approximated poloidal
+        cross-section area [m2], and outboard surface area (m2, average,
         used only in the divertor model).
     """
     vol_plasma = f_st_rmajor * f_st_rminor**2 * vol_plasma_ref
@@ -97,12 +97,12 @@ def _empirical_support_mass(e_tf_magnetic_stored_total_gj: float) -> float:
 
     Parameters
     ----------
-    e_tf_magnetic_stored_total_gj:
-        Total magnetic energy stored in the TF coils (GJ).
+    e_tf_magnetic_stored_total_gj :
+        Total magnetic energy stored in the TF coils [GJ].
 
     Returns
     -------
-    Mass of support structure (kg).
+    Mass of support structure [kg].
     """
     m_struc = 1.3483e0 * (1000.0e0 * e_tf_magnetic_stored_total_gj) ** 0.7821e0
     return 1000.0e0 * m_struc  # kg
@@ -121,19 +121,19 @@ def _intercoil_surface(
 
     Parameters
     ----------
-    coilsurface:
-        Reference coil surface from the stellarator configuration (m2).
-    f_st_rmajor:
-        Major radius size scaling factor (dimensionless).
-    r_coil_minor, coil_rminor:
-        Scaled coil minor radius and reference coil minor radius (m).
-    dx_tf_inboard_out_toroidal, len_tf_coil, n_tf_coils:
-        TF coil inboard/outboard toroidal gap (m), coil length (m), and
+    coilsurface :
+        Reference coil surface from the stellarator configuration [m2].
+    f_st_rmajor :
+        Major radius size scaling factor [dimensionless].
+    r_coil_minor, coil_rminor :
+        Scaled coil minor radius and reference coil minor radius [m].
+    dx_tf_inboard_out_toroidal, len_tf_coil, n_tf_coils :
+        TF coil inboard/outboard toroidal gap [m], coil length [m], and
         number of TF coils.
 
     Returns
     -------
-    Intercoil bolted plates surface (m2).
+    Intercoil bolted plates surface [m2].
     """
     return (
         coilsurface * f_st_rmajor * (r_coil_minor / coil_rminor)
@@ -153,16 +153,16 @@ def _intercoil_support_mass(
 
     Parameters
     ----------
-    intercoil_surface:
-        Intercoil bolted plates surface (m2).
-    b_plasma_toroidal_on_axis:
-        On-axis toroidal magnetic field (T).
-    den_steel:
-        Steel density (kg/m3).
+    intercoil_surface :
+        Intercoil bolted plates surface [m2].
+    b_plasma_toroidal_on_axis :
+        On-axis toroidal magnetic field [T].
+    den_steel :
+        Steel density [kg/m3].
 
     Returns
     -------
-    Intercoil support structure mass (kg).
+    Intercoil support structure mass [kg].
     """
     return (
         0.18e0 * (b_plasma_toroidal_on_axis / 5.6) ** 2 * intercoil_surface * den_steel
@@ -180,24 +180,24 @@ def _fwbs_power_distribution(
     """Neutron and radiation power split for the blanket-neutronics path.
 
     Splits the total neutron and radiation power between divertor, HCD
-    apparatus, first wall and holes, as used when ``blktmodel == 1`` and
-    ``ipowerflow == 1``.
+    apparatus, first wall and holes, as used when blktmodel == 1 and
+    ipowerflow == 1.
 
     Parameters
     ----------
-    p_neutron_total_mw, p_plasma_rad_mw:
-        Total neutron and plasma radiation power (MW).
-    fhole, f_ster_div_single, f_a_fw_outboard_hcd:
+    p_neutron_total_mw, p_plasma_rad_mw :
+        Total neutron and plasma radiation power [MW].
+    fhole, f_ster_div_single, f_a_fw_outboard_hcd :
         Hole, single divertor port, and outboard HCD area coverage
-        fractions (dimensionless).
-    pnucloss:
-        Neutron power lost through first wall holes (MW), already
+        fractions [dimensionless].
+    pnucloss :
+        Neutron power lost through first wall holes [MW], already
         computed by the caller.
 
     Returns
     -------
     p_div_nuclear, p_fw_hcd_nuclear, p_fw_nuclear, pradloss, p_div_rad,
-    p_fw_hcd_rad, p_fw_rad (MW)
+    p_fw_hcd_rad, p_fw_rad [MW]
         Nuclear power on the divertor and HCD apparatus, nuclear power
         deposited in the first wall, radiation power lost through holes,
         radiation power on the divertor and HCD apparatus, and radiation
@@ -224,17 +224,17 @@ def _fwbs_power_distribution(
 def _water_saturated_temperature(coolp: float) -> float:
     """Saturated water temperature from the coolant pressure polynomial (K).
 
-    Baseline pressure polynomial used when ``irefprop`` is 0; the caller
+    Baseline pressure polynomial used when irefprop is 0; the caller
     applies the 20 K subcooling margin below the boiling point.
 
     Parameters
     ----------
-    coolp:
-        Coolant pressure (Pa).
+    coolp :
+        Coolant pressure [Pa].
 
     Returns
     -------
-    Boiling point of the pressurised water coolant (K).
+    Boiling point of the pressurised water coolant [K].
     """
     return (
         273.15
@@ -255,14 +255,14 @@ def _liquid_breeder_masses(
 
     Parameters
     ----------
-    vol_blkt_total:
-        Total blanket volume (m3).
-    fbllipb, fblli:
-        Liquid Pb-Li and lithium volume fractions (dimensionless).
+    vol_blkt_total :
+        Total blanket volume [m3].
+    fbllipb, fblli :
+        Liquid Pb-Li and lithium volume fractions [dimensionless].
 
     Returns
     -------
-    wtbllipb, m_blkt_lithium (kg)
+    wtbllipb, m_blkt_lithium [kg]
         Liquid Pb-Li mass (9400 kg/m3) and lithium mass (534 kg/m3).
     """
     wtbllipb = vol_blkt_total * fbllipb * 9400.0e0
@@ -277,14 +277,14 @@ def _solid_breeder_masses(
 
     Parameters
     ----------
-    vol_blkt_total:
-        Total blanket volume (m3).
-    fblli2o, fblbe:
-        Li2O and beryllium volume fractions (dimensionless).
+    vol_blkt_total :
+        Total blanket volume [m3].
+    fblli2o, fblbe :
+        Li2O and beryllium volume fractions [dimensionless].
 
     Returns
     -------
-    m_blkt_li2o, m_blkt_beryllium (kg)
+    m_blkt_li2o, m_blkt_beryllium [kg]
         Li2O mass (2010 kg/m3) and beryllium mass (1850 kg/m3).
     """
     m_blkt_li2o = vol_blkt_total * fblli2o * 2010.0e0
@@ -317,22 +317,22 @@ def _sc_tf_coil_winding_pack_heating(
 ) -> tuple[float, float, float]:
     """Superconducting TF coil winding pack heating, 1990 ITER data.
 
-    Exponential neutron attenuation through the inboard (``dshieq``) and
-    outboard (``dshoeq``) shield-equivalent thicknesses; stainless steel
+    Exponential neutron attenuation through the inboard (dshieq) and
+    outboard (dshoeq) shield-equivalent thicknesses; stainless steel
     shield assumed. The vacuum vessel appears to be ignored.
 
     Parameters
     ----------
-    pflux_fw_neutron_mw:
-        Neutron wall load (MW/m2).
-    dshieq, dshoeq:
-        Inboard and outboard shield-equivalent thicknesses (m).
-    wpthk:
-        Winding pack radial thickness, including groundwall insulation (m).
-    dr_tf_plasma_case:
-        Plasma-side TF coil case thickness (m).
-    tfsai, tfsao:
-        Inboard and outboard TF coil surface areas (m2).
+    pflux_fw_neutron_mw :
+        Neutron wall load [MW/m2].
+    dshieq, dshoeq :
+        Inboard and outboard shield-equivalent thicknesses [m].
+    wpthk :
+        Winding pack radial thickness, including groundwall insulation [m].
+    dr_tf_plasma_case :
+        Plasma-side TF coil case thickness [m].
+    tfsai, tfsao :
+        Inboard and outboard TF coil surface areas [m2].
 
     Returns
     -------
@@ -384,14 +384,14 @@ def _sc_tf_coil_case_heating(
 
     Parameters
     ----------
-    pflux_fw_neutron_mw:
-        Neutron wall load (MW/m2).
-    dshieq, dshoeq:
-        Inboard and outboard shield-equivalent thicknesses (m).
-    dr_tf_plasma_case:
-        Plasma-side TF coil case thickness (m).
-    tfsai, tfsao:
-        Inboard and outboard TF coil surface areas (m2).
+    pflux_fw_neutron_mw :
+        Neutron wall load [MW/m2].
+    dshieq, dshoeq :
+        Inboard and outboard shield-equivalent thicknesses [m].
+    dr_tf_plasma_case :
+        Plasma-side TF coil case thickness [m].
+    tfsai, tfsao :
+        Inboard and outboard TF coil surface areas [m2].
 
     Returns
     -------
@@ -435,14 +435,14 @@ def _sc_tf_coil_damage(
 
     Parameters
     ----------
-    pflux_fw_neutron_mw:
-        Neutron wall load (MW/m2).
-    dshieq:
-        Inboard shield-equivalent thickness (m).
-    dr_tf_plasma_case:
-        Plasma-side TF coil case thickness (m).
-    fpsdt:
-        Full power DT operation seconds (s).
+    pflux_fw_neutron_mw :
+        Neutron wall load [MW/m2].
+    dshieq :
+        Inboard shield-equivalent thickness [m].
+    dr_tf_plasma_case :
+        Plasma-side TF coil case thickness [m].
+    fpsdt :
+        Full power DT operation seconds [s].
 
     Returns
     -------
@@ -493,17 +493,17 @@ def _stellarator_beta(
 
     Parameters
     ----------
-    b_plasma_total:
-        Total magnetic field (T).
-    beta_fast_alpha, beta_beam:
-        Fast-alpha and beam beta contributions (dimensionless).
-    thermal_density_weighted_sum:
-        ``nd_e * temp_e + nd_i * temp_i`` with volume-averaged densities
-        (1/m3) and density-weighted temperatures (keV).
+    b_plasma_total :
+        Total magnetic field [T].
+    beta_fast_alpha, beta_beam :
+        Fast-alpha and beam beta contributions [dimensionless].
+    thermal_density_weighted_sum :
+        nd_e * temp_e + nd_i * temp_i with volume-averaged densities
+        [1/m3] and density-weighted temperatures [keV].
 
     Returns
     -------
-    Total volume-averaged plasma beta (dimensionless).
+    Total volume-averaged plasma beta [dimensionless].
     """
     return (
         beta_fast_alpha
@@ -527,14 +527,14 @@ def _fusion_power_totals(
     Parameters
     ----------
     pden_plasma_dt_vol_avg_mw, pden_dhe3_total_vol_avg_mw,
-    pden_dd_total_vol_avg_mw:
-        Volume-averaged D-T, D-He3 and D-D fusion power densities (MW/m3).
-    vol_plasma:
-        Plasma volume (m3).
+    pden_dd_total_vol_avg_mw :
+        Volume-averaged D-T, D-He3 and D-D fusion power densities [MW/m3].
+    vol_plasma :
+        Plasma volume [m3].
 
     Returns
     -------
-    p_plasma_dt_mw, p_dhe3_total_mw, p_dd_total_mw (MW)
+    p_plasma_dt_mw, p_dhe3_total_mw, p_dd_total_mw [MW]
     """
     p_plasma_dt_mw = pden_plasma_dt_vol_avg_mw * vol_plasma
     p_dhe3_total_mw = pden_dhe3_total_vol_avg_mw * vol_plasma
@@ -557,19 +557,19 @@ def _beam_fusion_derived(
 
     Parameters
     ----------
-    fusden_plasma_vol_avg, fusden_plasma_alpha_vol_avg:
-        Plasma volume-averaged total and alpha fusion densities (1/m3/s).
-    p_beam_alpha_mw:
-        Beam alpha power (MW).
-    p_plasma_dt_mw:
-        Plasma D-T fusion power (MW).
-    vol_plasma:
-        Plasma volume (m3).
+    fusden_plasma_vol_avg, fusden_plasma_alpha_vol_avg :
+        Plasma volume-averaged total and alpha fusion densities [1/m3/s].
+    p_beam_alpha_mw :
+        Beam alpha power [MW].
+    p_plasma_dt_mw :
+        Plasma D-T fusion power [MW].
+    vol_plasma :
+        Plasma volume [m3].
 
     Returns
     -------
     fusden_total_vol_avg, fusden_alpha_total_vol_avg, p_dt_total_mw
-        Total and alpha fusion densities (1/m3/s) and total D-T power (MW).
+        Total and alpha fusion densities [1/m3/s] and total D-T power [MW].
     """
     fusden_total_vol_avg = (
         fusden_plasma_vol_avg
@@ -597,16 +597,16 @@ def _radiation_power_clamped_and_totals(
     Parameters
     ----------
     pden_plasma_core_rad_reduced_vol_avg_mw,
-    pden_plasma_edge_rad_vol_avg_mw, pden_plasma_rad_vol_avg_mw:
+    pden_plasma_edge_rad_vol_avg_mw, pden_plasma_rad_vol_avg_mw :
         Volume-averaged core (reduced), edge and total plasma radiation
-        power densities (MW/m3).
-    vol_plasma:
-        Plasma volume (m3).
+        power densities [MW/m3].
+    vol_plasma :
+        Plasma volume [m3].
 
     Returns
     -------
-    Clamped core and edge power densities (MW/m3) and core, edge and total
-    radiation powers (MW).
+    Clamped core and edge power densities [MW/m3] and core, edge and total
+    radiation powers [MW].
     """
     pden_core_clamped = max(pden_plasma_core_rad_reduced_vol_avg_mw, 0.0e0)
     pden_edge_clamped = max(pden_plasma_edge_rad_vol_avg_mw, 0.0e0)
@@ -635,22 +635,22 @@ def _plasma_heating_power(
     """Heating power to the plasma (MW, = Psol in the divertor model).
 
     Ohmic power is zero in a stellarator; the radiation term uses
-    ``pden_plasma_rad_vol_avg_mw`` (core + edge, no SOL).
+    pden_plasma_rad_vol_avg_mw (core + edge, no SOL).
 
     Parameters
     ----------
-    f_p_alpha_plasma_deposited:
-        Fraction of alpha power deposited in the plasma (dimensionless).
-    p_alpha_total_mw, p_non_alpha_charged_mw, p_plasma_ohmic_mw:
-        Alpha, non-alpha charged particle, and ohmic power (MW).
-    pden_plasma_rad_vol_avg_mw:
-        Volume-averaged plasma radiation power density (MW/m3).
-    vol_plasma:
-        Plasma volume (m3).
+    f_p_alpha_plasma_deposited :
+        Fraction of alpha power deposited in the plasma [dimensionless].
+    p_alpha_total_mw, p_non_alpha_charged_mw, p_plasma_ohmic_mw :
+        Alpha, non-alpha charged particle, and ohmic power [MW].
+    pden_plasma_rad_vol_avg_mw :
+        Volume-averaged plasma radiation power density [MW/m3].
+    vol_plasma :
+        Plasma volume [m3].
 
     Returns
     -------
-    Heating power clamped to a minimum of 1e-5 MW (MW).
+    Heating power clamped to a minimum of 1e-5 MW [MW].
     """
     powht = (
         f_p_alpha_plasma_deposited * p_alpha_total_mw
@@ -672,24 +672,24 @@ class Stellarator(Model):
 
     Parameters
     ----------
-    availability:
-        The availability model
-    buildings:
-        The buildings model
-    vacuum:
-        The vacuum model
-    costs:
-        The costs model
-    plasma_profile:
-        The plasma_profile model
-    hcpb:
-        The ccfe_hcpb model
-    current_drive:
-        The CurrentDrive model
-    physics:
-        The Physics model
-    neoclassics:
-        The Neoclassics model
+    availability :
+        The availability model.
+    buildings :
+        The buildings model.
+    vacuum :
+        The vacuum model.
+    costs :
+        The costs model.
+    plasma_profile :
+        The plasma_profile model.
+    hcpb :
+        The ccfe_hcpb model.
+    current_drive :
+        The CurrentDrive model.
+    physics :
+        The Physics model.
+    neoclassics :
+        The Neoclassics model.
     """
 
     def __init__(
@@ -736,7 +736,7 @@ class Stellarator(Model):
         Parameters
         ----------
         output :
-            indicate whether output should be written to the output file, or not
+            Indicate whether output should be written to the output file, or not.
         """
         if output:
             self.costs.run()
@@ -1094,7 +1094,7 @@ class Stellarator(Model):
 
         Parameters
         ----------
-        output:
+        output :
 
         Raises
         ------
@@ -2263,25 +2263,25 @@ class Stellarator(Model):
         Returns
         -------
         coilhtmx :
-             peak magnet heating (MW/m3)
+             Peak magnet heating [MW/m3].
         dpacop :
-             copper stabiliser displacements/atom
+             Copper stabiliser displacements/atom.
         htheci :
-             peak TF coil case heating (MW/m3)
+             Peak TF coil case heating [MW/m3].
         flu_tf_neutron_fast_peak :
-             maximum neutron fluence (n/m2)
+             Maximum neutron fluence [n/m2].
         pheci :
-             inboard coil case heating (MW)
+             Inboard coil case heating [MW].
         pheco :
-             outboard coil case heating (MW)
+             Outboard coil case heating [MW].
         ptfiwp :
-             inboard TF coil winding pack heating (MW)
+             Inboard TF coil winding pack heating [MW].
         ptfowp :
-             outboard TF coil winding pack heating (MW)
+             Outboard TF coil winding pack heating [MW].
         raddose :
-             insulator dose (rad)
+             Insulator dose [rad].
         p_tf_nuclear_heat_mw :
-             TF coil nuclear heating (MW)
+             TF coil nuclear heating [MW].
         """
         if (
             self.data.tfcoil.i_tf_sup != TFConductorModel.SUPERCONDUCTING

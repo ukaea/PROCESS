@@ -22,8 +22,8 @@ def st_density_limits(stellarator, f_output, data):
 
     f_output :
 
-    data: DataStructure
-        data structure object
+    data : DataStructure
+        data structure object.
 
     """
     #  Set the required value for icc=5
@@ -67,22 +67,22 @@ def _sudo_density_limit(
     Parameters
     ----------
     b_plasma_toroidal_on_axis :
-        Toroidal field on axis (T)
+        Toroidal field on axis [T].
     powht :
-        Absorbed heating power (MW)
+        Absorbed heating power [MW].
     rmajor :
-        Plasma major radius (m)
+        Plasma major radius [m].
     rminor :
-        Plasma minor radius (m)
+        Plasma minor radius [m].
     nd_plasma_electrons_vol_avg :
-        Volume-averaged electron density (/m3)
+        Volume-averaged electron density [/m3].
     nd_plasma_electron_line :
-        Line-averaged electron density (/m3)
+        Line-averaged electron density [/m3].
 
     Returns
     -------
     dlimit : np.float64
-        Maximum volume-averaged plasma density (/m3)
+        Maximum volume-averaged plasma density [/m3].
 
     Raises
     ------
@@ -122,20 +122,20 @@ def st_sudo_density_limit(b_plasma_toroidal_on_axis, powht, rmajor, rminor, data
     Parameters
     ----------
     b_plasma_toroidal_on_axis :
-        Toroidal field on axis (T)
+        Toroidal field on axis [T].
     powht :
-        Absorbed heating power (MW)
+        Absorbed heating power [MW].
     rmajor :
-        Plama major radius (m)
+        Plama major radius [m].
     rminor :
-        Plama minor radius (m)
-    data: DataStructure
-        data structure object
+        Plama minor radius [m].
+    data : DataStructure
+        data structure object.
 
     Returns
     -------
     dlimit :
-        Maximum volume-averaged plasma density (/m3)
+        Maximum volume-averaged plasma density [/m3].
 
     Raises
     ------
@@ -168,16 +168,16 @@ def _ecrh_density_limit(
     Parameters
     ----------
     gyro_frequency_max :
-        Maximal available Gyrotron frequency (1/s) NOT (rad/s)
+        Maximal available Gyrotron frequency [1/s] NOT [rad/s].
     bt_input :
-        Maximal magnetic field on axis (T)
+        Maximal magnetic field on axis [T].
 
     Returns
     -------
     dlimit_ecrh : float
-        Maximum peak plasma density by ECRH constraints (/m3)
+        Maximum peak plasma density by ECRH constraints [/m3].
     bt_max : float
-        Maximum allowable b field for ecrh heating (T)
+        Maximum allowable b field for ecrh heating [T].
     """
     gyro_frequency = min(1.76e11 * bt_input, gyro_frequency_max * 2.0e0 * np.pi)
 
@@ -199,18 +199,18 @@ def st_d_limit_ecrh(gyro_frequency_max, bt_input, i_plasma_pedestal):
     Parameters
     ----------
     gyro_frequency_max :
-        Maximal available Gyrotron frequency (1/s) NOT (rad/s)
+        Maximal available Gyrotron frequency [1/s] NOT [rad/s].
     bt_input :
-        Maximal magnetic field on axis (T)
-    i_plasma_pedestal: int
-        switch for pedestal profiles
+        Maximal magnetic field on axis [T].
+    i_plasma_pedestal : int
+        Switch for pedestal profiles.
 
     Returns
     -------
-    dlimit_ecrh:
-        Maximum peak plasma density by ECRH constraints (/m3)
-    bt_max:
-        Maximum allowable b field for ecrh heating (T)
+    dlimit_ecrh :
+        Maximum peak plasma density by ECRH constraints [/m3].
+    bt_max :
+        Maximum allowable b field for ecrh heating [T].
 
     """
     # Check if parabolic profiles are used:
@@ -237,19 +237,19 @@ def power_at_ignition_point(stellarator, gyro_frequency_max, te0_available):
     Parameters
     ----------
     stellarator :
-        An object containing stellarator configuration and output handle
+        An object containing stellarator configuration and output handle.
     gyro_frequency_max :
-        Maximal available Gyrotron frequency (1/s) NOT (rad/s)
+        Maximal available Gyrotron frequency [1/s] NOT [rad/s].
 
     te0_available :
-        Reachable peak electron temperature, reached by ECRH (KEV)
+        Reachable peak electron temperature, reached by ECRH [KEV].
 
     Returns
     -------
-    powerht_out:
-        Heating Power at ignition point (MW)
-    pscalingmw_out:
-        Heating Power loss at ignition point (MW)
+    powerht_out :
+        Heating Power at ignition point [MW].
+    pscalingmw_out :
+        Heating Power loss at ignition point [MW].
 
     """
     # Create a copy of the data structure so we can run models without side effects!

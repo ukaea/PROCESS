@@ -336,25 +336,25 @@ class Shield(Model):
 
         Parameters
         ----------
-        z_plasma_xpoint_lower:
+        z_plasma_xpoint_lower :
 
-        dz_xpoint_divertor:
+        dz_xpoint_divertor :
 
-        dz_divertor:
+        dz_divertor :
 
-        n_divertors: int :
+        n_divertors :
 
-        z_plasma_xpoint_upper:
+        z_plasma_xpoint_upper :
 
-        dr_fw_plasma_gap_inboard:
+        dr_fw_plasma_gap_inboard :
 
-        dr_fw_plasma_gap_outboard:
+        dr_fw_plasma_gap_outboard :
 
-        dr_fw_inboard:
+        dr_fw_inboard :
 
-        dr_fw_outboard:
+        dr_fw_outboard :
 
-        dz_blkt_upper:
+        dz_blkt_upper :
 
         """
         return _calculate_shield_half_height(
@@ -389,29 +389,29 @@ class Shield(Model):
 
         Parameters
         ----------
-        r_shld_inboard_inner:
+        r_shld_inboard_inner :
 
-        dr_shld_inboard:
+        dr_shld_inboard :
 
-        dr_fw_inboard:
+        dr_fw_inboard :
 
-        dr_fw_plasma_gap_inboard:
+        dr_fw_plasma_gap_inboard :
 
-        rminor:
+        rminor :
 
-        dr_fw_plasma_gap_outboard:
+        dr_fw_plasma_gap_outboard :
 
-        dr_fw_outboard:
+        dr_fw_outboard :
 
-        dr_blkt_inboard:
+        dr_blkt_inboard :
 
-        dr_blkt_outboard:
+        dr_blkt_outboard :
 
-        dz_shld_half:
+        dz_shld_half :
 
-        dr_shld_outboard:
+        dr_shld_outboard :
 
-        dz_shld_upper:
+        dz_shld_upper :
 
         """
         return _dshaped_shield_volumes(
@@ -446,25 +446,25 @@ class Shield(Model):
 
         Parameters
         ----------
-        r_shld_inboard_inner:
+        r_shld_inboard_inner :
 
-        dr_shld_inboard:
+        dr_shld_inboard :
 
-        dr_fw_inboard:
+        dr_fw_inboard :
 
-        dr_fw_plasma_gap_inboard:
+        dr_fw_plasma_gap_inboard :
 
-        rminor:
+        rminor :
 
-        dr_fw_plasma_gap_outboard:
+        dr_fw_plasma_gap_outboard :
 
-        dr_fw_outboard:
+        dr_fw_outboard :
 
-        dr_blkt_inboard:
+        dr_blkt_inboard :
 
-        dr_blkt_outboard:
+        dr_blkt_outboard :
 
-        dz_shld_half:
+        dz_shld_half :
 
         """
         return _dshaped_shield_areas(
@@ -496,23 +496,23 @@ class Shield(Model):
 
         Parameters
         ----------
-        r_shld_inboard_inner:
+        r_shld_inboard_inner :
 
-        r_shld_outboard_outer:
+        r_shld_outboard_outer :
 
-        rmajor:
+        rmajor :
 
-        triang:
+        triang :
 
-        dr_shld_inboard:
+        dr_shld_inboard :
 
-        rminor:
+        rminor :
 
-        dz_shld_half:
+        dz_shld_half :
 
-        dr_shld_outboard:
+        dr_shld_outboard :
 
-        dz_shld_upper:
+        dz_shld_upper :
 
         """
         return _elliptical_shield_volumes(
@@ -542,21 +542,21 @@ class Shield(Model):
 
         Parameters
         ----------
-        r_shld_inboard_inner:
+        r_shld_inboard_inner :
 
-        r_shld_outboard_outer:
+        r_shld_outboard_outer :
 
-        rmajor:
+        rmajor :
 
-        triang:
+        triang :
 
-        dr_shld_inboard:
+        dr_shld_inboard :
 
-        rminor:
+        rminor :
 
-        dz_shld_half:
+        dz_shld_half :
 
-        dr_shld_outboard:
+        dr_shld_outboard :
 
         """
         return _elliptical_shield_areas(

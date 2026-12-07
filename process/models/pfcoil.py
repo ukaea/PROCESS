@@ -1264,20 +1264,20 @@ class PFCoil(Model):
 
         Parameters
         ----------
-        n_pf_coils_in_group:
+        n_pf_coils_in_group :
             Array containing the number of coils in each PF group.
-        n_pf_group:
+        n_pf_group :
             Index of the PF coil group.
-        r_cs_middle:
-            Radial coordinate of CS coil centre (m).
-        dr_pf_cs_middle_offset:
-            Radial offset for PF coil placement (m).
-        z_tf_inside_half:
-            Half-height of the TF bore (m).
-        dr_tf_inboard:
-            Thickness of the TF inboard leg (m).
-        z_cs_coil_upper:
-            Upper z coordinate of the CS coil (m).
+        r_cs_middle :
+            Radial coordinate of CS coil centre [m].
+        dr_pf_cs_middle_offset :
+            Radial offset for PF coil placement [m].
+        z_tf_inside_half :
+            Half-height of the TF bore [m].
+        dr_tf_inboard :
+            Thickness of the TF inboard leg [m].
+        z_cs_coil_upper :
+            Upper z coordinate of the CS coil [m].
 
         Returns
         -------
@@ -1327,31 +1327,31 @@ class PFCoil(Model):
 
         Parameters
         ----------
-        n_pf_coils_in_group:
+        n_pf_coils_in_group :
             Array containing the number of PF coils in each group.
-        n_pf_group:
+        n_pf_group :
             Index of the PF coil group to process.
-        rmajor:
+        rmajor :
             Major radius of the device.
-        triang:
+        triang :
             Triangularity parameter for coil placement.
-        rminor:
+        rminor :
             Minor radius of the device.
-        itart:
+        itart :
             Flag indicating ST configuration.
-        itartpf:
+        itartpf :
             Flag indicating PF coil configuration for ST.
-        z_tf_inside_half:
+        z_tf_inside_half :
             Half-height of the TF coil inside region.
-        dz_tf_upper_lower_midplane:
+        dz_tf_upper_lower_midplane :
             Height difference parameter for PF coil placement.
-        z_tf_top:
+        z_tf_top :
             Top z-coordinate of the TF coil.
-        top_bottom:
+        top_bottom :
             Indicator for coil placement above (+1) or below (-1) the midplane.
-        rpf2:
+        rpf2 :
             Radial offset parameter for PF coil placement.
-        zref:
+        zref :
             Array of reference z-coordinates for PF coil placement.
 
         Returns
@@ -1409,21 +1409,21 @@ class PFCoil(Model):
 
         Parameters
         ----------
-        n_pf_coils_in_group:
+        n_pf_coils_in_group :
             Array containing the number of PF coils in each group.
-        n_pf_group:
+        n_pf_group :
             Index of the PF coil group to process.
-        rminor:
+        rminor :
             Minor radius of the device.
-        zref:
+        zref :
             Reference vertical positions for each PF coil group.
-        i_tf_shape:
+        i_tf_shape :
             Integer flag indicating TF coil shape
             (2 for picture frame, others for D-shape).
-        i_r_pf_outside_tf_placement:
+        i_r_pf_outside_tf_placement :
             Placement switch for PF coil radius
             (1 for constant/stacked, 0 for following TF curve).
-        r_pf_outside_tf_midplane:
+        r_pf_outside_tf_midplane :
             Radial position of PF coil at the midplane.
 
         Returns
@@ -1485,17 +1485,17 @@ class PFCoil(Model):
 
         Parameters
         ----------
-        n_pf_coils_in_group:
+        n_pf_coils_in_group :
             Array containing the number of PF coils in each group.
-        n_pf_group:
+        n_pf_group :
             Index of the PF coil group to process.
-        rminor:
+        rminor :
             Minor radius of the device.
-        rmajor:
+        rmajor :
             Major radius of the device.
-        zref:
+        zref :
             Reference vertical positions for each PF coil group.
-        rref:
+        rref :
             Reference radial positions for each PF coil group.
 
         Returns
@@ -1555,49 +1555,49 @@ class PFCoil(Model):
 
         Parameters
         ----------
-        npts:
-            number of data points at which field is to be fixed; should
-            be <= N_PF_FIELD_CONSTRAINT_POINTS_MAX
-        rpts:
-            coords of data points (m)
-        zpts:
-            coords of data points (m)
-        brin:
-            field components at data points (T)
-        bzin:
-            field components at data points (T)
-        nfix:
-            number of coils with fixed currents, <= nfixmx
-        rfix:
-            coordinates of coils with fixed currents (m)
-        zfix:
-            coordinates of coils with fixed currents (m)
-        cfix:
-            Fixed currents (A)
-        n_pf_coil_groups:
-            number of coil groups, where all coils in a group have the
-            same current, <= n_pf_groups_max
-        n_pf_coils_in_group:
-            number of coils in each group, each value <= n_pf_coils_in_group_max
-        r_pf_coil_middle_group_array:
-            coords R(i,j), Z(i,j) of coil j in group i (m)
-        z_pf_coil_middle_group_array:
-            coords R(i,j), Z(i,j) of coil j in group i (m)
-        alfa:
-            smoothing parameter (0 = no smoothing, 1.0D-9 = large
-            smoothing)
-        bfix:
-            work array
-        gmat:
-            work array
-        bvec:
-            work array
+        npts :
+            Number of data points at which field is to be fixed; should
+            be <= N_PF_FIELD_CONSTRAINT_POINTS_MAX.
+        rpts :
+            Coords of data points [m].
+        zpts :
+            Coords of data points [m].
+        brin :
+            Field components at data points [T].
+        bzin :
+            Field components at data points [T].
+        nfix :
+            Number of coils with fixed currents, <= nfixmx.
+        rfix :
+            Coordinates of coils with fixed currents [m].
+        zfix :
+            Coordinates of coils with fixed currents [m].
+        cfix :
+            Fixed currents [A].
+        n_pf_coil_groups :
+            Number of coil groups, where all coils in a group have the
+            same current, <= n_pf_groups_max.
+        n_pf_coils_in_group :
+            Number of coils in each group, each value <= n_pf_coils_in_group_max.
+        r_pf_coil_middle_group_array :
+            Coords R(i,j), Z(i,j) of coil j in group i [m].
+        z_pf_coil_middle_group_array :
+            Coords R(i,j), Z(i,j) of coil j in group i [m].
+        alfa :
+            Smoothing parameter (0 = no smoothing, 1.0D-9 = large
+            smoothing).
+        bfix :
+            Work array.
+        gmat :
+            Work array.
+        bvec :
+            Work array.
 
         Returns
         -------
         tuple[float, np.ndarray]
-            sum of squares of elements of residual vector, solution vector
-            of coil currents in each group (A)
+            Sum of squares of elements of residual vector, solution vector
+            of coil currents in each group [A].
         """
         lrow1 = bfix.shape[0]
         lcol1 = gmat.shape[1]
@@ -1714,23 +1714,23 @@ class PFCoil(Model):
 
         Parameters
         ----------
-        n_pf_groups_max:
-            maximum number of PF coil groups
-        n_pf_coil_groups:
-            number of coil groups, where all coils in a group have the
-            same current, <= n_pf_groups_max
-        nrws:
-            actual number of rows to use
-        gmat:
-            work array
-        bvec:
-            work array
+        n_pf_groups_max :
+            Maximum number of PF coil groups.
+        n_pf_coil_groups :
+            Number of coil groups, where all coils in a group have the
+            same current, <= n_pf_groups_max.
+        nrws :
+            Actual number of rows to use.
+        gmat :
+            Work array.
+        bvec :
+            Work array.
 
         Returns
         -------
         :
-            solution vector of coil currents
-            in each group (A) (cur_pf_group_equilibrium), rest are work arrays
+            Solution vector of coil currents
+            in each group [A] (cur_pf_group_equilibrium), rest are work arrays.
         """
         return _solve_pf_group_currents(
             n_pf_groups_max, n_pf_coil_groups, nrws, gmat, bvec
@@ -1865,8 +1865,8 @@ class PFCoil(Model):
 
         Parameters
         ----------
-        output:
-            switch for writing to output file
+        output :
+            Switch for writing to output file.
         """
         nohmax = 200
         nplas = 1
@@ -3039,20 +3039,20 @@ class PFCoil(Model):
 
         Parameters
         ----------
-        a:
-            mean radius of coil (m)
-        b:
-            length of coil (m) (given as l in the reference)
-        c:
-            radial winding thickness (m)
-        n:
-            number of turns
+        a :
+            Mean radius of coil [m].
+        b :
+            Length of coil [m] (given as l in the reference).
+        c :
+            Radial winding thickness [m].
+        n :
+            Number of turns.
 
 
         Returns
         -------
         :
-            the self inductance in Henries
+            The self inductance in Henries.
         """
         return (
             (1.0e-6 / 0.0254e0)
@@ -3207,19 +3207,19 @@ class CSCoil(Model):
 
         Parameters
         ----------
-        z_tf_inside_half:
-            Half-height of the TF bore (m)
-        f_z_cs_tf_internal:
-            Fractional height of CS relative to TF bore
-        dr_cs:
-            Thickness of the CS coil (m)
-        dr_cs_bore:
-            Radius of the CS bore (m)
+        z_tf_inside_half :
+            Half-height of the TF bore [m].
+        f_z_cs_tf_internal :
+            Fractional height of CS relative to TF bore.
+        dr_cs :
+            Thickness of the CS coil [m].
+        dr_cs_bore :
+            Radius of the CS bore [m].
 
         Returns
         -------
         :
-            Data class containing the geometry parameters of the CS coil
+            Data class containing the geometry parameters of the CS coil.
         """
         # Central Solenoid mean radius
         r_cs_middle = dr_cs_bore + (0.5e0 * dr_cs)
@@ -3279,11 +3279,11 @@ class CSCoil(Model):
         Parameters
         ----------
          a_cs_turn:
-             Poloidal area of a CS turn (m²)
+             Poloidal area of a CS turn [m²]
          f_dr_dz_cs_turn:
              Length-to-height ratio of the CS turn
          radius_cs_turn_corners:
-             Radius of curved outer corner (m)
+             Radius of curved outer corner [m]
          f_a_cs_turn_steel:
              Fraction of steel area in the CS turn
 
@@ -3291,7 +3291,7 @@ class CSCoil(Model):
         -------
         :
             Data class to hold the geometry parameters of a CS turn using
-            the EU DEMO stadium-shaped model
+            the EU DEMO stadium-shaped model.
 
 
         Notes
@@ -3364,17 +3364,17 @@ class CSCoil(Model):
 
         Parameters
         ----------
-        n_cs_current_filaments:
+        n_cs_current_filaments :
             Number of CS current filaments to place (per side).
-        r_cs_middle:
+        r_cs_middle :
             Radial coordinate of the middle of the CS.
-        z_cs_inside_half:
+        z_cs_inside_half :
             Half-height of the CS in the vertical (Z) direction.
-        c_cs_flat_top_end:
+        c_cs_flat_top_end :
             Flat-top end current for the CS.
-        f_j_cs_start_pulse_end_flat_top:
+        f_j_cs_start_pulse_end_flat_top :
             Scaling factor for the CS current at the start of the pulse and flat-top end.
-        n_cs_current_filaments_total:
+        n_cs_current_filaments_total :
             Number of flux loops or scaling factor for current distribution.
 
         Returns
@@ -3908,19 +3908,19 @@ class CSCoil(Model):
 
         Parameters
         ----------
-        j_cs:
-            Overall current density (A/m²)
-        r_cs_inner:
-            Solenoid inner radius (m)
-        r_cs_outer:
-            Solenoid outer radius (m)
-        dz_cs_half:
-            Solenoid half height (m)
+        j_cs :
+            Overall current density [A/m²].
+        r_cs_inner :
+            Solenoid inner radius [m].
+        r_cs_outer :
+            Solenoid outer radius [m].
+        dz_cs_half :
+            Solenoid half height [m].
 
         Returns
         -------
         :
-            Magnetic field at the centre of the bore of the solenoid (T)
+            Magnetic field at the centre of the bore of the solenoid [T].
 
         References
         ----------
@@ -3948,19 +3948,19 @@ class CSCoil(Model):
 
         Parameters
         ----------
-        j_cs:
-            Overall current density (A/m²)
-        r_cs_inner:
-            Solenoid inner radius (m)
-        r_cs_outer:
-            Solenoid outer radius (m)
-        dz_cs_half:
-            Solenoid half height (m)
+        j_cs :
+            Overall current density [A/m²].
+        r_cs_inner :
+            Solenoid inner radius [m].
+        r_cs_outer :
+            Solenoid outer radius [m].
+        dz_cs_half :
+            Solenoid half height [m].
 
         Returns
         -------
         :
-            Maximum field of solenoid (T)
+            Maximum field of solenoid [T].
         """
         beta = dz_cs_half / r_cs_inner
         alpha = r_cs_outer / r_cs_inner
@@ -3994,15 +3994,15 @@ class CSCoil(Model):
 
         Parameters
         ----------
-        alpha:
+        alpha :
             Ratio of the outer radius to the inner radius of the solenoid.
-        beta:
+        beta :
             Ratio of the coil half-height to the inner radius of the solenoid.
 
         Returns
         -------
-        k: float
-            Peak field amplification factor (dimensionless)
+        k : float
+            Peak field amplification factor [dimensionless].
 
         Notes
         -----
@@ -4302,13 +4302,13 @@ class CSCoil(Model):
 
         Parameters
         ----------
-        r_cs_outer:
+        r_cs_outer :
             Outer radius of the central solenoid [m].
-        dz_cs_half:
+        dz_cs_half :
             Half-height of the central solenoid [m].
-        c_cs_peak:
+        c_cs_peak :
             Peak CS coil current [A].
-        a_cs_toroidal:
+        a_cs_toroidal :
             Total top-down toroidal area of the CS [m²].
 
         Returns
@@ -4383,15 +4383,15 @@ class CSCoil(Model):
 
         Parameters
         ----------
-        z_stress_point:
+        z_stress_point :
             Vertical position where the stress is evaluated [m].
-        r_cs_outer:
+        r_cs_outer :
             Outer radius of the central solenoid [m].
-        dz_cs_half:
+        dz_cs_half :
             Half-height of the central solenoid [m].
-        cur_cs:
+        cur_cs :
             CS coil current [A].
-        a_cs_toroidal:
+        a_cs_toroidal :
             Total top-down toroidal area of the CS [m²].
 
         Returns
@@ -4502,26 +4502,26 @@ class CSCoil(Model):
 
         Parameters
         ----------
-        r_stress_point:/np.ndarray
-            Radial location at which to calculate the hoop stress (m)
-        r_cs_inner:
-            Inner radius of the central solenoid (m)
-        r_cs_outer:
-            Outer radius of the central solenoid (m)
-        j_cs:
-            Current density in the central solenoid (A/m^2)
-        b_cs_inner:
-            Magnetic field at the inner radius of the central solenoid (T)
-        f_poisson_cs_structure:
-            Poisson's ratio of the central solenoid structure (dimensionless)
-        f_a_cs_turn_steel:
+        r_stress_point : np.ndarray
+            Radial location at which to calculate the hoop stress [m].
+        r_cs_inner :
+            Inner radius of the central solenoid [m].
+        r_cs_outer :
+            Outer radius of the central solenoid [m].
+        j_cs :
+            Current density in the central solenoid [A/m^2].
+        b_cs_inner :
+            Magnetic field at the inner radius of the central solenoid [T].
+        f_poisson_cs_structure :
+            Poisson's ratio of the central solenoid structure [dimensionless].
+        f_a_cs_turn_steel :
             Steel area fraction of the central solenoid turn cross-section
-            (dimensionless)
+            [dimensionless].
 
         Returns
         -------
         :
-            hoop stress at the specified radial location (Pa)
+            Hoop stress at the specified radial location [Pa].
 
         References
         ----------
@@ -4591,23 +4591,23 @@ class CSCoil(Model):
 
         Parameters
         ----------
-        r_stress_point:
-            Radial location at which to calculate the hoop stress (m)
-        r_cs_inner:
-            Inner radius of the central solenoid (m)
-        r_cs_outer:
-            Outer radius of the central solenoid (m)
-        j_cs:
-            Current density in the central solenoid (A/m²)
-        b_cs_inner:
-            Magnetic field at the inner radius of the central solenoid (T)
-        f_poisson_cs_structure:
-            Poisson's ratio of the central solenoid structure (dimensionless)
+        r_stress_point :
+            Radial location at which to calculate the hoop stress [m].
+        r_cs_inner :
+            Inner radius of the central solenoid [m].
+        r_cs_outer :
+            Outer radius of the central solenoid [m].
+        j_cs :
+            Current density in the central solenoid [A/m²].
+        b_cs_inner :
+            Magnetic field at the inner radius of the central solenoid [T].
+        f_poisson_cs_structure :
+            Poisson's ratio of the central solenoid structure [dimensionless].
 
         Returns
         -------
         :
-            radial stress at the specified radial location (Pa)
+            Radial stress at the specified radial location [Pa].
 
         References
         ----------
@@ -4659,23 +4659,23 @@ def peak_b_field_at_pf_coil(
 
     Parameters
     ----------
-    n_coil:
-        Coil number (1-based index)
-    n_coil_group:
-        Group number (1-based index)
-    t_b_field_peak:
-        Time point at which the field is highest
-    data:
-        data structure object
+    n_coil :
+        Coil number (1-based index).
+    n_coil_group :
+        Group number (1-based index).
+    t_b_field_peak :
+        Time point at which the field is highest.
+    data :
+        data structure object.
 
     Returns
     -------
     :
         Tuple containing:
-        - b_pf_inner_radial (float): Radial field at inner edge (T)
-        - b_pf_outer_radial (float): Radial field at outer edge (T)
-        - b_pf_inner_vertical (float): Vertical field at inner edge (T)
-        - b_pf_outer_vertical (float): Vertical field at outer edge (T)
+        - b_pf_inner_radial (float): Radial field at inner edge [T]
+        - b_pf_outer_radial (float): Radial field at outer edge [T]
+        - b_pf_inner_vertical (float): Vertical field at inner edge [T]
+        - b_pf_outer_vertical (float): Vertical field at outer edge [T]
 
 
     Raises
@@ -4924,39 +4924,39 @@ def superconpf(
 
     Parameters
     ----------
-    b_pf_peak:
-        peak field at conductor [T]
-    fhe:
-        fraction of cable space that is for He cooling
-    fcu:
-        fraction of cable conductor that is copper
-    j_pf_wp:
-        actual winding pack current density [A/m²]
-    isumat:
-        switch for conductor type
+    b_pf_peak :
+        Peak field at conductor [T].
+    fhe :
+        Fraction of cable space that is for He cooling.
+    fcu :
+        Fraction of cable conductor that is copper.
+    j_pf_wp :
+        Actual winding pack current density [A/m²].
+    isumat :
+        Switch for conductor type
         1 = ITER Nb3Sn, standard parameters,
         2 = Bi-2212 High Temperature Superconductor,
         3 = NbTi,
         4 = ITER Nb3Sn, user-defined parameters
         5 = WST Nb3Sn parameterisation
         7 = Durham Ginzbug-Landau Nb-Ti parameterisation
-    fhts:
+    fhts :
         Adjustment factor (<= 1) to account for strain,
-        radiation damage, fatigue or AC losses
-    strain:
-        Strain on superconductor at operation conditions
-    temp_pf_peak_field:
-        He temperature at peak field point [K]
-    bcritsc:
-        Critical field at zero temperature and strain [T] (isumat=4 only)
-    tcritsc:
-        Critical temperature at zero field and strain [K] (isumat=4 only)
-    dr_hts_tape:
-        Mean width of tape [m]
-    dx_hts_tape_rebco:
-        thickness of REBCO layer in tape [m]
-    dx_hts_tape_total:
-        thickness of tape, inc. all layers (hts, copper, substrate, etc.) [m]
+        radiation damage, fatigue or AC losses.
+    strain :
+        Strain on superconductor at operation conditions.
+    temp_pf_peak_field :
+        He temperature at peak field point [K].
+    bcritsc :
+        Critical field at zero temperature and strain [T] (isumat=4 only).
+    tcritsc :
+        Critical temperature at zero field and strain [K] (isumat=4 only).
+    dr_hts_tape :
+        Mean width of tape [m].
+    dx_hts_tape_rebco :
+        Thickness of REBCO layer in tape [m].
+    dx_hts_tape_total :
+        Thickness of tape, inc. all layers (hts, copper, substrate, etc.) [m].
 
     Returns
     -------
@@ -4964,7 +4964,7 @@ def superconpf(
         Critical winding pack current density [A/m²] (j_crit_wp),
         Critical cable current density [A/m²] (j_crit_cable)
         Superconducting strand non-copper critical current density [A/m²] (j_crit_sc)
-        Temperature margin [K] (tmarg)
+        Temperature margin [K] (tmarg).
 
     Raises
     ------
@@ -5214,24 +5214,24 @@ def calculate_b_field_at_point(
 
     Parameters
     ----------
-    r_current_loop:
-        Array of R coordinates of current loops (m)
-    z_current_loop:
-        Array of Z coordinates of current loops (m)
-    c_current_loop:
-        Array of currents in loops (A)
-    r_test_point:
-        R coordinate of the test point (m)
-    z_test_point:
-        Z coordinate of the test point (m)
+    r_current_loop :
+        Array of R coordinates of current loops [m].
+    z_current_loop :
+        Array of Z coordinates of current loops [m].
+    c_current_loop :
+        Array of currents in loops [A].
+    r_test_point :
+        R coordinate of the test point [m].
+    z_test_point :
+        Z coordinate of the test point [m].
 
     Returns
     -------
     :
         Tuple containing:
-        - ind_mutual_array: Mutual inductances (H) between each loop and the test point
-        - b_test_point_radial: Radial field component at the test point (T)
-        - b_test_point_vertical: Vertical field component at the test point (T)
+        - ind_mutual_array: Mutual inductances [H] between each loop and the test point
+        - b_test_point_radial: Radial field component at the test point [T]
+        - b_test_point_vertical: Vertical field component at the test point [T]
         - web_test_point_poloidal: Poloidal flux at the test point (Wb)
 
     Notes
@@ -5356,32 +5356,32 @@ def rsid(
 
     Parameters
     ----------
-    npts:
-        number of data points at which field is  to be fixed;
-        should be <= N_PF_FIELD_CONSTRAINT_POINTS_MAX
-    brin:
-        field components at data points (T)
-    bzin:
-        field components at data points (T)
-    nfix:
-        number of coils with fixed currents, <= nfixmx
-    n_pf_coil_groups:
-        number of coil groups, where all coils in a group have the
-        same current, <= n_pf_groups_max
-    cur_pf_group_equilibrium:
-        coil currents in each group (A)
-    bfix:
-        work array
-    gmat:
-        work array
+    npts :
+        Number of data points at which field is  to be fixed;
+        should be <= N_PF_FIELD_CONSTRAINT_POINTS_MAX.
+    brin :
+        Field components at data points [T].
+    bzin :
+        Field components at data points [T].
+    nfix :
+        Number of coils with fixed currents, <= nfixmx.
+    n_pf_coil_groups :
+        Number of coil groups, where all coils in a group have the
+        same current, <= n_pf_groups_max.
+    cur_pf_group_equilibrium :
+        Coil currents in each group [A].
+    bfix :
+        Work array.
+    gmat :
+        Work array.
 
     Returns
     -------
     :
-        sum of squares of radial field residues (brssq), radial field
+        Sum of squares of radial field residues (brssq), radial field
         residue norm (brnrm), sum of squares of vertical field residues (bzssq),
         vertical field residue norm (bznrm), sum of squares of elements of
-        residual vector (ssq)
+        residual vector (ssq).
     """
     brnrm = 0.0e0
     brssq = 0.0e0
@@ -5435,28 +5435,28 @@ def fixb(
 
     Parameters
     ----------
-    lrow1:
-        row length of array bfix; should be >= N_PF_FIELD_CONSTRAINT_POINTS_MAX
-    npts:
-        number of data points at which field is to be fixed;
-        should be <= N_PF_FIELD_CONSTRAINT_POINTS_MAX
-    rpts:
-        coords of data points (m)
-    zpts:
-        coords of data points (m)
-    nfix:
-        number of coils with fixed currents, <= nfixmx
-    rfix:
-        coordinates of coils with fixed currents (m)
-    zfix:
-        coordinates of coils with fixed currents (m)
-    cfix:
-        Fixed currents (A)
+    lrow1 :
+        Row length of array bfix; should be >= N_PF_FIELD_CONSTRAINT_POINTS_MAX.
+    npts :
+        Number of data points at which field is to be fixed;
+        should be <= N_PF_FIELD_CONSTRAINT_POINTS_MAX.
+    rpts :
+        Coords of data points [m].
+    zpts :
+        Coords of data points [m].
+    nfix :
+        Number of coils with fixed currents, <= nfixmx.
+    rfix :
+        Coordinates of coils with fixed currents [m].
+    zfix :
+        Coordinates of coils with fixed currents [m].
+    cfix :
+        Fixed currents [A].
 
     Returns
     -------
     :
-        Fields at data points (T)
+        Fields at data points [T].
     """
     bfix = np.zeros(lrow1)
 
@@ -5503,46 +5503,46 @@ def mtrx(
 
     Parameters
     ----------
-    lrow1:
-        row length of arrays bfix, bvec, gmat, umat, vmat; should
-        be >= (2*N_PF_FIELD_CONSTRAINT_POINTS_MAX + n_pf_groups_max)
-    lcol1:
-        column length of arrays gmat, umat, vmat; should be >=
-        n_pf_groups_max
-    npts:
-        number of data points at which field is to be fixed; should
-        be <= N_PF_FIELD_CONSTRAINT_POINTS_MAX
-    rpts:
-        coords of data points (m)
-    zpts:
-        coords of data points (m)
-    brin:
-        field components at data points (T)
-    bzin:
-        field components at data points (T)
-    n_pf_coil_groups:
-        number of coil groups, where all coils in a group have the
-        same current, <= n_pf_groups_max
-    n_pf_coils_in_group:
-        number of coils in each group, each value <= n_pf_coils_in_group_max
-    r_pf_coil_middle_group_array:
-        coords R(i,j), Z(i,j) of coil j in group i (m)
-    z_pf_coil_middle_group_array:
-        coords R(i,j), Z(i,j) of coil j in group i (m)
-    alfa:
-        smoothing parameter (0 = no smoothing, 1.0D-9 = large
-        smoothing)
-    bfix:
-        Fields at data points (T)
+    lrow1 :
+        Row length of arrays bfix, bvec, gmat, umat, vmat; should
+        be >= (2*N_PF_FIELD_CONSTRAINT_POINTS_MAX + n_pf_groups_max).
+    lcol1 :
+        Column length of arrays gmat, umat, vmat; should be >=
+        n_pf_groups_max.
+    npts :
+        Number of data points at which field is to be fixed; should
+        be <= N_PF_FIELD_CONSTRAINT_POINTS_MAX.
+    rpts :
+        Coords of data points [m].
+    zpts :
+        Coords of data points [m].
+    brin :
+        Field components at data points [T].
+    bzin :
+        Field components at data points [T].
+    n_pf_coil_groups :
+        Number of coil groups, where all coils in a group have the
+        same current, <= n_pf_groups_max.
+    n_pf_coils_in_group :
+        Number of coils in each group, each value <= n_pf_coils_in_group_max.
+    r_pf_coil_middle_group_array :
+        Coords R(i,j), Z(i,j) of coil j in group i [m].
+    z_pf_coil_middle_group_array :
+        Coords R(i,j), Z(i,j) of coil j in group i [m].
+    alfa :
+        Smoothing parameter (0 = no smoothing, 1.0D-9 = large
+        smoothing).
+    bfix :
+        Fields at data points [T].
     n_pf_coils_in_group_max :
 
 
     Returns
     -------
     :
-        actual number of rows to use, work array, work array,
-        Coordinates of conductor loops (m), Coordinates of conductor loops (m),
-        Currents in conductor loops (A), Mutual inductances (H)
+        Actual number of rows to use, work array, work array,
+        Coordinates of conductor loops [m], Coordinates of conductor loops [m],
+        Currents in conductor loops [A], Mutual inductances [H].
     """
     bvec = np.zeros(lrow1)
     gmat = np.zeros((lrow1, lcol1))

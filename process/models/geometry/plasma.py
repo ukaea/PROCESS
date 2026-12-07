@@ -31,20 +31,20 @@ def _double_arc_parameters(
 
     Parameters
     ----------
-    rmajor:
+    rmajor :
         Plasma major radius [m].
-    rminor:
+    rminor :
         Plasma minor radius [m].
-    triang:
-        Plasma triangularity at separatrix (dimensionless).
-    kappa:
-        Plasma elongation at separatrix (dimensionless).
+    triang :
+        Plasma triangularity at separatrix [dimensionless].
+    kappa :
+        Plasma elongation at separatrix [dimensionless].
 
     Returns
     -------
-    ``(x1, x2, r1, r2, theta1, theta2, inang, outang)``
+    (x1, x2, r1, r2, theta1, theta2, inang, outang)
         Inner/outer circle centre offsets [m], circle radii [m], arcsine
-        angle bounds [rad] and angle-range scaling factors (dimensionless).
+        angle bounds [rad] and angle-range scaling factors [dimensionless].
     """
     x1 = (2.0 * rmajor * (1.0 + triang) - rminor * (triang**2 + kappa**2 - 1.0)) / (
         2.0 * (1.0 + triang)
@@ -77,22 +77,22 @@ def _double_arc_outline(
 
     Parameters
     ----------
-    x1, x2:
+    x1, x2 :
         Inner and outer circle centre offsets [m].
-    r1, r2:
+    r1, r2 :
         Inner and outer circle radii [m].
-    angs1:
-        ``(start, stop)`` inner arc angle range endpoints [rad], endpoint
+    angs1 :
+        (start, stop) inner arc angle range endpoints [rad], endpoint
         included.
-    angs2:
-        ``(start, stop)`` outer arc angle range endpoints [rad], endpoint
+    angs2 :
+        (start, stop) outer arc angle range endpoints [rad], endpoint
         included.
 
     Returns
     -------
-    ``(xs1, ys1, xs2, ys2)``
+    (xs1, ys1, xs2, ys2)
         Radial and vertical coordinate arrays of the inner and outer arcs,
-        each of shape ``(500,)`` and dtype ``float64`` [m].
+        each of shape (500,) and dtype float64 [m].
     """
     angs1_grid = np.linspace(angs1[0], angs1[1], 500, endpoint=True)
     angs2_grid = np.linspace(angs2[0], angs2[1], 500, endpoint=True)
@@ -111,22 +111,22 @@ def _sauter_outline(
 
     Parameters
     ----------
-    rmajor:
+    rmajor :
         Plasma major radius [m].
-    rminor:
+    rminor :
         Plasma minor radius [m].
-    triang:
-        Plasma triangularity at separatrix (dimensionless).
-    kappa:
-        Plasma elongation at separatrix (dimensionless).
-    square:
-        Square term for Sauter plasma shape (dimensionless).
+    triang :
+        Plasma triangularity at separatrix [dimensionless].
+    kappa :
+        Plasma elongation at separatrix [dimensionless].
+    square :
+        Square term for Sauter plasma shape [dimensionless].
 
     Returns
     -------
-    ``(rs, zs)``
-        Radial and vertical coordinate arrays of shape ``(256,)`` and dtype
-        ``float64`` [m].
+    (rs, zs)
+        Radial and vertical coordinate arrays of shape (256,) and dtype
+        float64 [m].
     """
     x = np.linspace(-np.pi, np.pi, 256)
 
@@ -156,19 +156,19 @@ def plasma_geometry(
 
     Parameters
     ----------
-    rmajor:
+    rmajor :
         Plasma major radius.
-    rminor:
+    rminor :
         Plasma minor radius.
-    triang:
+    triang :
         Plasma triangularity at separatrix.
-    kappa:
+    kappa :
         Plasma elongation at separatrix.
-    i_single_null:
+    i_single_null :
         Switch for single null (1) or double null (0) plasma configuration.
-    i_plasma_shape:
+    i_plasma_shape :
         Switch for plasma shape (0 for double arc, 1 for Sauter).
-    square:
+    square :
         Square term for Sauter plasma shape.
 
     Returns

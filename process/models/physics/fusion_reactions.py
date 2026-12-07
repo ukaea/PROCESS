@@ -126,7 +126,7 @@ def _deuterium_branching_trit_ratio(ion_temperature: float) -> float:
     Parameters
     ----------
     ion_temperature :
-        Volume-averaged ion temperature (keV).
+        Volume-averaged ion temperature [keV].
 
     Returns
     -------
@@ -361,7 +361,7 @@ class PlasmaReactions(Model):
 
         Parameters
         ----------
-        plasma_profile:
+        plasma_profile :
             The parameterized temperature and density profiles of the plasma.
 
 
@@ -385,8 +385,7 @@ class PlasmaReactions(Model):
 
         Parameters
         ----------
-        ion_temperature :
-            float
+        ion_temperature : float
 
         Notes
         -----
@@ -1149,7 +1148,7 @@ def bosch_hale_reactivity(
     Returns
     -------
     :
-        np.ndarray: Velocity-space average reactivity 〈σv〉 [m³/s] for each point in
+        Np.ndarray: Velocity-space average reactivity 〈σv〉 [m³/s] for each point in
         the ion temperature profile.
 
     References
@@ -1216,21 +1215,21 @@ def set_fusion_powers(
     Parameters
     ----------
     f_alpha_electron :
-        float
+
     f_alpha_ion :
-        float
+
     p_beam_alpha_mw :
-        float
+
     pden_non_alpha_charged_mw :
-        float
+
     pden_plasma_neutron_vol_avg_mw :
-        float
+
     vol_plasma :
-        float
+
     pden_plasma_alpha_vol_avg_mw :
-        float
-    f_p_alpha_plasma_deposited: float
-        Fraction of alpha power deposited in plasma
+
+    f_p_alpha_plasma_deposited :
+        Fraction of alpha power deposited in plasma.
 
     Returns
     -------
@@ -1354,17 +1353,17 @@ def beam_fusion(
     betbm0 :
         Leading coefficient for neutral beam beta fraction.
     b_plasma_total :
-        Total magnetic field (T).
+        Total magnetic field [T].
     c_beam_total :
-        Total neutral beam current (A).
+        Total neutral beam current [A].
     nd_plasma_electrons_vol_avg :
-        Volume-averaged electron density (m^-3).
+        Volume-averaged electron density [m^-3].
     nd_plasma_fuel_ions_vol_avg :
-        Volume-averaged fuel ion density (m^-3).
+        Volume-averaged fuel ion density [m^-3].
     ion_electron_coulomb_log :
         Ion-electron Coulomb logarithm.
     e_beam_kev :
-        Neutral beam injection energy (keV).
+        Neutral beam injection energy [keV].
     f_deuterium_plasma :
         Deuterium fraction in the bulk plasma.
     f_tritium_plasma :
@@ -1372,9 +1371,9 @@ def beam_fusion(
     f_beam_tritium :
         Tritium fraction in the injected beam.
     temp_plasma_electron_density_weighted_kev :
-        Density weighted average electron temperature (keV).
+        Density weighted average electron temperature [keV].
     vol_plasma :
-        Plasma volume (m^3).
+        Plasma volume [m^3].
     n_charge_plasma_effective_mass_weighted_vol_avg :
         Mass-weighted effective plasma charge.
 
@@ -1383,9 +1382,9 @@ def beam_fusion(
     beta_beam :
         Neutral beam beta contribution.
     n_beam :
-        Hot beam ion density (m^-3).
+        Hot beam ion density [m^-3].
     p_alpha_beam :
-        Alpha power from beam-target fusion (MW).
+        Alpha power from beam-target fusion [MW].
 
     Notes
     -----
@@ -1540,19 +1539,19 @@ def beam_slowing_down_state(
     Parameters
     ----------
     e_beam_kev :
-        Beam energy (keV).
+        Beam energy [keV].
     critical_energy_deuterium :
-        Critical energy for electron/ion slowing down of deuterium beam ions (keV).
+        Critical energy for electron/ion slowing down of deuterium beam ions [keV].
     critical_energy_tritium :
-        Critical energy for electron/ion slowing down of tritium beam ions (keV).
+        Critical energy for electron/ion slowing down of tritium beam ions [keV].
     t_beam_slow :
-        Beam ion slowing-down time on electrons (s).
+        Beam ion slowing-down time on electrons [s].
     f_beam_tritium :
         Tritium fraction in the injected beam (0.0 = pure deuterium beam).
     c_beam_total :
-        Total neutral beam current (A).
+        Total neutral beam current [A].
     vol_plasma :
-        Plasma volume (m^3).
+        Plasma volume [m^3].
 
     Returns
     -------
@@ -1720,9 +1719,9 @@ def fast_ion_pressure_integral(e_beam_kev: float, critical_energy: float) -> flo
     Parameters
     ----------
     e_beam_kev :
-        Beam birth energy (keV).
+        Beam birth energy [keV].
     critical_energy :
-        Critical energy for electron/ion slowing down (keV).
+        Critical energy for electron/ion slowing down [keV].
 
     Returns
     -------
@@ -1778,18 +1777,18 @@ def beam_target_reaction_rate(
     Parameters
     ----------
     nd_beam_ion :
-        Hot beam ion density (m^-3).
+        Hot beam ion density [m^-3].
     nd_target_ion :
-        Thermal target ion density (m^-3).
+        Thermal target ion density [m^-3].
     sigv_beam :
-        Beam-target fusion reactivity (m^3/s).
+        Beam-target fusion reactivity [m^3/s].
     vol_plasma :
-        Plasma volume (m^3).
+        Plasma volume [m^3].
 
     Returns
     -------
     :
-        Total beam-target fusion reaction rate (s^-1).
+        Total beam-target fusion reaction rate [s^-1].
 
     Notes
     -----
@@ -1816,12 +1815,12 @@ def alpha_power_beam(beam_target_reaction_rate: float) -> float:
     Parameters
     ----------
     beam_target_reaction_rate :
-        Total beam-target fusion reaction rate (s^-1).
+        Total beam-target fusion reaction rate [s^-1].
 
     Returns
     -------
     :
-        Alpha power from beam-target fusion (MW).
+        Alpha power from beam-target fusion [MW].
     """
     return beam_target_reaction_rate * constants.DT_ALPHA_ENERGY / 1.0e6
 
@@ -1907,7 +1906,7 @@ def _hot_beam_fusion_reaction_rate_integrand(
     velocity_ratio :
         Ratio of beam velocity to the critical velocity.
     critical_velocity :
-        Critical velocity for electron/ion slowing down of the beam ion (m/s).
+        Critical velocity for electron/ion slowing down of the beam ion [m/s].
 
 
     Returns
@@ -1958,12 +1957,12 @@ def _beam_fusion_cross_section(vrelsq: float) -> float:
     Parameters
     ----------
     vrelsq :
-        Square of the speed of the beam ion (keV/amu).
+        Square of the speed of the beam ion [keV/amu].
 
     Returns
     -------
     :
-        Fusion reaction cross-section (cm²).
+        Fusion reaction cross-section [cm²].
 
     Notes
     -----

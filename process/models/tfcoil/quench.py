@@ -22,13 +22,13 @@ def _copper_specific_heat_capacity(temperature: float) -> float:
 
     Parameters
     ----------
-    temperature:
+    temperature :
         Temperature [K].
 
     Returns
     -------
     float
-        Specific heat capacity of copper at the given temperature [J/(kg·K)].
+        Specific heat capacity of copper at the given temperature [J/[kg·K]].
 
     Notes
     -----
@@ -54,10 +54,10 @@ def _copper_rrr_resistivity(temperature: float, rrr: float) -> float:
 
     Parameters
     ----------
-    temperature:
+    temperature :
         Operating temperature [K].
-    rrr:
-        Residual resistivity ratio (dimensionless).
+    rrr :
+        Residual resistivity ratio [dimensionless].
 
     Returns
     -------
@@ -111,7 +111,7 @@ def _copper_irradiation_resistivity(fluence: float) -> float:
 
     Parameters
     ----------
-    fluence:
+    fluence :
         Total neutron fluence [n/m²].
 
     Returns
@@ -153,9 +153,9 @@ def _copper_magneto_resistivity(resistivity: float, field: float) -> float:
 
     Parameters
     ----------
-    resistivity:
+    resistivity :
         Operating resistivity [K].
-    field:
+    field :
         Operating magnetic field [T].
 
     Returns
@@ -196,13 +196,13 @@ def _copper_electrical_resistivity(
 
     Parameters
     ----------
-    temperature:
+    temperature :
         Operating temperature [K].
-    rrr:
-        Residual resistivity ratio (dimensionless).
-    field:
+    rrr :
+        Residual resistivity ratio [dimensionless].
+    field :
         Operating magnetic field [T].
-    fluence:
+    fluence :
         Total end-of-life neutron fluence [n/m²].
 
     Returns
@@ -245,13 +245,13 @@ def _nb3sn_specific_heat_capacity(temperature: float) -> float:
 
     Parameters
     ----------
-    temperature:
+    temperature :
         Temperature [K].
 
     Returns
     -------
     float
-        Specific heat capacity of Nb₃Sn at the given temperature [J/(kg·K)].
+        Specific heat capacity of Nb₃Sn at the given temperature [J/[kg·K]].
 
     Notes
     -----
@@ -300,15 +300,15 @@ def _quench_integrand_at_temperature(
 
     Parameters
     ----------
-    temperature:
+    temperature :
         Temperature [K].
-    field:
+    field :
         Magnetic field [T].
-    rrr:
+    rrr :
         Residual resistivity ratio of copper.
-    fluence:
+    fluence :
         Neutron fluence [n/m²] (for irradiation effects).
-    pressure:
+    pressure :
         Helium pressure [Pa]. Defaults to 6e5 (ITER TF coolant pressure).
 
     Returns
@@ -346,16 +346,16 @@ def _quench_integrals(
 
     Parameters
     ----------
-    t_he_peak:
-        t_he_peak: Lower temperature bound of integration [K].
-    temp_quench_max:
-        temp_quench_max: Upper temperature bound of integration [K].
-    field:
-        field: Magnetic field [T].
-    rrr:
-        rrr: Residual resistivity ratio of copper.
-    fluence:
-        fluence: Neutron fluence [n/cm²] (for irradiation effects).
+    t_he_peak :
+        Lower temperature bound of integration [K].
+    temp_quench_max :
+        Upper temperature bound of integration [K].
+    field :
+        Magnetic field [T].
+    rrr :
+        Residual resistivity ratio of copper.
+    fluence :
+        Neutron fluence [n/cm²] (for irradiation effects).
 
     Returns
     -------
@@ -413,23 +413,23 @@ def _build_cumulative_quench_integral(
 
     Parameters
     ----------
-    temp_he_peak:
+    temp_he_peak :
         Lower temperature bound [K].
-    temp_quench_max:
+    temp_quench_max :
         Upper temperature bound [K].
-    field:
+    field :
         Magnetic field [T].
-    rrr:
+    rrr :
         Residual resistivity ratio of copper.
-    fluence:
+    fluence :
         Neutron fluence [n/m²].
-    f_a_cable_space_helium:
+    f_a_cable_space_helium :
         Fraction of cable space occupied by helium.
-    f_cu_cable:
+    f_cu_cable :
         Effective copper fraction of cable cross-section.
-    f_sc_cable:
+    f_sc_cable :
         Effective superconductor fraction of cable cross-section.
-    n_temp:
+    n_temp :
         Number of temperature points in the lookup array.
 
     Returns
@@ -487,24 +487,24 @@ def _quench_protection_current_density(
 
     Parameters
     ----------
-    tau_discharge:
-        tau_discharge: Quench discharge time constant [s].
-    b_peak:
-        b_peak: Magnetic field at the peak point [T].
-    f_a_cable_copper:
-        f_a_cable_copper: Fraction of cable cross-section that is copper.
-    f_a_cable_space_helium:
-        f_a_cable_space_helium: Fraction of cable space occupied by helium.
-    temp_he_peak:
-        temp_he_peak: Peak helium temperature at quench initiation [K].
-    temp_quench_max:
-        temp_quench_max: Maximum allowed conductor temperature during quench [K].
-    cu_rrr:
-        cu_rrr: Residual resistivity ratio of copper.
-    t_quench_detection:
-        t_quench_detection: Detection time delay [s].
-    fluence:
-        fluence: Neutron fluence [n/m²].
+    tau_discharge :
+        Quench discharge time constant [s].
+    b_peak :
+        Magnetic field at the peak point [T].
+    f_a_cable_copper :
+        Fraction of cable cross-section that is copper.
+    f_a_cable_space_helium :
+        Fraction of cable space occupied by helium.
+    temp_he_peak :
+        Peak helium temperature at quench initiation [K].
+    temp_quench_max :
+        Maximum allowed conductor temperature during quench [K].
+    cu_rrr :
+        Residual resistivity ratio of copper.
+    t_quench_detection :
+        Detection time delay [s].
+    fluence :
+        Neutron fluence [n/m²].
 
     Returns
     -------

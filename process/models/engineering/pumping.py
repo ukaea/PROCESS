@@ -103,41 +103,41 @@ def coolant_friction_pressure_drop(
     Parameters
     ----------
     i_ps :
-        switch for primary or secondary coolant
+        Switch for primary or secondary coolant.
     radius_pipe_90_deg_bend :
-        radius of 90 degree bend in pipe [m]
+        Radius of 90 degree bend in pipe [m].
     radius_pipe_180_deg_bend :
-        radius of 180 degree bend in pipe [m]
+        Radius of 180 degree bend in pipe [m].
     n_pipe_90_deg_bends :
-        number of 90 degree bends in the pipe
+        Number of 90 degree bends in the pipe.
     n_pipe_180_deg_bends :
-        number of 180 degree bends in the pipe
+        Number of 180 degree bends in the pipe.
     len_pipe :
-        total flow length along pipe [m]
+        Total flow length along pipe [m].
     den_coolant :
-        coolant density [kg/m³]
+        Coolant density [kg/m³].
     visc_coolant :
-        coolant viscosity [Pa s]
+        Coolant viscosity [Pa s].
     vel_coolant :
-        coolant flow velocity [m/s]
+        Coolant flow velocity [m/s].
     roughness_channel :
-        roughness of the channel wall (ε) [m]
+        Roughness of the channel wall (ε) [m].
     radius_channel :
-        radius of the channel [m]
+        Radius of the channel [m].
     a_bz_liq :
-        width of the breeding blanket coolant channel [m]
+        Width of the breeding blanket coolant channel [m].
     b_bz_liq :
-        height of the breeding blanket coolant channel [m]
+        Height of the breeding blanket coolant channel [m].
 
 
     Returns
     -------
     :
         `CoolantFrictionLossParameters` dataclass containing:
-        - Total pressure drop due to friction (Pa)
-        - Pressure drop due to straight sections (Pa)
-        - Pressure drop due to 90 degree bends (Pa)
-        - Pressure drop due to 180 degree bends (Pa)
+        - Total pressure drop due to friction [Pa]
+        - Pressure drop due to straight sections [Pa]
+        - Pressure drop due to 90 degree bends [Pa]
+        - Pressure drop due to 180 degree bends [Pa]
         - Reynolds number
         - Darcy friction factor
         - Pressure drop coefficient for straight sections
@@ -319,7 +319,7 @@ def pipe_hydraulic_diameter(
     Parameters
     ----------
     i_channel_shape :
-        switch for circular or rectangular channel crossection.
+        Switch for circular or rectangular channel crossection.
         Shape depends on whether primary or secondary coolant is used.
         1 = circular channel (primary coolant)
         2 = rectangular channel (secondary coolant)
@@ -352,11 +352,11 @@ def darcy_friction_haaland(
 
     Parameters
     ----------
-    reynolds:
+    reynolds :
         Reynolds number.
-    roughness_channel:
+    roughness_channel :
         Roughness of the coolant channel [m].
-    dia_channel:
+    dia_channel :
         Hydraulic diameter of the coolant channel [m].
 
     Returns
@@ -525,7 +525,7 @@ def coolant_pumping_power(
     mflow_coolant_total : float
         Total coolant mass flow rate [kg/s].
     i_coolant_type : int
-        Type of FW/blanket coolant (e.g., 1=Helium, 2=Water)
+        Type of FW/blanket coolant (e.g., 1=Helium, 2=Water).
     den_coolant : float
         Density of coolant or liquid breeder [kg/m³].
     etaiso : float
@@ -630,19 +630,19 @@ def gnielinski_heat_transfer_coefficient(
 
     Parameters
     ----------
-    mflux_coolant:
+    mflux_coolant :
         Coolant mass flux in a single channel [kg/m²/s].
-    den_coolant:
+    den_coolant :
         Coolant density (average of inlet and outlet) [kg/m³].
-    radius_channel:
+    radius_channel :
         Coolant pipe radius [m].
-    heatcap_coolant:
+    heatcap_coolant :
         Coolant specific heat capacity (average of inlet and outlet) [J/kg/K].
-    visc_coolant:
+    visc_coolant :
         Coolant viscosity (average of inlet and outlet) [Pa.s].
-    thermcond_coolant:
+    thermcond_coolant :
         Thermal conductivity of coolant (average of inlet and outlet) [W/m.K].
-    roughness_channel:
+    roughness_channel :
         Roughness of the coolant channel [m].
 
     Returns
@@ -764,13 +764,13 @@ def calculate_reynolds_number(
 
     Parameters
     ----------
-    den_coolant:
+    den_coolant :
         Coolant density (average of inlet and outlet) [kg/m³].
-    vel_coolant:
+    vel_coolant :
         Coolant velocity in a single channel [m/s].
-    radius_channel:
+    radius_channel :
         Coolant pipe radius [m].
-    visc_coolant:
+    visc_coolant :
         Coolant viscosity (average of inlet and outlet) [Pa.s].
 
     Returns
@@ -798,16 +798,16 @@ def elbow_coeff(
     radius_pipe_elbow : float
         Pipe elbow radius [m].
     deg_pipe_elbow : float
-        Pipe elbow angle [degrees]
+        Pipe elbow angle [degrees].
     darcy_friction : float
-        Darcy friction factor
+        Darcy friction factor.
     dia_pipe : float
-        Pipe diameter [m]
+        Pipe diameter [m].
 
     Returns
     -------
     :float
-        Elbow coefficient for pressure drop calculation
+        Elbow coefficient for pressure drop calculation.
 
     Raises
     ------
@@ -867,13 +867,13 @@ def calculate_required_mass_flow_rate(
 
     Parameters
     ----------
-    p_heat_total:
+    p_heat_total :
         Total heat load to be removed [W].
-    heatcap_coolant:
+    heatcap_coolant :
         Specific heat capacity of the coolant [J/kg/K].
-    temp_in_coolant:
+    temp_in_coolant :
         Inlet temperature of the coolant [K].
-    temp_out_coolant:
+    temp_out_coolant :
         Outlet temperature of the coolant [K].
 
     Returns

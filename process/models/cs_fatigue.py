@@ -155,7 +155,7 @@ def _surface_stress_intensity_factor(hoop_stress, t, w, a, c, phi):
 
 
 def _surface_phi_pair():
-    """Fixed ``[pi/2, 0]`` phi operand for the surface SIF (fresh each call)."""
+    """Fixed [pi/2, 0] phi operand for the surface SIF (fresh each call)."""
     return np.array([np.pi / 2.0e0, 0])
 
 
@@ -165,7 +165,7 @@ def _mean_stress_ratio(max_hoop_stress_MPa, residual_stress_MPa):
 
 
 def _walker_crack_constant(paris_coefficient, paris_power_law, walker_coefficient, r):
-    """Walker-equation constant ``cr`` for a given mean-stress ratio ``r``."""
+    """Walker-equation constant cr for a given mean-stress ratio r."""
     n = -paris_power_law * (walker_coefficient - 1.0e0)
     return paris_coefficient / (1.0e0 - r) ** n
 
@@ -196,12 +196,12 @@ def _max_stress_intensity(k_a, k_c):
 
 
 def _pulse_increment(delta, cr, k_max, paris_power_law):
-    """Number of cycles needed for one crack-growth increment ``delta``."""
+    """Number of cycles needed for one crack-growth increment delta."""
     return delta / (cr * (k_max**paris_power_law))
 
 
 def _crack_growth_step(delta, k_a, k_c, k_max, paris_power_law):
-    """Euler crack-growth increments ``(da, dc)`` for one step."""
+    """Euler crack-growth increments (da, dc) for one step."""
     da = delta * (k_a / k_max) ** paris_power_law
     dc = delta * (k_c / k_max) ** paris_power_law
     return da, dc

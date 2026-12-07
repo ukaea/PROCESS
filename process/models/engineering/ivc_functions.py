@@ -8,13 +8,13 @@ def calculate_pipe_bend_radius(i_ps: int, radius_fw_channel: float, b_bz_liq: fl
 
     Parameters
     ----------
-    i_ps:
-        switch for primary or secondary coolant
-    radius_fw_channel:
-        radius of first wall cooling channels [m]
-    b_bz_liq:
-        radial width of the rectangular cooling channel [m]
-        for long poloidal sections of blanket breeding zone
+    i_ps :
+        Switch for primary or secondary coolant.
+    radius_fw_channel :
+        Radius of first wall cooling channels [m].
+    b_bz_liq :
+        Radial width of the rectangular cooling channel [m]
+        for long poloidal sections of blanket breeding zone.
 
     """
     # If primary coolant or secondary coolant (See DCLL)
@@ -81,37 +81,37 @@ def pumping_powers_as_fractions(
 
     Parameters
     ----------
-    f_p_fw_coolant_pump_total_heat:
+    f_p_fw_coolant_pump_total_heat :
         Fraction for FW coolant pump.
-    f_p_blkt_coolant_pump_total_heat:
+    f_p_blkt_coolant_pump_total_heat :
         Fraction for blanket coolant pump.
-    f_p_shld_coolant_pump_total_heat:
+    f_p_shld_coolant_pump_total_heat :
         Fraction for shield coolant pump.
-    f_p_div_coolant_pump_total_heat:
+    f_p_div_coolant_pump_total_heat :
         Fraction for divertor coolant pump.
-    p_fw_nuclear_heat_total_mw:
-        Total FW nuclear heating (MW).
-    psurffwi:
-        Inboard FW surface heating (MW).
-    psurffwo:
-        Outboard FW surface heating (MW).
-    p_blkt_nuclear_heat_total_mw:
-        Total blanket nuclear heating (MW).
-    p_shld_nuclear_heat_mw:
-        Shield nuclear heating (MW).
-    p_cp_shield_nuclear_heat_mw:
-        CP shield nuclear heating (MW).
-    p_plasma_separatrix_mw:
-        Plasma separatrix power (MW).
-    p_div_nuclear_heat_total_mw:
-        Divertor nuclear heating (MW).
-    p_div_rad_total_mw:
-        Divertor radiative power (MW).
+    p_fw_nuclear_heat_total_mw :
+        Total FW nuclear heating [MW].
+    psurffwi :
+        Inboard FW surface heating [MW].
+    psurffwo :
+        Outboard FW surface heating [MW].
+    p_blkt_nuclear_heat_total_mw :
+        Total blanket nuclear heating [MW].
+    p_shld_nuclear_heat_mw :
+        Shield nuclear heating [MW].
+    p_cp_shield_nuclear_heat_mw :
+        CP shield nuclear heating [MW].
+    p_plasma_separatrix_mw :
+        Plasma separatrix power [MW].
+    p_div_nuclear_heat_total_mw :
+        Divertor nuclear heating [MW].
+    p_div_rad_total_mw :
+        Divertor radiative power [MW].
 
     Returns
     -------
-    tuple[float, float, float, float]
-        Tuple of pumping powers (MW) for FW, blanket, shield, and divertor.
+    :
+        Tuple of pumping powers [MW] for FW, blanket, shield, and divertor.
     """
     p_fw_coolant_pump_mw = f_p_fw_coolant_pump_total_heat * (
         p_fw_nuclear_heat_total_mw + psurffwi + psurffwo
@@ -161,22 +161,22 @@ def eshellarea(
 
     Parameters
     ----------
-    rshell:
-        major radius of centre of both ellipses [m]
-    rmini:
-        horizontal distance from rshell to inboard elliptical shell [m]
-    rmino:
-        horizontal distance from rshell to outboard elliptical shell [m]
-    zminor:
-        vertical internal half-height of shell [m]
+    rshell :
+        Major radius of centre of both ellipses [m].
+    rmini :
+        Horizontal distance from rshell to inboard elliptical shell [m].
+    rmino :
+        Horizontal distance from rshell to outboard elliptical shell [m].
+    zminor :
+        Vertical internal half-height of shell [m].
 
     Returns
     -------
     :
         Tuple containing:
-        - ain: Surface area of inboard straight section (m²)
-        - aout: Surface area of outboard curved section (m²)
-        - atot: Total surface area of shell (m²)
+        - ain: Surface area of inboard straight section [m²]
+        - aout: Surface area of outboard curved section [m²]
+        - atot: Total surface area of shell [m²]
     """
     # Inboard section
     elong = zminor / rmini
@@ -200,20 +200,20 @@ def dshellarea(
 
     Parameters
     ----------
-    rmajor:
-        Major radius of inboard straight section (m)
-    rminor:
-        Horizontal width of shell (m)
-    zminor:
-        Vertical half-height of shell (m)
+    rmajor :
+        Major radius of inboard straight section [m].
+    rminor :
+        Horizontal width of shell [m].
+    zminor :
+        Vertical half-height of shell [m].
 
     Returns
     -------
     :
         Tuple containing:
-        - ain: Surface area of inboard straight section (m²)
-        - aout: Surface area of outboard curved section (m²)
-        - atot: Total surface area of shell (m²)
+        - ain: Surface area of inboard straight section [m²]
+        - aout: Surface area of outboard curved section [m²]
+        - atot: Total surface area of shell [m²]
     """
     # Area of inboard cylindrical shell
     ain = 4.0 * zminor * np.pi * rmajor
@@ -238,28 +238,28 @@ def eshellvol(rshell, rmini, rmino, zminor, drin, drout, dz):
     Parameters
     ----------
     rshell :
-        major radius of centre of both ellipses (m)
+        Major radius of centre of both ellipses [m].
     rmini :
-        horizontal distance from rshell to outer edge of inboard elliptical shell (m)
+        Horizontal distance from rshell to outer edge of inboard elliptical shell [m].
     rmino :
-        horizontal distance from rshell to inner edge of outboard elliptical shell (m)
+        Horizontal distance from rshell to inner edge of outboard elliptical shell [m].
     zminor :
-        vertical internal half-height of shell (m)
+        Vertical internal half-height of shell [m].
     drin :
-        horiz. thickness of inboard shell at midplane (m)
+        Horiz. thickness of inboard shell at midplane [m].
     drout :
-        horiz. thickness of outboard shell at midplane (m)
+        Horiz. thickness of outboard shell at midplane [m].
     dz :
-        vertical thickness of shell at top/bottom (m)
+        Vertical thickness of shell at top/bottom [m].
 
     Returns
     -------
     vin :
-        volume of inboard section (m3)
-    vout:
-        volume of outboard section (m3)
-    vtot:
-        total volume of shell (m3)
+        Volume of inboard section [m3].
+    vout :
+        Volume of outboard section [m3].
+    vtot :
+        Total volume of shell [m3].
     """
     # Inboard section
 
@@ -303,26 +303,26 @@ def dshellvol(rmajor, rminor, zminor, drin, drout, dz):
     Parameters
     ----------
     rmajor :
-        major radius to outer point of inboardstraight section of shell (m)
+        Major radius to outer point of inboardstraight section of shell [m].
     rminor :
-        horizontal internal width of shell (m)
+        Horizontal internal width of shell [m].
     zminor :
-        vertical internal half-height of shell (m)
+        Vertical internal half-height of shell [m].
     drin :
-        horiz. thickness of inboard shell at midplane (m)
+        Horiz. thickness of inboard shell at midplane [m].
     drout :
-        horiz. thickness of outboard shell at midplane (m)
+        Horiz. thickness of outboard shell at midplane [m].
     dz :
-        vertical thickness of shell at top/bottom (m)
+        Vertical thickness of shell at top/bottom [m].
 
     Returns
     -------
     vin :
-        volume of inboard straight section (m3)
-    vout:
-        volume of outboard curved section (m3)
-    vtot:
-        total volume of shell (m3)
+        Volume of inboard straight section [m3].
+    vout :
+        Volume of outboard curved section [m3].
+    vtot :
+        Total volume of shell [m3].
 
     """
     # Volume of inboard cylindrical shell

@@ -444,23 +444,23 @@ class FirstWall(Model):
 
         Parameters
         ----------
-        z_plasma_xpoint_lower:
+        z_plasma_xpoint_lower :
 
-        dz_xpoint_divertor:
+        dz_xpoint_divertor :
 
-        dz_divertor:
+        dz_divertor :
 
-        dz_blkt_upper:
+        dz_blkt_upper :
 
-        z_plasma_xpoint_upper:
+        z_plasma_xpoint_upper :
 
-        dz_fw_plasma_gap:
+        dz_fw_plasma_gap :
 
-        n_divertors: int :
+        n_divertors :
 
-        dr_fw_inboard:
+        dr_fw_inboard :
 
-        dr_fw_outboard:
+        dr_fw_outboard :
 
         """
         return _resolve_half_height(
@@ -503,17 +503,17 @@ class FirstWall(Model):
 
         Parameters
         ----------
-        rmajor:
+        rmajor :
 
-        rminor:
+        rminor :
 
-        triang:
+        triang :
 
-        dz_fw_half:
+        dz_fw_half :
 
-        dr_fw_plasma_gap_inboard:
+        dr_fw_plasma_gap_inboard :
 
-        dr_fw_plasma_gap_outboard:
+        dr_fw_plasma_gap_outboard :
 
         """
         return _elliptical_areas(
@@ -544,14 +544,14 @@ class FirstWall(Model):
         f_a_fw_outboard_hcd : float
             Fractional area of outboard first wall covered by high heat flux components.
         a_fw_inboard_full_coverage : float
-            First wall inboard area assuming 100% coverage (m^2).
+            First wall inboard area assuming 100% coverage [m^2].
         a_fw_outboard_full_coverage : float
-            First wall outboard area assuming 100% coverage (m^2).
+            First wall outboard area assuming 100% coverage [m^2].
 
         Returns
         -------
         tuple[float, float, float]
-            Contains first wall inboard area, outboard area, and total area (m^2).
+            Contains first wall inboard area, outboard area, and total area [m^2].
 
         Raises
         ------
@@ -588,19 +588,19 @@ class FirstWall(Model):
 
         Parameters
         ----------
-        output:
+        output :
             Flag to indicate if output is required.
-        radius_fw_channel:
-            First wall coolant channel radius (m).
-        dr_fw:
-            First wall thickness (m).
-        a_fw:
-            Area of first wall section under consideration (m^2).
-        prad_incident:
-            Radiation surface heat flux on first wall (MW).
-        pnuc_deposited:
-            Nuclear power deposited in FW (MW).
-        label:
+        radius_fw_channel :
+            First wall coolant channel radius [m].
+        dr_fw :
+            First wall thickness [m].
+        a_fw :
+            Area of first wall section under consideration [m^2].
+        prad_incident :
+            Radiation surface heat flux on first wall [MW].
+        pnuc_deposited :
+            Nuclear power deposited in FW [MW].
+        label :
             Information string.
 
         Returns
@@ -833,14 +833,14 @@ class FirstWall(Model):
 
         Parameters
         ----------
-        a_fw_inboard:
-            Area of the inboard first wall section (m^2).
-        a_fw_outboard:
-            Area of the outboard first wall section (m^2).
-        len_fw_channel:
-            Length of each first wall channel (m).
-        dx_fw_module:
-            Toroidal width of each first wall module (m).
+        a_fw_inboard :
+            Area of the inboard first wall section [m^2].
+        a_fw_outboard :
+            Area of the outboard first wall section [m^2].
+        len_fw_channel :
+            Length of each first wall channel [m].
+        dx_fw_module :
+            Toroidal width of each first wall module [m].
 
         Returns
         -------

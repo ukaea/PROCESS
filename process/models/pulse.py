@@ -255,7 +255,7 @@ class Pulse(Model):
         Parameters
         ----------
         output :
-            indicate whether output should be written to the output file, or not
+            Indicate whether output should be written to the output file, or not.
         """
         if self.data.pulse.i_pulsed_plant == 1:
             self.tohswg(output=output)
@@ -276,7 +276,7 @@ class Pulse(Model):
         Parameters
         ----------
         output :
-            indicate whether output should be written to the output file, or not
+            Indicate whether output should be written to the output file, or not.
         """
         if self.data.pulse.i_pulsed_plant != 1:
             return
@@ -354,17 +354,17 @@ class Pulse(Model):
 
         Parameters
         ----------
-        vs_cs_pf_total_burn:
-            Total volt-seconds in CS and PF coils available for burn (V·s)
-        v_plasma_loop_burn:
-            Plasma loop voltage during burn (V)
-        t_plant_pulse_fusion_ramp:
-            Time for fusion ramp (s)
+        vs_cs_pf_total_burn :
+            Total volt-seconds in CS and PF coils available for burn [V·s].
+        v_plasma_loop_burn :
+            Plasma loop voltage during burn [V].
+        t_plant_pulse_fusion_ramp :
+            Time for fusion ramp [s].
 
         Returns
         -------
         :
-            Calculated burn time (s)
+            Calculated burn time [s].
         """
         t_plant_pulse_burn = _burn_time(
             vs_cs_pf_total_burn, v_plasma_loop_burn, t_plant_pulse_fusion_ramp

@@ -25,18 +25,18 @@ def _plasma_present_time(
     Parameters
     ----------
     t_plant_pulse_plasma_current_ramp_up : float
-        Plasma current ramp-up time (s).
+        Plasma current ramp-up time [s].
     t_plant_pulse_fusion_ramp : float
-        Time for plasma temperature and density rise to full values (s).
+        Time for plasma temperature and density rise to full values [s].
     t_plant_pulse_burn : float
-        Flat-top burn time (s).
+        Flat-top burn time [s].
     t_plant_pulse_plasma_current_ramp_down : float
-        Plasma current ramp-down time (s).
+        Plasma current ramp-down time [s].
 
     Returns
     -------
     float
-        Total plasma-present time (s). Accepts Python or NumPy float
+        Total plasma-present time [s]. Accepts Python or NumPy float
         scalars; the result type follows the usual promotion of the
         summed operands.
     """
@@ -63,20 +63,20 @@ def _no_burn_time(
     Parameters
     ----------
     t_plant_pulse_coil_precharge : float
-        Coil precharge time (s).
+        Coil precharge time [s].
     t_plant_pulse_plasma_current_ramp_up : float
-        Plasma current ramp-up time (s).
+        Plasma current ramp-up time [s].
     t_plant_pulse_plasma_current_ramp_down : float
-        Plasma current ramp-down time (s).
+        Plasma current ramp-down time [s].
     t_plant_pulse_dwell : float
-        Dwell time before the start of the next pulse (s).
+        Dwell time before the start of the next pulse [s].
     t_plant_pulse_fusion_ramp : float
-        Time for plasma temperature and density rise to full values (s).
+        Time for plasma temperature and density rise to full values [s].
 
     Returns
     -------
     float
-        Total no-burn time (s). Accepts Python or NumPy float scalars;
+        Total no-burn time [s]. Accepts Python or NumPy float scalars;
         the result type follows the usual promotion of the summed
         operands.
     """
@@ -106,22 +106,22 @@ def _pulse_time_total(
     Parameters
     ----------
     t_plant_pulse_coil_precharge : float
-        Coil precharge time (s).
+        Coil precharge time [s].
     t_plant_pulse_plasma_current_ramp_up : float
-        Plasma current ramp-up time (s).
+        Plasma current ramp-up time [s].
     t_plant_pulse_fusion_ramp : float
-        Time for plasma temperature and density rise to full values (s).
+        Time for plasma temperature and density rise to full values [s].
     t_plant_pulse_burn : float
-        Flat-top burn time (s).
+        Flat-top burn time [s].
     t_plant_pulse_plasma_current_ramp_down : float
-        Plasma current ramp-down time (s).
+        Plasma current ramp-down time [s].
     t_plant_pulse_dwell : float
-        Dwell time before the start of the next pulse (s).
+        Dwell time before the start of the next pulse [s].
 
     Returns
     -------
     float
-        Total plant pulse cycle time (s). Accepts Python or NumPy float
+        Total plant pulse cycle time [s]. Accepts Python or NumPy float
         scalars; the result type follows the usual promotion of the
         summed operands.
     """

@@ -50,20 +50,20 @@ def dh_vertices(
 
     Parameters
     ----------
-    r0:
-        major radius of centre
-    a:
-        horizontal radius
-    triang:
-        plasma triangularity
-    kap:
-        plasma elongation
+    r0 :
+        Major radius of centre.
+    a :
+        Horizontal radius.
+    triang :
+        Plasma triangularity.
+    kap :
+        Plasma elongation.
 
     Returns
     -------
     :
-        tuple containing radial and vertical coordinates which, when plotted,
-        plots a half thin D-section with a gap
+        Tuple containing radial and vertical coordinates which, when plotted,
+        plots a half thin D-section with a gap.
     """
     angs = np.linspace(0, np.pi, 50, endpoint=True)
     rs = r0 + a * np.cos(angs + triang * np.sin(1.0 * angs))
@@ -94,26 +94,26 @@ def dhgap_vertices(
 
     Parameters
     ----------
-    inpt:
-        inner point
-    outpt:
-        outer point
-    inthk:
-        inner thickness
-    outthk:
-        outer thickness
-    toppt:
-        top point
-    topthk:
-        top thickness
-    triang:
-        plasma triangularity
+    inpt :
+        Inner point.
+    outpt :
+        Outer point.
+    inthk :
+        Inner thickness.
+    outthk :
+        Outer thickness.
+    toppt :
+        Top point.
+    topthk :
+        Top thickness.
+    triang :
+        Plasma triangularity.
 
     Returns
     -------
     :
-        tuple containing radial and vertical coordinates which, when plotted,
-        plots a half thick D-section with a gap
+        Tuple containing radial and vertical coordinates which, when plotted,
+        plots a half thick D-section with a gap.
     """
     arc = np.pi / 4.0
     r01 = (inpt + outpt) / 2.0
@@ -147,7 +147,7 @@ def gapped_half_sections(
 ) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
     """Join the gapped D-section arcs; return R and Z outboard, then inboard.
 
-    Use the same dimensions as ``dhgap_vertices``. Reverse each inner arc to
+    Use the same dimensions as dhgap_vertices. Reverse each inner arc to
     join it to its outer arc, then flip the joined inboard Z coordinates.
     """
     rs1, rs2, rs3, rs4, zs1, zs2, zs3, zs4 = dhgap_vertices(
@@ -211,28 +211,28 @@ def ellips_fill_vertices(
 
     Parameters
     ----------
-    a1:
-        horizontal radius to be filled, defaults to 0
-    a2:
-        horizontal radius to be filled, defaults to 0
-    b1:
-        vertical radius to be filled, defaults to 0
-    b2:
-        vertical radius to be filled, defaults to 0
-    x0:
-        x coordinate of centre of ellipses, defaults to 0
-    y0:
-        y coordinate of centre of ellipses, defaults to 0
-    ang1:
-        polar angle at start, defaults to 0
-    ang2:
-        polar angle at end, defaults to np.pi/2
+    a1 :
+        Horizontal radius to be filled, defaults to 0.
+    a2 :
+        Horizontal radius to be filled, defaults to 0.
+    b1 :
+        Vertical radius to be filled, defaults to 0.
+    b2 :
+        Vertical radius to be filled, defaults to 0.
+    x0 :
+        x coordinate of centre of ellipses, defaults to 0.
+    y0 :
+        y coordinate of centre of ellipses, defaults to 0.
+    ang1 :
+        Polar angle at start, defaults to 0.
+    ang2 :
+        Polar angle at end, defaults to np.pi/2.
 
     Returns
     -------
     :
-        list containing (R,Z) coordinates which, when plotted,
-        fill space between ellipses
+        List containing (R,Z) coordinates which, when plotted,
+        fill space between ellipses.
     """
     angs = np.linspace(ang1, ang2, endpoint=True)
     r1 = ((np.cos(angs) / a1) ** 2 + (np.sin(angs) / b1) ** 2) ** (-0.5)

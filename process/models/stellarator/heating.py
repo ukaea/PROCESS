@@ -31,8 +31,8 @@ def _neutral_beam_split(
     Returns
     -------
     tuple
-        ``(p_hcd_beam_injected_total_mw, p_beam_orbit_loss_mw,
-        p_hcd_injected_ions_mw, p_hcd_injected_electrons_mw)`` in MW.
+        (p_hcd_beam_injected_total_mw, p_beam_orbit_loss_mw,
+        p_hcd_injected_ions_mw, p_hcd_injected_electrons_mw) in MW.
     """
     p_hcd_beam_injected_total_mw = p_hcd_primary_extra_heat_mw * (
         1 - f_p_beam_orbit_loss
@@ -89,10 +89,10 @@ def st_heat(stellarator, f_output: bool, data: DataStructure):
     ----------
     stellarator :
 
-    f_output:
+    f_output :
 
-    data: DataStructure
-        data structure object
+    data : DataStructure
+        data structure object.
 
     Raises
     ------

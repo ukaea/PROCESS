@@ -13,7 +13,7 @@ def calculate_quench_protection(coilcurrent, data: DataStructure):
     Parameters
     ----------
     coilcurrent :
-        Total coils current (MA)
+        Total coils current [MA].
 
     """
     #
@@ -99,10 +99,10 @@ def calculate_vv_max_force_density_from_W7X_scaling(
 
     Parameters
     ----------
-    rad_vv:
+    rad_vv :
 
-    data: DataStructure
-        data structure object
+    data : DataStructure
+        data structure object.
 
     Returns
     -------
@@ -144,12 +144,12 @@ def max_dump_voltage(tf_energy_stored: float, t_dump: float, current: float) -> 
 
     Parameters
     ----------
-    tf_energy_stored:
-        Energy stored in one TF coil (J)
-    t_dump:
-        Dump time (sec)
+    tf_energy_stored :
+        Energy stored in one TF coil [J].
+    t_dump :
+        Dump time [sec].
     current :
-        Operating current (A)
+        Operating current [A].
 
     """
     return 2 * (tf_energy_stored / t_dump) / current
@@ -170,20 +170,20 @@ def calculate_quench_protection_current_density(
     Parameters
     ----------
     tau_quench :
-        Quench time (s)
+        Quench time [s].
     t_detect :
-        Detection time (s)
+        Detection time [s].
     f_cu :
-        Copper fraction
+        Copper fraction.
     f_cond :
-        Conductor fraction
+        Conductor fraction.
     temp :
-        peak helium coolant temperature in TF coils and PF coils (K)
+        Peak helium coolant temperature in TF coils and PF coils [K].
     a_cable :
         Cable space area (per turn)  [m2]
-        (Includes the area of voids and central helium channel)
+        (Includes the area of voids and central helium channel).
     a_turn :
-        TF coil turn cross section area [m2]
+        TF coil turn cross section area [m2].
     """
     temp_k = [4, 14, 24, 34, 44, 54, 64, 74, 84, 94, 104, 114, 124]
     q_cu_array_sa2m4 = [

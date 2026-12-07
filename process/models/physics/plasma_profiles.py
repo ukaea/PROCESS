@@ -416,15 +416,15 @@ def _parabolic_temperature_gradient_extrema(
     Parameters
     ----------
     alphat : float
-        Temperature profile index (dimensionless).
+        Temperature profile index [dimensionless].
     temp_plasma_electron_on_axis_kev : float
-        Central electron temperature (keV).
+        Central electron temperature [keV].
 
     Returns
     -------
     tuple[float, float, float]
         (rho_te_max, dtdrho_max, te_max): normalised radius of the maximum
-        gradient, temperature gradient there (keV), and temperature there (keV).
+        gradient, temperature gradient there [keV], and temperature there [keV].
 
     Raises
     ------
@@ -471,15 +471,15 @@ def _parabolic_density_gradient_extrema(
     Parameters
     ----------
     alphan : float
-        Density profile index (dimensionless).
+        Density profile index [dimensionless].
     nd_plasma_electron_on_axis : float
-        Central electron density (m^-3).
+        Central electron density [m^-3].
 
     Returns
     -------
     tuple[float, float, float]
         (rho_ne_max, dndrho_max, ne_max): normalised radius of the maximum
-        gradient, density gradient there (m^-3), and density there (m^-3).
+        gradient, density gradient there [m^-3], and density there [m^-3].
 
     Raises
     ------
@@ -526,16 +526,16 @@ def _normalised_gradient_length(
     dydrho_max : float
         Gradient of the profile at rho_max (units of y_max).
     rminor : float
-        Minor radius (m).
+        Minor radius [m].
     rho_max : float
-        Normalised radius of the maximum gradient (dimensionless).
+        Normalised radius of the maximum gradient [dimensionless].
     y_max : float
         Profile value at rho_max (units of y_max).
 
     Returns
     -------
     float
-        Gradient length (m).
+        Gradient length [m].
     """
     return -dydrho_max * rminor * rho_max / y_max
 
@@ -551,18 +551,18 @@ def _density_weighted_temperature_kev(
     Parameters
     ----------
     rho : np.ndarray
-        Normalised radius grid (dimensionless).
+        Normalised radius grid [dimensionless].
     dens : np.ndarray
-        Electron density profile (m^-3).
+        Electron density profile [m^-3].
     temp : np.ndarray
-        Electron temperature profile (keV).
+        Electron temperature profile [keV].
     drho : float
-        Grid spacing in normalised radius (dimensionless).
+        Grid spacing in normalised radius [dimensionless].
 
     Returns
     -------
     float
-        Density-weighted electron temperature (keV).
+        Density-weighted electron temperature [keV].
     """
     arg1 = rho * dens * temp
     arg2 = rho * dens
@@ -583,16 +583,16 @@ def _density_weighted_ion_temperature_kev(
     Parameters
     ----------
     temp_plasma_ion_vol_avg_kev : float
-        Volume-averaged ion temperature (keV).
+        Volume-averaged ion temperature [keV].
     temp_plasma_electron_vol_avg_kev : float
-        Volume-averaged electron temperature (keV).
+        Volume-averaged electron temperature [keV].
     temp_plasma_electron_density_weighted_kev : float
-        Density-weighted electron temperature (keV).
+        Density-weighted electron temperature [keV].
 
     Returns
     -------
     float
-        Density-weighted ion temperature (keV).
+        Density-weighted ion temperature [keV].
     """
     return (
         temp_plasma_ion_vol_avg_kev
@@ -612,17 +612,17 @@ def _ion_vol_avg_temperature_kev(
     Parameters
     ----------
     f_temp_plasma_ion_electron : float
-        Ratio of ion to electron temperature (dimensionless). Values <= 0 keep the
+        Ratio of ion to electron temperature [dimensionless]. Values <= 0 keep the
         input ion temperature.
     temp_plasma_electron_vol_avg_kev : float
-        Volume-averaged electron temperature (keV).
+        Volume-averaged electron temperature [keV].
     temp_plasma_ion_vol_avg_kev : float
-        Input volume-averaged ion temperature (keV).
+        Input volume-averaged ion temperature [keV].
 
     Returns
     -------
     float
-        Volume-averaged ion temperature (keV).
+        Volume-averaged ion temperature [keV].
     """
     if f_temp_plasma_ion_electron > 0.0e0:
         return f_temp_plasma_ion_electron * temp_plasma_electron_vol_avg_kev
@@ -635,9 +635,9 @@ def _temperature_ratio(numerator_kev: float, denominator_kev: float) -> float:
     Parameters
     ----------
     numerator_kev : float
-        Numerator temperature (keV).
+        Numerator temperature [keV].
     denominator_kev : float
-        Denominator temperature (keV).
+        Denominator temperature [keV].
 
     Returns
     -------
@@ -655,14 +655,14 @@ def _scrape_off_density_ratio(
     Parameters
     ----------
     nd_plasma_separatrix_electron : float
-        Electron density at the separatrix (m^-3).
+        Electron density at the separatrix [m^-3].
     nd_plasma_electrons_vol_avg : float
-        Volume-averaged electron density (m^-3).
+        Volume-averaged electron density [m^-3].
 
     Returns
     -------
     float
-        prn1, the floored density ratio (dimensionless).
+        prn1, the floored density ratio [dimensionless].
     """
     return max(0.01e0, nd_plasma_separatrix_electron / nd_plasma_electrons_vol_avg)
 
@@ -678,18 +678,18 @@ def _thermal_pressure_on_axis_pa(
     Parameters
     ----------
     nd_plasma_electron_on_axis : float
-        Central electron density (m^-3).
+        Central electron density [m^-3].
     temp_plasma_electron_on_axis_kev : float
-        Central electron temperature (keV).
+        Central electron temperature [keV].
     nd_plasma_ions_on_axis : float
-        Central total ion density (m^-3).
+        Central total ion density [m^-3].
     temp_plasma_ion_on_axis_kev : float
-        Central ion temperature (keV).
+        Central ion temperature [keV].
 
     Returns
     -------
     float
-        Central thermal pressure (Pa).
+        Central thermal pressure [Pa].
     """
     return (
         nd_plasma_electron_on_axis * temp_plasma_electron_on_axis_kev
@@ -705,14 +705,14 @@ def _electron_pressure_profile_pa(
     Parameters
     ----------
     ne_profile_y : np.ndarray
-        Electron density profile (m^-3).
+        Electron density profile [m^-3].
     te_profile_y : np.ndarray
-        Electron temperature profile (keV).
+        Electron temperature profile [keV].
 
     Returns
     -------
     np.ndarray
-        Electron pressure profile (Pa).
+        Electron pressure profile [Pa].
     """
     return ne_profile_y * (te_profile_y * constants.KILOELECTRON_VOLT)
 
@@ -728,18 +728,18 @@ def _ion_pressure_profile_pa(
     Parameters
     ----------
     nd_ions_vol_avg : float
-        Volume-averaged density of the ion species (m^-3).
+        Volume-averaged density of the ion species [m^-3].
     ne_profile_y : np.ndarray
-        Electron density profile (m^-3).
+        Electron density profile [m^-3].
     nd_plasma_electrons_vol_avg : float
-        Volume-averaged electron density (m^-3).
+        Volume-averaged electron density [m^-3].
     ti_profile_y : np.ndarray
-        Ion temperature profile (keV).
+        Ion temperature profile [keV].
 
     Returns
     -------
     np.ndarray
-        Ion pressure profile of the species (Pa).
+        Ion pressure profile of the species [Pa].
     """
     return (nd_ions_vol_avg * (ne_profile_y / nd_plasma_electrons_vol_avg)) * (
         ti_profile_y * constants.KILOELECTRON_VOLT
@@ -754,14 +754,14 @@ def _total_thermal_pressure_profile_pa(
     Parameters
     ----------
     pres_electron_profile_pa : np.ndarray
-        Electron pressure profile (Pa).
+        Electron pressure profile [Pa].
     pres_ion_total_profile_pa : np.ndarray
-        Total ion pressure profile (Pa).
+        Total ion pressure profile [Pa].
 
     Returns
     -------
     np.ndarray
-        Total thermal pressure profile (Pa).
+        Total thermal pressure profile [Pa].
     """
     return pres_electron_profile_pa + pres_ion_total_profile_pa
 
@@ -781,18 +781,18 @@ def _pedestal_and_separatrix_pressures_pa(
     Parameters
     ----------
     rho : np.ndarray
-        Normalised radius grid (dimensionless).
+        Normalised radius grid [dimensionless].
     pres_thermal_total_profile_pa : np.ndarray
-        Total thermal pressure profile (Pa).
+        Total thermal pressure profile [Pa].
     radius_plasma_pedestal_temp_norm : float
-        Normalised pedestal radius for temperature (dimensionless).
+        Normalised pedestal radius for temperature [dimensionless].
     radius_plasma_pedestal_density_norm : float
-        Normalised pedestal radius for density (dimensionless).
+        Normalised pedestal radius for density [dimensionless].
 
     Returns
     -------
     tuple[float, float]
-        (pres_plasma_pedestal_thermal, pres_plasma_separatrix_thermal) (Pa).
+        (pres_plasma_pedestal_thermal, pres_plasma_separatrix_thermal) [Pa].
     """
     pedestal_rho = min(
         radius_plasma_pedestal_temp_norm, radius_plasma_pedestal_density_norm
@@ -810,14 +810,14 @@ def _pressure_profile_index(alphan: float, alphat: float) -> float:
     Parameters
     ----------
     alphan : float
-        Density profile index (dimensionless).
+        Density profile index [dimensionless].
     alphat : float
-        Temperature profile index (dimensionless).
+        Temperature profile index [dimensionless].
 
     Returns
     -------
     float
-        Pressure profile index (dimensionless).
+        Pressure profile index [dimensionless].
     """
     return alphan + alphat
 
@@ -833,18 +833,18 @@ def _thermal_pressure_vol_avg_pa(
     Parameters
     ----------
     nd_plasma_electrons_vol_avg : float
-        Volume-averaged electron density (m^-3).
+        Volume-averaged electron density [m^-3].
     temp_plasma_electron_density_weighted_kev : float
-        Density-weighted electron temperature (keV).
+        Density-weighted electron temperature [keV].
     nd_plasma_ions_total_vol_avg : float
-        Volume-averaged total ion density (m^-3).
+        Volume-averaged total ion density [m^-3].
     temp_plasma_ion_density_weighted_kev : float
-        Density-weighted ion temperature (keV).
+        Density-weighted ion temperature [keV].
 
     Returns
     -------
     float
-        Volume-averaged thermal pressure (Pa).
+        Volume-averaged thermal pressure [Pa].
     """
     return (
         nd_plasma_electrons_vol_avg * temp_plasma_electron_density_weighted_kev
@@ -858,9 +858,9 @@ def _pressure_ratio(pres_on_axis_pa: float, pres_vol_avg_pa: float) -> float:
     Parameters
     ----------
     pres_on_axis_pa : float
-        Central thermal pressure (Pa).
+        Central thermal pressure [Pa].
     pres_vol_avg_pa : float
-        Volume-averaged thermal pressure (Pa).
+        Volume-averaged thermal pressure [Pa].
 
     Returns
     -------
@@ -878,16 +878,16 @@ def _current_density_on_axis_am2(
     Parameters
     ----------
     plasma_current : float
-        Plasma current (A).
+        Plasma current [A].
     alphaj : float
-        Current density profile index (dimensionless).
+        Current density profile index [dimensionless].
     a_plasma_poloidal : float
-        Poloidal cross-sectional area of the plasma (m^2).
+        Poloidal cross-sectional area of the plasma [m^2].
 
     Returns
     -------
     float
-        Central plasma current density (A/m^2).
+        Central plasma current density [A/m^2].
     """
     return (plasma_current) * 2 / (sp.special.beta(0.5, alphaj + 1) * a_plasma_poloidal)
 
@@ -901,14 +901,14 @@ def _parabolic_density_weighted_temperature_factor(
     Parameters
     ----------
     alphan : float
-        Density profile index (dimensionless).
+        Density profile index [dimensionless].
     alphat : float
-        Temperature profile index (dimensionless).
+        Temperature profile index [dimensionless].
 
     Returns
     -------
     float
-        Profile factor f_temp_plasma_electron_density_vol_avg (dimensionless).
+        Profile factor f_temp_plasma_electron_density_vol_avg [dimensionless].
     """
     return (1.0e0 + alphan) * (1.0e0 + alphat) / (1.0e0 + alphan + alphat)
 
@@ -921,7 +921,7 @@ def _parabolic_line_average(vol_avg: float, alpha: float) -> float:
     vol_avg : float
         Volume-averaged value of the quantity (units of the quantity).
     alpha : float
-        Profile index (dimensionless).
+        Profile index [dimensionless].
 
     Returns
     -------
@@ -947,18 +947,18 @@ def _parabolic_density_weighted_temperatures_kev(
     Parameters
     ----------
     temp_plasma_electron_vol_avg_kev : float
-        Volume-averaged electron temperature (keV).
+        Volume-averaged electron temperature [keV].
     temp_plasma_ion_vol_avg_kev : float
-        Volume-averaged ion temperature (keV).
+        Volume-averaged ion temperature [keV].
     f_temp_plasma_electron_density_vol_avg : float
         Ratio of density-weighted to volume-averaged electron temperature
-        (dimensionless).
+        [dimensionless].
 
     Returns
     -------
     tuple[float, float]
         (temp_plasma_electron_density_weighted_kev,
-        temp_plasma_ion_density_weighted_kev) (keV).
+        temp_plasma_ion_density_weighted_kev) [keV].
     """
     return (
         temp_plasma_electron_vol_avg_kev * f_temp_plasma_electron_density_vol_avg,
@@ -976,16 +976,16 @@ def _parabolic_on_axis_temperatures_kev(
     Parameters
     ----------
     temp_plasma_electron_vol_avg_kev : float
-        Volume-averaged electron temperature (keV).
+        Volume-averaged electron temperature [keV].
     temp_plasma_ion_vol_avg_kev : float
-        Volume-averaged ion temperature (keV).
+        Volume-averaged ion temperature [keV].
     alphat : float
-        Temperature profile index (dimensionless).
+        Temperature profile index [dimensionless].
 
     Returns
     -------
     tuple[float, float]
-        (temp_plasma_electron_on_axis_kev, temp_plasma_ion_on_axis_kev) (keV).
+        (temp_plasma_electron_on_axis_kev, temp_plasma_ion_on_axis_kev) [keV].
     """
     return (
         temp_plasma_electron_vol_avg_kev * (1.0 + alphat),
@@ -1003,16 +1003,16 @@ def _parabolic_on_axis_densities_m3(
     Parameters
     ----------
     nd_plasma_electrons_vol_avg : float
-        Volume-averaged electron density (m^-3).
+        Volume-averaged electron density [m^-3].
     nd_plasma_ions_total_vol_avg : float
-        Volume-averaged total ion density (m^-3).
+        Volume-averaged total ion density [m^-3].
     alphan : float
-        Density profile index (dimensionless).
+        Density profile index [dimensionless].
 
     Returns
     -------
     tuple[float, float]
-        (nd_plasma_electron_on_axis, nd_plasma_ions_on_axis) (m^-3).
+        (nd_plasma_electron_on_axis, nd_plasma_ions_on_axis) [m^-3].
     """
     return (
         nd_plasma_electrons_vol_avg * (1.0 + alphan),

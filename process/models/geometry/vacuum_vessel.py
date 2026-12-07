@@ -24,21 +24,21 @@ def _vv_outboard_geometry(
 
     Parameters
     ----------
-    radx_outer:
-        outboard radius of outer surface of vacuum vessel
-    rminx_outer:
-        inboard radius of outer surface of vacuum vessel
-    triang:
-        plasma triangularity
-    cumulative:
+    radx_outer :
+        Outboard radius of outer surface of vacuum vessel.
+    rminx_outer :
+        Inboard radius of outer surface of vacuum vessel.
+    triang :
+        Plasma triangularity.
+    cumulative :
         cumulative vertical thickness build value for the section
-        (``dz_vv_upper`` or ``dz_vv_lower``)
+        (dz_vv_upper or dz_vv_lower).
 
     Returns
     -------
     :
-        tuple containing the radial and vertical coordinates (50 points each,
-        float64) of the half D-section
+        Tuple containing the radial and vertical coordinates (50 points each,
+        float64) of the half D-section.
     """
     kapx = cumulative / rminx_outer
     return dh_vertices(radx_outer, rminx_outer, triang, kapx)
@@ -59,22 +59,22 @@ def _vv_upper_inboard_geometry(
 
     Parameters
     ----------
-    radx_inner:
-        outboard radius of inner surface of vacuum vessel
-    rminx_inner:
-        inboard radius of inner surface of vacuum vessel
-    triang:
-        plasma triangularity
-    cumulative_upper:
-        cumulative vertical thickness above the midplane (``dz_vv_upper``)
-    upper:
-        vertical thickness of the vacuum vessel above the midplane
+    radx_inner :
+        Outboard radius of inner surface of vacuum vessel.
+    rminx_inner :
+        Inboard radius of inner surface of vacuum vessel.
+    triang :
+        Plasma triangularity.
+    cumulative_upper :
+        Cumulative vertical thickness above the midplane (dz_vv_upper).
+    upper :
+        Vertical thickness of the vacuum vessel above the midplane.
 
     Returns
     -------
     :
-        tuple containing the radial and vertical coordinates (50 points each,
-        float64) of the half D-section
+        Tuple containing the radial and vertical coordinates (50 points each,
+        float64) of the half D-section.
     """
     kapx = (float(cumulative_upper) - float(upper)) / rminx_inner
     return dh_vertices(radx_inner, rminx_inner, triang, kapx)
@@ -95,22 +95,22 @@ def _vv_lower_inboard_geometry(
 
     Parameters
     ----------
-    radx_inner:
-        outboard radius of inner surface of vacuum vessel
-    rminx_inner:
-        inboard radius of inner surface of vacuum vessel
-    triang:
-        plasma triangularity
-    cumulative_lower:
-        cumulative vertical thickness below the midplane (``dz_vv_lower``)
-    lower:
-        vertical thickness of the vacuum vessel below the midplane
+    radx_inner :
+        Outboard radius of inner surface of vacuum vessel.
+    rminx_inner :
+        Inboard radius of inner surface of vacuum vessel.
+    triang :
+        Plasma triangularity.
+    cumulative_lower :
+        Cumulative vertical thickness below the midplane (dz_vv_lower).
+    lower :
+        Vertical thickness of the vacuum vessel below the midplane.
 
     Returns
     -------
     :
-        tuple containing the radial and vertical coordinates (50 points each,
-        float64) of the half D-section
+        Tuple containing the radial and vertical coordinates (50 points each,
+        float64) of the half D-section.
     """
     kapx = (float(cumulative_lower) + float(lower)) / rminx_inner
     return dh_vertices(radx_inner, rminx_inner, triang, kapx)
@@ -126,19 +126,19 @@ def _vv_single_null_assembly(
 
     Parameters
     ----------
-    rs_blocks:
-        radial coordinates (50 points each, float64) of the four half D-sections,
+    rs_blocks :
+        Radial coordinates (50 points each, float64) of the four half D-sections,
         in the order (lower inboard, lower outboard, upper outboard,
-        upper inboard)
-    zs_blocks:
-        vertical coordinates (50 points each, float64) of the four half D-sections,
-        in the same order
+        upper inboard).
+    zs_blocks :
+        Vertical coordinates (50 points each, float64) of the four half D-sections,
+        in the same order.
 
     Returns
     -------
     :
-        tuple containing the radial and vertical coordinates (200 points each,
-        float64) of the single-null vacuum vessel geometry
+        Tuple containing the radial and vertical coordinates (200 points each,
+        float64) of the single-null vacuum vessel geometry.
     """
     return assemble_four_arc_outline(rs_blocks, zs_blocks)
 
@@ -157,20 +157,20 @@ def _vv_double_null_assembly(
 
     Parameters
     ----------
-    rs_lower_outboard:
-        radial coordinates of the lower outboard half D-section (50 points, float64)
-    rs_lower_inboard:
-        radial coordinates of the lower inboard half D-section (50 points, float64)
-    zs_lower_outboard:
-        vertical coordinates of the lower outboard half D-section (50 points, float64)
-    zs_lower_inboard:
-        vertical coordinates of the lower inboard half D-section (50 points, float64)
+    rs_lower_outboard :
+        Radial coordinates of the lower outboard half D-section (50 points, float64).
+    rs_lower_inboard :
+        Radial coordinates of the lower inboard half D-section (50 points, float64).
+    zs_lower_outboard :
+        Vertical coordinates of the lower outboard half D-section (50 points, float64).
+    zs_lower_inboard :
+        Vertical coordinates of the lower inboard half D-section (50 points, float64).
 
     Returns
     -------
     :
-        tuple containing the radial and vertical coordinates (200 points each,
-        float64) of the double-null vacuum vessel geometry
+        Tuple containing the radial and vertical coordinates (200 points each,
+        float64) of the double-null vacuum vessel geometry.
     """
     return reflect_lower_two_arc_outline(
         rs_lower_outboard, zs_lower_outboard, rs_lower_inboard, zs_lower_inboard
@@ -193,29 +193,29 @@ def vacuum_vessel_geometry_single_null(
 
     Parameters
     ----------
-    cumulative_upper:
-        cumulative vertical thicknesses of components above the midplane
-    upper:
-        vertical thicknesses of components above the midplane
-    triang:
-        plasma triangularity
-    radx_outer:
-        outboard radius of outer surface of vacuum vessel
-    rminx_outer:
-        inboard radius of outer surface of vacuum vessel
-    radx_inner:
-        outboard radius of inner surface of vacuum vessel
-    rminx_inner:
-        inboard radius of inner surface of vacuum vessel
-    cumulative_lower:
-        cumulative vertical thicknesses of components below the midplane
-    lower:
-        vertical thicknesses of components below the midplane
+    cumulative_upper :
+        Cumulative vertical thicknesses of components above the midplane.
+    upper :
+        Vertical thicknesses of components above the midplane.
+    triang :
+        Plasma triangularity.
+    radx_outer :
+        Outboard radius of outer surface of vacuum vessel.
+    rminx_outer :
+        Inboard radius of outer surface of vacuum vessel.
+    radx_inner :
+        Outboard radius of inner surface of vacuum vessel.
+    rminx_inner :
+        Inboard radius of inner surface of vacuum vessel.
+    cumulative_lower :
+        Cumulative vertical thicknesses of components below the midplane.
+    lower :
+        Vertical thicknesses of components below the midplane.
 
     Returns
     -------
     ArbitraryGeometry
-        dataclass returning radial and vertical coordinates
+        Dataclass returning radial and vertical coordinates.
     """
     # Upper vacuum vessel
     rs_upper_outboard, zs_upper_outboard = _vv_outboard_geometry(
@@ -273,28 +273,28 @@ def vacuum_vessel_geometry_lower(
 
     Parameters
     ----------
-    cumulative_lower:
-        cumulative vertical thicknesses of components below the midplane
-    lower:
-        vertical thicknesses of components below the midplane
-    triang:
-        plasma triangularity
-    radx_outer:
-        outboard radius of outer surface of vacuum vessel
-    rminx_outer:
-        inboard radius of outer surface of vacuum vessel
-    radx_inner:
-        outboard radius of inner surface of vacuum vessel
-    rminx_inner:
-        inboard radius of inner surface of vacuum vessel
+    cumulative_lower :
+        Cumulative vertical thicknesses of components below the midplane.
+    lower :
+        Vertical thicknesses of components below the midplane.
+    triang :
+        Plasma triangularity.
+    radx_outer :
+        Outboard radius of outer surface of vacuum vessel.
+    rminx_outer :
+        Inboard radius of outer surface of vacuum vessel.
+    radx_inner :
+        Outboard radius of inner surface of vacuum vessel.
+    rminx_inner :
+        Inboard radius of inner surface of vacuum vessel.
 
     Returns
     -------
     :
-        tuple containing the R coordinates for the outboard,
+        Tuple containing the R coordinates for the outboard,
         Z coordinates for the outboard,
         R coordinates for the inboard,
-        Z coordinates for the inboard of the vacuum vessel geometry below the midplane
+        Z coordinates for the inboard of the vacuum vessel geometry below the midplane.
     """
     rs_lower_outboard, zs_lower_outboard = _vv_outboard_geometry(
         radx_outer, rminx_outer, triang, cumulative_lower["dz_vv_lower"]
@@ -327,25 +327,25 @@ def vacuum_vessel_geometry_double_null(
 
     Parameters
     ----------
-    cumulative_lower:
-        cumulative vertical thicknesses of components below the midplane
-    lower:
-        vertical thicknesses of components below the midplane
-    triang:
-        plasma triangularity
-    radx_outer:
-        outboard radius of outer surface of vacuum vessel
-    rminx_outer:
-        inboard radius of outer surface of vacuum vessel
-    radx_inner:
-        outboard radius of inner surface of vacuum vessel
-    rminx_inner:
-        inboard radius of inner surface of vacuum vessel
+    cumulative_lower :
+        Cumulative vertical thicknesses of components below the midplane.
+    lower :
+        Vertical thicknesses of components below the midplane.
+    triang :
+        Plasma triangularity.
+    radx_outer :
+        Outboard radius of outer surface of vacuum vessel.
+    rminx_outer :
+        Inboard radius of outer surface of vacuum vessel.
+    radx_inner :
+        Outboard radius of inner surface of vacuum vessel.
+    rminx_inner :
+        Inboard radius of inner surface of vacuum vessel.
 
     Returns
     -------
     ArbitraryGeometry
-        dataclass returning radial and vertical coordinates
+        Dataclass returning radial and vertical coordinates.
     """
     # Lower vacuum vessel
     (rs_lower_outboard, zs_lower_outboard, rs_lower_inboard, zs_lower_inboard) = (

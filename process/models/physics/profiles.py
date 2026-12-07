@@ -4,8 +4,8 @@ This module provides abstract base classes and implementations for creating
 and managing plasma profiles such as temperature and density distributions.
 
 Numerical calculations are implemented as module-level kernels that receive
-resolved numerical operands only. Model selection (``IntEnum`` conversion and
-``match``/``if`` dispatch) and state effects (writes, logging, exceptions) remain
+resolved numerical operands only. Model selection (IntEnum conversion and
+match/if dispatch) and state effects (writes, logging, exceptions) remain
 in the adapter methods of the profile classes.
 """
 
@@ -155,7 +155,7 @@ def normalised_profile_x(profile_x: np.ndarray) -> np.ndarray:
     Returns
     -------
     :
-        A new array equal to ``profile_x / max(profile_x)``.
+        A new array equal to profile_x / max(profile_x).
     """
     return profile_x / max(profile_x)
 
@@ -173,7 +173,7 @@ def profile_spacing(profile_x: np.ndarray, n_profile_elements: int) -> float:
     Returns
     -------
     :
-        The spacing ``max(profile_x) / (n_profile_elements - 1)`` [dimensionless].
+        The spacing max(profile_x) / (n_profile_elements - 1) [dimensionless].
     """
     return max(profile_x) / (n_profile_elements - 1)
 
@@ -195,7 +195,7 @@ def profile_integral(
     Returns
     -------
     :
-        The integral of ``profile_y`` over ``profile_x``.
+        The integral of profile_y over profile_x.
     """
     return sp.integrate.simpson(profile_y, x=profile_x, dx=profile_dx)
 
@@ -343,8 +343,8 @@ def clip_negative_density_on_axis(nd_on_axis: float) -> tuple[float, bool]:
     Returns
     -------
     :
-        A tuple ``(nd_on_axis, clamped)``. ``nd_on_axis`` is ``1.0e-6`` [m⁻³] when the
-        raw value is negative, otherwise the raw value. ``clamped`` is ``True`` when
+        A tuple (nd_on_axis, clamped). nd_on_axis is 1.0e-6 [m⁻³] when the
+        raw value is negative, otherwise the raw value. clamped is True when
         the fallback was applied.
     """
     if nd_on_axis < 0.0:
@@ -523,13 +523,13 @@ class ElectronDensityProfile(Profile):
         ----------
         radius_plasma_pedestal_density_norm :
             Normalised minor radius pedestal position (ρₙ,pedestal).
-        nd_pedestal: float,
+        nd_pedestal : float
             The pedestal density (n_pedestal) [m⁻³].
-        nd_separatrix: float,
+        nd_separatrix : float
             The separatrix density (n_sep) [m⁻³].
-        nd_vol_average: float,
+        nd_vol_average : float
             The volume averaged density (⟨n⟩) [m⁻³].
-        alphan: float,
+        alphan : float
             The density peaking parameter (αₙ).
 
         Returns
@@ -555,9 +555,9 @@ class ElectronDensityProfile(Profile):
 
         Parameters
         ----------
-        nd_vol_average: float,
+        nd_vol_average : float
             The volume averaged density (⟨n⟩) [m⁻³].
-        alphan: float,
+        alphan : float
             The density peaking parameter (αₙ).
 
         Returns
@@ -653,7 +653,7 @@ def temp_parabolic_profile_y(
     Returns
     -------
     :
-        Electron temperature at each ρ position [keV], floored at ``1e-8`` [keV].
+        Electron temperature at each ρ position [keV], floored at 1e-8 [keV].
     """  # noqa: RUF002
     # profile values of 0 cause divide by 0 errors so ensure the profile value
     # is at least 1e-8
@@ -735,7 +735,7 @@ def pedestal_temperature_on_axis(
     Returns
     -------
     :
-        The core on-axis temperature (T₀) [keV]
+        The core on-axis temperature (T₀) [keV].
 
     """
     #  Calculate core temperature
@@ -780,7 +780,7 @@ def parabolic_temperature_on_axis(temp_vol_avg_kev: float, alphat: float) -> flo
     Returns
     -------
     :
-        The core on-axis temperature (T₀) [keV]
+        The core on-axis temperature (T₀) [keV].
 
     """
     #  Calculate core temperature
@@ -825,7 +825,7 @@ class ElectronTemperatureProfile(Profile):
         Parameters
         ----------
         rho :
-            Normalised minor radius (ρ) vector
+            Normalised minor radius (ρ) vector.
         radius_plasma_pedestal_temp_norm :
             Normalised minor radius pedestal position (ρₜ,pedestal).
         temp_on_axis_kev :
@@ -905,7 +905,7 @@ class ElectronTemperatureProfile(Profile):
         Returns
         -------
         :
-            The core on-axis temperature (T₀) [keV]
+            The core on-axis temperature (T₀) [keV].
 
         """
         return pedestal_temperature_on_axis(
@@ -933,7 +933,7 @@ class ElectronTemperatureProfile(Profile):
         Returns
         -------
         :
-            The core on-axis temperature (T₀) [keV]
+            The core on-axis temperature (T₀) [keV].
 
         """
         return parabolic_temperature_on_axis(

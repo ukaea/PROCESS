@@ -48,9 +48,9 @@ class BootstrapCurrentFractionModel(IntEnum):
 
         Parameters
         ----------
-        value:
+        value :
             The integer value of the enum member.
-        full_name:
+        full_name :
             The full name/description of the bootstrap current model.
 
         Returns
@@ -84,22 +84,22 @@ def bootstrap_fraction_iter89(
 
     Parameters
     ----------
-    aspect:
+    aspect :
         Plasma aspect ratio.
-    beta:
+    beta :
         Plasma total beta.
-    b_plasma_toroidal_on_axis:
-        Toroidal field on axis (T).
-    plasma_current:
-        Plasma current (A).
-    q95:
+    b_plasma_toroidal_on_axis :
+        Toroidal field on axis [T].
+    plasma_current :
+        Plasma current [A].
+    q95 :
         Safety factor at 95% surface.
-    q0:
+    q0 :
         Central safety factor.
-    rmajor:
-        Plasma major radius (m).
-    vol_plasma:
-        Plasma volume (m³).
+    rmajor :
+        Plasma major radius [m].
+    vol_plasma :
+        Plasma volume [m³].
 
     Returns
     -------
@@ -150,22 +150,22 @@ def bootstrap_fraction_wilson(
 
     Parameters
     ----------
-    alphaj:
+    alphaj :
         Current profile index.
-    alphap:
+    alphap :
         Pressure profile index.
-    alphat:
+    alphat :
         Temperature profile index.
-    betpth:
+    betpth :
         Thermal component of poloidal beta.
-    q0:
+    q0 :
         Safety factor on axis.
-    q95:
+    q95 :
         Edge safety factor.
-    rmajor:
-        Major radius (m).
-    rminor:
-        Minor radius (m).
+    rmajor :
+        Major radius [m].
+    rminor :
+        Minor radius [m].
 
     Returns
     -------
@@ -279,19 +279,19 @@ def bootstrap_fraction_sakai(
 
     Parameters
     ----------
-    beta_poloidal:
+    beta_poloidal :
         Plasma poloidal beta.
-    q95:
+    q95 :
         Safety factor at 95% of the plasma radius.
-    q0:
+    q0 :
         Safety factor at the magnetic axis.
-    alphan:
+    alphan :
         Density profile index.
-    alphat:
+    alphat :
         Temperature profile index.
-    eps:
+    eps :
         Inverse aspect ratio.
-    ind_plasma_internal_norm:
+    ind_plasma_internal_norm :
         Plasma normalized internal inductance.
 
     Returns
@@ -344,15 +344,15 @@ def bootstrap_fraction_aries(
 
     Parameters
     ----------
-    beta_poloidal:
+    beta_poloidal :
         Plasma poloidal beta.
-    ind_plasma_internal_norm:
+    ind_plasma_internal_norm :
         Plasma normalized internal inductance.
-    core_density:
+    core_density :
         Core plasma density.
-    average_density:
+    average_density :
         Average plasma density.
-    inverse_aspect:
+    inverse_aspect :
         Inverse aspect ratio.
 
     Returns
@@ -392,13 +392,13 @@ def bootstrap_fraction_andrade(
 
     Parameters
     ----------
-    beta_poloidal:
+    beta_poloidal :
         Plasma poloidal beta.
-    core_pressure:
+    core_pressure :
         Core plasma pressure.
-    average_pressure:
+    average_pressure :
         Average plasma pressure.
-    inverse_aspect:
+    inverse_aspect :
         Inverse aspect ratio.
 
     Returns
@@ -442,13 +442,13 @@ def bootstrap_fraction_hoang(
 
     Parameters
     ----------
-    beta_poloidal:
+    beta_poloidal :
         Plasma poloidal beta.
-    pressure_index:
+    pressure_index :
         Pressure profile index.
-    current_index:
+    current_index :
         Current profile index.
-    inverse_aspect:
+    inverse_aspect :
         Inverse aspect ratio.
 
     Returns
@@ -500,15 +500,15 @@ def bootstrap_fraction_wong(
 
     Parameters
     ----------
-    beta_poloidal:
+    beta_poloidal :
         Plasma poloidal beta.
-    density_index:
+    density_index :
         Density profile index.
-    temperature_index:
+    temperature_index :
         Temperature profile index.
-    inverse_aspect:
+    inverse_aspect :
         Inverse aspect ratio.
-    elongation:
+    elongation :
         Plasma elongation.
 
     Returns
@@ -561,19 +561,19 @@ def bootstrap_fraction_gi_I(  # noqa: N802
 
     Parameters
     ----------
-    beta_poloidal:
+    beta_poloidal :
         Plasma poloidal beta.
-    pressure_index:
+    pressure_index :
         Pressure profile index.
-    temperature_index:
+    temperature_index :
         Temperature profile index.
-    inverse_aspect:
+    inverse_aspect :
         Inverse aspect ratio.
-    effective_charge:
+    effective_charge :
         Plasma effective charge.
-    q95:
+    q95 :
         Safety factor at 95% of the plasma radius.
-    q0:
+    q0 :
         Safety factor at the magnetic axis.
 
     Returns
@@ -630,15 +630,15 @@ def bootstrap_fraction_gi_II(  # noqa: N802
 
     Parameters
     ----------
-    beta_poloidal:
+    beta_poloidal :
         Plasma poloidal beta.
-    pressure_index:
+    pressure_index :
         Pressure profile index.
-    temperature_index:
+    temperature_index :
         Temperature profile index.
-    inverse_aspect:
+    inverse_aspect :
         Inverse aspect ratio.
-    effective_charge:
+    effective_charge :
         Plasma effective charge.
 
     Returns
@@ -697,19 +697,19 @@ def bootstrap_fraction_sugiyama_l_mode(
 
     Parameters
     ----------
-    eps:
+    eps :
         Inverse aspect ratio.
-    beta_poloidal:
+    beta_poloidal :
         Plasma poloidal beta.
-    alphan:
+    alphan :
         Density profile index.
-    alphat:
+    alphat :
         Temperature profile index.
-    zeff:
+    zeff :
         Plasma effective charge.
-    q95:
+    q95 :
         Safety factor at 95% of the plasma radius.
-    q0:
+    q0 :
         Safety factor at the magnetic axis.
 
     Returns
@@ -760,29 +760,29 @@ def bootstrap_fraction_sugiyama_h_mode(
 
     Parameters
     ----------
-    eps:
+    eps :
         Inverse aspect ratio.
-    beta_poloidal:
+    beta_poloidal :
         Plasma poloidal beta.
-    alphan:
+    alphan :
         Density profile index.
-    alphat:
+    alphat :
         Temperature profile index.
-    tbeta:
+    tbeta :
         Second temperature profile index.
-    zeff:
+    zeff :
         Plasma effective charge.
-    q95:
+    q95 :
         Safety factor at 95% of the plasma radius.
-    q0:
+    q0 :
         Safety factor at the magnetic axis.
-    radius_plasma_pedestal_density_norm:
+    radius_plasma_pedestal_density_norm :
         Normalised plasma radius of density pedestal.
-    nd_plasma_pedestal_electron:
+    nd_plasma_pedestal_electron :
         Electron number density at the pedestal [m⁻³].
-    n_greenwald:
+    n_greenwald :
         Greenwald density limit [m⁻³].
-    temp_plasma_pedestal_electron_kev:
+    temp_plasma_pedestal_electron_kev :
         Electron temperature at the pedestal [keV].
 
     Returns
@@ -839,29 +839,29 @@ def _nevins_integral(
 
     Parameters
     ----------
-    y:
+    y :
         Abscissa of integration, normalized minor radius.
-    nd_plasma_electrons_vol_avg:
-        Volume averaged electron density (/m³).
-    te:
-        Volume averaged electron temperature (keV).
-    b_plasma_toroidal_on_axis:
-        Toroidal field on axis (T).
-    rminor:
-        Plasma minor radius (m).
-    rmajor:
-        Plasma major radius (m).
-    zeff:
+    nd_plasma_electrons_vol_avg :
+        Volume averaged electron density [/m³].
+    te :
+        Volume averaged electron temperature [keV].
+    b_plasma_toroidal_on_axis :
+        Toroidal field on axis [T].
+    rminor :
+        Plasma minor radius [m].
+    rmajor :
+        Plasma major radius [m].
+    zeff :
         Plasma effective charge.
-    alphat:
+    alphat :
         Temperature profile index.
-    alphan:
+    alphan :
         Density profile index.
-    q0:
+    q0 :
         Normalized safety factor at the magnetic axis.
-    q95:
+    q95 :
         Normalized safety factor at 95% of the plasma radius.
-    beta_toroidal:
+    beta_toroidal :
         Toroidal plasma beta.
 
     Returns
@@ -1237,29 +1237,29 @@ class PlasmaBootstrapCurrent(Model):
 
         Parameters
         ----------
-        alphan:
+        alphan :
             Density profile index.
-        alphat:
+        alphat :
             Temperature profile index.
-        beta_toroidal:
+        beta_toroidal :
             Toroidal plasma beta.
-        b_plasma_toroidal_on_axis:
-            Toroidal field on axis (T).
-        nd_plasma_electrons_vol_avg:
-            Electron density (/m³).
-        plasma_current:
-            Plasma current (A).
-        q95:
+        b_plasma_toroidal_on_axis :
+            Toroidal field on axis [T].
+        nd_plasma_electrons_vol_avg :
+            Electron density [/m³].
+        plasma_current :
+            Plasma current [A].
+        q95 :
             Safety factor at 95% surface.
-        q0:
+        q0 :
             Central safety factor.
-        rmajor:
-            Plasma major radius (m).
-        rminor:
-            Plasma minor radius (m).
-        te:
-            Volume averaged plasma temperature (keV).
-        zeff:
+        rmajor :
+            Plasma major radius [m].
+        rminor :
+            Plasma minor radius [m].
+        te :
+            Volume averaged plasma temperature [keV].
+        zeff :
             Plasma effective charge.
 
         Returns
@@ -1802,19 +1802,19 @@ def _electron_collisionality_sauter(
 
     Parameters
     ----------
-    radial_elements:
+    radial_elements :
         The radial element index in the range 1 to nr.
-    rmajor:
+    rmajor :
         The plasma major radius (R) [m].
-    n_charge_plasma_effective:
+    n_charge_plasma_effective :
         Plasma effective charge (Z_eff) [-].
-    inverse_q:
+    inverse_q :
         Inverse safety factor profile [-].
-    sqrt_inverse_aspect:
+    sqrt_inverse_aspect :
         The square root of the inverse aspect ratio array (√ε) [-].
-    temp_plasma_electron_profile_kev:
+    temp_plasma_electron_profile_kev :
         The electron temperature profile [keV].
-    nd_plasma_electron_profile:
+    nd_plasma_electron_profile :
         The electron density profile [m⁻³].
 
     Returns
@@ -1888,15 +1888,15 @@ def _ion_collisionality_sauter(
 
     Parameters
     ----------
-    radial_elements:
+    radial_elements :
         The radial element indexes in the range 1 to nr.
-    rmajor:
+    rmajor :
         The plasma major radius (R₀) [m].
-    inverse_q:
+    inverse_q :
         Inverse safety factor profile [-].
-    sqrt_inverse_aspect:
+    sqrt_inverse_aspect :
         The square root of the inverse aspect ratio profile [-].
-    temp_plasma_ion_profile_kev:
+    temp_plasma_ion_profile_kev :
         The ion temperature profile [keV].
     n_charge_main_ion :
         The charge of the main ion species [-].
@@ -1976,13 +1976,13 @@ def _calculate_l31_coefficient(
 
     Parameters
     ----------
-    radial_elements:
+    radial_elements :
         Radial element indexes.
-    f_trapped_particles:
+    f_trapped_particles :
         Trapped particle fraction profile at the selected elements.
-    normalised_electron_collisionality:
+    normalised_electron_collisionality :
         Electron collisionality profile at the selected elements.
-    zeff:
+    zeff :
         Effective charge profile.
 
     Returns
@@ -2013,13 +2013,13 @@ def _calculate_l32_coefficient(
 
     Parameters
     ----------
-    radial_elements:
+    radial_elements :
         Radial element indexes.
-    f_trapped_particles:
+    f_trapped_particles :
         Trapped particle fraction profile at the selected elements.
-    zeff:
+    zeff :
         Effective charge profile.
-    normalised_electron_collisionality:
+    normalised_electron_collisionality :
         Electron collisionality profile at the selected elements.
 
     Returns
@@ -2066,13 +2066,13 @@ def _calculate_l34_coefficient(
 
     Parameters
     ----------
-    radial_elements:
+    radial_elements :
         Radial element indexes.
-    f_trapped_particles:
+    f_trapped_particles :
         Trapped particle fraction profile at the selected elements.
-    normalised_electron_collisionality:
+    normalised_electron_collisionality :
         Electron collisionality profile at the selected elements.
-    zeff:
+    zeff :
         Effective charge profile.
 
     Returns
@@ -2103,11 +2103,11 @@ def _calculate_f_teff_31_coefficient(
 
     Parameters
     ----------
-    f_trapped_particles:
+    f_trapped_particles :
         Trapped particle fraction (fₜ) [-].
-    normalised_electron_collisionality:
+    normalised_electron_collisionality :
         Normalised electron collisionality (νₑ⁎) [-].
-    n_charge_plasma_effective:
+    n_charge_plasma_effective :
         Plasma effective charge (Z_eff) [-].
 
     Returns
@@ -2150,11 +2150,11 @@ def _calculate_f_teff_32ee_coefficient(
 
     Parameters
     ----------
-    f_trapped_particles:
+    f_trapped_particles :
         Trapped particle fraction (fₜ) [-].
-    normalised_electron_collisionality:
+    normalised_electron_collisionality :
         Normalised electron collisionality (νₑ⁎) [-].
-    n_charge_plasma_effective:
+    n_charge_plasma_effective :
         Plasma effective charge (Z_eff) [-].
 
     Returns
@@ -2199,11 +2199,11 @@ def _calculate_f_teff_32ei_coefficient(
 
     Parameters
     ----------
-    f_trapped_particles:
+    f_trapped_particles :
         Trapped particle fraction (fₜ) [-].
-    normalised_electron_collisionality:
+    normalised_electron_collisionality :
         Normalised electron collisionality (νₑ⁎) [-].
-    n_charge_plasma_effective:
+    n_charge_plasma_effective :
         Effective charge profile (Z_eff) [-].
 
     Returns
@@ -2249,11 +2249,11 @@ def _calculate_f_teff_34_coefficient(
 
     Parameters
     ----------
-    f_trapped_particles:
+    f_trapped_particles :
         Trapped particle fraction (fₜ) [-].
-    normalised_electron_collisionality:
+    normalised_electron_collisionality :
         Normalised electron collisionality (νₑ⁎) [-].
-    n_charge_plasma_effective:
+    n_charge_plasma_effective :
         Effective charge profile (Z_eff) [-].
 
     Returns
@@ -2296,7 +2296,7 @@ def _calculate_alpha_0_coefficient(
 
     Parameters
     ----------
-    f_trapped_particles:
+    f_trapped_particles :
         Trapped particle fraction (fₜ) [-].
 
     Returns
@@ -2331,11 +2331,11 @@ def _calculate_alpha_coefficient(
 
     Parameters
     ----------
-    alpha_0:
+    alpha_0 :
         The (α₀) coefficient [-].
-    f_trapped_particles:
+    f_trapped_particles :
         Trapped particle fraction (fₜ) [-].
-    normalised_ion_collisionality:
+    normalised_ion_collisionality :
         Normalised ion collisionality (νᵢ⁎) [-].
 
     Returns
@@ -2382,9 +2382,9 @@ def _calculate_f_32_ei_factor(
 
     Parameters
     ----------
-    n_charge_plasma_effective:
+    n_charge_plasma_effective :
         Effective plasma charge (Z_eff) [-].
-    y:
+    y :
         Normalized parameter Y [-].
 
     Returns
@@ -2428,9 +2428,9 @@ def _calculate_f_32_ee_factor(
 
     Parameters
     ----------
-    n_charge_plasma_effective:
+    n_charge_plasma_effective :
         Effective plasma charge (Z_eff) [-].
-    x:
+    x :
         Normalized parameter X [-].
 
     Returns
@@ -2472,9 +2472,9 @@ def _calculate_f_31_factor(
 
     Parameters
     ----------
-    n_charge_plasma_effective:
+    n_charge_plasma_effective :
         Effective plasma charge (Z_eff) [-].
-    x:
+    x :
         Normalized parameter X [-].
 
     Returns
@@ -2523,13 +2523,13 @@ def _select_sauter_trapped_particle_fit(
 
     Parameters
     ----------
-    radial_elements:
+    radial_elements :
         Radial element index in range 1 to nr.
-    triang:
+    triang :
         Plasma triangularity.
-    sqrt_inverse_aspect:
+    sqrt_inverse_aspect :
         Square root of the inverse of the local aspect ratio.
-    fit:
+    fit :
         Optional. Fit method (0 = ASTRA method, 1 = Sauter 2002, 2 = Sauter 2016).
         Default is 0.
 
@@ -2635,40 +2635,40 @@ class SauterBootstrapCurrent(Model):
 
         Parameters
         ----------
-        a_plasma_poloidal:
+        a_plasma_poloidal :
             The poloidal cross-sectional area of the plasma [m²].
-        rminor:
+        rminor :
             The minor radius of the plasma (a) [m].
-        rmajor:
+        rmajor :
             The major radius of the plasma (R₀) [m].
-        triang:
+        triang :
             The triangularity of the plasma [-].
-        n_charge_plasma_effective_vol_avg:
+        n_charge_plasma_effective_vol_avg :
             The volume-averaged effective charge of the plasma (Z_eff) [-].
-        nd_plasma_electron_profile:
+        nd_plasma_electron_profile :
             The electron density profile of the plasma [m⁻³].
-        roa:
+        roa :
             Normalised minor-radius profile r/a [-].
-        temp_plasma_electron_profile_kev:
+        temp_plasma_electron_profile_kev :
             The electron temperature profile of the plasma [keV].
-        temp_plasma_ion_profile_kev:
+        temp_plasma_ion_profile_kev :
             The ion temperature profile of the plasma [keV].
-        nd_plasma_ions_total_vol_avg:
+        nd_plasma_ions_total_vol_avg :
             The volume-averaged total ion density of the plasma [m⁻³].
-        nd_plasma_electrons_vol_avg:
+        nd_plasma_electrons_vol_avg :
             The volume-averaged electron density of the plasma [m⁻³].
-        q0:
+        q0 :
             The central safety factor [-].
-        q95:
+        q95 :
             The edge safety factor at 95% of the minor radius [-].
-        m_ions_total_amu:
-            The total ion mass in atomic mass units (amu) [-]. Retained for
+        m_ions_total_amu :
+            The total ion mass in atomic mass units [amu] [-]. Retained for
             compatibility; the Sauter collisionality formula does not depend on it.
-        f_plasma_fuel_helium3:
+        f_plasma_fuel_helium3 :
             The fraction of helium-3 in the plasma fuel [-].
-        b_plasma_toroidal_on_axis:
+        b_plasma_toroidal_on_axis :
             The toroidal magnetic field on the plasma axis (B₀) [T].
-        plasma_current:
+        plasma_current :
             The total plasma current (I_p) [A].
 
         Returns

@@ -219,7 +219,7 @@ def calculate_radiation_fraction(p_part_mw: float, p_plasma_rad_mw: float) -> fl
     Returns
     -------
     float
-        ``p_part_mw / p_plasma_rad_mw`` if ``p_plasma_rad_mw > 0``, otherwise 0.0.
+        p_part_mw / p_plasma_rad_mw if p_plasma_rad_mw > 0, otherwise 0.0.
     """
     return p_part_mw / p_plasma_rad_mw if p_plasma_rad_mw > 0.0 else 0.0
 
@@ -235,7 +235,7 @@ def calculate_ion_radiation_fraction(f_p_plasma_rad_sync: float) -> float:
     Returns
     -------
     float
-        ``1.0 - f_p_plasma_rad_sync`` [-].
+        1.0 - f_p_plasma_rad_sync [-].
     """
     return 1.0 - f_p_plasma_rad_sync
 

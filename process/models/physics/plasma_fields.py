@@ -23,14 +23,14 @@ def _surface_averaged_poloidal_field_ampere(
     Parameters
     ----------
     cur_plasma :
-        plasma current (A)
+        Plasma current [A].
     len_plasma_poloidal :
-        plasma poloidal length (m)
+        Plasma poloidal length [m].
 
     Returns
     -------
     :
-        surface-averaged poloidal field in Tesla ⟨Bₚ(a)⟩
+        surface-averaged poloidal field in Tesla ⟨Bₚ(a)⟩.
     """
     return constants.RMU0 * cur_plasma / len_plasma_poloidal
 
@@ -39,25 +39,25 @@ def _surface_averaged_poloidal_field_peng(
     b_plasma_toroidal_on_axis: float, q95: float, aspect: float, ff1: float, ff2: float
 ) -> float:
     """Surface-averaged poloidal field from the Peng, Galambos and Shipe (1992)
-    relation, given the poloidal field coefficients ``ff1`` and ``ff2``.
+    relation, given the poloidal field coefficients ff1 and ff2.
 
     Parameters
     ----------
     b_plasma_toroidal_on_axis :
-        toroidal field on axis (T)
+        Toroidal field on axis [T].
     q95 :
-        95% flux surface safety factor
+        95% flux surface safety factor.
     aspect :
-        plasma aspect ratio
+        Plasma aspect ratio.
     ff1 :
-        first poloidal field coefficient from ``PlasmaCurrent.plascar_bpol``
+        First poloidal field coefficient from PlasmaCurrent.plascar_bpol
     ff2 :
-        second poloidal field coefficient from ``PlasmaCurrent.plascar_bpol``
+        Second poloidal field coefficient from PlasmaCurrent.plascar_bpol
 
     Returns
     -------
     :
-        surface-averaged poloidal field in Tesla ⟨Bₚ(a)⟩
+        surface-averaged poloidal field in Tesla ⟨Bₚ(a)⟩.
     """
     # Transform q95 to qbar by inverting q95 = 1.3 * qbar * (1 - eps)^0.6
     # (Muldrew et al., Fusion Eng. Des. 154 (2020) 111530, Eq. 19),
@@ -92,16 +92,16 @@ def _plasma_inboard_toroidal_field(
     Parameters
     ----------
     b_plasma_toroidal_on_axis :
-        toroidal field on axis (T)
+        Toroidal field on axis [T].
     rmajor :
-        plasma major radius (m)
+        Plasma major radius [m].
     rminor :
-        plasma minor radius (m)
+        Plasma minor radius [m].
 
     Returns
     -------
     :
-        toroidal field at the plasma inboard midplane (T)
+        Toroidal field at the plasma inboard midplane [T].
     """
     return _toroidal_field_at_radius(rmajor * b_plasma_toroidal_on_axis, rmajor - rminor)
 
@@ -115,16 +115,16 @@ def _plasma_outboard_toroidal_field(
     Parameters
     ----------
     b_plasma_toroidal_on_axis :
-        toroidal field on axis (T)
+        Toroidal field on axis [T].
     rmajor :
-        plasma major radius (m)
+        Plasma major radius [m].
     rminor :
-        plasma minor radius (m)
+        Plasma minor radius [m].
 
     Returns
     -------
     :
-        toroidal field at the plasma outboard midplane (T)
+        Toroidal field at the plasma outboard midplane [T].
     """
     return _toroidal_field_at_radius(rmajor * b_plasma_toroidal_on_axis, rmajor + rminor)
 
@@ -141,18 +141,18 @@ def _toroidal_field_profile(
     Parameters
     ----------
     b_plasma_toroidal_on_axis :
-        toroidal field on axis (T)
+        Toroidal field on axis [T].
     rmajor :
-        plasma major radius (m)
+        Plasma major radius [m].
     rminor :
-        plasma minor radius (m)
+        Plasma minor radius [m].
     n_plasma_profile_elements :
-        Number of elements to use in the plasma profile calculation
+        Number of elements to use in the plasma profile calculation.
 
     Returns
     -------
     :
-        toroidal field profile (T), length ``2 * n_plasma_profile_elements``
+        Toroidal field profile [T], length 2 * n_plasma_profile_elements
     """
     # Calculate the toroidal field across the plasma
     # Calculate the toroidal field profile across the plasma (1/R dependence)
@@ -171,14 +171,14 @@ def _total_magnetic_field(b_plasma_toroidal: float, b_plasma_poloidal: float) ->
     Parameters
     ----------
     b_plasma_toroidal :
-        toroidal field at point of interest (T)
+        Toroidal field at point of interest [T].
     b_plasma_poloidal :
-        poloidal field at point of interest (T)
+        Poloidal field at point of interest [T].
 
     Returns
     -------
     :
-        total magnetic field at the plasma edge (T)
+        Total magnetic field at the plasma edge [T].
     """
     return np.sqrt(b_plasma_toroidal**2 + b_plasma_poloidal**2)
 
@@ -191,14 +191,14 @@ def _plasma_magnetic_flux_angle(
     Parameters
     ----------
     b_plasma_toroidal :
-        toroidal field at point of interest [T]
+        Toroidal field at point of interest [T].
     b_plasma_poloidal :
-        poloidal field at point of interest [T]
+        Poloidal field at point of interest [T].
 
     Returns
     -------
     :
-        magnetic flux angle at the plasma edge [degrees]
+        Magnetic flux angle at the plasma edge [degrees].
     """
     return np.degrees(np.arctan(b_plasma_poloidal / b_plasma_toroidal))
 
@@ -236,26 +236,26 @@ class PlasmaFields(Model):
         Parameters
         ----------
         i_plasma_current :
-            current scaling model to use
+            Current scaling model to use.
         cur_plasma :
-            plasma current (A)
+            Plasma current [A].
         q95 :
-            95% flux surface safety factor
+            95% flux surface safety factor.
         aspect :
-            plasma aspect ratio
+            Plasma aspect ratio.
         b_plasma_toroidal_on_axis :
-            toroidal field on axis (T)
+            Toroidal field on axis [T].
         kappa :
-            plasma elongation
+            Plasma elongation.
         triang :
-            plasma triangularity
+            Plasma triangularity.
         len_plasma_poloidal :
-            plasma poloidal length (m)
+            Plasma poloidal length [m].
 
         Returns
         -------
         :
-            surface-averaged poloidal field in Tesla ⟨Bₚ(a)⟩
+            surface-averaged poloidal field in Tesla ⟨Bₚ(a)⟩.
 
 
         References
@@ -292,16 +292,16 @@ class PlasmaFields(Model):
         Parameters
         ----------
         b_plasma_toroidal_on_axis :
-            toroidal field on axis (T)
+            Toroidal field on axis [T].
         rmajor :
-            plasma major radius (m)
+            Plasma major radius [m].
         rminor :
-            plasma minor radius (m)
+            Plasma minor radius [m].
 
         Returns
         -------
         :
-            toroidal field at the plasma inboard midplane (T)
+            Toroidal field at the plasma inboard midplane [T].
         """
         return _plasma_inboard_toroidal_field(b_plasma_toroidal_on_axis, rmajor, rminor)
 
@@ -314,16 +314,16 @@ class PlasmaFields(Model):
         Parameters
         ----------
         b_plasma_toroidal_on_axis :
-            toroidal field on axis (T)
+            Toroidal field on axis [T].
         rmajor :
-            plasma major radius (m)
+            Plasma major radius [m].
         rminor :
-            plasma minor radius (m)
+            Plasma minor radius [m].
 
         Returns
         -------
         :
-            toroidal field at the plasma outboard midplane (T)
+            Toroidal field at the plasma outboard midplane [T].
         """
         return _plasma_outboard_toroidal_field(b_plasma_toroidal_on_axis, rmajor, rminor)
 
@@ -339,13 +339,13 @@ class PlasmaFields(Model):
         Parameters
         ----------
         b_plasma_toroidal_on_axis :
-            toroidal field on axis (T)
+            Toroidal field on axis [T].
         rmajor :
-            plasma major radius (m)
+            Plasma major radius [m].
         rminor :
-            plasma minor radius (m)
+            Plasma minor radius [m].
         n_plasma_profile_elements :
-            Number of elements to use in the plasma profile calculation
+            Number of elements to use in the plasma profile calculation.
         """
         return _toroidal_field_profile(
             b_plasma_toroidal_on_axis, rmajor, rminor, n_plasma_profile_elements
@@ -360,14 +360,14 @@ class PlasmaFields(Model):
         Parameters
         ----------
         b_plasma_toroidal :
-            toroidal field at point of interest (T)
+            Toroidal field at point of interest [T].
         b_plasma_poloidal :
-            poloidal field at point of interest (T)
+            Poloidal field at point of interest [T].
 
         Returns
         -------
         :
-            total magnetic field at the plasma edge (T)
+            Total magnetic field at the plasma edge [T].
         """
         return _total_magnetic_field(b_plasma_toroidal, b_plasma_poloidal)
 
@@ -381,14 +381,14 @@ class PlasmaFields(Model):
         Parameters
         ----------
         b_plasma_toroidal :
-            toroidal field at point of interest [T]
+            Toroidal field at point of interest [T].
         b_plasma_poloidal :
-            poloidal field at point of interest [T]
+            Poloidal field at point of interest [T].
 
         Returns
         -------
         :
-            magnetic flux angle at the plasma edge [degrees]
+            Magnetic flux angle at the plasma edge [degrees].
         """
         return _plasma_magnetic_flux_angle(b_plasma_toroidal, b_plasma_poloidal)
 

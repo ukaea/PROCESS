@@ -32,35 +32,35 @@ def blanket_geometry_single_null(
 
     Parameters
     ----------
-    radx_outer:
-        outboard radius of outer surface of blanket
-    rminx_outer:
-        inboard radius of outer surface of blanket
-    radx_inner:
-        outboard radius of inner surface of blanket
-    rminx_inner:
-        inboard radius of inner surface of blanket
-    cumulative_upper:
-        cumulative vertical thicknesses of components above the midplane
-    triang:
-        plasma triangularity
-    cumulative_lower:
-        cumulative vertical thicknesses of components below the midplane
-    dz_blkt_upper:
-        top blanket vertical thickness
-    c_shldith:
-        inboard shield thickness
-    c_blnkoth:
-        outboard blanket radial thickness
-    dr_blkt_inboard:
-        inboard blanket radial thickness
-    dr_blkt_outboard:
-        outboard blanket radial thickness
+    radx_outer :
+        Outboard radius of outer surface of blanket.
+    rminx_outer :
+        Inboard radius of outer surface of blanket.
+    radx_inner :
+        Outboard radius of inner surface of blanket.
+    rminx_inner :
+        Inboard radius of inner surface of blanket.
+    cumulative_upper :
+        Cumulative vertical thicknesses of components above the midplane.
+    triang :
+        Plasma triangularity.
+    cumulative_lower :
+        Cumulative vertical thicknesses of components below the midplane.
+    dz_blkt_upper :
+        Top blanket vertical thickness.
+    c_shldith :
+        Inboard shield thickness.
+    c_blnkoth :
+        Outboard blanket radial thickness.
+    dr_blkt_inboard :
+        Inboard blanket radial thickness.
+    dr_blkt_outboard :
+        Outboard blanket radial thickness.
 
     Returns
     -------
     ArbitraryGeometry
-        dataclass returning radial and vertical coordinates
+        Dataclass returning radial and vertical coordinates.
     """
     # Upper blanket outer surface
     kapx = cumulative_upper["dz_blkt_upper"] / rminx_outer
@@ -111,28 +111,28 @@ def blanket_geometry_lower(
 
     Parameters
     ----------
-    triang:
-        plasma triangularity
-    dz_blkt_upper:
-        top blanket vertical thickness
-    c_shldith:
-        inboard shield thickness
-    c_blnkoth:
-        outboard blanket radial thickness
-    dr_blkt_inboard:
-        inboard blanket radial thickness
-    dr_blkt_outboard:
-        outboard blanket radial thickness
-    divgap:
-        divertor structure vertical thickness
+    triang :
+        Plasma triangularity.
+    dz_blkt_upper :
+        Top blanket vertical thickness.
+    c_shldith :
+        Inboard shield thickness.
+    c_blnkoth :
+        Outboard blanket radial thickness.
+    dr_blkt_inboard :
+        Inboard blanket radial thickness.
+    dr_blkt_outboard :
+        Outboard blanket radial thickness.
+    divgap :
+        Divertor structure vertical thickness.
 
     Returns
     -------
     :
-        tuple containing the R coordinates for the outboard,
+        Tuple containing the R coordinates for the outboard,
         Z coordinates for the outboard,
         R coordinates for the inboard,
-        Z coordinates for the inboard of the blanket geometry below the midplane
+        Z coordinates for the inboard of the blanket geometry below the midplane.
     """
     # Lower blanket
     return gapped_half_sections(
@@ -162,25 +162,25 @@ def blanket_geometry_double_null(
 
     Parameters
     ----------
-    cumulative_lower:
-        cumulative vertical thicknesses of components below the midplane
-    triang:
-        plasma triangularity
-    dz_blkt_upper:
-        top blanket vertical thickness
-    c_shldith:
-        inboard shield thickness
-    c_blnkoth:
-        outboard blanket radial thickness
-    dr_blkt_inboard:
-        inboard blanket radial thickness
-    dr_blkt_outboard:
-        outboard blanket radial thickness
+    cumulative_lower :
+        Cumulative vertical thicknesses of components below the midplane.
+    triang :
+        Plasma triangularity.
+    dz_blkt_upper :
+        Top blanket vertical thickness.
+    c_shldith :
+        Inboard shield thickness.
+    c_blnkoth :
+        Outboard blanket radial thickness.
+    dr_blkt_inboard :
+        Inboard blanket radial thickness.
+    dr_blkt_outboard :
+        Outboard blanket radial thickness.
 
     Returns
     -------
     ArbitraryGeometry
-        dataclass returning radial and vertical coordinates
+        Dataclass returning radial and vertical coordinates.
     """
     # Lower blanket
     divgap = cumulative_lower["dz_divertor"]
