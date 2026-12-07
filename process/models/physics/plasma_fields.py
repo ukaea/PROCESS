@@ -67,6 +67,22 @@ def _surface_averaged_poloidal_field_peng(
     return b_plasma_toroidal_on_axis * (ff1 + ff2) / (2.0 * np.pi * qbar)
 
 
+@overload
+def _toroidal_field_at_radius(r0_b0: float, radius: float) -> float: ...
+
+
+@overload
+def _toroidal_field_at_radius(r0_b0: float, radius: np.ndarray) -> np.ndarray: ...
+
+
+@nb.njit(cache=True, inline="always")
+def _toroidal_field_at_radius(
+    r0_b0: float, radius: float | np.ndarray
+) -> float | np.ndarray:
+    """Evaluate the vacuum toroidal field [T] from R₀B₀ [T m] and R [m]."""
+    return r0_b0 / radius
+
+
 @nb.njit(cache=True)
 def _plasma_inboard_toroidal_field(
     b_plasma_toroidal_on_axis: float, rmajor: float, rminor: float
@@ -87,7 +103,7 @@ def _plasma_inboard_toroidal_field(
     :
         toroidal field at the plasma inboard midplane (T)
     """
-    return rmajor * b_plasma_toroidal_on_axis / (rmajor - rminor)
+    return _toroidal_field_at_radius(rmajor * b_plasma_toroidal_on_axis, rmajor - rminor)
 
 
 @nb.njit(cache=True)
@@ -110,7 +126,7 @@ def _plasma_outboard_toroidal_field(
     :
         toroidal field at the plasma outboard midplane (T)
     """
-    return rmajor * b_plasma_toroidal_on_axis / (rmajor + rminor)
+    return _toroidal_field_at_radius(rmajor * b_plasma_toroidal_on_axis, rmajor + rminor)
 
 
 @nb.njit(cache=True)
@@ -145,7 +161,7 @@ def _toroidal_field_profile(
 
     # Avoid division by zero at the magnetic axis
     rho = np.where(rho == 0, 1e-10, rho)
-    return rmajor * b_plasma_toroidal_on_axis / rho
+    return _toroidal_field_at_radius(rmajor * b_plasma_toroidal_on_axis, rho)
 
 
 @nb.njit(cache=True)

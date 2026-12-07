@@ -227,23 +227,23 @@ def _mean(first: float, second: float) -> float:
     return (first + second) / 2
 
 
-def _linear_heat_load(
-    nuclear_heat_per_area: float, pflux_fw_rad: float, dx_fw_module: float
-) -> float:
-    """Return total heat load per unit channel length (W/m)."""
-    return (nuclear_heat_per_area + pflux_fw_rad) * dx_fw_module
+def _channel_heat_balance(
+    nuclear_heat_per_area: float,
+    pflux_fw_rad: float,
+    dx_fw_module: float,
+    len_fw_channel: float,
+    heat_capacity: float,
+    temp_out: float,
+    temp_in: float,
+) -> tuple[float, float]:
+    """Return mean linear heat load [W/m] and channel mass flow [kg/s].
 
-
-def _heat_capacity_flow(
-    len_fw_channel: float, load: float, heat_capacity: float
-) -> float:
-    """Return the coolant mass flow times temperature rise (kg K/s)."""
-    return len_fw_channel * load / heat_capacity
-
-
-def _mass_flow(flow_times_rise: float, temp_out: float, temp_in: float) -> float:
-    """Return coolant mass flow per channel (kg/s)."""
-    return flow_times_rise / (temp_out - temp_in)
+    The two heat fluxes are in W/m², module width and channel length in m,
+    mean coolant heat capacity in J/(kg K), and temperatures in K.
+    """
+    load = (nuclear_heat_per_area + pflux_fw_rad) * dx_fw_module
+    flow_times_rise = len_fw_channel * load / heat_capacity
+    return load, flow_times_rise / (temp_out - temp_in)
 
 
 def _coolant_outlet_flow(
@@ -254,56 +254,47 @@ def _coolant_outlet_flow(
     return mass_flux, mass_flux / outlet_density
 
 
-def _peak_linear_load(
+def _wall_temperature(
+    heat_loads: tuple[float, float, float],
+    channel_geometry: tuple[float, float, float, float],
     f_fw_peak: float,
-    pden_fw_nuclear: float,
-    dx_fw_module: float,
-    dr_fw: float,
-    pflux_fw_rad: float,
-) -> float:
-    """Return the Model B worst-case linear load, also used by Model C (W/m)."""
-    return f_fw_peak * (
+    tkfw: float,
+    hcoeff: float,
+    temp_out: float,
+) -> tuple[float, float, float, float]:
+    """Return 1-D solid, Model C solid, and film drops and peak temperature [K].
+
+    Heat loads are nuclear power density [W/m³], radiation flux [W/m²],
+    and mean linear load [W/m]. Geometry is module width, channel radius,
+    first-wall thickness, and channel wall thickness, all in m. The wall
+    conductivity is in W/(m K) and the film coefficient in W/(m² K).
+    """
+    pden_fw_nuclear, pflux_fw_rad, load = heat_loads
+    dx_fw_module, radius_fw_channel, dr_fw, dr_fw_wall = channel_geometry
+
+    # Half the nuclear heat is absorbed in the plasma-facing wall; on average
+    # it traverses half the wall thickness. Models B and C use this peak load.
+    onedload = f_fw_peak * (
         pden_fw_nuclear * dx_fw_module * dr_fw / 4 + pflux_fw_rad * dx_fw_module
     )
-
-
-def _solid_drop_1d(
-    onedload: float, dr_fw: float, tkfw: float, radius_fw_channel: float
-) -> float:
-    """Return the Model B one-dimensional solid temperature drop (K)."""
+    # Model B is for comparison; it neglects hotter material between channels.
+    # Model A (LeClaire circular pipes) was removed in GitHub #389.
     effective_area_for_heat_transfer = 2 * radius_fw_channel
-    return onedload * dr_fw / (tkfw * effective_area_for_heat_transfer)
+    deltat_solid_1D = onedload * dr_fw / (tkfw * effective_area_for_heat_transfer)
 
-
-def _solid_drop(
-    onedload: float,
-    dx_fw_module: float,
-    radius_fw_channel: float,
-    dr_fw: float,
-    dr_fw_wall: float,
-    tkfw: float,
-) -> float:
-    """Return the Model C temperature drop through the first-wall solid (K)."""
-    # Mean of the minimum and maximum distances for the surface heat load.
+    # Model C uses the mean of the minimum and maximum heat travel distances.
     diagonal = np.sqrt(
         (dx_fw_module / 2 - radius_fw_channel) ** 2 + (radius_fw_channel + dr_fw) ** 2
     )
     mean_distance = (dr_fw_wall + diagonal) / 2
     # Heat spreads from the module width to half the channel circumference.
     mean_width = (dx_fw_module + np.pi * radius_fw_channel) / 2
-    return onedload * mean_distance / (tkfw * mean_width)
+    deltat_solid = onedload * mean_distance / (tkfw * mean_width)
 
-
-def _coolant_drop(load: float, radius_fw_channel: float, hcoeff: float) -> float:
-    """Return the temperature drop from inner wall to bulk coolant (K)."""
-    return load / (2 * np.pi * radius_fw_channel * hcoeff)
-
-
-def _peak_temperature(
-    temp_out: float, deltat_solid: float, deltat_coolant: float
-) -> float:
-    """Return peak first-wall temperature excluding armour (K)."""
-    return temp_out + deltat_solid + deltat_coolant
+    # The film drop uses the mean channel load, not the peak solid load.
+    deltat_coolant = load / (2 * np.pi * radius_fw_channel * hcoeff)
+    tpeakfw = temp_out + deltat_solid + deltat_coolant
+    return deltat_solid_1D, deltat_solid, deltat_coolant, tpeakfw
 
 
 class FirstWall(Model):
@@ -661,13 +652,12 @@ class FirstWall(Model):
             inlet_coolant_properties.specific_heat_const_p,
             outlet_coolant_properties.specific_heat_const_p,
         )
-        load = _linear_heat_load(
-            nuclear_heat_per_area, pflux_fw_rad, self.data.fwbs.dx_fw_module
-        )
-        mflow_fw_coolant = _mass_flow(
-            _heat_capacity_flow(
-                self.data.fwbs.len_fw_channel, load, heatcap_fw_coolant_average
-            ),
+        load, mflow_fw_coolant = _channel_heat_balance(
+            nuclear_heat_per_area,
+            pflux_fw_rad,
+            self.data.fwbs.dx_fw_module,
+            self.data.fwbs.len_fw_channel,
+            heatcap_fw_coolant_average,
             self.data.fwbs.temp_fw_coolant_out,
             self.data.fwbs.temp_fw_coolant_in,
         )
@@ -702,47 +692,18 @@ class FirstWall(Model):
             roughness_channel=self.data.fwbs.roughness_fw_channel,
         )
 
-        # Temperature drops between first-wall surface and bulk coolant !
-        # !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
-
-        # Model B is given for comparison
-        # Model C is used
-        # Model A LeClaire formula for circular pipes (removed GitHub #389).
-
-        # Model B: Simple 1-dimensional calculation !
-        # !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
-
-        # This is optimistic as it neglects the higher temperature midway between the
-        # channels.
-        # I have included 1/4 of the volume load:
-        # 1/2 is absorbed in the plasma-facing wall (A)
-        # which on average has to pass through 1/2 the wall thickness.
-        #  ______________
-        #        A
-        #  --------------
-        #     'channel'
-        #  --------------
-        #  ______________
-
-        onedload = _peak_linear_load(
-            self.data.fwbs.f_fw_peak,
-            pden_fw_nuclear,
-            self.data.fwbs.dx_fw_module,
-            dr_fw,
-            pflux_fw_rad,
-        )
-        deltat_solid_1D = _solid_drop_1d(onedload, dr_fw, tkfw, radius_fw_channel)
-        deltat_solid = _solid_drop(
-            onedload,
-            self.data.fwbs.dx_fw_module,
-            radius_fw_channel,
-            dr_fw,
-            self.data.fwbs.dr_fw_wall,
-            tkfw,
-        )
-        deltat_coolant = _coolant_drop(load, radius_fw_channel, hcoeff)
-        tpeakfw = _peak_temperature(
-            self.data.fwbs.temp_fw_coolant_out, deltat_solid, deltat_coolant
+        deltat_solid_1D, deltat_solid, deltat_coolant, tpeakfw = _wall_temperature(
+            f_fw_peak=self.data.fwbs.f_fw_peak,
+            heat_loads=(pden_fw_nuclear, pflux_fw_rad, load),
+            channel_geometry=(
+                self.data.fwbs.dx_fw_module,
+                radius_fw_channel,
+                dr_fw,
+                self.data.fwbs.dr_fw_wall,
+            ),
+            tkfw=tkfw,
+            hcoeff=hcoeff,
+            temp_out=self.data.fwbs.temp_fw_coolant_out,
         )
 
         if output:

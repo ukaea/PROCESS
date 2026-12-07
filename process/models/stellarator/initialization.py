@@ -5,6 +5,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 from process.data_structure.pfcoil_variables import CSUseModel
+from process.models.pulse import _no_burn, _plasma_present
 
 if TYPE_CHECKING:
     from process.core.data_structure.base import DataStructure
@@ -39,11 +40,11 @@ def _plasma_present_time(
         scalars; the result type follows the usual promotion of the
         summed operands.
     """
-    return (
-        t_plant_pulse_plasma_current_ramp_up
-        + t_plant_pulse_fusion_ramp
-        + t_plant_pulse_burn
-        + t_plant_pulse_plasma_current_ramp_down
+    return _plasma_present(
+        t_plant_pulse_plasma_current_ramp_up,
+        t_plant_pulse_fusion_ramp,
+        t_plant_pulse_burn,
+        t_plant_pulse_plasma_current_ramp_down,
     )
 
 
@@ -79,12 +80,12 @@ def _no_burn_time(
         the result type follows the usual promotion of the summed
         operands.
     """
-    return (
-        t_plant_pulse_coil_precharge
-        + t_plant_pulse_plasma_current_ramp_up
-        + t_plant_pulse_plasma_current_ramp_down
-        + t_plant_pulse_dwell
-        + t_plant_pulse_fusion_ramp
+    return _no_burn(
+        t_plant_pulse_coil_precharge,
+        t_plant_pulse_plasma_current_ramp_up,
+        t_plant_pulse_plasma_current_ramp_down,
+        t_plant_pulse_dwell,
+        t_plant_pulse_fusion_ramp,
     )
 
 
