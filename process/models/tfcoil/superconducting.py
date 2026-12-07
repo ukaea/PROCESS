@@ -2852,8 +2852,7 @@ class CICCSuperconductingTFCoil(SuperconductingTFCoil):
             - Length of superconductor in one TF coil (in meters).
             - Total length of superconductor in all TF coils (in meters).
         """
-        # Length of superconductor in one TF coil
-        return _calculate_cable_in_conduit_superconductor_length(
+        return _tf_superconductor_lengths(
             n_tf_coils, n_tf_coil_turns, len_tf_coil, n_tf_turn_superconducting_cables
         )
 
@@ -4966,8 +4965,7 @@ class STEPSuperconductingTFCoil(SuperconductingTFCoil):
             - Length of superconductor in one TF coil (in meters).
             - Total length of superconductor in all TF coils (in meters).
         """
-        # Length of superconductor in one TF coil
-        return _calculate_tf_step_superconductor_length(
+        return _tf_superconductor_lengths(
             n_tf_coils, n_tf_coil_turns, len_tf_coil, n_tf_turn_superconducting_strands
         )
 
@@ -5810,21 +5808,29 @@ def _calculate_cable_in_conduit_strand_count(
     return int(effective_area / strand_area)
 
 
-def _calculate_cable_in_conduit_superconductor_length(
+def _tf_superconductor_lengths(
     n_tf_coils: int,
     n_tf_coil_turns: int,
     len_tf_coil: float,
-    n_tf_turn_superconducting_cables: int,
+    n_superconducting_elements_per_turn: int,
 ) -> tuple[float, float]:
-    """Calculates the total length of superconducting material required for the."""
+    """Return the TF superconductor length per coil and across all coils [m].
+
+    Parameters
+    ----------
+    n_tf_coils : int
+        Number of TF coils.
+    n_tf_coil_turns : int
+        Number of turns in each TF coil.
+    len_tf_coil : float
+        Path length of one turn [m], including any caller-specific adjustment.
+    n_superconducting_elements_per_turn : int
+        Resolved number of parallel cables or tapes per turn.
+    """
     len_tf_coil_superconductor = (
-        n_tf_coil_turns * len_tf_coil * n_tf_turn_superconducting_cables
+        n_tf_coil_turns * len_tf_coil * n_superconducting_elements_per_turn
     )
-
-    # Total length of superconductor in all TF coils
-    len_tf_superconductor_total = len_tf_coil_superconductor * n_tf_coils
-
-    return len_tf_coil_superconductor, len_tf_superconductor_total
+    return len_tf_coil_superconductor, len_tf_coil_superconductor * n_tf_coils
 
 
 def _tf_cicc_inboard_areas_and_fractions(
@@ -6560,23 +6566,6 @@ def _calculate_stacked_tape_strand_count(
 
     # Use floor to get the maximum whole number of tapes that fit
     return int(np.floor(dx_tape_stack / dx_hts_tape))
-
-
-def _calculate_tf_step_superconductor_length(
-    n_tf_coils: int,
-    n_tf_coil_turns: int,
-    len_tf_coil: float,
-    n_tf_turn_superconducting_strands: int,
-) -> tuple[float, float]:
-    """Return the STEP superconductor lengths per coil and in total [m]."""
-    len_tf_coil_superconductor = (
-        n_tf_coil_turns * len_tf_coil * n_tf_turn_superconducting_strands
-    )
-
-    # Total length of superconductor in all TF coils
-    len_tf_superconductor_total = len_tf_coil_superconductor * n_tf_coils
-
-    return len_tf_coil_superconductor, len_tf_superconductor_total
 
 
 def _step_radial_width(
