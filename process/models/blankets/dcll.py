@@ -606,7 +606,7 @@ class DCLL(InboardBlanket, OutboardBlanket):
 
         Parameters
         ----------
-        output: bool
+        output:
 
         """
         covf = _coverage_factor(
@@ -944,7 +944,7 @@ class DCLL(InboardBlanket, OutboardBlanket):
 
         Parameters
         ----------
-        output: bool
+        output:
 
         """
         # If there are FCIs then how much of the radial build is FCI?

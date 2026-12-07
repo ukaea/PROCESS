@@ -669,7 +669,7 @@ class ResistiveTFCoil(TFCoil):
 
         Parameters
         ----------
-        output: bool
+        output:
 
         """
         # Set up TF values share by all coil types

@@ -788,16 +788,20 @@ def _iron_argon_fraction(
     return f_nd_iron_electrons + f_nd_argon_electrons
 
 
-def _alpha_electron_energy_fraction(
+def _alpha_energy_partition(
     temp_plasma_electron_vol_avg_kev: float, pc: float
-) -> float:
-    """Return the fraction of birth alpha energy deposited on electrons."""
-    return 0.88155 * np.exp(-temp_plasma_electron_vol_avg_kev * pc / 67.4036)
+) -> tuple[float, float]:
+    """Return the birth-alpha energy fractions deposited on electrons and ions.
 
-
-def _alpha_ion_energy_fraction(f_alpha_electron: float) -> float:
-    """Return the fraction of birth alpha energy deposited on ions."""
-    return 1.0 - f_alpha_electron
+    Parameters
+    ----------
+    temp_plasma_electron_vol_avg_kev:
+        Volume-averaged electron temperature [keV].
+    pc:
+        Resolved dimensionless profile factor.
+    """
+    f_alpha_electron = 0.88155 * np.exp(-temp_plasma_electron_vol_avg_kev * pc / 67.4036)
+    return f_alpha_electron, 1.0 - f_alpha_electron
 
 
 def _average_fuel_mass(
@@ -2197,11 +2201,10 @@ class Physics(Model):
         else:
             pc = self.data.physics.f_temp_plasma_electron_density_vol_avg
 
-        self.data.physics.f_alpha_electron = _alpha_electron_energy_fraction(
-            self.data.physics.temp_plasma_electron_vol_avg_kev, pc
-        )
-        self.data.physics.f_alpha_ion = _alpha_ion_energy_fraction(
-            self.data.physics.f_alpha_electron
+        self.data.physics.f_alpha_electron, self.data.physics.f_alpha_ion = (
+            _alpha_energy_partition(
+                self.data.physics.temp_plasma_electron_vol_avg_kev, pc
+            )
         )
 
         # ======================================================================

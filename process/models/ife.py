@@ -1714,7 +1714,7 @@ class IFE(Model):
 
         Parameters
         ----------
-        output: bool
+        output:
              (Default value = False)
 
         Raises
@@ -1969,7 +1969,7 @@ class IFE(Model):
 
         Parameters
         ----------
-        output: bool
+        output:
              (Default value = False)
 
         Raises
@@ -2174,7 +2174,7 @@ class IFE(Model):
 
         Parameters
         ----------
-        output: bool
+        output:
              (Default value = False)
         """
         ife = self.data.ife
@@ -2375,7 +2375,7 @@ class IFE(Model):
 
         Parameters
         ----------
-        output: bool
+        output:
              (Default value = False)
         """
         ife = self.data.ife
@@ -2514,7 +2514,7 @@ class IFE(Model):
 
         Parameters
         ----------
-        output: bool
+        output:
              (Default value = False)
         """
         buildings = self.data.buildings

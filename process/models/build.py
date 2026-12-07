@@ -2177,7 +2177,7 @@ class Build(Model):
 
         Parameters
         ----------
-        output: bool
+        output:
 
         Returns
         -------

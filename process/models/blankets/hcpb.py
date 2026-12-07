@@ -1875,7 +1875,7 @@ class CCFE_HCPB(OutboardBlanket, InboardBlanket):
 
         Parameters
         ----------
-        output: bool
+        output:
 
         """
         # First wall void fractions

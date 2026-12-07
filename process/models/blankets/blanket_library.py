@@ -1080,7 +1080,7 @@ class BlanketLibrary(Model):
 
         Parameters
         ----------
-        output: bool
+        output:
 
         Raises
         ------
@@ -1472,7 +1472,7 @@ class BlanketLibrary(Model):
 
         Parameters
         ----------
-        output: bool
+        output:
 
         """
         npoltoti = 0
@@ -2231,7 +2231,7 @@ class BlanketLibrary(Model):
 
         Parameters
         ----------
-        output: bool
+        output:
              (Default value = False)
 
         References
@@ -2542,7 +2542,7 @@ class BlanketLibrary(Model):
 
         Parameters
         ----------
-        output: bool
+        output:
 
         """  # noqa: E501
         ######################################################

@@ -707,33 +707,18 @@ def _fw_blkt_pump_mw(
     return p_fw_coolant_pump_mw + p_blkt_coolant_pump_mw
 
 
-def _mechanical_pump_total_mw(
+def _coolant_pump_total_mw(
     p_fw_blkt_coolant_pump_mw: float,
     p_blkt_breeder_pump_mw: float,
     p_shld_coolant_pump_mw: float,
     p_div_coolant_pump_mw: float,
 ) -> float:
-    """Calculate mechanical pump total mw."""
+    """Sum coolant pump powers [MW], all on the same shaft or electrical basis."""
     return (
         p_fw_blkt_coolant_pump_mw
         + p_blkt_breeder_pump_mw
         + p_shld_coolant_pump_mw
         + p_div_coolant_pump_mw
-    )
-
-
-def _electrical_pump_total_mw(
-    p_fw_blkt_coolant_pump_elec_mw: float,
-    p_blkt_breeder_pump_elec_mw: float,
-    p_shld_coolant_pump_elec_mw: float,
-    p_div_coolant_pump_elec_mw: float,
-) -> float:
-    """Calculate electrical pump total mw."""
-    return (
-        p_fw_blkt_coolant_pump_elec_mw
-        + p_blkt_breeder_pump_elec_mw
-        + p_shld_coolant_pump_elec_mw
-        + p_div_coolant_pump_elec_mw
     )
 
 
@@ -1795,7 +1780,7 @@ class Power(Model):
 
         Parameters
         ----------
-        output: bool
+        output:
 
         """
         ptfmw = self.data.heat_transport.p_tf_electric_supplies_mw
@@ -1942,7 +1927,7 @@ class Power(Model):
         )
 
         # Total mechanical pump power needed (deposited in coolant)
-        self.data.power.p_coolant_pump_total_mw = _mechanical_pump_total_mw(
+        self.data.power.p_coolant_pump_total_mw = _coolant_pump_total_mw(
             self.data.primary_pumping.p_fw_blkt_coolant_pump_mw,
             self.data.heat_transport.p_blkt_breeder_pump_mw,
             self.data.heat_transport.p_shld_coolant_pump_mw,
@@ -1950,13 +1935,11 @@ class Power(Model):
         )
 
         # Minimum total electrical power for primary coolant pumps (MW)
-        self.data.heat_transport.p_coolant_pump_elec_total_mw = (
-            _electrical_pump_total_mw(
-                self.data.power.p_fw_blkt_coolant_pump_elec_mw,
-                self.data.power.p_blkt_breeder_pump_elec_mw,
-                self.data.power.p_shld_coolant_pump_elec_mw,
-                self.data.power.p_div_coolant_pump_elec_mw,
-            )
+        self.data.heat_transport.p_coolant_pump_elec_total_mw = _coolant_pump_total_mw(
+            self.data.power.p_fw_blkt_coolant_pump_elec_mw,
+            self.data.power.p_blkt_breeder_pump_elec_mw,
+            self.data.power.p_shld_coolant_pump_elec_mw,
+            self.data.power.p_div_coolant_pump_elec_mw,
         )
 
         #  Heat lost through pump power inefficiencies (MW)
@@ -3206,7 +3189,7 @@ class Power(Model):
 
         Parameters
         ----------
-        output: bool
+        output:
 
         """
         if self.data.tfcoil.i_tf_sup != 1:
@@ -3380,7 +3363,7 @@ class Power(Model):
 
         Parameters
         ----------
-        output: bool
+        output:
 
         """
         ettfmj = _tf_stored_energy_per_coil_mj(
