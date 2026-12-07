@@ -102,7 +102,7 @@ def _blkt_half_height(z_bottom: float, z_top: float) -> float:
 def _coverage_adjusted_blanket_surfaces_volumes(
     a_inboard_full_coverage: float,
     a_total_full_coverage: float,
-    f_ster_div_surface: float,
+    n_divertors: int,
     vol_inboard_full_coverage: float,
     vol_total_full_coverage: float,
     f_ster_div_volume: float,
@@ -116,6 +116,7 @@ def _coverage_adjusted_blanket_surfaces_volumes(
         (a_blkt_outboard_surface, a_blkt_total_surface,
         vol_blkt_outboard, vol_blkt_total)
     """
+    f_ster_div_surface = n_divertors * f_ster_div_volume
     a_blkt_outboard_surface = (
         a_total_full_coverage * (1.0 - f_ster_div_surface - f_a_fw_outboard_hcd)
         - a_inboard_full_coverage
@@ -933,12 +934,6 @@ class BlanketLibrary(Model):
         """
         # Divertor poloidal fraction: double null removes two divertor segments.
         # The topology switch is resolved here; the kernel receives the operand.
-        if self.data.divertor.n_divertors == 2:
-            # double null configuration
-            f_ster_div_surface = 2.0 * self.data.fwbs.f_ster_div_single
-        else:
-            # single null configuration
-            f_ster_div_surface = self.data.fwbs.f_ster_div_single
 
         (
             a_blkt_outboard_surface,
@@ -948,7 +943,7 @@ class BlanketLibrary(Model):
         ) = _coverage_adjusted_blanket_surfaces_volumes(
             a_inboard_full_coverage=self.data.build.a_blkt_inboard_surface_full_coverage,
             a_total_full_coverage=self.data.build.a_blkt_total_surface_full_coverage,
-            f_ster_div_surface=f_ster_div_surface,
+            n_divertors=self.data.divertor.n_divertors,
             vol_inboard_full_coverage=self.data.fwbs.vol_blkt_inboard_full_coverage,
             vol_total_full_coverage=self.data.fwbs.vol_blkt_total_full_coverage,
             f_ster_div_volume=self.data.fwbs.f_ster_div_single,
@@ -2088,10 +2083,7 @@ class BlanketLibrary(Model):
         # Divertor poloidal fraction: double null removes two divertor segments
         # (n_divertors topology switch resolved here, not in the kernel)
         # kit hcll version only had the single null option
-        if n_divertors == 2:
-            f_divertor_poloidal = 2.0 * f_ster_div_single
-        else:
-            f_divertor_poloidal = f_ster_div_single
+        f_divertor_poloidal = n_divertors * f_ster_div_single
 
         return _poloidal_segment_length(
             ptor, f_divertor_poloidal, n_blkt_outboard_modules_poloidal
@@ -2151,10 +2143,7 @@ class BlanketLibrary(Model):
         # so fraction f_ster_div_single still applies
         # kit hcll version only had the single null option
         # (n_divertors topology switch resolved here, not in the kernel)
-        if n_divertors == 2:
-            f_divertor_poloidal = 2.0 * f_ster_div_single
-        else:
-            f_divertor_poloidal = f_ster_div_single
+        f_divertor_poloidal = n_divertors * f_ster_div_single
 
         return _poloidal_segment_length(
             ptor, f_divertor_poloidal, n_blkt_inboard_modules_poloidal
@@ -2212,10 +2201,8 @@ class BlanketLibrary(Model):
         # Calculate outboard blanket poloidal length and segment,
         # subtracting divertor length (m)
         # (n_divertors topology switch resolved here, not in the kernel)
-        if n_divertors == 2:
-            f_divertor_poloidal = 2.0 * f_ster_div_single
-        else:
-            f_divertor_poloidal = f_ster_div_single
+        #
+        f_divertor_poloidal = n_divertors * f_ster_div_single
 
         return _poloidal_segment_length(
             ptor, f_divertor_poloidal, n_blkt_outboard_modules_poloidal

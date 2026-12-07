@@ -48,7 +48,7 @@ def _coverage_factor(
     Parameters
     ----------
     n_divertors:
-        Number of divertors (1 for single null, 2 for double null).
+        Number of divertors.
     f_ster_div_single:
         Solid angle fraction taken by one divertor.
     f_a_fw_outboard_hcd:
@@ -59,11 +59,7 @@ def _coverage_factor(
     :
         Blanket coverage factor.
     """
-    if n_divertors == 2:
-        # Double null configuration
-        return 1 - (2 * f_ster_div_single) - f_a_fw_outboard_hcd
-    # Single null configuration
-    return 1 - f_ster_div_single - f_a_fw_outboard_hcd
+    return 1 - (n_divertors * f_ster_div_single) - f_a_fw_outboard_hcd
 
 
 def _nuclear_power(
@@ -114,130 +110,107 @@ def _nuclear_power(
     )
 
 
-def _dcll_masses_volumes(
+def _dcll_radial_thicknesses(
     r_fci: float,
     blbuith: float,
     blbuoth: float,
     dr_blkt_inboard: float,
     dr_blkt_outboard: float,
-    inboard_present: bool,
-    i_blkt_dual_coolant: int,
-    i_blkt_liquid_breeder_channel_type: int,
-    r_f_liq_ob: float,
-    vol_blkt_inboard: float,
-    vol_blkt_outboard: float,
-    vol_blkt_total: float,
-) -> tuple:
-    """Calculate DCLL radial thicknesses and component volumes.
-
-    Parameters
-    ----------
-    r_fci:
-        FCI radial thickness (m); 0.0 without FCIs (resolved by the adapter).
-    blbuith, blbuoth:
-        Inboard / outboard breeder zone radial thicknesses (m).
-    dr_blkt_inboard, dr_blkt_outboard:
-        Inboard / outboard blanket radial thicknesses (m).
-    inboard_present:
-        Resolved ``InboardBlanketConfiguration`` branch (adapter).
-    i_blkt_dual_coolant:
-        Dual-coolant switch (numeric gate, > 0 enables cooling channels).
-    i_blkt_liquid_breeder_channel_type:
-        FCI switch (numeric gate, > 0 enables FCI volumes).
-    r_f_liq_ob:
-        Outboard radial fraction of the BZ liquid breeder/coolant.
-    vol_blkt_inboard, vol_blkt_outboard, vol_blkt_total:
-        Blanket volumes (m3).
-
-    Returns
-    -------
-    :
-        (bz_r_ib, bz_r_ob, blbmith, blbmoth, vol_bz_struct,
-        f_a_blkt_cooling_channels, vol_bz_liq, vol_bz_liq_ib, vol_bz_liq_ob,
-        vol_fci, vol_bw, vol_bss), in m (thicknesses) and m3 (volumes).
-
-    ``f_a_blkt_cooling_channels`` is ``None`` for single coolant;
-    ``vol_bz_liq_ib`` is ``None`` in the OB-only branch; ``vol_fci`` is
-    ``None`` when the FCI gate is closed (fields the baseline does not write).
-    """
-    r_backwall = DCLL_BACKWALL_THICKNESS
+) -> tuple[float, float, float, float]:
+    """Return inboard/outboard breeder-zone and manifold/BSS thicknesses (m)."""
     # Back wall set 0.02m thickness but the BZ thickness varies
     bz_r_ib = blbuith - r_fci
     bz_r_ob = blbuoth - r_fci
+    blbmith = dr_blkt_inboard - DCLL_BACKWALL_THICKNESS - blbuith
+    blbmoth = dr_blkt_outboard - DCLL_BACKWALL_THICKNESS - blbuoth
+    return bz_r_ib, bz_r_ob, blbmith, blbmoth
 
-    # Manifold/BSS (m) also vars from elsewhere in process but set here
-    blbmith = dr_blkt_inboard - r_backwall - blbuith
-    blbmoth = dr_blkt_outboard - r_backwall - blbuoth
 
-    # Radial Fraction of BZ Liquid Breeder/Coolant (from DEMO). The baseline
-    # sets r_f_liq_ib twice (0.75 then 0.79); downstream uses 0.79.
-    r_f_liq_ib = DCLL_R_F_LIQ_IB
+def _dcll_bz_structure_volume(
+    vol_blkt: float, bz_r: float, r_f_liq: float, dr_blkt: float
+) -> float:
+    """Return a breeder-zone structure volume (m³) with left-associated products."""
+    return vol_blkt * bz_r * (1 - r_f_liq) / dr_blkt
 
-    if inboard_present:
-        # IB and OB blanket
-        vol_bz_struct = (
-            vol_blkt_inboard * bz_r_ib * (1 - r_f_liq_ib) / dr_blkt_inboard
-        ) + (vol_blkt_outboard * (bz_r_ob * (1 - r_f_liq_ob)) / dr_blkt_outboard)
-        f_a_blkt_cooling_channels = (
-            ((1 - DCLL_F_VOL_STL_BZ_STRUCT) * vol_bz_struct / vol_blkt_total)
-            if i_blkt_dual_coolant > 0
-            else None
-        )
 
-        vol_bz_liq = (vol_blkt_inboard * bz_r_ib * r_f_liq_ib / dr_blkt_inboard) + (
-            vol_blkt_outboard * bz_r_ob * r_f_liq_ob / dr_blkt_outboard
-        )
-        vol_bz_liq_ib = vol_blkt_inboard * bz_r_ib * r_f_liq_ib / dr_blkt_inboard
-        vol_bz_liq_ob = vol_blkt_outboard * bz_r_ob * r_f_liq_ob / dr_blkt_outboard
-        vol_fci = (
-            (vol_blkt_inboard * r_fci / dr_blkt_inboard)
-            + (vol_blkt_outboard * r_fci / dr_blkt_outboard)
-            if i_blkt_liquid_breeder_channel_type > 0
-            else None
-        )
-        vol_bw = (vol_blkt_inboard * r_backwall / dr_blkt_inboard) + (
-            vol_blkt_outboard * r_backwall / dr_blkt_outboard
-        )
-        vol_bss = (vol_blkt_inboard * blbmith / dr_blkt_inboard) + (
-            vol_blkt_outboard * blbmoth / dr_blkt_outboard
-        )
-    else:
-        # Only OB blanket
-        vol_bz_struct = vol_blkt_outboard * bz_r_ob * (1 - r_f_liq_ob) / dr_blkt_outboard
-        f_a_blkt_cooling_channels = (
-            ((1 - DCLL_F_VOL_STL_BZ_STRUCT) * vol_bz_struct / vol_blkt_total)
-            if i_blkt_dual_coolant > 0
-            else None
-        )
-        vol_bz_liq = vol_blkt_outboard * bz_r_ob * r_f_liq_ob / dr_blkt_outboard
-        vol_bz_liq_ib = None
-        vol_bz_liq_ob = vol_blkt_outboard * bz_r_ob * r_f_liq_ob / dr_blkt_outboard
-        vol_fci = (
-            (vol_blkt_outboard * r_fci / dr_blkt_outboard)
-            if i_blkt_liquid_breeder_channel_type > 0
-            else None
-        )
-        vol_bw = vol_blkt_outboard * r_backwall / dr_blkt_outboard
-        vol_bss = vol_blkt_outboard * blbmoth / dr_blkt_outboard
+def _dcll_bz_structure_volume_both_sides(
+    vol_blkt_inboard: float,
+    vol_blkt_outboard: float,
+    bz_r_ib: float,
+    bz_r_ob: float,
+    r_f_liq_ob: float,
+    dr_blkt_inboard: float,
+    dr_blkt_outboard: float,
+) -> float:
+    """Return the combined inboard/outboard breeder-zone structure volume (m³)."""
+    # Preserve the different product grouping used for the outboard contribution.
+    return _dcll_bz_structure_volume(
+        vol_blkt_inboard, bz_r_ib, DCLL_R_F_LIQ_IB, dr_blkt_inboard
+    ) + (vol_blkt_outboard * (bz_r_ob * (1 - r_f_liq_ob)) / dr_blkt_outboard)
 
-    return (
-        bz_r_ib,
-        bz_r_ob,
-        blbmith,
-        blbmoth,
-        vol_bz_struct,
-        f_a_blkt_cooling_channels,
-        vol_bz_liq,
-        vol_bz_liq_ib,
-        vol_bz_liq_ob,
-        vol_fci,
-        vol_bw,
-        vol_bss,
+
+def _dcll_cooling_channel_fraction(vol_bz_struct: float, vol_blkt_total: float) -> float:
+    """Return the blanket cooling-channel fraction for the dual coolant model."""
+    return (1 - DCLL_F_VOL_STL_BZ_STRUCT) * vol_bz_struct / vol_blkt_total
+
+
+def _dcll_bz_liquid_volume(
+    vol_blkt: float, bz_r: float, r_f_liq: float, dr_blkt: float
+) -> float:
+    """Return a blanket side's breeder-zone liquid volume (m³)."""
+    return vol_blkt * bz_r * r_f_liq / dr_blkt
+
+
+def _dcll_bz_liquid_volumes_both_sides(
+    vol_blkt_inboard: float,
+    vol_blkt_outboard: float,
+    bz_r_ib: float,
+    bz_r_ob: float,
+    r_f_liq_ob: float,
+    dr_blkt_inboard: float,
+    dr_blkt_outboard: float,
+) -> tuple[float, float, float]:
+    """Return total, inboard and outboard breeder-zone liquid volumes (m³)."""
+    vol_bz_liq = _dcll_bz_liquid_volume(
+        vol_blkt_inboard, bz_r_ib, DCLL_R_F_LIQ_IB, dr_blkt_inboard
+    ) + _dcll_bz_liquid_volume(vol_blkt_outboard, bz_r_ob, r_f_liq_ob, dr_blkt_outboard)
+    vol_bz_liq_ib = _dcll_bz_liquid_volume(
+        vol_blkt_inboard, bz_r_ib, DCLL_R_F_LIQ_IB, dr_blkt_inboard
     )
+    vol_bz_liq_ob = _dcll_bz_liquid_volume(
+        vol_blkt_outboard, bz_r_ob, r_f_liq_ob, dr_blkt_outboard
+    )
+    return vol_bz_liq, vol_bz_liq_ib, vol_bz_liq_ob
+
+
+def _dcll_layer_volume(vol_blkt: float, dr_layer: float, dr_blkt: float) -> float:
+    """Return a blanket layer volume (m³) from its radial thickness (m)."""
+    return vol_blkt * dr_layer / dr_blkt
+
+
+def _dcll_layer_volume_both_sides(
+    vol_blkt_inboard: float,
+    vol_blkt_outboard: float,
+    dr_layer_inboard: float,
+    dr_layer_outboard: float,
+    dr_blkt_inboard: float,
+    dr_blkt_outboard: float,
+) -> float:
+    """Return the combined inboard/outboard blanket layer volume (m³)."""
+    return _dcll_layer_volume(
+        vol_blkt_inboard, dr_layer_inboard, dr_blkt_inboard
+    ) + _dcll_layer_volume(vol_blkt_outboard, dr_layer_outboard, dr_blkt_outboard)
 
 
 def _dcll_masses_components(
-    masses_volumes: tuple,
+    *,
+    vol_bz_struct: float,
+    vol_bz_liq: float,
+    vol_bz_liq_ib: float,
+    vol_bz_liq_ob: float,
+    vol_fci: float,
+    vol_bw: float,
+    vol_bss: float,
     den_steel: float,
     den_blkt_coolant: float,
     den_liq: float,
@@ -250,13 +223,8 @@ def _dcll_masses_components(
     dr_fw_outboard: float,
     a_plasma_surface: float,
     fw_armour_thickness: float,
-    vol_bz_liq_ib_stale: float,
-    vol_fci_stale: float,
 ) -> tuple:
-    """Calculate DCLL component masses from the component volumes.
-
-    ``masses_volumes`` is the tuple returned by :func:`_dcll_masses_volumes`
-    (see its field order).
+    """Calculate DCLL component masses from the resolved component volumes.
 
     Returns
     -------
@@ -265,36 +233,15 @@ def _dcll_masses_components(
         wht_cer, wht_bw_stl, wht_bw_cool, wht_mfbss_stl, wht_mfbss_cool,
         wht_mfbss_pbli, vol_fw_total, fwmass_stl, fwmass_cool, m_fw_total,
         fw_armour_vol, fw_armour_mass), in kg (masses) and m3 (volumes).
-
-    ``wht_liq_ib`` / ``wht_cer`` fall back to the stale operands
-    (``vol_bz_liq_ib_stale`` / ``vol_fci_stale``) when the corresponding
-    volume is ``None`` (not written in the current branch).
     """
-    (
-        _,
-        _,
-        _,
-        _,
-        vol_bz_struct,
-        _,
-        vol_bz_liq,
-        vol_bz_liq_ib,
-        vol_bz_liq_ob,
-        vol_fci,
-        vol_bw,
-        vol_bss,
-    ) = masses_volumes
-
     # Calculate masses
     # BZ
     wht_stl_struct = den_steel * DCLL_F_VOL_STL_BZ_STRUCT * vol_bz_struct
     wht_cool_struct = den_blkt_coolant * (1 - DCLL_F_VOL_STL_BZ_STRUCT) * vol_bz_struct
     wht_liq = den_liq * vol_bz_liq
-    wht_liq_ib = den_liq * (
-        vol_bz_liq_ib if vol_bz_liq_ib is not None else vol_bz_liq_ib_stale
-    )
+    wht_liq_ib = den_liq * vol_bz_liq_ib
     wht_liq_ob = den_liq * vol_bz_liq_ob
-    wht_cer = den_ceramic * (vol_fci if vol_fci is not None else vol_fci_stale)
+    wht_cer = den_ceramic * vol_fci
     # Back Wall
     wht_bw_stl = den_steel * DCLL_F_VOL_STL_BACK_WALL * vol_bw
     wht_bw_cool = den_blkt_coolant * (1 - DCLL_F_VOL_STL_BACK_WALL) * vol_bw
@@ -335,35 +282,8 @@ def _dcll_masses_components(
     )
 
 
-def _dcll_masses_totals(
-    masses_components: tuple,
-    inboard_present: bool,
-    vol_blkt_inboard: float,
-    vol_blkt_outboard: float,
-    vol_blkt_total: float,
-    a_fw_inboard: float,
-    dr_fw_inboard: float,
-    a_fw_outboard: float,
-    dr_fw_outboard: float,
-    a_plasma_surface: float,
-    a_plasma_surface_outboard: float,
-    fw_armour_thickness: float,
-    n_blkt_inboard_modules_toroidal: int,
-    n_blkt_outboard_modules_toroidal: int,
-) -> tuple:
-    """Calculate DCLL total and segment masses.
-
-    ``masses_components`` is the tuple returned by
-    :func:`_dcll_masses_components` (see its field order).
-
-    Returns
-    -------
-    tuple
-        (m_blkt_total, armour_fw_bl_mass, mass_segm_ib, mass_segm_ob,
-        mass_cool_blanket, mass_liq_blanket, mass_stl_blanket), in kg.
-
-    ``mass_segm_ib`` is ``None`` without an inboard blanket.
-    """
+def _dcll_masses_totals(masses_components: tuple) -> tuple[float, float]:
+    """Return the blanket mass and total armour/first-wall/blanket mass (kg)."""
     (
         wht_stl_struct,
         wht_cool_struct,
@@ -376,11 +296,11 @@ def _dcll_masses_totals(
         wht_mfbss_stl,
         wht_mfbss_cool,
         wht_mfbss_pbli,
-        vol_fw_total,
-        fwmass_stl,
-        fwmass_cool,
+        _,
+        _,
+        _,
         m_fw_total,
-        fw_armour_vol,
+        _,
         fw_armour_mass,
     ) = masses_components
 
@@ -398,26 +318,81 @@ def _dcll_masses_totals(
     )
     # Total mass of first wall and blanket
     armour_fw_bl_mass = fw_armour_mass + m_fw_total + m_blkt_total
-    # Total mass of IB/OB segment
-    if inboard_present:
-        mass_segm_ib = (
-            m_blkt_total * (vol_blkt_inboard / vol_blkt_total)
-            + m_fw_total * (a_fw_inboard * dr_fw_inboard / vol_fw_total)
-            + fw_armour_mass
-            * (
-                (a_plasma_surface - a_plasma_surface_outboard)
-                * fw_armour_thickness
-                / fw_armour_vol
-            )
-        ) / n_blkt_inboard_modules_toroidal
-    else:
-        mass_segm_ib = None
-    mass_segm_ob = (
+    return m_blkt_total, armour_fw_bl_mass
+
+
+def _dcll_inboard_segment_mass(
+    m_blkt_total: float,
+    m_fw_total: float,
+    fw_armour_mass: float,
+    vol_blkt_inboard: float,
+    vol_blkt_total: float,
+    a_fw_inboard: float,
+    dr_fw_inboard: float,
+    vol_fw_total: float,
+    a_plasma_surface: float,
+    a_plasma_surface_outboard: float,
+    fw_armour_thickness: float,
+    fw_armour_vol: float,
+    n_blkt_inboard_modules_toroidal: int,
+) -> float:
+    """Return the mass per inboard blanket segment (kg)."""
+    return (
+        m_blkt_total * (vol_blkt_inboard / vol_blkt_total)
+        + m_fw_total * (a_fw_inboard * dr_fw_inboard / vol_fw_total)
+        + fw_armour_mass
+        * (
+            (a_plasma_surface - a_plasma_surface_outboard)
+            * fw_armour_thickness
+            / fw_armour_vol
+        )
+    ) / n_blkt_inboard_modules_toroidal
+
+
+def _dcll_outboard_segment_mass(
+    m_blkt_total: float,
+    m_fw_total: float,
+    fw_armour_mass: float,
+    vol_blkt_outboard: float,
+    vol_blkt_total: float,
+    a_fw_outboard: float,
+    dr_fw_outboard: float,
+    vol_fw_total: float,
+    a_plasma_surface_outboard: float,
+    fw_armour_thickness: float,
+    fw_armour_vol: float,
+    n_blkt_outboard_modules_toroidal: int,
+) -> float:
+    """Return the mass per outboard blanket segment (kg)."""
+    return (
         m_blkt_total * (vol_blkt_outboard / vol_blkt_total)
         + m_fw_total * (a_fw_outboard * dr_fw_outboard / vol_fw_total)
         + fw_armour_mass
         * (a_plasma_surface_outboard * fw_armour_thickness / fw_armour_vol)
     ) / n_blkt_outboard_modules_toroidal
+
+
+def _dcll_masses_by_material(masses_components: tuple) -> tuple[float, float, float]:
+    """Return the totals for coolant, liquid breeder/coolant and steel (kg)."""
+    (
+        wht_stl_struct,
+        wht_cool_struct,
+        wht_liq,
+        _,
+        _,
+        _,
+        wht_bw_stl,
+        wht_bw_cool,
+        wht_mfbss_stl,
+        wht_mfbss_cool,
+        wht_mfbss_pbli,
+        _,
+        fwmass_stl,
+        fwmass_cool,
+        _,
+        _,
+        _,
+    ) = masses_components
     # Total FW/Structure Coolant Mass
     mass_cool_blanket = fwmass_cool + wht_cool_struct + wht_bw_cool + wht_mfbss_cool
     # Total Liquid Breeder/Coolant Mass
@@ -425,15 +400,7 @@ def _dcll_masses_totals(
     # Total Steel Mass
     mass_stl_blanket = fwmass_stl + wht_stl_struct + wht_bw_stl + wht_mfbss_stl
 
-    return (
-        m_blkt_total,
-        armour_fw_bl_mass,
-        mass_segm_ib,
-        mass_segm_ob,
-        mass_cool_blanket,
-        mass_liq_blanket,
-        mass_stl_blanket,
-    )
+    return mass_cool_blanket, mass_liq_blanket, mass_stl_blanket
 
 
 class DCLL(InboardBlanket, OutboardBlanket):
@@ -966,32 +933,117 @@ class DCLL(InboardBlanket, OutboardBlanket):
         vol_bz_liq_ib_stale = self.data.dcll.vol_bz_liq_ib
         vol_fci_stale = self.data.dcll.vol_fci
 
-        (
-            bz_r_ib,
-            bz_r_ob,
-            blbmith,
-            blbmoth,
-            vol_bz_struct,
-            f_a_blkt_cooling_channels,
-            vol_bz_liq,
-            vol_bz_liq_ib,
-            vol_bz_liq_ob,
-            vol_fci,
-            vol_bw,
-            vol_bss,
-        ) = _dcll_masses_volumes(
-            r_fci=self.data.dcll.r_fci,
-            blbuith=self.data.build.blbuith,
-            blbuoth=self.data.build.blbuoth,
-            dr_blkt_inboard=self.data.build.dr_blkt_inboard,
-            dr_blkt_outboard=self.data.build.dr_blkt_outboard,
-            inboard_present=inboard_present,
-            i_blkt_dual_coolant=self.data.fwbs.i_blkt_dual_coolant,
-            i_blkt_liquid_breeder_channel_type=self.data.fwbs.i_blkt_liquid_breeder_channel_type,
-            r_f_liq_ob=self.data.fwbs.r_f_liq_ob,
-            vol_blkt_inboard=self.data.fwbs.vol_blkt_inboard,
-            vol_blkt_outboard=self.data.fwbs.vol_blkt_outboard,
-            vol_blkt_total=self.data.fwbs.vol_blkt_total,
+        r_fci = self.data.dcll.r_fci
+        dr_blkt_inboard = self.data.build.dr_blkt_inboard
+        dr_blkt_outboard = self.data.build.dr_blkt_outboard
+        bz_r_ib, bz_r_ob, blbmith, blbmoth = _dcll_radial_thicknesses(
+            r_fci,
+            self.data.build.blbuith,
+            self.data.build.blbuoth,
+            dr_blkt_inboard,
+            dr_blkt_outboard,
+        )
+        r_f_liq_ob = self.data.fwbs.r_f_liq_ob
+        vol_blkt_outboard = self.data.fwbs.vol_blkt_outboard
+        vol_blkt_total = self.data.fwbs.vol_blkt_total
+        if inboard_present:
+            vol_blkt_inboard = self.data.fwbs.vol_blkt_inboard
+            vol_bz_struct = _dcll_bz_structure_volume_both_sides(
+                vol_blkt_inboard,
+                vol_blkt_outboard,
+                bz_r_ib,
+                bz_r_ob,
+                r_f_liq_ob,
+                dr_blkt_inboard,
+                dr_blkt_outboard,
+            )
+        else:
+            vol_bz_struct = _dcll_bz_structure_volume(
+                vol_blkt_outboard, bz_r_ob, r_f_liq_ob, dr_blkt_outboard
+            )
+        f_a_blkt_cooling_channels = (
+            _dcll_cooling_channel_fraction(vol_bz_struct, vol_blkt_total)
+            if self.data.fwbs.i_blkt_dual_coolant > 0
+            else None
+        )
+        if inboard_present:
+            (vol_bz_liq, vol_bz_liq_ib, vol_bz_liq_ob) = (
+                _dcll_bz_liquid_volumes_both_sides(
+                    vol_blkt_inboard,
+                    vol_blkt_outboard,
+                    bz_r_ib,
+                    bz_r_ob,
+                    r_f_liq_ob,
+                    dr_blkt_inboard,
+                    dr_blkt_outboard,
+                )
+            )
+        else:
+            vol_bz_liq = _dcll_bz_liquid_volume(
+                vol_blkt_outboard, bz_r_ob, r_f_liq_ob, dr_blkt_outboard
+            )
+            vol_bz_liq_ib = None
+            vol_bz_liq_ob = _dcll_bz_liquid_volume(
+                vol_blkt_outboard, bz_r_ob, r_f_liq_ob, dr_blkt_outboard
+            )
+        vol_fci = None
+        if self.data.fwbs.i_blkt_liquid_breeder_channel_type > 0:
+            if inboard_present:
+                vol_fci = _dcll_layer_volume_both_sides(
+                    vol_blkt_inboard,
+                    vol_blkt_outboard,
+                    r_fci,
+                    r_fci,
+                    dr_blkt_inboard,
+                    dr_blkt_outboard,
+                )
+            else:
+                vol_fci = _dcll_layer_volume(vol_blkt_outboard, r_fci, dr_blkt_outboard)
+        if inboard_present:
+            vol_bw = _dcll_layer_volume_both_sides(
+                vol_blkt_inboard,
+                vol_blkt_outboard,
+                DCLL_BACKWALL_THICKNESS,
+                DCLL_BACKWALL_THICKNESS,
+                dr_blkt_inboard,
+                dr_blkt_outboard,
+            )
+            vol_bss = _dcll_layer_volume_both_sides(
+                vol_blkt_inboard,
+                vol_blkt_outboard,
+                blbmith,
+                blbmoth,
+                dr_blkt_inboard,
+                dr_blkt_outboard,
+            )
+        else:
+            vol_bw = _dcll_layer_volume(
+                vol_blkt_outboard, DCLL_BACKWALL_THICKNESS, dr_blkt_outboard
+            )
+            vol_bss = _dcll_layer_volume(vol_blkt_outboard, blbmoth, dr_blkt_outboard)
+
+        masses_components = _dcll_masses_components(
+            vol_bz_struct=vol_bz_struct,
+            vol_bz_liq=vol_bz_liq,
+            vol_bz_liq_ib=(
+                vol_bz_liq_ib_stale if vol_bz_liq_ib is None else vol_bz_liq_ib
+            ),
+            vol_bz_liq_ob=vol_bz_liq_ob,
+            vol_fci=vol_fci_stale if vol_fci is None else vol_fci,
+            vol_bw=vol_bw,
+            vol_bss=vol_bss,
+            den_steel=self.data.fwbs.den_steel,
+            den_blkt_coolant=self.data.fwbs.den_blkt_coolant,
+            den_liq=self.data.fwbs.den_liq,
+            den_ceramic=self.data.fwbs.den_ceramic,
+            den_fw_coolant=self.data.fwbs.den_fw_coolant,
+            den_tungsten=constants.DEN_TUNGSTEN,
+            a_fw_inboard=self.data.first_wall.a_fw_inboard,
+            a_fw_outboard=self.data.first_wall.a_fw_outboard,
+            dr_fw_inboard=self.data.build.dr_fw_inboard,
+            dr_fw_outboard=self.data.build.dr_fw_outboard,
+            a_plasma_surface=self.data.physics.a_plasma_surface,
+            fw_armour_thickness=self.data.fwbs.fw_armour_thickness,
         )
         (
             wht_stl_struct,
@@ -1011,77 +1063,40 @@ class DCLL(InboardBlanket, OutboardBlanket):
             m_fw_total,
             fw_armour_vol,
             fw_armour_mass,
-        ) = _dcll_masses_components(
-            masses_volumes=(
-                bz_r_ib,
-                bz_r_ob,
-                blbmith,
-                blbmoth,
-                vol_bz_struct,
-                f_a_blkt_cooling_channels,
-                vol_bz_liq,
-                vol_bz_liq_ib,
-                vol_bz_liq_ob,
-                vol_fci,
-                vol_bw,
-                vol_bss,
-            ),
-            den_steel=self.data.fwbs.den_steel,
-            den_blkt_coolant=self.data.fwbs.den_blkt_coolant,
-            den_liq=self.data.fwbs.den_liq,
-            den_ceramic=self.data.fwbs.den_ceramic,
-            den_fw_coolant=self.data.fwbs.den_fw_coolant,
-            den_tungsten=constants.DEN_TUNGSTEN,
-            a_fw_inboard=self.data.first_wall.a_fw_inboard,
-            a_fw_outboard=self.data.first_wall.a_fw_outboard,
-            dr_fw_inboard=self.data.build.dr_fw_inboard,
-            dr_fw_outboard=self.data.build.dr_fw_outboard,
-            a_plasma_surface=self.data.physics.a_plasma_surface,
-            fw_armour_thickness=self.data.fwbs.fw_armour_thickness,
-            vol_bz_liq_ib_stale=vol_bz_liq_ib_stale,
-            vol_fci_stale=vol_fci_stale,
-        )
-        (
-            m_blkt_total,
-            armour_fw_bl_mass,
-            mass_segm_ib,
-            mass_segm_ob,
-            mass_cool_blanket,
-            mass_liq_blanket,
-            mass_stl_blanket,
-        ) = _dcll_masses_totals(
-            masses_components=(
-                wht_stl_struct,
-                wht_cool_struct,
-                wht_liq,
-                wht_liq_ib,
-                wht_liq_ob,
-                wht_cer,
-                wht_bw_stl,
-                wht_bw_cool,
-                wht_mfbss_stl,
-                wht_mfbss_cool,
-                wht_mfbss_pbli,
-                vol_fw_total,
-                fwmass_stl,
-                fwmass_cool,
-                m_fw_total,
-                fw_armour_vol,
-                fw_armour_mass,
-            ),
-            inboard_present=inboard_present,
-            vol_blkt_inboard=self.data.fwbs.vol_blkt_inboard,
-            vol_blkt_outboard=self.data.fwbs.vol_blkt_outboard,
-            vol_blkt_total=self.data.fwbs.vol_blkt_total,
-            a_fw_inboard=self.data.first_wall.a_fw_inboard,
-            dr_fw_inboard=self.data.build.dr_fw_inboard,
+        ) = masses_components
+        m_blkt_total, armour_fw_bl_mass = _dcll_masses_totals(masses_components)
+        if inboard_present:
+            mass_segm_ib = _dcll_inboard_segment_mass(
+                m_blkt_total=m_blkt_total,
+                m_fw_total=m_fw_total,
+                fw_armour_mass=fw_armour_mass,
+                vol_blkt_inboard=vol_blkt_inboard,
+                vol_blkt_total=vol_blkt_total,
+                a_fw_inboard=self.data.first_wall.a_fw_inboard,
+                dr_fw_inboard=self.data.build.dr_fw_inboard,
+                vol_fw_total=vol_fw_total,
+                a_plasma_surface=self.data.physics.a_plasma_surface,
+                a_plasma_surface_outboard=self.data.physics.a_plasma_surface_outboard,
+                fw_armour_thickness=self.data.fwbs.fw_armour_thickness,
+                fw_armour_vol=fw_armour_vol,
+                n_blkt_inboard_modules_toroidal=self.data.fwbs.n_blkt_inboard_modules_toroidal,
+            )
+        mass_segm_ob = _dcll_outboard_segment_mass(
+            m_blkt_total=m_blkt_total,
+            m_fw_total=m_fw_total,
+            fw_armour_mass=fw_armour_mass,
+            vol_blkt_outboard=vol_blkt_outboard,
+            vol_blkt_total=vol_blkt_total,
             a_fw_outboard=self.data.first_wall.a_fw_outboard,
             dr_fw_outboard=self.data.build.dr_fw_outboard,
-            a_plasma_surface=self.data.physics.a_plasma_surface,
+            vol_fw_total=vol_fw_total,
             a_plasma_surface_outboard=self.data.physics.a_plasma_surface_outboard,
             fw_armour_thickness=self.data.fwbs.fw_armour_thickness,
-            n_blkt_inboard_modules_toroidal=self.data.fwbs.n_blkt_inboard_modules_toroidal,
+            fw_armour_vol=fw_armour_vol,
             n_blkt_outboard_modules_toroidal=self.data.fwbs.n_blkt_outboard_modules_toroidal,
+        )
+        mass_cool_blanket, mass_liq_blanket, mass_stl_blanket = _dcll_masses_by_material(
+            masses_components
         )
 
         # Back wall set 0.02m thickness
