@@ -5663,12 +5663,12 @@ def _double_rectangular_case_peak_thickness(
 
 
 def _quench_coil_height(z_tf_inside_half: float, dr_tf_inboard: float) -> float:
-    """Return the TF coil half-height for the quench model [m]."""
+    """Add half the inboard coil thickness to the internal TF coil half-height [m]."""
     return z_tf_inside_half + (dr_tf_inboard / 2)
 
 
 def _quench_rm_coil(r_tf_inboard_out: float, tfa0: float) -> float:
-    """Return the rm_coil quench geometry quantity [m]."""
+    """Add the first ellipse's radial semiaxis to the inboard TF outer radius [m]."""
     return r_tf_inboard_out + tfa0
 
 
@@ -5679,7 +5679,7 @@ def _quench_vv_height(
     dz_shld_upper: float,
     dz_vv_upper: float,
 ) -> float:
-    """Return the vacuum vessel half-height for the quench model [m]."""
+    """Use the vertical build to find the upper vessel mid-thickness height [m]."""
     return (
         z_plasma_xpoint_upper
         + dz_xpoint_divertor
@@ -5690,7 +5690,7 @@ def _quench_vv_height(
 
 
 def _quench_ri_vv(r_vv_inboard_out: float, dr_vv_outboard: float) -> float:
-    """Return the ri_vv quench geometry quantity [m]."""
+    """Subtract half the outboard vessel thickness from the inboard outer radius [m]."""
     return r_vv_inboard_out - (dr_vv_outboard / 2)
 
 
@@ -5702,7 +5702,7 @@ def _quench_ro_vv(
     dr_shld_vv_gap_outboard: float,
     dr_vv_outboard: float,
 ) -> float:
-    """Return the ro_vv quench geometry quantity [m]."""
+    """Return the outboard vessel mid-thickness radius [m] from the radial build."""
     return (
         r_tf_outboard_mid
         - (dr_tf_outboard / 2)
@@ -5714,7 +5714,7 @@ def _quench_ro_vv(
 
 
 def _quench_tf_vv_frac(r_tf_inboard_out: float, r_vv_inboard_out: float) -> float:
-    """Return the tf_vv_frac quench geometry quantity [m]."""
+    """Divide the inboard TF outer radius by the inboard vessel outer radius."""
     return r_tf_inboard_out / r_vv_inboard_out
 
 
@@ -5781,7 +5781,7 @@ def _st_split_masses(
 
 
 def _margin_current_scale(j_superconductor: float) -> float:
-    """Scale the residual by the operating current density."""
+    """Return one divided by the larger of one and the current density magnitude."""
     return 1.0 / max(abs(j_superconductor), 1.0)
 
 
@@ -5795,7 +5795,10 @@ def _temperature_margin(
 def _calculate_cable_in_conduit_strand_count(
     a_cable_space: float, dia_superconductor_strand: float
 ) -> int:
-    """Calculates the maximum number of superconducting strands that can fit into."""
+    """Truncate the ratio of cable-space area to one circular strand's area.
+
+    This area-based count does not account for packing gaps.
+    """
     effective_area = a_cable_space
 
     # Area per strand (circular)

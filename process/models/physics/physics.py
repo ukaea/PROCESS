@@ -581,7 +581,7 @@ def _internal_current_fraction(
 
 
 def _inductive_current_fraction(f_c_plasma_non_inductive: float) -> float:
-    """Return inductive current fraction with the legacy lower bound."""
+    """Subtract the non-inductive fraction from one and floor the result at 1e-10."""
     return max(1e-10, 1.0 - f_c_plasma_non_inductive)
 
 
@@ -694,7 +694,7 @@ def _magnetic_stored_energy(ind_plasma: float, plasma_current: float) -> float:
 def _pscalingmw(
     p_electron_transport_loss_mw: float, p_ion_transport_loss_mw: float
 ) -> float:
-    """Return pscalingmw [MW]."""
+    """Sum electron and ion transport power losses [MW]."""
     return p_electron_transport_loss_mw + p_ion_transport_loss_mw
 
 
@@ -1009,14 +1009,17 @@ def _mcdonald_beta(
 def _p_loss_mw(
     f_p_beam_orbit_loss: float, p_beam_shine_through_mw: float, p_fw_alpha_mw: float
 ) -> float:
-    """Return p loss mw (MW)."""
+    """Add the beam orbit-loss fraction, shine-through power, and wall alpha power.
+
+    The current expression mixes a dimensionless fraction with powers in MW.
+    """
     return f_p_beam_orbit_loss + p_beam_shine_through_mw + p_fw_alpha_mw
 
 
 def _p_plasma_out(
     p_plasma_separatrix_mw: float, p_loss_mw: float, p_plasma_rad_mw: float
 ) -> float:
-    """Return p plasma out (MW)."""
+    """Add separatrix power, the loss term, and plasma radiation power."""
     return p_plasma_separatrix_mw + p_loss_mw + p_plasma_rad_mw
 
 
@@ -1026,7 +1029,7 @@ def _p_plasma_in(
     p_hcd_injected_total_mw: float,
     p_plasma_ohmic_mw: float,
 ) -> float:
-    """Return p plasma in (MW)."""
+    """Sum alpha, other charged fusion-product, injected, and Ohmic powers [MW]."""
     return (
         p_alpha_total_mw
         + p_non_alpha_charged_mw
@@ -1102,7 +1105,7 @@ def _p_electric_demand(
 
 
 def _p_plant_in_mw(p_fusion_total_mw: float, p_blkt_multiplication_mw: float) -> float:
-    """Return p plant in mw (MW)."""
+    """Sum fusion power and blanket energy multiplication power [MW]."""
     return p_fusion_total_mw + p_blkt_multiplication_mw
 
 
@@ -1111,7 +1114,7 @@ def _p_plant_out_mw(
     p_turbine_loss_mw: float,
     p_plant_secondary_heat_mw: float,
 ) -> float:
-    """Return p plant out mw (MW)."""
+    """Sum net electrical power, turbine losses, and secondary heat [MW]."""
     return p_plant_electric_net_mw + p_turbine_loss_mw + p_plant_secondary_heat_mw
 
 
@@ -3940,10 +3943,9 @@ def res_diff_time(rmajor, res_plasma, kappa95):
 
 
 def reinke_tsep(b_plasma_toroidal_on_axis, flh, qstar, rmajor, eps, fgw, kappa, lhat):
-    """Function for calculating upstream temperature(keV) in Reinke model
-    This function calculates the upstream temperature in the
-    divertor/SoL model used for the Reinke citerion.
-    Issue #707
+    """Calculate the upstream separatrix electron temperature [keV].
+
+    Uses Reinke's scaling (see issue #707).
     M.L. Reinke 2017 Nucl. Fusion 57 034004
 
     Parameters
@@ -3960,7 +3962,8 @@ def reinke_tsep(b_plasma_toroidal_on_axis, flh, qstar, rmajor, eps, fgw, kappa, 
     eps :
         Inverse aspect ratio.
     fgw :
-        Ratio of volume averaged density to n_GW.
+        Dimensionless density ratio raised to the power 0.21. PROCESS supplies
+        the Greenwald density limit divided by the volume-averaged electron density.
     kappa :
         Elongation.
     lhat :
@@ -4638,7 +4641,7 @@ def _total_beta(
 def _toroidal_beta(
     beta_total_vol_avg: float, b_plasma_total: float, b_plasma_toroidal_on_axis: float
 ) -> float:
-    """Return toroidal beta with the original field-square association."""
+    """Multiply total beta by the squared total-to-on-axis toroidal field ratio."""
     return beta_total_vol_avg * b_plasma_total**2 / b_plasma_toroidal_on_axis**2
 
 
@@ -4655,7 +4658,7 @@ def _mirror_profile(profile: np.ndarray) -> np.ndarray:
 def _toroidal_beta_profile(
     pres_profile_total: np.ndarray, b_plasma_toroidal_profile: np.ndarray
 ) -> np.ndarray:
-    """Calculate beta point by point in the original iteration order."""
+    """Calculate radial beta from local total pressure and toroidal field."""
     return np.array([
         _calculate_plasma_beta(
             pres_plasma=pres_profile_total[i], b_field=b_plasma_toroidal_profile[i]

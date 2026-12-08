@@ -274,7 +274,8 @@ def _jcrit_rebco_kernel(
 
     Notes
     -----
-    Raises ZeroDivisionError when b_conductor is zero.
+    Raises ZeroDivisionError for a zero Python-float field below the
+    irreversibility field.
 
     """
     C = 1.82962e8  # scaling constant

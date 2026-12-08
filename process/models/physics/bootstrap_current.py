@@ -978,7 +978,7 @@ def _nevins_fraction_from_integral(
 
 
 def _scale_bootstrap_fraction(left: float, right: float) -> float:
-    """Multiply a calculated fraction and its cboot factor in caller order."""
+    """Multiply the bootstrap current fraction by its dimensionless scaling factor."""
     return left * right
 
 

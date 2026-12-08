@@ -67,7 +67,10 @@ def _resolve_half_height(
     n_divertors: int,
     wall_thicknesses: tuple[float, float],
 ) -> float:
-    """Compatibility adapter for the divertor-dependent half-height."""
+    """Average the upper and lower first-wall extents to obtain the half-height [m].
+
+    For two divertors, take the upper extent equal to the lower extent.
+    """
     z_bottom = _bottom_height(
         z_plasma_xpoint_lower,
         dz_xpoint_divertor,

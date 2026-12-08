@@ -962,7 +962,11 @@ def _fw_radiation_split_mw(p_plasma_rad_mw, p_div_rad_total_mw, f_a_fw_outboard_
 def _surface_heat_fluxes_mw(
     p_fw_rad_total_mw, a_fw_outboard, a_fw_total, p_beam_orbit_loss_mw, p_fw_alpha_mw
 ):
-    """Forward the HCPB kernel entry point for surface power loads [MW]."""
+    """Return outboard and inboard first-wall surface power loads [MW].
+
+    Split radiation by surface area and assign beam-orbit and alpha losses
+    to the outboard wall. The results are powers, not heat flux densities.
+    """
     return first_wall_surface_loads_mw(
         p_fw_rad_total_mw, a_fw_outboard, a_fw_total, p_beam_orbit_loss_mw, p_fw_alpha_mw
     )

@@ -13,7 +13,7 @@ logger = logging.getLogger(__name__)
 
 
 def j_crit_cable_from_fraction(j_crit_sc, f_tf_conductor_copper, f_he):
-    """Convert to the cable-area basis, retaining the stellarator argument names."""
+    """Scale critical current density [A/m²] by the non-copper and non-void fractions."""
     return superconductors.cable_critical_current_density(
         j_crit_sc, f_tf_conductor_copper, f_he
     )

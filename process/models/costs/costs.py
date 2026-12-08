@@ -17,29 +17,32 @@ logger = logging.getLogger(__name__)
 
 
 def _calendar_lifetime(life_fpy: float, plant_life: float, availability: float) -> float:
-    """Convert component lifetime from full-power years to calendar years."""
+    """Multiply component lifetime by availability if it is below plant lifetime.
+
+    Otherwise return the input lifetime unchanged.
+    """
     if life_fpy < plant_life:
         return life_fpy * availability
     return life_fpy
 
 
 def _site_cost(csi: float, safety_factor: float, cland: float) -> float:
-    """Return site cost."""
+    """Add land cost to the safety-adjusted site improvement cost."""
     return csi * safety_factor + cland
 
 
 def _building_cost_before_safety_adjustment(ucrb: float, rbvol: float) -> float:
-    """Return building cost before safety adjustment."""
+    """Multiply building volume by unit cost and convert to millions of dollars."""
     return 1.0e-6 * ucrb * rbvol**1.0
 
 
 def _scale_cost(cost: float, factor: float) -> float:
-    """Return scale cost."""
+    """Multiply a cost by a dimensionless factor."""
     return cost * factor
 
 
 def _add_costs(left: float, right: float) -> float:
-    """Return add costs."""
+    """Add two costs expressed in the same units."""
     return left + right
 
 
@@ -583,7 +586,7 @@ def _construction_interest(concost: float, fcap0: float) -> float:
 
 
 def _minimum_generation(kwhpy: float) -> float:
-    """Return minimum generation."""
+    """Floor annual generation at 1e-10 kWh."""
     return max(kwhpy, 1e-10)
 
 
@@ -608,7 +611,7 @@ def _replacement_indirect_multiplier(cfind_selected: float) -> float:
 
 
 def _replacement_lifetime_fraction(life_blkt_fpy: float, life_plant: float) -> float:
-    """Return replacement lifetime fraction."""
+    """Return one minus the ratio of blanket lifetime to plant lifetime."""
     return 1.0 - life_blkt_fpy / life_plant
 
 

@@ -26,7 +26,7 @@ def _neutral_beam_split(
     f_p_beam_orbit_loss: float,
     f_p_beam_injected_ions: float,
 ) -> tuple[float, float, float, float]:
-    """Split the injected neutral beam power into the baseline components.
+    """Partition neutral beam power [MW] into orbit losses and ion and electron heating.
 
     Returns
     -------
@@ -58,7 +58,10 @@ def _injected_total_power(
 
 
 def _beam_current(p_hcd_beam_injected_total_mw: float, e_beam_kev: float) -> int | float:
-    """Return the neutral beam current [A], or 0 at or below the 1e-8 MW threshold."""
+    """Divide beam power by particle energy to obtain current [A].
+
+    Return zero when the magnitude of the injected power is at most 1e-8 MW.
+    """
     if abs(p_hcd_beam_injected_total_mw) > 1e-8:
         return 1e-3 * (p_hcd_beam_injected_total_mw * 1e6) / e_beam_kev
     return 0

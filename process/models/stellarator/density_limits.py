@@ -12,9 +12,7 @@ logger = logging.getLogger(__name__)
 
 
 def st_density_limits(stellarator, f_output, data):
-    """Routine to reiterate the physics loop
-
-    This routine reiterates some physics modules.
+    """Set the Sudo density limit and optionally report the capped ECRH limits.
 
     Parameters
     ----------

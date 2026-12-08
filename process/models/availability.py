@@ -403,7 +403,7 @@ def _ward_taylor_total_availability(uplanned: float, uutot: float) -> float:
 def _capacity_factor(
     f_t_plant_available: float, t_plant_pulse_burn: float, t_plant_pulse_total: float
 ) -> float:
-    """Return the capacity factor using the amount of time burning for a pulse cycle.
+    """Multiply plant availability by the fraction of each pulse spent burning.
 
     Parameters
     ----------
@@ -425,7 +425,7 @@ def _capacity_factor(
 def _availability_adjusted_lifetime(
     lifetime: float, f_t_plant_available: float, life_plant: float
 ) -> float:
-    """Return a lifetime extended by the plant availability, capped at the plant life.
+    """Divide component lifetime by availability and cap it at plant lifetime.
 
     Parameters
     ----------

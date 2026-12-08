@@ -192,17 +192,19 @@ def coolant_friction_pressure_drop_kernel(
     vel_coolant: float,
     roughness_channel: float,
 ) -> CoolantFrictionLossParameters:
-    """Numerical kernel for `coolant_friction_pressure_drop`.
+    """Calculate coolant friction pressure losses in straight pipe and bends.
 
-    Takes the resolved hydraulic diameter, so no channel-shape switch reaches
-    this function. See `coolant_friction_pressure_drop` for the physics.
+    See `coolant_friction_pressure_drop` for the other inputs.
 
     Parameters
     ----------
     dia_pipe :
         Hydraulic diameter of the coolant channel [m].
-    Other parameters and the return value are as for
-    `coolant_friction_pressure_drop`.
+
+    Returns
+    -------
+    :
+        Total and component pressure losses [Pa] and pipe-flow diagnostics.
     """
     # Reynolds number (Re)
     reynolds_number = calculate_reynolds_number(
@@ -699,7 +701,7 @@ def gnielinski_heat_transfer_coefficient_kernel(
     thermcond_coolant: float,
     roughness_channel: float,
 ) -> tuple[float, float, float, float]:
-    """Numerical kernel for `gnielinski_heat_transfer_coefficient`.
+    """Calculate the Gnielinski heat-transfer coefficient and its flow diagnostics.
 
     Returns
     -------

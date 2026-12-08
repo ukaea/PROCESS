@@ -43,7 +43,7 @@ def _pf_coil_outline(
 def _central_coil_geometry(
     dr_cs_bore: float, dr_cs: float, ohdz: float
 ) -> RectangleGeometry:
-    """Build the rectangle used to plot the central coil.
+    """Build the central solenoid's rectangular cross-section centred at z = 0.
 
     Parameters
     ----------

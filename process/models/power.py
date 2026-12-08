@@ -48,19 +48,19 @@ class ElectricConversionModelTypes(IntEnum):
 
 
 def _tf_bus_area(c_tf_turn: float, j_tf_bus: float) -> float:
-    """Calculate tf bus area."""
+    """Divide TF turn current by bus current density to obtain the bus area [m²]."""
     return c_tf_turn / j_tf_bus
 
 
 def _tf_resistive_bus_resistance(
     rho_tf_bus: float, len_tf_bus: float, a_tf_bus: float
 ) -> float:
-    """Calculate tf resistive bus resistance."""
+    """Return TF bus resistance [ohm] as resistivity times length divided by area."""
     return rho_tf_bus * len_tf_bus / a_tf_bus
 
 
 def _tf_bus_mass(len_tf_bus: float, a_tf_bus: float) -> float:
-    """Calculate tf bus mass."""
+    """Multiply TF bus length, cross-sectional area, and copper density [kg]."""
     return len_tf_bus * a_tf_bus * constants.DEN_COPPER
 
 
@@ -78,12 +78,12 @@ def _tf_resistive_system_resistance(
 def _tf_steady_voltage_kv(
     res_tf_system_total: float, c_tf_turn: float, n_tf_coils: float
 ) -> float:
-    """Calculate tf steady voltage kv."""
+    """Return total TF system resistive voltage divided by the number of coils [kV]."""
     return 1.0e-3 * res_tf_system_total * c_tf_turn / n_tf_coils
 
 
 def _tf_bus_power_mw(c_tf_turn: float, tfbusres: float) -> float:
-    """Calculate tf bus power mw."""
+    """Multiply TF turn current squared by bus resistance and convert to MW."""
     return 1.0e-6 * c_tf_turn**2 * tfbusres
 
 
@@ -105,7 +105,7 @@ def _tf_resistive_power_mw(
 
 
 def _tf_wall_plug_mw(tfcmw: float, etatf: float) -> float:
-    """Calculate tf wall plug mw."""
+    """Divide TF coil power by supply efficiency to obtain wall-plug power [MW]."""
     return tfcmw / etatf
 
 
@@ -549,7 +549,10 @@ def _mw_to_kw(power_mw: float) -> float:
 def _pf_interval_power_w(
     poloidalenergy: np.ndarray, times: tuple[float, ...], idx: int
 ) -> float:
-    """Calculate the interval energy rate [W], or the legacy short-interval sentinel."""
+    """Divide stored-energy change by the interval duration [W].
+
+    Return 9.9e9 W when the duration magnitude is at most one second.
+    """
     if abs(times[idx + 1] - times[idx]) > 1.0e0:
         return (poloidalenergy[idx + 1] - poloidalenergy[idx]) / (
             times[idx + 1] - times[idx]
@@ -703,7 +706,7 @@ def _pf_resistive_mw(turns: float, current_a: float, resistance: float) -> float
 def _fw_blkt_pump_mw(
     p_fw_coolant_pump_mw: float, p_blkt_coolant_pump_mw: float
 ) -> float:
-    """Calculate fw blkt pump mw."""
+    """Sum first-wall and blanket coolant pumping powers [MW]."""
     return p_fw_coolant_pump_mw + p_blkt_coolant_pump_mw
 
 
@@ -725,14 +728,14 @@ def _coolant_pump_total_mw(
 def _pump_losses_mw(
     p_coolant_pump_elec_total_mw: float, p_coolant_pump_total_mw: float
 ) -> float:
-    """Calculate pump losses mw."""
+    """Subtract coolant pumping power from the pumps' electrical demand [MW]."""
     return p_coolant_pump_elec_total_mw - p_coolant_pump_total_mw
 
 
 def _hcd_losses_mw(
     p_hcd_electric_total_mw: float, p_hcd_injected_total_mw: float
 ) -> float:
-    """Calculate hcd losses mw."""
+    """Subtract injected heating power from HCD electrical demand [MW]."""
     return p_hcd_electric_total_mw - p_hcd_injected_total_mw
 
 
@@ -741,7 +744,7 @@ def _breeder_heat_mw(
     f_nuc_pow_bz_liq: float,
     p_blkt_breeder_pump_mw: float,
 ) -> float:
-    """Calculate breeder heat mw."""
+    """Sum the breeder's share of nuclear heating and its pumping power [MW]."""
     return (p_blkt_nuclear_heat_total_mw * f_nuc_pow_bz_liq) + p_blkt_breeder_pump_mw
 
 

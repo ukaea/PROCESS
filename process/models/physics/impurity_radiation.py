@@ -406,7 +406,7 @@ def calculate_impurity_radiation_power_density_kernel(
     nd_electron_profile: np.ndarray,
     temp_electron_profile_kev: np.ndarray,
 ) -> np.ndarray:
-    """Calculate the impurity radiation density [W/m³] from explicit table operands.
+    """Calculate one impurity species' radiation power-density profile [W/m³].
 
     Parameters
     ----------
@@ -426,7 +426,7 @@ def calculate_impurity_radiation_power_density_kernel(
     Returns
     -------
     :
-        Total impurity radiation density [W/m³].
+        Radiation power density due to this impurity at each profile point [W/m³].
     """
     bins = temp_impurity_keV_row[:table_length]
     indices = np.digitize(temp_electron_profile_kev, bins)

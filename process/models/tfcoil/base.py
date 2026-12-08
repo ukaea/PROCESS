@@ -3211,7 +3211,7 @@ def _zero_cs_axial_stress(
 
 @numba.njit(cache=True)
 def _stress_modulus_ratio(material: float, effective: float) -> float:
-    """Return a modulus ratio used to unsmear stresses."""
+    """Divide the constituent material modulus by the effective composite modulus."""
     return material / effective
 
 

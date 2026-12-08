@@ -178,7 +178,7 @@ def _cs_resistance(p_cs_resistive_flat_top: float, c_pf_cs_coil_peak_ma: float) 
 
 
 def _pf_bus_length(rmajor: float) -> float:
-    """Return the bus length (m) using the parameters from routine PFPWR."""
+    """Estimate PF bus length [m] as eight major radii plus 140 m."""
     return 8.0e0 * rmajor + 140.0e0
 
 
@@ -188,7 +188,7 @@ def _pf_bus_area(c_pf_coil_turn_peak_input: float) -> float:
 
 
 def _pf_bus_resistance(rhopfbus: float, pfbusl: float, albusa: float) -> float:
-    """Return the CS bus resistance (ohm), including the power supply."""
+    """Return PF bus resistance [ohm] as resistivity times length divided by area."""
     # The former factor of 1.5 is included in rhopfbus.
     return rhopfbus * pfbusl / (albusa / 10000)
 
