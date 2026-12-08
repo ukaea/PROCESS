@@ -199,7 +199,6 @@ max-locals = 17
     "RUF059",
     "T201",
 ]
-"tests/{consistency3.4.2,immutability3.4.2}/**" = ["E501", "ISC004", "RUF069"]
 "examples/**" = [ 'B018', 'E402']
 "{tests,tracking,documentation/scripts,examples}/**" = ['INP001']
 "process/{core/io/plot/summary.py,data_structure/*}" = ["E501"]
