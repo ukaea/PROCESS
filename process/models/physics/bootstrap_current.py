@@ -85,21 +85,21 @@ def bootstrap_fraction_iter89(
     Parameters
     ----------
     aspect :
-        Plasma aspect ratio.
+        Plasma aspect ratio (A) [-].
     beta :
-        Plasma total beta.
+        Plasma total beta (β) [-].
     b_plasma_toroidal_on_axis :
         Toroidal field on axis [T].
     plasma_current :
-        Plasma current [A].
+        Plasma current (Iₚ) [A].
     q95 :
-        Safety factor at 95% surface.
+        Safety factor at 95% surface (q₉₅) [-].
     q0 :
-        Central safety factor.
+        Central safety factor (q₀) [-].
     rmajor :
-        Plasma major radius [m].
+        Plasma major radius (R₀) [m].
     vol_plasma :
-        Plasma volume [m³].
+        Plasma volume (V) [m³].
 
     Returns
     -------
@@ -108,13 +108,13 @@ def bootstrap_fraction_iter89(
 
     Notes
     -----
-    This function performs the original ITER calculation of the plasma current
+    - This function performs the original ITER calculation of the plasma current
     bootstrap fraction.
 
     References
     ----------
-    ITER Physics Design Guidelines: 1989 [IPDG89], N. A. Uckan et al,
-    ITER Documentation Series No.10, IAEA/ITER/DS/10, IAEA, Vienna, 1990
+    [1] ITER Physics Design Guidelines: 1989 [IPDG89], N. A. Uckan et al.
+    [2] ITER Documentation Series No.10, IAEA/ITER/DS/10, IAEA, Vienna, 1990.
     """
     # Calculate the bootstrap current coefficient
     c_bs = 1.32 - 0.235 * (q95 / q0) + 0.0185 * (q95 / q0) ** 2
@@ -151,21 +151,21 @@ def bootstrap_fraction_wilson(
     Parameters
     ----------
     alphaj :
-        Current profile index.
+        Current profile index (αⱼ) [-].
     alphap :
-        Pressure profile index.
+        Pressure profile index (αₚ) [-].
     alphat :
-        Temperature profile index.
+        Temperature profile index (αₜ) [-].
     betpth :
-        Thermal component of poloidal beta.
+        Thermal component of poloidal beta [-].
     q0 :
-        Safety factor on axis.
+        Safety factor on axis (q₀) [-].
     q95 :
-        Edge safety factor.
+        Edge safety factor (q₉₅) [-].
     rmajor :
-        Major radius [m].
+        Major radius (R₀) [m].
     rminor :
-        Minor radius [m].
+        Minor radius (a) [m].
 
     Returns
     -------
@@ -179,14 +179,13 @@ def bootstrap_fraction_wilson(
 
     Notes
     -----
-    This function calculates the bootstrap current fraction using the numerically
+    - This function calculates the bootstrap current fraction using the numerically
     fitted algorithm written by Howard Wilson.
 
     References
     ----------
-    AEA FUS 172: Physics Assessment for the European Reactor Study, 1989
-
-    H. R. Wilson, Nuclear Fusion 32 (1992) 257
+    [1] AEA FUS 172: Physics Assessment for the European Reactor Study, 1989.
+    [2] H. R. Wilson, Nuclear Fusion 32 (1992) 257.
     """
     term1 = np.log(0.5)
     term2 = np.log(q0 / q95)
@@ -280,19 +279,19 @@ def bootstrap_fraction_sakai(
     Parameters
     ----------
     beta_poloidal :
-        Plasma poloidal beta.
+        Plasma poloidal beta (βₚ) [-].
     q95 :
-        Safety factor at 95% of the plasma radius.
+        Safety factor at 95% of the plasma radius (q₉₅) [-].
     q0 :
-        Safety factor at the magnetic axis.
+        Safety factor at the magnetic axis (q₀) [-].
     alphan :
-        Density profile index.
+        Density profile index (αₙ) [-].
     alphat :
-        Temperature profile index.
+        Temperature profile index (αₜ) [-].
     eps :
-        Inverse aspect ratio.
+        Inverse aspect ratio (ε) [-].
     ind_plasma_internal_norm :
-        Plasma normalized internal inductance.
+        Plasma normalized internal inductance (lᵢ) [-].
 
     Returns
     -------
@@ -314,7 +313,7 @@ def bootstrap_fraction_sakai(
 
     References
     ----------
-    R. Sakai, T. Fujita, and A. Okamoto, "Derivation of bootstrap current fraction
+    [1] R. Sakai, T. Fujita, and A. Okamoto, "Derivation of bootstrap current fraction
     scaling formula for 0-D system code analysis," Fusion Engineering and Design,
     vol. 149, p. 111322, Dec. 2019,
     doi: https://doi.org/10.1016/j.fusengdes.2019.111322.
@@ -345,15 +344,15 @@ def bootstrap_fraction_aries(
     Parameters
     ----------
     beta_poloidal :
-        Plasma poloidal beta.
+        Plasma poloidal beta (βₚ) [-].
     ind_plasma_internal_norm :
-        Plasma normalized internal inductance.
+        Plasma normalized internal inductance (lᵢ) [-].
     core_density :
-        Core plasma density.
+        Core plasma density (n₀) [m⁻³].
     average_density :
-        Average plasma density.
+        Average plasma density (⟨n⟩) [m⁻³].
     inverse_aspect :
-        Inverse aspect ratio.
+        Inverse aspect ratio (ε) [-].
 
     Returns
     -------
@@ -362,12 +361,12 @@ def bootstrap_fraction_aries(
 
     Notes
     -----
-    The source reference does not provide any info about the derivation of the
+    - The source reference does not provide any info about the derivation of the
     formula. It is only stated.
 
     References
     ----------
-    Zoran Dragojlovic et al., "An advanced computational algorithm for systems
+    [1] Zoran Dragojlovic et al., "An advanced computational algorithm for systems
     analysis of tokamak power plants," Fusion Engineering and Design, vol. 85,
     no. 2, pp. 243-265, Apr. 2010,
     doi: https://doi.org/10.1016/j.fusengdes.2010.02.015.
@@ -393,13 +392,13 @@ def bootstrap_fraction_andrade(
     Parameters
     ----------
     beta_poloidal :
-        Plasma poloidal beta.
+        Plasma poloidal beta (βₚ) [-].
     core_pressure :
-        Core plasma pressure.
+        Core plasma pressure (p₀) [Pa].
     average_pressure :
-        Average plasma pressure.
+        Average plasma pressure (⟨p⟩) [Pa].
     inverse_aspect :
-        Inverse aspect ratio.
+        Inverse aspect ratio (ε) [-].
 
     Returns
     -------
@@ -417,7 +416,7 @@ def bootstrap_fraction_andrade(
 
     References
     ----------
-    M. C. R. Andrade and G. O. Ludwig, "Scaling of bootstrap current on equilibrium
+    [1] M. C. R. Andrade and G. O. Ludwig, "Scaling of bootstrap current on equilibrium
     and plasma profile parameters in tokamak plasmas," Plasma Physics and Controlled
     Fusion, vol. 50, no. 6, pp. 065001-065001, Apr. 2008,
     doi: https://doi.org/10.1088/0741-3335/50/6/065001.
@@ -443,13 +442,13 @@ def bootstrap_fraction_hoang(
     Parameters
     ----------
     beta_poloidal :
-        Plasma poloidal beta.
+        Plasma poloidal beta (βₚ) [-].
     pressure_index :
-        Pressure profile index.
+        Pressure profile index (αₚ) [-].
     current_index :
-        Current profile index.
+        Current profile index (αⱼ) [-].
     inverse_aspect :
-        Inverse aspect ratio.
+        Inverse aspect ratio (ε) [-].
 
     Returns
     -------
@@ -468,7 +467,7 @@ def bootstrap_fraction_hoang(
 
     References
     ----------
-    G. T. Hoang and R. V. Budny, "The bootstrap fraction in TFTR," AIP conference
+    [1] G. T. Hoang and R. V. Budny, "The bootstrap fraction in TFTR," AIP conference
     proceedings, Jan. 1997, doi: https://doi.org/10.1063/1.53414.
     """
     # Using the standard variable naming from the Hoang et.al. paper
@@ -501,15 +500,15 @@ def bootstrap_fraction_wong(
     Parameters
     ----------
     beta_poloidal :
-        Plasma poloidal beta.
+        Plasma poloidal beta (βₚ) [-].
     density_index :
-        Density profile index.
+        Density profile index (αₙ) [-].
     temperature_index :
-        Temperature profile index.
+        Temperature profile index (αₜ) [-].
     inverse_aspect :
-        Inverse aspect ratio.
+        Inverse aspect ratio (ε) [-].
     elongation :
-        Plasma elongation.
+        Plasma elongation (κ) [-].
 
     Returns
     -------
@@ -530,11 +529,11 @@ def bootstrap_fraction_wong(
 
     References
     ----------
-    C.-P. Wong, J. C. Wesley, R. D. Stambaugh, and E. T. Cheng, "Toroidal reactor
+    [1] C.-P. Wong, J. C. Wesley, R. D. Stambaugh, and E. T. Cheng, "Toroidal reactor
     designs as a function of aspect ratio and elongation," vol. 42, no. 5,
     pp. 547-556, May 2002, doi: https://doi.org/10.1088/0029-5515/42/5/307.
 
-    Miller, R L, "Stable bootstrap-current driven equilibria for low aspect ratio
+    [2] Miller, R L, "Stable bootstrap-current driven equilibria for low aspect ratio
     tokamaks". Switzerland: N. p., 1996.
     Web.https://fusion.gat.com/pubs-ext/MISCONF96/A22433.pdf
     """
@@ -562,19 +561,19 @@ def bootstrap_fraction_gi_I(  # noqa: N802
     Parameters
     ----------
     beta_poloidal :
-        Plasma poloidal beta.
+        Plasma poloidal beta (βₚ) [-].
     pressure_index :
-        Pressure profile index.
+        Pressure profile index (αₚ) [-].
     temperature_index :
-        Temperature profile index.
+        Temperature profile index (αₜ) [-].
     inverse_aspect :
-        Inverse aspect ratio.
+        Inverse aspect ratio (ε) [-].
     effective_charge :
-        Plasma effective charge.
+        Plasma effective charge (Z_eff) [-].
     q95 :
-        Safety factor at 95% of the plasma radius.
+        Safety factor at 95% of the plasma radius (q₉₅) [-].
     q0 :
-        Safety factor at the magnetic axis.
+        Safety factor at the magnetic axis (q₀) [-].
 
     Returns
     -------
@@ -598,7 +597,7 @@ def bootstrap_fraction_gi_I(  # noqa: N802
 
     References
     ----------
-    K. Gi, M. Nakamura, Kenji Tobita, and Y. Ono, "Bootstrap current fraction
+    [1] K. Gi, M. Nakamura, Kenji Tobita, and Y. Ono, "Bootstrap current fraction
     scaling for a tokamak reactor design study," Fusion Engineering and Design,
     vol. 89, no. 11, pp. 2709-2715, Aug. 2014,
     doi: https://doi.org/10.1016/j.fusengdes.2014.07.009.
@@ -631,15 +630,15 @@ def bootstrap_fraction_gi_II(  # noqa: N802
     Parameters
     ----------
     beta_poloidal :
-        Plasma poloidal beta.
+        Plasma poloidal beta (βₚ) [-].
     pressure_index :
-        Pressure profile index.
+        Pressure profile index (αₚ) [-].
     temperature_index :
-        Temperature profile index.
+        Temperature profile index (αₜ) [-].
     inverse_aspect :
-        Inverse aspect ratio.
+        Inverse aspect ratio (ε) [-].
     effective_charge :
-        Plasma effective charge.
+        Plasma effective charge (Z_eff) [-].
 
     Returns
     -------
@@ -664,7 +663,7 @@ def bootstrap_fraction_gi_II(  # noqa: N802
 
     References
     ----------
-    K. Gi, M. Nakamura, Kenji Tobita, and Y. Ono, "Bootstrap current fraction
+    [1] K. Gi, M. Nakamura, Kenji Tobita, and Y. Ono, "Bootstrap current fraction
     scaling for a tokamak reactor design study," Fusion Engineering and Design,
     vol. 89, no. 11, pp. 2709-2715, Aug. 2014,
     doi: https://doi.org/10.1016/j.fusengdes.2014.07.009.
@@ -698,19 +697,19 @@ def bootstrap_fraction_sugiyama_l_mode(
     Parameters
     ----------
     eps :
-        Inverse aspect ratio.
+        Inverse aspect ratio (ε) [-].
     beta_poloidal :
-        Plasma poloidal beta.
+        Plasma poloidal beta (βₚ) [-].
     alphan :
-        Density profile index.
+        Density profile index (αₙ) [-].
     alphat :
-        Temperature profile index.
+        Temperature profile index (αₜ) [-].
     zeff :
-        Plasma effective charge.
+        Plasma effective charge (Z_eff) [-].
     q95 :
-        Safety factor at 95% of the plasma radius.
+        Safety factor at 95% of the plasma radius (q₉₅) [-].
     q0 :
-        Safety factor at the magnetic axis.
+        Safety factor at the magnetic axis (q₀) [-].
 
     Returns
     -------
@@ -725,7 +724,7 @@ def bootstrap_fraction_sugiyama_l_mode(
 
     References
     ----------
-    S. Sugiyama, T. Goto, H. Utoh, and Y. Sakamoto, "Improvement of core plasma
+    [1] S. Sugiyama, T. Goto, H. Utoh, and Y. Sakamoto, "Improvement of core plasma
     power and current balance models for tokamak systems code considering H-mode
     plasma profiles," Fusion Engineering and Design, vol. 216, p. 115022,
     Jul. 2025, doi:https://doi.org/10.1016/j.fusengdes.2025.115022.
@@ -761,25 +760,25 @@ def bootstrap_fraction_sugiyama_h_mode(
     Parameters
     ----------
     eps :
-        Inverse aspect ratio.
+        Inverse aspect ratio (ε) [-].
     beta_poloidal :
-        Plasma poloidal beta.
+        Plasma poloidal beta (βₚ) [-].
     alphan :
-        Density profile index.
+        Density profile index (αₙ) [-].
     alphat :
-        Temperature profile index.
+        Temperature profile index (αₜ) [-].
     tbeta :
-        Second temperature profile index.
+        Second temperature profile index (αₜ₂) [-].
     zeff :
-        Plasma effective charge.
+        Plasma effective charge (Z_eff) [-].
     q95 :
-        Safety factor at 95% of the plasma radius.
+        Safety factor at 95% of the plasma radius (q₉₅) [-].
     q0 :
-        Safety factor at the magnetic axis.
+        Safety factor at the magnetic axis (q₀) [-].
     radius_plasma_pedestal_density_norm :
-        Normalised plasma radius of density pedestal.
+        Normalised plasma radius of density pedestal [-].
     nd_plasma_pedestal_electron :
-        Electron number density at the pedestal [m⁻³].
+        Electron number density at the pedestal  [m⁻³].
     n_greenwald :
         Greenwald density limit [m⁻³].
     temp_plasma_pedestal_electron_kev :
@@ -800,7 +799,7 @@ def bootstrap_fraction_sugiyama_h_mode(
 
     References
     ----------
-    S. Sugiyama, T. Goto, H. Utoh, and Y. Sakamoto, "Improvement of core plasma
+    [1] S. Sugiyama, T. Goto, H. Utoh, and Y. Sakamoto, "Improvement of core plasma
     power and current balance models for tokamak systems code considering H-mode
     plasma profiles," Fusion Engineering and Design, vol. 216, p. 115022,
     Jul. 2025, doi: https://doi.org/10.1016/j.fusengdes.2025.115022.
@@ -842,27 +841,27 @@ def _nevins_integral(
     y :
         Abscissa of integration, normalized minor radius.
     nd_plasma_electrons_vol_avg :
-        Volume averaged electron density [/m³].
+        Volume averaged electron density (⟨nₑ⟩) [/m³].
     te :
-        Volume averaged electron temperature [keV].
+        Volume averaged electron temperature (⟨Tₑ⟩) [keV].
     b_plasma_toroidal_on_axis :
-        Toroidal field on axis [T].
+        Toroidal field on axis (Bᴛ(R₀)) [T].
     rminor :
-        Plasma minor radius [m].
+        Plasma minor radius (a) [m].
     rmajor :
-        Plasma major radius [m].
+        Plasma major radius (R₀) [m].
     zeff :
-        Plasma effective charge.
+        Plasma effective charge (Z_eff) [-].
     alphat :
-        Temperature profile index.
+        Temperature profile index (αₜ) [-].
     alphan :
-        Density profile index.
+        Density profile index (αₙ) [-].
     q0 :
-        Normalized safety factor at the magnetic axis.
+        Normalized safety factor at the magnetic axis (q₀) [-].
     q95 :
-        Normalized safety factor at 95% of the plasma radius.
+        Normalized safety factor at 95% of the plasma radius (q₉₅) [-].
     beta_toroidal :
-        Toroidal plasma beta.
+        Toroidal plasma beta (βₜ) [-].
 
     Returns
     -------
@@ -871,12 +870,12 @@ def _nevins_integral(
 
     References
     ----------
-    Keii Gi, Makoto Nakamura, Kenji Tobita, Yasushi Ono,
+    [1] Keii Gi, Makoto Nakamura, Kenji Tobita, Yasushi Ono,
     "Bootstrap current fraction scaling for a tokamak reactor design study,"
     Fusion Engineering and Design, Volume 89, Issue 11, 2014, Pages 2709-2715,
     ISSN 0920-3796, https://doi.org/10.1016/j.fusengdes.2014.07.009.
 
-    Nevins, W. M. "Summary report: ITER specialists' meeting on heating and current
+    [2] Nevins, W. M. "Summary report: ITER specialists' meeting on heating and current
     drive." ITER-TN-PH-8-4, June 1988.
     """
     # Compute average electron beta
@@ -916,7 +915,23 @@ def _nevins_peak_electron_beta(
     temp_plasma_electron_on_axis_kev: float,
     b_plasma_toroidal_on_axis: float,
 ) -> float:
-    """Calculate electron beta at the plasma centre."""
+    """Calculate electron beta at the plasma centre.
+
+    Parameters
+    ----------
+    nd_plasma_electron_on_axis :
+        Electron density at the plasma centre (nₑ₀) [/m³].
+    temp_plasma_electron_on_axis_kev :
+        Electron temperature at the plasma centre (Tₑ₀) [keV].
+    b_plasma_toroidal_on_axis :
+        Toroidal field on axis (Bᴛ(R₀)) [T].
+
+    Returns
+    -------
+    :
+        Electron beta at the plasma centre (βₑ₀) [-].
+
+    """
     return (
         nd_plasma_electron_on_axis
         * temp_plasma_electron_on_axis_kev
@@ -934,7 +949,30 @@ def _nevins_fraction_from_integral(
     ainteg: float,
     plasma_current: float,
 ) -> float:
-    """Convert the Nevins definite integral to a bootstrap current fraction."""
+    """Convert the Nevins definite integral to a bootstrap current fraction.
+
+    Parameters
+    ----------
+    betae0 :
+        Electron beta at the plasma centre (βₑ₀) [-].
+    rmajor :
+        Major radius of the plasma (R₀) [m].
+    b_plasma_toroidal_on_axis :
+        Toroidal field on axis (Bᴛ(R₀)) [T].
+    q95 :
+        Safety factor at 95% of the plasma minor radius (q₉₅) [-].
+    ainteg :
+        Nevins definite integral [-].
+    plasma_current :
+        Total plasma current (Iₚ) [A].
+
+    Returns
+    -------
+    :
+        Bootstrap current fraction (f_c) [-].
+
+
+    """
     aibs = 2.5 * betae0 * rmajor * b_plasma_toroidal_on_axis * q95 * ainteg
     return 1.0e6 * aibs / plasma_current
 
@@ -1239,29 +1277,29 @@ class PlasmaBootstrapCurrent(Model):
         Parameters
         ----------
         alphan :
-            Density profile index.
+            Density profile index (αₙ) [-].
         alphat :
-            Temperature profile index.
+            Temperature profile index (αₜ) [-].
         beta_toroidal :
-            Toroidal plasma beta.
+            Toroidal plasma beta (βᴛ) [-].
         b_plasma_toroidal_on_axis :
-            Toroidal field on axis [T].
+            Toroidal field on axis (Bᴛ(R₀)) [T].
         nd_plasma_electrons_vol_avg :
-            Electron density [/m³].
+            Electron density (⟨nₑ⟩) [/m³].
         plasma_current :
-            Plasma current [A].
+            Plasma current (Iₚ) [A].
         q95 :
-            Safety factor at 95% surface.
+            Safety factor at 95% surface (q₉₅) [-].
         q0 :
-            Central safety factor.
+            Central safety factor (q₀) [-].
         rmajor :
-            Plasma major radius [m].
+            Plasma major radius (R₀) [m].
         rminor :
-            Plasma minor radius [m].
+            Plasma minor radius (a) [m].
         te :
-            Volume averaged plasma temperature [keV].
+            Volume averaged plasma temperature (⟨Tₑ⟩) [keV].
         zeff :
-            Plasma effective charge.
+            Plasma effective charge (Zₑff) [-].
 
         Returns
         -------
@@ -1270,18 +1308,18 @@ class PlasmaBootstrapCurrent(Model):
 
         Notes
         -----
-        This function calculates the bootstrap current fraction using the Nevins et al
+        - This function calculates the bootstrap current fraction using the Nevins et al
         method.
 
         References
         ----------
-        K. Gi, M. Nakamura, Kenji Tobita, and Y. Ono, "Bootstrap current fraction
+        [1] K. Gi, M. Nakamura, Kenji Tobita, and Y. Ono, "Bootstrap current fraction
         scaling for a tokamak reactor design study," Fusion Engineering and Design,
         vol. 89, no. 11, pp. 2709-2715, Aug. 2014,
         doi: https://doi.org/10.1016/j.fusengdes.2014.07.009.
 
-        Nevins, W. M. "Summary report: ITER specialists' meeting on heating and current
-        drive." ITER-TN-PH-8-4, June 1988.
+        [2] Nevins, W. M. "Summary report: ITER specialists' meeting on heating and
+        current drive." ITER-TN-PH-8-4, June 1988.
         """
         # Calculate peak electron beta at plasma centre, this is not the form used in
         # the paper. The paper assumes parabolic profiles for calculating core values
@@ -1753,7 +1791,24 @@ def _integrate_sauter_current(
 
 @nb.njit(cache=True)
 def _trapped_particle_astra(sqeps_reduced: np.ndarray, eps: np.ndarray) -> np.ndarray:
-    """Evaluate the ASTRA trapped particle fit for the selected annuli."""
+    """Evaluate the ASTRA trapped particle fit for the selected annuli.
+
+    Parameters
+    ----------
+    sqeps_reduced :
+        The reduced square of the inverse aspect ratio (√ε)² [-].
+    eps :
+        The inverse aspect ratio (ε) [-].
+
+    Returns
+    -------
+    :
+        The trapped particle fraction for each annulus [-].
+
+    References
+    ----------
+    [1] Emiliano Fable, private communication.
+    """
     # ASTRA method, from Emiliano Fable, private communication
     # (Excluding h term which dominates for inverse aspect ratios < 0.5,
     # and tends to take the trapped particle fraction to 1)
@@ -1766,10 +1821,24 @@ def _trapped_particle_astra(sqeps_reduced: np.ndarray, eps: np.ndarray) -> np.nd
 def _trapped_particle_sauter_2002(
     sqeps_reduced: np.ndarray, eps: np.ndarray
 ) -> np.ndarray:
-    """Evaluate the Sauter 2002 trapped particle fit for the selected annuli."""
-    # Equation 4 of Sauter 2002; https://doi.org/10.1088/0741-3335/44/9/315.
-    # Similar to, but not quite identical to above
+    """Evaluate the Sauter 2002 trapped particle fit for the selected annuli.
 
+    Parameters
+    ----------
+    sqeps_reduced :
+        The reduced square of the inverse aspect ratio (√ε)² [-].
+    eps :
+        The inverse aspect ratio (ε) [-].
+
+    Returns
+    -------
+    :
+        The trapped particle fraction for each annulus [-].
+
+    References
+    ----------
+    [1] Equation 4 of Sauter 2002; https://doi.org/10.1088/0741-3335/44/9/315.
+    """
     return 1.0 - (
         ((1.0 - eps) ** 2) / ((1.0 + 1.46 * sqeps_reduced) * np.sqrt(1.0 - eps**2))
     )
@@ -1777,10 +1846,24 @@ def _trapped_particle_sauter_2002(
 
 @nb.njit(cache=True)
 def _trapped_particle_sauter_2016(triang: float, eps: np.ndarray) -> np.ndarray:
-    """Evaluate the triangularity-corrected trapped particle fraction."""
-    # Sauter 2016; https://doi.org/10.1016/j.fusengdes.2016.04.033.
-    # Includes correction for triangularity
+    """Evaluate the triangularity-corrected trapped particle fraction.
 
+    Parameters
+    ----------
+    triang :
+        The plasma triangularity (δ) [-].
+    eps :
+        The inverse aspect ratio (ε) [-].
+
+    Returns
+    -------
+    :
+        The trapped particle fraction for each annulus [-].
+
+    References
+    ----------
+    [1] Sauter 2016; https://doi.org/10.1016/j.fusengdes.2016.04.033.
+    """
     epseff = 0.67 * (1.0 - 1.4 * triang * np.abs(triang)) * eps
 
     return 1.0 - (
@@ -1810,7 +1893,7 @@ def _electron_collisionality_sauter(
     n_charge_plasma_effective :
         Plasma effective charge (Z_eff) [-].
     inverse_q :
-        Inverse safety factor profile [-].
+        Inverse safety factor profile (1/q) [-].
     sqrt_inverse_aspect :
         The square root of the inverse aspect ratio array (√ε) [-].
     temp_plasma_electron_profile_kev :
@@ -1894,20 +1977,20 @@ def _ion_collisionality_sauter(
     rmajor :
         The plasma major radius (R₀) [m].
     inverse_q :
-        Inverse safety factor profile [-].
+        Inverse safety factor profile (1/q) [-].
     sqrt_inverse_aspect :
         The square root of the inverse aspect ratio profile [-].
     temp_plasma_ion_profile_kev :
-        The ion temperature profile [keV].
+        The ion temperature profile (Tᵢ) [keV].
     n_charge_main_ion :
-        The charge of the main ion species [-].
+        The charge of the main ion species (Zᵢ) [-].
     nd_plasma_ion_profile :
-        The ion density profile [m⁻³].
+        The ion density profile (nᵢ) [m⁻³].
 
     Returns
     -------
     :
-        The normalized ion collisionality (νᵢ⁎).
+        The normalized ion collisionality (νᵢ⁎) [-].
 
     Raises
     ------
@@ -1978,19 +2061,19 @@ def _calculate_l31_coefficient(
     Parameters
     ----------
     radial_elements :
-        Radial element indexes.
+        Radial element indexes [-].
     f_trapped_particles :
-        Trapped particle fraction profile at the selected elements.
+        Trapped particle fraction profile at the selected elements (fₜ) [-].
     normalised_electron_collisionality :
-        Electron collisionality profile at the selected elements.
+        Electron collisionality profile at the selected elements (νₑ⁎) [-].
     zeff :
-        Effective charge profile.
+        Effective charge profile (Z_eff) [-].
 
     Returns
     -------
     :
-        Dimensionless L31 coefficient.
-    """
+        Dimensionless L31 coefficient [-].
+    """  # noqa: RUF002
     charge_profile = zeff[radial_elements - 1]
 
     # f³¹_{teff}(νₑ⁎), Eq.14b # noqa: RUF003
@@ -2015,19 +2098,19 @@ def _calculate_l32_coefficient(
     Parameters
     ----------
     radial_elements :
-        Radial element indexes.
+        Radial element indexes [-].
     f_trapped_particles :
-        Trapped particle fraction profile at the selected elements.
+        Trapped particle fraction profile at the selected elements (fₜ) [-].
     zeff :
-        Effective charge profile.
+        Effective charge profile (Z_eff) [-].
     normalised_electron_collisionality :
-        Electron collisionality profile at the selected elements.
+        Electron collisionality profile at the selected elements (νₑ⁎) [-].
 
     Returns
     -------
     :
-        Dimensionless L32 coefficient.
-    """
+        Dimensionless L32 coefficient [-].
+    """  # noqa: RUF002
     charge_profile = zeff[radial_elements - 1]
 
     # f³²ᵉᵉ_{teff}(νₑ⁎), Eq.15d # noqa: RUF003
@@ -2068,19 +2151,19 @@ def _calculate_l34_coefficient(
     Parameters
     ----------
     radial_elements :
-        Radial element indexes.
+        Radial element indexes [-].
     f_trapped_particles :
-        Trapped particle fraction profile at the selected elements.
+        Trapped particle fraction profile at the selected elements (fₜ) [-].
     normalised_electron_collisionality :
-        Electron collisionality profile at the selected elements.
+        Electron collisionality profile at the selected elements (νₑ⁎) [-].
     zeff :
-        Effective charge profile.
+        Effective charge profile (Z_eff) [-].
 
     Returns
     -------
     :
         Dimensionless L34 coefficient.
-    """
+    """  # noqa: RUF002
     charge_profile = zeff[radial_elements - 1]
 
     # f³⁴_{teff}(νₑ⁎), Eq.16b, # noqa: RUF003
@@ -2114,7 +2197,7 @@ def _calculate_f_teff_31_coefficient(
     Returns
     -------
     :
-        The effective trapped particle fraction coefficient f³¹_{teff}.
+        The effective trapped particle fraction coefficient f³¹_{teff} [-].
 
     Notes
     -----
@@ -2161,7 +2244,7 @@ def _calculate_f_teff_32ee_coefficient(
     Returns
     -------
     :
-        The effective trapped particle fraction coefficient f³²ᵉᵉ_{teff}(νₑ⁎).
+        The effective trapped particle fraction coefficient f³²ᵉᵉ_{teff}(νₑ⁎) [-].
 
     Notes
     -----
@@ -2210,7 +2293,7 @@ def _calculate_f_teff_32ei_coefficient(
     Returns
     -------
     :
-        The effective trapped particle fraction coefficient f³²ᵉⁱ_{teff}(νₑ⁎).
+        The effective trapped particle fraction coefficient f³²ᵉⁱ_{teff}(νₑ⁎) [-].
 
     Notes
     -----
@@ -2260,7 +2343,7 @@ def _calculate_f_teff_34_coefficient(
     Returns
     -------
     :
-        The effective trapped particle fraction coefficient f³⁴_{teff}(νₑ⁎).
+        The effective trapped particle fraction coefficient f³⁴_{teff}(νₑ⁎) [-].
 
     Notes
     -----
@@ -2303,7 +2386,7 @@ def _calculate_alpha_0_coefficient(
     Returns
     -------
     :
-        The (α₀) coefficient.
+        The (α₀) coefficient [-].
 
     Notes
     -----
@@ -2342,7 +2425,7 @@ def _calculate_alpha_coefficient(
     Returns
     -------
     :
-        The (α) coefficient.
+        The (α) coefficient [-].
 
     Notes
     -----
@@ -2391,7 +2474,7 @@ def _calculate_f_32_ei_factor(
     Returns
     -------
     :
-        The F₃₂ₑᵢ(Y) factor.
+        The F₃₂ₑᵢ(Y) factor [-].
 
     Notes
     -----
@@ -2437,7 +2520,7 @@ def _calculate_f_32_ee_factor(
     Returns
     -------
     :
-        The F₃₂ₑₑ(X) factor.
+        The F₃₂ₑₑ(X) factor [-].
 
     Notes
     -----
@@ -2481,7 +2564,7 @@ def _calculate_f_31_factor(
     Returns
     -------
     :
-        The F₃₁ factor.
+        The F₃₁ factor [-].
 
     Notes
     -----
@@ -2525,11 +2608,11 @@ def _select_sauter_trapped_particle_fit(
     Parameters
     ----------
     radial_elements :
-        Radial element index in range 1 to nr.
+        Radial element index in range 1 to nr [-].
     triang :
-        Plasma triangularity.
+        Plasma triangularity (δ) [-].
     sqrt_inverse_aspect :
-        Square root of the inverse of the local aspect ratio.
+        Square root of the inverse of the local aspect ratio (√ε) [-].
     fit :
         Optional. Fit method (0 = ASTRA method, 1 = Sauter 2002, 2 = Sauter 2016).
         Default is 0.
@@ -2537,7 +2620,7 @@ def _select_sauter_trapped_particle_fit(
     Returns
     -------
     :
-        Trapped particle fraction.
+        Trapped particle fraction [-].
 
     Raises
     ------
@@ -2546,24 +2629,24 @@ def _select_sauter_trapped_particle_fit(
 
     Notes
     -----
-    This function calculates the trapped particle fraction at a given radius.
+    - This function calculates the trapped particle fraction at a given radius.
 
     References
     ----------
     Used in this paper:
 
-    O. Sauter, C. Angioni, Y. R. Lin-Liu;
+    [1] O. Sauter, C. Angioni, Y. R. Lin-Liu;
     Neoclassical conductivity and bootstrap current formulas for general
     axisymmetric equilibria and arbitrary collisionality regime. Phys. Plasmas
     1 July 1999; 6 (7): 2834-2839. https://doi.org/10.1063/1.873240
 
-    O. Sauter, R. J. Buttery, R. Felton, T. C. Hender, D. F. Howell, and
+    [2] O. Sauter, R. J. Buttery, R. Felton, T. C. Hender, D. F. Howell, and
     contributors to the E.-J. Workprogramme, "Marginal-limit for neoclassical
     tearing modes in JET H-mode discharges," Plasma Physics and Controlled Fusion,
     vol. 44, no. 9, pp. 1999-2019, Aug. 2002,
     doi: https://doi.org/10.1088/0741-3335/44/9/315.
 
-    O. Sauter, Geometric formulas for system codes including the effect of negative
+    [3] O. Sauter, Geometric formulas for system codes including the effect of negative
     triangularity, Fusion Engineering and Design, Volume 112, 2016, Pages 633-645,
     ISSN 0920-3796, https://doi.org/10.1016/j.fusengdes.2016.04.033.
     """
@@ -2643,7 +2726,7 @@ class SauterBootstrapCurrent(Model):
         rmajor :
             The major radius of the plasma (R₀) [m].
         triang :
-            The triangularity of the plasma [-].
+            The triangularity of the plasma (δ) [-].
         n_charge_plasma_effective_vol_avg :
             The volume-averaged effective charge of the plasma (Z_eff) [-].
         nd_plasma_electron_profile :
@@ -2651,26 +2734,26 @@ class SauterBootstrapCurrent(Model):
         roa :
             Normalised minor-radius profile r/a [-].
         temp_plasma_electron_profile_kev :
-            The electron temperature profile of the plasma [keV].
+            The electron temperature profile of the plasma (Tₑ) [keV].
         temp_plasma_ion_profile_kev :
-            The ion temperature profile of the plasma [keV].
+            The ion temperature profile of the plasma (Tᵢ) [keV].
         nd_plasma_ions_total_vol_avg :
-            The volume-averaged total ion density of the plasma [m⁻³].
+            The volume-averaged total ion density of the plasma (nᵢ) [m⁻³].
         nd_plasma_electrons_vol_avg :
-            The volume-averaged electron density of the plasma [m⁻³].
+            The volume-averaged electron density of the plasma (nₑ) [m⁻³].
         q0 :
-            The central safety factor [-].
+            The central safety factor (q₀) [-].
         q95 :
-            The edge safety factor at 95% of the minor radius [-].
+            The edge safety factor at 95% of the minor radius (q₉₅) [-].
         m_ions_total_amu :
-            The total ion mass in atomic mass units [amu] [-]. Retained for
+            The total ion mass in atomic mass units (mᵢ) [amu]. Retained for
             compatibility; the Sauter collisionality formula does not depend on it.
         f_plasma_fuel_helium3 :
             The fraction of helium-3 in the plasma fuel [-].
         b_plasma_toroidal_on_axis :
-            The toroidal magnetic field on the plasma axis (B₀) [T].
+            The toroidal magnetic field on the plasma axis (Bᴛ(R₀)) [T].
         plasma_current :
-            The total plasma current (I_p) [A].
+            The total plasma current (Iₚ) [A].
 
         Returns
         -------
@@ -2685,7 +2768,7 @@ class SauterBootstrapCurrent(Model):
 
         Notes
         -----
-        This function calculates the bootstrap current fraction using the Sauter,
+        - This function calculates the bootstrap current fraction using the Sauter,
         Angioni, and Lin-Liu scaling. The total ion density, including thermal
         impurities and hot beam ions, is treated as one ion population at the
         thermal ion temperature and with the effective main-ion charge. Fast-alpha
