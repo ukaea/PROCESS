@@ -77,27 +77,27 @@ def calculate_cylindrical_safety_factor(
     Parameters
     ----------
     rmajor : float
-        Major radius of the tokamak in meters.
+        Major radius of the plasma (R₀) [m].
     rminor : float
-        Minor radius of the tokamak in meters.
+        Minor radius of the plasma (a) [m].
     plasma_current : float
-        Plasma current in amperes.
+        Plasma current (Iₚ) [A].
     b_plasma_toroidal_on_axis : float
-        Toroidal magnetic field on axis in tesla.
+        Toroidal magnetic field on axis (Bᴛ(R₀)) [T].
     kappa95 : float
-        Elongation at 95% of the plasma boundary.
+        Elongation at 95% of the plasma boundary (κ₉₅) [-].
     triang95 : float
-        Triangularity at 95% of the plasma boundary.
+        Triangularity at 95% of the plasma boundary (δ₉₅) [-].
 
     Returns
     -------
-    float
-        Cylindrical safety factor [dimensionless].
+    :
+        Cylindrical safety factor [-].
 
     Notes
     -----
-    The cylindrical safety factor is calculated following the IPDG89 guidelines.
-    The formula accounts for plasma elongation and triangularity effects on the
+    - The cylindrical safety factor is calculated following the IPDG89 guidelines.
+    -The formula accounts for plasma elongation and triangularity effects on the
     safety factor through the kappa95 and triang95 parameters.
 
     """
@@ -177,13 +177,13 @@ def ps_fraction_scene(beta: float) -> float:
     Parameters
     ----------
     beta :
-        The plasma beta value.
+        The plasma beta value (β) [-].
 
 
     Returns
     -------
     :
-        The Pfirsch-Schlüter current fraction.
+        The Pfirsch-Schlüter current fraction [-].
 
     """
     return -9e-2 * beta
@@ -195,25 +195,25 @@ def _calculate_current_profile_index_wesson(qstar: float, q0: float) -> float:
     Parameters
     ----------
     qstar : float
-        Cylindrical safety factor.
+        Cylindrical safety factor (q*) [-].
     q0 : float
-        Safety factor on axis.
+        Safety factor on axis (q₀) [-].
 
     Returns
     -------
-    float
-        The Wesson current profile index.
+    :
+        The Wesson current profile index (αⱼ) [-].
 
     Notes
     -----
-        - It is recommended to use this method with the other Wesson relations for
-          normalised beta and normalised internal inductance.
-        - This relation is only true for the cyclindrical plasma approximation.
+    - It is recommended to use this method with the other Wesson relations for
+    normalised beta and normalised internal inductance.
+    - This relation is only true for the cyclindrical plasma approximation.
 
     References
     ----------
-        - Wesson, J. (2011) Tokamaks. 4th Edition, 2011 Oxford Science Publications,
-        International Series of Monographs on Physics, Volume 149.
+    [1] Wesson, J. (2011) Tokamaks. 4th Edition, 2011 Oxford Science Publications,
+    International Series of Monographs on Physics, Volume 149.
 
     """
     return qstar / q0 - 1.0
@@ -296,25 +296,30 @@ def _calculate_plasma_masses(
 
     Parameters
     ----------
-    m_fuel_amu : float
+    m_fuel_amu :
         Average mass of fuel [amu].
-    m_ions_total_amu : float
+    m_ions_total_amu :
         Average mass of all ions [amu].
-    nd_plasma_ions_total_vol_avg : float
-        Total ion density [/m3].
-    nd_plasma_fuel_ions_vol_avg : float
-        Fuel ion density [/m3].
-    nd_plasma_alphas_thermal_vol_avg : float
-        Alpha ash density [/m3].
-    vol_plasma : float
-        Plasma volume [m3].
-    nd_plasma_electrons_vol_avg : float
-        Volume averaged electron density [/m3].
+    nd_plasma_ions_total_vol_avg :
+        Total ion density [/m³].
+    nd_plasma_fuel_ions_vol_avg :
+        Fuel ion density [/m³].
+    nd_plasma_alphas_thermal_vol_avg :
+        Alpha ash density [/m³].
+    vol_plasma :
+        Plasma volume  [m³].
+    nd_plasma_electrons_vol_avg :
+        Volume averaged electron density (⟨nₑ⟩) [/m³].
 
     Returns
     -------
-    tuple[float, float, float, float, float]
-        A tuple containing:
+    :
+        A tuple containing the masses of the plasma components:
+        - m_plasma_fuel_ions: Mass of fuel ions [kg].
+        - m_plasma_ions_total: Mass of all ions [kg].
+        - m_plasma_alpha: Mass of alpha particles [kg].
+        - m_plasma_electron: Mass of electrons [kg].
+        - m_plasma: Total plasma mass [kg].
 
     """
     # Calculate mass of fuel ions
@@ -356,21 +361,21 @@ def _calculate_total_plasma_heating_power(
 
     Parameters
     ----------
-    f_p_alpha_plasma_deposited : float
-        Fraction of alpha power deposited in plasma.
-    p_alpha_total_mw : float
+    f_p_alpha_plasma_deposited :
+        Fraction of alpha power deposited in plasma [-].
+    p_alpha_total_mw :
         Total alpha power [MW].
-    p_non_alpha_charged_mw : float
+    p_non_alpha_charged_mw :
         Non-alpha charged particle heating power [MW].
-    p_plasma_ohmic_mw : float
+    p_plasma_ohmic_mw :
         Ohmic heating power [MW].
-    p_hcd_injected_total_mw : float
+    p_hcd_injected_total_mw :
         Total heating power from HCD injection [MW].
 
     Returns
     -------
-    float
-        Total plasma heating power [MW].
+    :
+        Total plasma heating power (Pₕₑₐₜ) [MW].
     """
     return (
         f_p_alpha_plasma_deposited * p_alpha_total_mw
@@ -389,16 +394,16 @@ def _calculate_stored_thermal_energy(
 
     Parameters
     ----------
-    vol_plasma : float
+    vol_plasma :
         Plasma volume [m³].
-    nd_plasma_vol_avg : float
+    nd_plasma_vol_avg :
         Volume averaged plasma density (⟨n⟩) [/m³].
-    temp_plasma_density_weighted_vol_avg_kev : float
+    temp_plasma_density_weighted_vol_avg_kev :
         Volume averaged density weighted plasma temperature (⟨T⟩ₙ) [keV].
 
     Returns
     -------
-    tuple[float, float]
+    :
         A tuple containing:
         - Volume averaged thermal energy density [J/m³].
         - Total stored thermal energy in the plasma [J].
@@ -424,7 +429,31 @@ def _plasma_resistance(
     zeff: float,
     plasma_res_factor: float,
 ) -> tuple[float, float]:
-    """Return neoclassical enhancement and plasma resistance (ohms)."""
+    """Return neoclassical enhancement and plasma resistance [Ω].
+
+    Parameters
+    ----------
+    kappa95 :
+        Plasma elongation at 95% flux surface (κ₉₅) [-].
+    rmajor :
+        Major radius of the plasma (R₀) [m].
+    rminor :
+        Minor radius of the plasma (a) [m].
+    temp_plasma_electron_density_weighted_kev :
+        Density weighted electron temperature of the plasma (⟨Tₑ⟩ₙ) [keV].
+    zeff :
+        Effective charge of the plasma (Zₑff) [-].
+    plasma_res_factor :
+        Plasma resistivity factor [-].
+
+    Returns
+    -------
+    :
+        A tuple containing:
+        - Neo-classical resistivity enhancement factor [-].
+        - Plasma resistance [Ω].
+
+    """
     # Density weighted electron temperature in 10 keV units
     t10 = temp_plasma_electron_density_weighted_kev / 10.0
 
@@ -454,7 +483,7 @@ def _plasma_ohmic_power(
     res_plasma: float,
     vol_plasma: float,
 ) -> tuple[float, float]:
-    """Return ohmic heating density (MW/m³) and power (MW)."""
+    """Return ohmic heating density [MW/m³] and power [MW]."""
     # Ohmic heating power per unit volume
 
     pden_plasma_ohmic_mw = (
@@ -467,29 +496,29 @@ def _plasma_ohmic_power(
 
 
 def _integrated_power(power_density_mw: float, volume: float) -> float:
-    """Integrate volume-averaged power density (MW/m³) over volume (m³)."""
+    """Integrate volume-averaged power density [MW/m³] over volume [m³]."""
     return power_density_mw * volume
 
 
 def _divertor_power(fraction: float, separatrix_power_mw: float) -> float:
-    """Return the power (MW) allocated to a divertor leg or SOL."""
+    """Return the power [MW] allocated to a divertor leg or SOL."""
     return fraction * separatrix_power_mw
 
 
 def _ramp_time(plasma_current: float, current_ramp_rate: float) -> float:
-    """Return ramp time (s) for current (A) and rate (A/s)."""
+    """Return ramp time [s] for current [A] and rate [A/s]."""
     return plasma_current / current_ramp_rate
 
 
 def _total_thermal_energy(
     electron: float | np.ndarray, ion: float | np.ndarray
 ) -> float | np.ndarray:
-    """Add electron and ion energy or energy density."""
+    """Add electron and ion energy or energy density [J] or [J/m³]."""
     return electron + ion
 
 
 def _impurity_ion_density(impurity_fraction: float, electron_density: float) -> float:
-    """Return impurity ion density (m⁻³)."""
+    """Return impurity ion density [m⁻³]."""
     return impurity_fraction * electron_density
 
 
@@ -516,7 +545,7 @@ def _effective_charge_profile(
 
 
 def _power_imbalance(power_in: float, power_out: float) -> float:
-    """Return the signed power imbalance (MW)."""
+    """Return the signed power imbalance [MW]."""
     return power_in - power_out
 
 
@@ -564,26 +593,26 @@ def _auxiliary_current_fraction(
 
 
 def _beam_alpha_rate_density(p_beam_alpha_mw: float, vol_plasma: float) -> float:
-    """Convert beam alpha power (MW) into reactions per m³ per second."""
+    """Convert beam alpha power [MW] into reactions per [m³] per [s]."""
     return 1000000.0 * p_beam_alpha_mw / constants.DT_ALPHA_ENERGY / vol_plasma
 
 
 def _fusden_total_vol_avg(
     fusden_plasma_vol_avg: float, beam_alpha_rate_add: float
 ) -> float:
-    """Return fusden total vol avg."""
+    """Return total fusion reaction rate density [m⁻³ s⁻¹] (volume-averaged)."""
     return fusden_plasma_vol_avg + beam_alpha_rate_add
 
 
 def _fusden_alpha_total_vol_avg(
     fusden_plasma_alpha_vol_avg: float, beam_alpha_rate_add: float
 ) -> float:
-    """Return fusden alpha total vol avg."""
+    """Return total alpha fusion reaction rate density [m⁻³ s⁻¹] (volume-averaged)."""
     return fusden_plasma_alpha_vol_avg + beam_alpha_rate_add
 
 
 def _dt_power_with_beam(p_plasma_dt_mw: float, p_beam_alpha_mw: float) -> float:
-    """Return total D-T power from thermal and beam components (MW)."""
+    """Return total D-T power [MW] from thermal and beam components."""
     return (
         p_plasma_dt_mw
         + 1.0 / (1.0 - constants.DT_NEUTRON_ENERGY_FRACTION) * p_beam_alpha_mw
@@ -591,7 +620,7 @@ def _dt_power_with_beam(p_plasma_dt_mw: float, p_beam_alpha_mw: float) -> float:
 
 
 def _fusrat_total(fusden_total_vol_avg: float, vol_plasma: float) -> float:
-    """Return fusrat total."""
+    """Return total fusion reaction rate [s⁻¹]."""
     return fusden_total_vol_avg * vol_plasma
 
 
@@ -601,7 +630,25 @@ def _fusion_gain(
     p_beam_orbit_loss_mw: float,
     p_plasma_ohmic_mw: float,
 ) -> float:
-    """Return fusion power divided by applied heating power."""
+    """Return fusion power divided by applied heating power (Qₚₗₐₛₘₐ).
+
+    Parameters
+    ----------
+    p_fusion_total_mw :
+        Total fusion power [MW].
+    p_hcd_injected_total_mw :
+        Total injected heating power [MW].
+    p_beam_orbit_loss_mw :
+        Beam orbit loss power [MW].
+    p_plasma_ohmic_mw :
+        Ohmic heating power [MW].
+
+    Returns
+    -------
+    :
+        Fusion gain (Qₚₗₐₛₘₐ) [-].
+
+    """
     return p_fusion_total_mw / (
         p_hcd_injected_total_mw + p_beam_orbit_loss_mw + p_plasma_ohmic_mw
     )
@@ -610,36 +657,49 @@ def _fusion_gain(
 def _neutron_surface_power_density(
     p_neutron_total_mw: float, a_plasma_surface: float
 ) -> float:
-    """Return surface-averaged neutron load (MW/m²)."""
+    """Return surface-averaged neutron load [MW/m²]."""
     return p_neutron_total_mw / a_plasma_surface
 
 
 def _separatrix_power_normalizer(p_plasma_separatrix_mw: float) -> float:
-    """Return the normalizer keeping separatrix power positive."""
+    """Return the normalizer keeping separatrix power positive [MW]."""
     return 1 - np.exp(-p_plasma_separatrix_mw)
 
 
 def _upper_divertor_power(
     f_p_div_lower_separatrix: float, p_plasma_separatrix_mw: float
 ) -> float:
-    """Return upper divertor power (MW)."""
+    """Return upper divertor power [MW]."""
     return (1.0 - f_p_div_lower_separatrix) * p_plasma_separatrix_mw
 
 
 def _magnetic_stored_energy(ind_plasma: float, plasma_current: float) -> float:
-    """Return stored magnetic energy (J)."""
+    """Return the plasma stored magnetic energy [J].
+
+    Parameters
+    ----------
+    ind_plasma :
+        Plasma inductance (L) [H].
+    plasma_current :
+        Plasma current (Iₚ) [A].
+
+    Returns
+    -------
+    :
+        Plasma stored magnetic energy [J].
+    """
     return 0.5 * ind_plasma * plasma_current**2
 
 
 def _pscalingmw(
     p_electron_transport_loss_mw: float, p_ion_transport_loss_mw: float
 ) -> float:
-    """Return pscalingmw."""
+    """Return pscalingmw [MW]."""
     return p_electron_transport_loss_mw + p_ion_transport_loss_mw
 
 
 def _separatrix_radial_separation(f_p_div_lower_separatrix: float) -> float:
-    """Return the Brunner outboard-midplane separatrix separation (m)."""
+    """Return the Brunner outboard-midplane separatrix separation [m]."""
     if f_p_div_lower_separatrix < 4.5e-5:
         return 1.5e-2
     if f_p_div_lower_separatrix > (1.0e0 - 4.5e-5):
@@ -650,7 +710,7 @@ def _separatrix_radial_separation(f_p_div_lower_separatrix: float) -> float:
 def _total_radiation_fraction(
     f_p_plasma_separatrix_rad: float, rad_fraction_sol: float
 ) -> float:
-    """Return combined plasma and SOL radiation fraction."""
+    """Return combined plasma and SOL radiation fraction [-]."""
     return (
         f_p_plasma_separatrix_rad + (1.0 - f_p_plasma_separatrix_rad) * rad_fraction_sol
     )
@@ -659,14 +719,14 @@ def _total_radiation_fraction(
 def _greenwald_density_ratio(
     nd_plasma_electron_max_array: float, nd_plasma_electrons_vol_avg: float
 ) -> float:
-    """Return the Reinke ratio of the limit to the volume-average density."""
+    """Return the ratio of the limit to the volume-average density [-]."""
     return nd_plasma_electron_max_array / nd_plasma_electrons_vol_avg
 
 
 def _nd_plasma_alphas_thermal_vol_avg(
     nd_plasma_electrons_vol_avg: float, f_nd_alpha_thermal_electron: float
 ) -> float:
-    """Return number density (m⁻³) from an electron density fraction."""
+    """Return number density [m⁻³] from an electron density fraction."""
     return nd_plasma_electrons_vol_avg * f_nd_alpha_thermal_electron
 
 
@@ -676,7 +736,7 @@ def _proton_density_initial(
     nd_plasma_alphas_thermal_vol_avg: float,
     f_plasma_fuel_helium3: float,
 ) -> float:
-    """Return proton density (m⁻³) with the user-supplied floor."""
+    """Return proton density [m⁻³] with the user-supplied floor."""
     return max(
         f_nd_protium_electrons * nd_plasma_electrons_vol_avg,
         nd_plasma_alphas_thermal_vol_avg * (f_plasma_fuel_helium3 + 0.001),
@@ -690,7 +750,7 @@ def _proton_density_from_fusion(
     fusden_plasma_protons_vol_avg: float,
     fusden_alpha_total_vol_avg: float,
 ) -> float:
-    """Return proton density (m⁻³) with the user-supplied floor."""
+    """Return proton density [m⁻³] with the user-supplied floor."""
     return max(
         f_nd_protium_electrons * nd_plasma_electrons_vol_avg,
         nd_plasma_alphas_thermal_vol_avg
@@ -702,14 +762,14 @@ def _proton_density_from_fusion(
 def _nd_beam_ions(
     nd_plasma_electrons_vol_avg: float, f_nd_beam_electron: float
 ) -> float:
-    """Return number density (m⁻³) from an electron density fraction."""
+    """Return number density [m⁻³] from an electron density fraction."""
     return nd_plasma_electrons_vol_avg * f_nd_beam_electron
 
 
 def _impurity_charge_density(
     mean_ion_charge: float, impurity_fraction: float, nd_plasma_electrons_vol_avg: float
 ) -> float:
-    """Return the mean impurity charge times its density (m⁻³)."""
+    """Return the mean impurity charge times its density [m⁻³]."""
     return mean_ion_charge * (impurity_fraction * nd_plasma_electrons_vol_avg)
 
 
@@ -720,7 +780,7 @@ def _fuel_charge_density(
     nd_beam_ions: float,
     znimp: float,
 ) -> float:
-    """Return the fuel charge density from quasineutrality (m⁻³)."""
+    """Return the fuel charge density from quasineutrality [m⁻³]."""
     return (
         nd_plasma_electrons_vol_avg
         - 2.0 * nd_plasma_alphas_thermal_vol_avg
@@ -731,7 +791,7 @@ def _fuel_charge_density(
 
 
 def _fuel_ion_density(znfuel: float, f_plasma_fuel_helium3: float) -> float:
-    """Return the charge-neutral fuel ion density (m⁻³)."""
+    """Return the charge-neutral fuel ion density [m⁻³]."""
     return znfuel / (1.0 + f_plasma_fuel_helium3)
 
 
@@ -743,7 +803,7 @@ def _hydrogen_density_fraction(
     nd_beam_ions: float,
     nd_plasma_electrons_vol_avg: float,
 ) -> float:
-    """Return the hydrogen density fraction for radiation."""
+    """Return the hydrogen density fraction for radiation [-]."""
     return (
         nd_plasma_protons_vol_avg
         + (f_plasma_fuel_deuterium + f_plasma_fuel_tritium) * nd_plasma_fuel_ions_vol_avg
@@ -757,7 +817,7 @@ def _helium_density_fraction(
     nd_plasma_electrons_vol_avg: float,
     f_nd_alpha_thermal_electron: float,
 ) -> float:
-    """Return the helium density fraction for radiation."""
+    """Return the helium density fraction for radiation [-]."""
     return (
         f_plasma_fuel_helium3 * nd_plasma_fuel_ions_vol_avg / nd_plasma_electrons_vol_avg
         + f_nd_alpha_thermal_electron
@@ -771,7 +831,7 @@ def _total_ion_density(
     nd_beam_ions: float,
     nd_plasma_impurities_vol_avg: float,
 ) -> float:
-    """Sum ion densities by species (m⁻³) in their original order."""
+    """Sum ion densities by species [m⁻³] in their original order."""
     return (
         nd_plasma_fuel_ions_vol_avg
         + nd_plasma_alphas_thermal_vol_avg
@@ -784,21 +844,21 @@ def _total_ion_density(
 def _iron_argon_fraction(
     f_nd_iron_electrons: float, f_nd_argon_electrons: float
 ) -> float:
-    """Return the total iron and argon density fraction."""
+    """Return the total iron and argon density fraction [-]."""
     return f_nd_iron_electrons + f_nd_argon_electrons
 
 
 def _alpha_energy_partition(
     temp_plasma_electron_vol_avg_kev: float, pc: float
 ) -> tuple[float, float]:
-    """Return the birth-alpha energy fractions deposited on electrons and ions.
+    """Return the birth-alpha energy fractions deposited on electrons and ions [-].
 
     Parameters
     ----------
     temp_plasma_electron_vol_avg_kev :
-        Volume-averaged electron temperature [keV].
+        Volume-averaged electron temperature (⟨Tₑ⟩) [keV].
     pc :
-        Resolved dimensionless profile factor.
+        Resolved dimensionless profile factor [-].
     """
     f_alpha_electron = 0.88155 * np.exp(-temp_plasma_electron_vol_avg_kev * pc / 67.4036)
     return f_alpha_electron, 1.0 - f_alpha_electron
