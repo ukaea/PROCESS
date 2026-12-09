@@ -11,25 +11,25 @@ epsvmc   = 1e-9 * Error tolerance for optimiser
 
 *---------------Constraint Equations---------------*
 
-icc = 1 * 
 icc = 2 * 
 icc = 11 *
+icc = 93 *
 
-*icc = 9 * 
-*icc = 16 * 
-*icc = 5 * 
-*icc = 24 * 
-*icc = 15 * 
-*icc = 62 * 
-*icc = 81 * 
-*icc = 17 * 
-*icc = 56 * 
-*icc = 33 * 
-*icc = 31 * 
-*icc = 32 * 
-*icc = 67 * 
-*icc = 30 * 
-*icc = 46 * 
+icc = 9 * 
+icc = 16 * 
+icc = 5 * 
+icc = 24 * 
+icc = 15 * 
+icc = 62 * 
+icc = 81 * 
+icc = 17 * 
+icc = 56 * 
+icc = 33 * 
+icc = 31 * 
+icc = 32 * 
+icc = 67 * 
+icc = 30 * 
+icc = 46 * 
 
 *---------------Iteration Variables----------------*
 

@@ -208,7 +208,9 @@ class ConstraintManager:
 def _apply_scale(func):
     """Scales the value and bound before passing them on to the constraint function."""
 
-    def _wrapper(value: float, bound: float, registration: ConstraintRegistration):
+    def _wrapper(
+        value: float, bound: float, registration: ConstraintRegistration
+    ) -> ConstraintResult:
         v = value * registration.scale
         b = bound * registration.scale
         return func(v, b, registration)
