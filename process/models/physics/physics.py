@@ -291,7 +291,12 @@ def _calculate_plasma_masses(
     nd_plasma_alphas_thermal_vol_avg: float,
     vol_plasma: float,
     nd_plasma_electrons_vol_avg: float,
-) -> tuple[float, float, float, float, float]:
+    f_plasma_fuel_deuterium: float,
+    f_plasma_fuel_tritium: float,
+    f_plasma_fuel_helium3: float,
+    f_nd_impurity_electron_array: np.ndarray,
+    m_species_amu_array: np.ndarray,
+) -> tuple[float, float, float, float, float, float, float, float, np.ndarray]:
     """Calculate the plasma masses.
 
     Parameters
@@ -310,6 +315,17 @@ def _calculate_plasma_masses(
         Plasma volume  [m³].
     nd_plasma_electrons_vol_avg :
         Volume averaged electron density (⟨nₑ⟩) [/m³].
+    f_plasma_fuel_deuterium :
+        Deuterium fraction of the fuel ions.
+    f_plasma_fuel_tritium :
+        Tritium fraction of the fuel ions.
+    f_plasma_fuel_helium3 :
+        Helium-3 fraction of the fuel ions.
+    f_nd_impurity_electron_array :
+        Impurity number densities relative to the electron density, indexed by
+        ion species.
+    m_species_amu_array :
+        Atomic masses of each ion species [amu], indexed by ion species.
 
     Returns
     -------
@@ -320,6 +336,11 @@ def _calculate_plasma_masses(
         - m_plasma_alpha: Mass of alpha particles [kg].
         - m_plasma_electron: Mass of electrons [kg].
         - m_plasma: Total plasma mass [kg].
+        - m_plasma_deuterons: Mass of deuterons [kg].
+        - m_plasma_tritons: Mass of tritons [kg].
+        - m_plasma_helions: Mass of helions [kg].
+        - m_plasma_species: Mass of each ion species [kg], indexed by ion
+          species (only meaningful for impurities).
 
     """
     # Calculate mass of fuel ions
@@ -341,12 +362,86 @@ def _calculate_plasma_masses(
 
     m_plasma = m_plasma_electron + m_plasma_ions_total
 
+    n_fuel_total = nd_plasma_fuel_ions_vol_avg * vol_plasma
+    m_plasma_deuterons = n_fuel_total * f_plasma_fuel_deuterium * constants.DEUTERON_MASS
+    m_plasma_tritons = n_fuel_total * f_plasma_fuel_tritium * constants.TRITON_MASS
+    m_plasma_helions = n_fuel_total * f_plasma_fuel_helium3 * constants.HELION_MASS
+
+    m_plasma_species = (
+        f_nd_impurity_electron_array
+        * nd_plasma_electrons_vol_avg
+        * vol_plasma
+        * m_species_amu_array
+        * constants.ATOMIC_MASS_UNIT
+    )
+
     return (
         m_plasma_fuel_ions,
         m_plasma_ions_total,
         m_plasma_alpha,
         m_plasma_electron,
         m_plasma,
+        m_plasma_deuterons,
+        m_plasma_tritons,
+        m_plasma_helions,
+        m_plasma_species,
+    )
+
+
+def _calculate_plasma_particle_numbers(
+    nd_plasma_electrons_vol_avg: float,
+    nd_plasma_fuel_ions_vol_avg: float,
+    nd_plasma_alphas_thermal_vol_avg: float,
+    vol_plasma: float,
+    f_plasma_fuel_deuterium: float,
+    f_plasma_fuel_tritium: float,
+    f_plasma_fuel_helium3: float,
+    f_nd_impurity_electrons: np.ndarray,
+) -> tuple[float, float, float, float, float, np.ndarray]:
+    """Calculate the total number of particles of each species in the plasma.
+
+    Parameters
+    ----------
+    nd_plasma_electrons_vol_avg :
+        Volume averaged electron density (⟨nₑ⟩) [/m³].
+    nd_plasma_fuel_ions_vol_avg :
+        Fuel ion density [/m³].
+    nd_plasma_alphas_thermal_vol_avg :
+        Thermal alpha density [/m³].
+    vol_plasma :
+        Plasma volume [m³].
+    f_plasma_fuel_deuterium :
+        Deuterium fraction of the fuel ions.
+    f_plasma_fuel_tritium :
+        Tritium fraction of the fuel ions.
+    f_plasma_fuel_helium3 :
+        Helium-3 fraction of the fuel ions.
+    f_nd_impurity_electrons :
+        Impurity number densities relative to the electron density, indexed by
+        ion species.
+
+    Returns
+    -------
+    :
+        A tuple containing the particle numbers:
+        - n_plasma_electrons: Number of electrons.
+        - n_plasma_deuterons: Number of deuterons.
+        - n_plasma_tritons: Number of tritons.
+        - n_plasma_helions: Number of helions.
+        - n_plasma_alpha_particles: Number of thermal alpha particles.
+        - n_plasma_species: Number of ions of each species, indexed by ion
+          species (only meaningful for impurities).
+    """
+    n_plasma_electrons = nd_plasma_electrons_vol_avg * vol_plasma
+    n_fuel_total = nd_plasma_fuel_ions_vol_avg * vol_plasma
+
+    return (
+        n_plasma_electrons,
+        n_fuel_total * f_plasma_fuel_deuterium,
+        n_fuel_total * f_plasma_fuel_tritium,
+        n_fuel_total * f_plasma_fuel_helium3,
+        nd_plasma_alphas_thermal_vol_avg * vol_plasma,
+        f_nd_impurity_electrons * n_plasma_electrons,
     )
 
 
@@ -1235,6 +1330,10 @@ class Physics(Model):
             self.data.physics.m_plasma_alpha,
             self.data.physics.m_plasma_electron,
             self.data.physics.m_plasma,
+            self.data.physics.m_plasma_deuterons,
+            self.data.physics.m_plasma_tritons,
+            self.data.physics.m_plasma_helions,
+            m_plasma_species,
         ) = self.calculate_plasma_masses(
             self.data.physics.m_fuel_amu,
             self.data.physics.m_ions_total_amu,
@@ -1243,27 +1342,13 @@ class Physics(Model):
             self.data.physics.nd_plasma_alphas_thermal_vol_avg,
             self.data.physics.vol_plasma,
             self.data.physics.nd_plasma_electrons_vol_avg,
-        )
-
-        self.data.physics.m_plasma_deuterons = (
-            self.data.physics.nd_plasma_fuel_ions_vol_avg
-            * self.data.physics.f_plasma_fuel_deuterium
-            * self.data.physics.vol_plasma
-            * constants.DEUTERON_MASS
-        )
-
-        self.data.physics.m_plasma_tritons = (
-            self.data.physics.nd_plasma_fuel_ions_vol_avg
-            * self.data.physics.f_plasma_fuel_tritium
-            * self.data.physics.vol_plasma
-            * constants.TRITON_MASS
-        )
-
-        self.data.physics.m_plasma_helions = (
-            self.data.physics.nd_plasma_fuel_ions_vol_avg
-            * self.data.physics.f_plasma_fuel_helium3
-            * self.data.physics.vol_plasma
-            * constants.HELION_MASS
+            self.data.physics.f_plasma_fuel_deuterium,
+            self.data.physics.f_plasma_fuel_tritium,
+            self.data.physics.f_plasma_fuel_helium3,
+            np.asarray(
+                self.data.impurity_radiation.f_nd_impurity_electrons, dtype=float
+            ),
+            np.array([species.mass_amu for species in IonSpecies], dtype=float),
         )
 
         for species in IonSpecies:
@@ -1271,13 +1356,7 @@ class Physics(Model):
                 setattr(
                     self.data.physics,
                     f"m_plasma_{species.full_name}",
-                    self.data.impurity_radiation.f_nd_impurity_electron_array[
-                        species.index
-                    ]
-                    * self.data.physics.nd_plasma_electrons_vol_avg
-                    * self.data.physics.vol_plasma
-                    * species.mass_amu
-                    * constants.ATOMIC_MASS_UNIT,
+                    m_plasma_species[species.index],
                 )
 
         # Define coulomb logarithm
@@ -2387,28 +2466,24 @@ class Physics(Model):
 
         # ======================================================================
 
-        self.data.physics.n_plasma_electrons = (
-            self.data.physics.nd_plasma_electrons_vol_avg * self.data.physics.vol_plasma
-        )
-
-        self.data.physics.n_plasma_deuterons = (
-            self.data.physics.nd_plasma_fuel_ions_vol_avg
-            * self.data.physics.f_plasma_fuel_deuterium
-            * self.data.physics.vol_plasma
-        )
-        self.data.physics.n_plasma_tritons = (
-            self.data.physics.nd_plasma_fuel_ions_vol_avg
-            * self.data.physics.f_plasma_fuel_tritium
-            * self.data.physics.vol_plasma
-        )
-        self.data.physics.n_plasma_helions = (
-            self.data.physics.nd_plasma_fuel_ions_vol_avg
-            * self.data.physics.f_plasma_fuel_helium3
-            * self.data.physics.vol_plasma
-        )
-        self.data.physics.n_plasma_alpha_particles = (
-            self.data.physics.nd_plasma_alphas_thermal_vol_avg
-            * self.data.physics.vol_plasma
+        (
+            self.data.physics.n_plasma_electrons,
+            self.data.physics.n_plasma_deuterons,
+            self.data.physics.n_plasma_tritons,
+            self.data.physics.n_plasma_helions,
+            self.data.physics.n_plasma_alpha_particles,
+            n_plasma_species,
+        ) = self.calculate_plasma_particle_numbers(
+            self.data.physics.nd_plasma_electrons_vol_avg,
+            self.data.physics.nd_plasma_fuel_ions_vol_avg,
+            self.data.physics.nd_plasma_alphas_thermal_vol_avg,
+            self.data.physics.vol_plasma,
+            self.data.physics.f_plasma_fuel_deuterium,
+            self.data.physics.f_plasma_fuel_tritium,
+            self.data.physics.f_plasma_fuel_helium3,
+            np.asarray(
+                self.data.impurity_radiation.f_nd_impurity_electrons, dtype=float
+            ),
         )
 
         for species in IonSpecies:
@@ -2416,11 +2491,7 @@ class Physics(Model):
                 setattr(
                     self.data.physics,
                     f"n_plasma_{species.full_name}_ions",
-                    self.data.impurity_radiation.f_nd_impurity_electron_array[
-                        species.index
-                    ]
-                    * self.data.physics.nd_plasma_electrons_vol_avg
-                    * self.data.physics.vol_plasma,
+                    n_plasma_species[species.index],
                 )
 
     @staticmethod
@@ -3994,7 +4065,12 @@ class Physics(Model):
         nd_plasma_alphas_thermal_vol_avg: float,
         vol_plasma: float,
         nd_plasma_electrons_vol_avg: float,
-    ) -> tuple[float, float, float, float, float]:
+        f_plasma_fuel_deuterium: float,
+        f_plasma_fuel_tritium: float,
+        f_plasma_fuel_helium3: float,
+        f_nd_impurity_electron_array: np.ndarray,
+        m_species_amu_array: np.ndarray,
+    ) -> tuple[float, float, float, float, float, float, float, float, np.ndarray]:
         """Forward to :func:`_calculate_plasma_masses`."""
         return _calculate_plasma_masses(
             m_fuel_amu,
@@ -4004,6 +4080,34 @@ class Physics(Model):
             nd_plasma_alphas_thermal_vol_avg,
             vol_plasma,
             nd_plasma_electrons_vol_avg,
+            f_plasma_fuel_deuterium,
+            f_plasma_fuel_tritium,
+            f_plasma_fuel_helium3,
+            f_nd_impurity_electron_array,
+            m_species_amu_array,
+        )
+
+    @staticmethod
+    def calculate_plasma_particle_numbers(
+        nd_plasma_electrons_vol_avg: float,
+        nd_plasma_fuel_ions_vol_avg: float,
+        nd_plasma_alphas_thermal_vol_avg: float,
+        vol_plasma: float,
+        f_plasma_fuel_deuterium: float,
+        f_plasma_fuel_tritium: float,
+        f_plasma_fuel_helium3: float,
+        f_nd_impurity_electrons: np.ndarray,
+    ) -> tuple[float, float, float, float, float, np.ndarray]:
+        """Forward to :func:`_calculate_plasma_particle_numbers`."""
+        return _calculate_plasma_particle_numbers(
+            nd_plasma_electrons_vol_avg,
+            nd_plasma_fuel_ions_vol_avg,
+            nd_plasma_alphas_thermal_vol_avg,
+            vol_plasma,
+            f_plasma_fuel_deuterium,
+            f_plasma_fuel_tritium,
+            f_plasma_fuel_helium3,
+            f_nd_impurity_electrons,
         )
 
     @staticmethod

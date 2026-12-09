@@ -46,7 +46,7 @@ def test_impurity_particle_counts_and_output(physics, monkeypatch):
     data.physics.n_plasma_profile_elements = 0
     for species in IonSpecies:
         if species.is_impurity:
-            data.impurity_radiation.f_nd_impurity_electron_array[species.index] = (
+            data.impurity_radiation.f_nd_impurity_electrons[species.index] = (
                 species.index * 1.0e-5
             )
     monkeypatch.setattr(
@@ -3609,6 +3609,10 @@ def test_calculate_plasma_masses(physics):
         m_plasma_alpha,
         m_plasma_electron,
         m_plasma,
+        m_plasma_deuterons,
+        m_plasma_tritons,
+        m_plasma_helions,
+        m_plasma_species,
     ) = physics.calculate_plasma_masses(
         m_fuel_amu=m_fuel_amu,
         m_ions_total_amu=m_ions_total_amu,
@@ -3617,6 +3621,22 @@ def test_calculate_plasma_masses(physics):
         nd_plasma_alphas_thermal_vol_avg=nd_plasma_alphas_thermal_vol_avg,
         vol_plasma=vol_plasma,
         nd_plasma_electrons_vol_avg=nd_plasma_electrons_vol_avg,
+        f_plasma_fuel_deuterium=0.5,
+        f_plasma_fuel_tritium=0.5,
+        f_plasma_fuel_helium3=0.0,
+        f_nd_impurity_electron_array=np.array([0.0, 0.0, 0.01]),
+        m_species_amu_array=np.array([1.0, 4.0, 12.0]),
+    )
+
+    assert m_plasma_deuterons == pytest.approx(
+        0.8e20 * 0.5 * 100.0 * constants.DEUTERON_MASS
+    )
+    assert m_plasma_tritons == pytest.approx(
+        0.8e20 * 0.5 * 100.0 * constants.TRITON_MASS
+    )
+    assert m_plasma_helions == pytest.approx(0.0)
+    assert m_plasma_species[2] == pytest.approx(
+        0.01 * 1.0e20 * 100.0 * 12.0 * constants.ATOMIC_MASS_UNIT
     )
 
     assert m_plasma_fuel_ions == pytest.approx(3.32107813784e-05, abs=1e-30)
@@ -3624,6 +3644,29 @@ def test_calculate_plasma_masses(physics):
     assert m_plasma_alpha == pytest.approx(6.644657345e-06, abs=1e-30)
     assert m_plasma_electron == pytest.approx(9.1093837139e-09, abs=1e-34)
     assert m_plasma == pytest.approx(4.982528145131389e-05, abs=1e-30)
+
+
+def test_calculate_plasma_particle_numbers(physics):
+    """Test calculate_plasma_particle_numbers()"""
+    (n_electrons, n_deuterons, n_tritons, n_helions, n_alphas, n_species) = (
+        physics.calculate_plasma_particle_numbers(
+            nd_plasma_electrons_vol_avg=1.0e20,
+            nd_plasma_fuel_ions_vol_avg=0.8e20,
+            nd_plasma_alphas_thermal_vol_avg=0.1e20,
+            vol_plasma=100.0,
+            f_plasma_fuel_deuterium=0.5,
+            f_plasma_fuel_tritium=0.4,
+            f_plasma_fuel_helium3=0.1,
+            f_nd_impurity_electrons=np.array([0.0, 0.0, 0.01]),
+        )
+    )
+
+    assert n_electrons == pytest.approx(1.0e22)
+    assert n_deuterons == pytest.approx(4.0e21)
+    assert n_tritons == pytest.approx(3.2e21)
+    assert n_helions == pytest.approx(8.0e20)
+    assert n_alphas == pytest.approx(1.0e21)
+    assert n_species[2] == pytest.approx(1.0e20)
 
 
 def test_calaculate_stored_thermal_energy(physics):

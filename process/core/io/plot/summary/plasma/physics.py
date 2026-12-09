@@ -1135,26 +1135,10 @@ def plot_plasma_composition_bar(axis: plt.Axes, mfile: MFile, scan: int):
     )
 
     contributions = [
-        (
-            "Electrons",
-            mfile.get("n_plasma_electrons", scan=scan),
-            colour_electrons,
-        ),
-        (
-            "Deuterium",
-            mfile.get("n_plasma_deuterons", scan=scan),
-            colour_fuel,
-        ),
-        (
-            "Tritium",
-            mfile.get("n_plasma_tritons", scan=scan),
-            colour_fuel,
-        ),
-        (
-            "Helium",
-            mfile.get("n_plasma_helions", scan=scan),
-            colour_fuel,
-        ),
+        ("Electrons", mfile.get("n_plasma_electrons", scan=scan), colour_electrons),
+        ("Deuterium", mfile.get("n_plasma_deuterons", scan=scan), colour_fuel),
+        ("Tritium", mfile.get("n_plasma_tritons", scan=scan), colour_fuel),
+        ("Helium", mfile.get("n_plasma_helions", scan=scan), colour_fuel),
         (
             "Alpha Particles",
             mfile.get("n_plasma_alpha_particles", scan=scan),
@@ -1234,31 +1218,11 @@ def plot_plasma_mass_composition_bar(axis: plt.Axes, mfile: MFile, scan: int):
     )
 
     contributions = [
-        (
-            "Electrons",
-            mfile.get("m_plasma_electron", scan=scan),
-            colour_electrons,
-        ),
-        (
-            "Deuterium",
-            mfile.get("m_plasma_deuterons", scan=scan),
-            colour_fuel,
-        ),
-        (
-            "Tritium",
-            mfile.get("m_plasma_tritons", scan=scan),
-            colour_fuel,
-        ),
-        (
-            "Helium",
-            mfile.get("m_plasma_helions", scan=scan),
-            colour_fuel,
-        ),
-        (
-            "Alpha Particles",
-            mfile.get("m_plasma_alpha", scan=scan),
-            colour_alpha,
-        ),
+        ("Electrons", mfile.get("m_plasma_electron", scan=scan), colour_electrons),
+        ("Deuterium", mfile.get("m_plasma_deuterons", scan=scan), colour_fuel),
+        ("Tritium", mfile.get("m_plasma_tritons", scan=scan), colour_fuel),
+        ("Helium", mfile.get("m_plasma_helions", scan=scan), colour_fuel),
+        ("Alpha Particles", mfile.get("m_plasma_alpha", scan=scan), colour_alpha),
     ]
     contributions.extend(
         (
