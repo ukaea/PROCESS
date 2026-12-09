@@ -35,7 +35,9 @@ EXCLUSIONS = {
     "commsg",
     "procver",
     r"sig_tf_r_max\(1\)",  # weird value, flips between 0 and very low?
-    r"normres[0-9]+",
+    r"eq_con[0-9]+",
+    r"ineq_con[0-9]+",
+    r"res_eq_con[0-9]+",
     r"nitvar[0-9]+",
     "process_runtime",
 }

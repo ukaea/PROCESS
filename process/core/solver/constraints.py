@@ -2015,31 +2015,48 @@ def constraints_output(data: DataStructure, solver_name: str):
         "The following equality constraint residues should be close to zero:",
     )
 
-    con1, con2, err, _, lab = constraint_eqns(
-        nums.n_equality_constraints + nums.n_inequality_constraints,
-        -1,
-        data,
-        with_scale=False,
-    )
-
     # Write equality constraints to mfile
     equality_constraint_table = []
     for i in range(nums.n_equality_constraints):
         name = nums.lablcc[nums.icc[i] - 1]
+        constraint = ConstraintManager.evaluate_constraint(
+            int(nums.icc[i]), data, with_scale=False
+        )
 
         equality_constraint_table.append([
             name,
             "=",
-            f"{con2[i]} {lab[i]}",
-            f"{err[i]} {lab[i]}",
-            con1[i],
+            f"{constraint.constraint_value} {constraint.units}",
+            f"{constraint.residual} {constraint.units}",
+            constraint.normalised_residual,
         ])
 
         for d, var, v in (
-            (f"{name:<33} normalised residue", f"(eq_con{nums.icc[i]:03d})", con1[i]),
-            (f"{name:<33} residual", f"(res_eq_con{nums.icc[i]:03d})", err[i]),
-            (f"{name} constraint value", f"(val_eq_con{nums.icc[i]:03d})", con2[i]),
-            (f"{name} units", f"(eq_units_con{nums.icc[i]:03d})", f"'{lab[i]}'"),
+            (
+                f"{name:<33} normalised residue",
+                f"(eq_con{nums.icc[i]:03d})",
+                constraint.normalised_residual,
+            ),
+            (
+                f"{name:<33} residual",
+                f"(res_eq_con{nums.icc[i]:03d})",
+                constraint.residual,
+            ),
+            (
+                f"{name} constraint value",
+                f"(val_eq_con{nums.icc[i]:03d})",
+                constraint.constraint_value,
+            ),
+            (
+                f"{name} constraint bound",
+                f"(eq_bound_con{nums.icc[i]:03d})",
+                constraint.constraint_bound,
+            ),
+            (
+                f"{name} units",
+                f"(eq_units_con{nums.icc[i]:03d})",
+                f"'{constraint.units}'",
+            ),
         ):
             process_output.ovarre(constants.MFILE, d, var, v)
 
