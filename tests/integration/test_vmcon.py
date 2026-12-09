@@ -135,10 +135,7 @@ class Evaluator1(CustomFunctionEvaluator):
         :rtype: tuple(float, np.ndarray)
         """
         objf = (x[0] - 2.0) ** 2 + (x[1] - 1.0) ** 2
-        conf = np.array([
-            x[0] - 2.0 * x[1] + 1.0,
-            -0.25 * x[0] ** 2 - x[1] * x[1] + 1.0,
-        ])
+        conf = np.array([x[0] - 2.0 * x[1] + 1.0, -0.25 * x[0] ** 2 - x[1] * x[1] + 1.0])
 
         return objf, conf
 
@@ -200,10 +197,7 @@ class Evaluator2(CustomFunctionEvaluator):
         :rtype: tuple(float, np.ndarray)
         """
         objf = (x[0] - 2.0) ** 2 + (x[1] - 1.0) ** 2
-        conf = np.array([
-            x[0] - 2.0 * x[1] + 1.0,
-            -0.25 * x[0] ** 2 - x[1] * x[1] + 1.0,
-        ])
+        conf = np.array([x[0] - 2.0 * x[1] + 1.0, -0.25 * x[0] ** 2 - x[1] * x[1] + 1.0])
 
         return objf, conf
 

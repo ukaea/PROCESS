@@ -173,6 +173,57 @@ class SuperconTFAreasAndMasses:
     m_tf_return_legs_total: float
 
 
+def _ripple_fit_coefficients(n_tf_coils: float) -> np.ndarray | None:
+    """Return the Kovari fit coefficients for the rounded physical coil count."""
+    a = np.zeros((4,))
+    match np.round(n_tf_coils):
+        case 16:
+            a[:] = (0.28101e0, 1.8481e0, -0.88159e0, 0.93834e0)
+        case 18:
+            a[:] = (0.29153e0, 1.81600e0, -0.84178e0, 0.90426e0)
+        case 20:
+            a[:] = (0.29853e0, 1.82130e0, -0.85031e0, 0.89808e0)
+        case _:
+            return None
+    return a
+
+
+def _maximum_wp_width(
+    r_tf_wp_inboard_centre: float, dr_tf_wp_no_insulation: float, n_tf_coils: float
+) -> float:
+    """Return the width at contact, excluding case and ground insulation [m]."""
+    return (2.0e0 * r_tf_wp_inboard_centre + dr_tf_wp_no_insulation) * np.tan(
+        np.pi / n_tf_coils
+    )
+
+
+def _normalized_wp_dimension(dimension: float, dx_tf_wp_toroidal_max: float) -> float:
+    """Normalize a winding pack dimension by the contact width."""
+    return dimension / dx_tf_wp_toroidal_max
+
+
+def _ripple_field_ratio(a: np.ndarray, tf_fit_t: float, tf_fit_z: float) -> float:
+    """Evaluate the peak-to-symmetric field ratio for the fitted geometry."""
+    return a[0] + a[1] * np.exp(-tf_fit_t) + a[2] * tf_fit_z + a[3] * tf_fit_z * tf_fit_t
+
+
+def _scale_peak_field(ratio: float, b_tf_inboard_peak_symmetric: float) -> float:
+    """Return the ripple-adjusted peak field [T]."""
+    return ratio * b_tf_inboard_peak_symmetric
+
+
+def _unfitted_peak_field(b_tf_inboard_peak_symmetric: float) -> float:
+    """Return the 9% ripple fallback peak field [T]."""
+    return _scale_peak_field(1.09e0, b_tf_inboard_peak_symmetric)
+
+
+def _wp_current_density(
+    c_tf_total: float, n_tf_coils: float, a_tf_wp_no_insulation: float
+) -> float:
+    """Return the engineering winding pack current density [A/m²]."""
+    return max(1.0e0, c_tf_total / (n_tf_coils * a_tf_wp_no_insulation))
+
+
 class SuperconductingTFCoil(TFCoil):
     """Class for superconducting TF coil model, inheriting from the base TFCoil
     class.
@@ -1341,39 +1392,39 @@ class SuperconductingTFCoil(TFCoil):
 
         Parameters
         ----------
-        c_tf_turn : float
-            Operating current (A)
-        e_tf_coil_magnetic_stored : float
-            Energy stored in one TF coil (J)
-        a_tf_turn_cable_space : float
-            Cable space - inside area (m²)
-        a_tf_turn : float
-            Area per turn (i.e. entire cable) (m²)
-        t_tf_quench_dump : float
-            Dump time (s)
-        f_a_tf_turn_cable_space_cooling : float
-            Fraction of cable space containing coolant
-        f_a_tf_turn_cable_copper : float
-            Fraction of conductor cable that is copper
-        temp_tf_coolant_peak_field : float
-            Helium temperature at peak field point (K)
-        temp_tf_conductor_quench_max : float
-            Maximum conductor temperature during quench (K)
-        b_tf_inboard_peak : float
-            Peak magnetic field at conductor (T)
-        cu_rrr : float
-            Copper residual-resistance-ratio
-        t_tf_quench_detection : float
-            Quench detection time (s)
-        flu_tf_neutron_fast_max : float
-            End-of-life neutron fluence in the copper (1/m²)
+        c_tf_turn :
+            Operating current [A].
+        e_tf_coil_magnetic_stored :
+            Energy stored in one TF coil [J].
+        a_tf_turn_cable_space :
+            Cable space - inside area [m²].
+        a_tf_turn :
+            Area per turn (i.e. entire cable) [m²].
+        t_tf_quench_dump :
+            Dump time [s].
+        f_a_tf_turn_cable_space_cooling :
+            Fraction of cable space containing coolant.
+        f_a_tf_turn_cable_copper :
+            Fraction of conductor cable that is copper.
+        temp_tf_coolant_peak_field :
+            Helium temperature at peak field point [K].
+        temp_tf_conductor_quench_max :
+            Maximum conductor temperature during quench [K].
+        b_tf_inboard_peak :
+            Peak magnetic field at conductor [T].
+        cu_rrr :
+            Copper residual-resistance-ratio.
+        t_tf_quench_detection :
+            Quench detection time [s].
+        flu_tf_neutron_fast_max :
+            End-of-life neutron fluence in the copper [1/m²].
 
         Returns
         -------
         tuple[float, float]
             j_tf_wp_quench_protection_max (float): Winding pack current density from
-            temperature rise protection (A/m²)
-            - v_tf_dump_voltage_peak (float): Discharge voltage imposed on a TF coil (V)
+            temperature rise protection [A/m²]
+            - v_tf_dump_voltage_peak (float): Discharge voltage imposed on a TF coil [V]
 
         References
         ----------
@@ -1381,28 +1432,24 @@ class SuperconductingTFCoil(TFCoil):
         doi: https://doi.org/10.48550/arxiv.1401.3927.
         """
         #  Peak Dump voltage
-        v_tf_dump_voltage_peak = (
-            2.0e0 * e_tf_coil_magnetic_stored / (t_tf_quench_dump * c_tf_turn)
+        v_tf_dump_voltage_peak = _quench_dump_voltage(
+            c_tf_turn, e_tf_coil_magnetic_stored, t_tf_quench_dump
         )
-
-        # Winding pack current density from temperature rise protection
-        j_tf_wp_quench_protection_max = (
-            a_tf_turn_cable_space
-            / a_tf_turn
-            * quench.calculate_quench_protection_current_density(
-                tau_discharge=t_tf_quench_dump,
-                b_peak=b_tf_inboard_peak,
-                f_a_cable_copper=f_a_tf_turn_cable_copper,
-                f_a_cable_space_helium=f_a_tf_turn_cable_space_cooling,
-                temp_he_peak=temp_tf_coolant_peak_field,
-                temp_quench_max=temp_tf_conductor_quench_max,
-                cu_rrr=cu_rrr,
-                t_quench_detection=t_tf_quench_detection,
-                fluence=flu_tf_neutron_fast_max,
-            )
+        cable_fraction = _cable_to_turn_fraction(a_tf_turn_cable_space, a_tf_turn)
+        j_cable_quench = quench.calculate_quench_protection_current_density(
+            tau_discharge=t_tf_quench_dump,
+            b_peak=b_tf_inboard_peak,
+            f_a_cable_copper=f_a_tf_turn_cable_copper,
+            f_a_cable_space_helium=f_a_tf_turn_cable_space_cooling,
+            temp_he_peak=temp_tf_coolant_peak_field,
+            temp_quench_max=temp_tf_conductor_quench_max,
+            cu_rrr=cu_rrr,
+            t_quench_detection=t_tf_quench_detection,
+            fluence=flu_tf_neutron_fast_max,
         )
-
-        return j_tf_wp_quench_protection_max, v_tf_dump_voltage_peak
+        return _wp_quench_current_density(
+            cable_fraction, j_cable_quench
+        ), v_tf_dump_voltage_peak
 
     def vv_stress_on_quench(self):
         """Calculate the Tresca stress [Pa] of the Vacuum Vessel (VV)
@@ -1414,36 +1461,44 @@ class SuperconductingTFCoil(TFCoil):
         We assume vertical symmetry which is only true for double null
         machines.
         """
-        H_coil = self.data.build.z_tf_inside_half + (self.data.build.dr_tf_inboard / 2)
+        H_coil = _quench_coil_height(
+            self.data.build.z_tf_inside_half, self.data.build.dr_tf_inboard
+        )
         ri_coil = self.data.build.r_tf_inboard_mid
         ro_coil = self.data.build.r_tf_outboard_mid
         # NOTE: rm is measured from the outside edge of the coil because thats where
         # the radius of the first ellipse is measured from
-        rm_coil = self.data.build.r_tf_inboard_out + self.data.tfcoil.tfa[0]
+        rm_coil = _quench_rm_coil(
+            self.data.build.r_tf_inboard_out, self.data.tfcoil.tfa[0]
+        )
 
-        H_vv = (
-            self.data.build.z_plasma_xpoint_upper
-            + self.data.build.dz_xpoint_divertor
-            + self.data.divertor.dz_divertor
-            + self.data.build.dz_shld_upper
-            + (self.data.build.dz_vv_upper / 2)
+        H_vv = _quench_vv_height(
+            self.data.build.z_plasma_xpoint_upper,
+            self.data.build.dz_xpoint_divertor,
+            self.data.divertor.dz_divertor,
+            self.data.build.dz_shld_upper,
+            self.data.build.dz_vv_upper,
         )
         # ri and ro for VV dont consider the shield widths
         # because it is assumed the shield is on the plasma side
         # of the VV
-        ri_vv = self.data.build.r_vv_inboard_out - (self.data.build.dr_vv_outboard / 2)
-        ro_vv = (
-            self.data.build.r_tf_outboard_mid
-            - (self.data.build.dr_tf_outboard / 2)
-            - self.data.build.dr_tf_shld_gap
-            - self.data.build.dr_shld_thermal_outboard
-            - self.data.build.dr_shld_vv_gap_outboard
-            - (self.data.build.dr_vv_outboard / 2)
+        ri_vv = _quench_ri_vv(
+            self.data.build.r_vv_inboard_out, self.data.build.dr_vv_outboard
+        )
+        ro_vv = _quench_ro_vv(
+            self.data.build.r_tf_outboard_mid,
+            self.data.build.dr_tf_outboard,
+            self.data.build.dr_tf_shld_gap,
+            self.data.build.dr_shld_thermal_outboard,
+            self.data.build.dr_shld_vv_gap_outboard,
+            self.data.build.dr_vv_outboard,
         )
 
         # Assume the radius of the first ellipse of the VV is in the same proportion to
         # that of the plasma facing radii of the two structures
-        tf_vv_frac = self.data.build.r_tf_inboard_out / self.data.build.r_vv_inboard_out
+        tf_vv_frac = _quench_tf_vv_frac(
+            self.data.build.r_tf_inboard_out, self.data.build.r_vv_inboard_out
+        )
         rm_vv = self.data.build.r_vv_inboard_out + (self.data.tfcoil.tfa[0] * tf_vv_frac)
         d_sc_tf = self.data.superconducting_tfcoil
 
@@ -1492,23 +1547,23 @@ class SuperconductingTFCoil(TFCoil):
 
         Parameters
         ----------
-        n_tf_coils : float
+        n_tf_coils :
             Number of TF coils.
-        dx_tf_wp_primary_toroidal : float
-            Width of plasma-facing face of winding pack (m).
-        dr_tf_wp_no_insulation : float
+        dx_tf_wp_primary_toroidal :
+            Width of plasma-facing face of winding pack [m].
+        dr_tf_wp_no_insulation :
             Radial thickness of winding pack with no insulation
-            (e.g. conductor region) (m).
-        r_tf_wp_inboard_centre : float
-            Major radius of centre of winding pack (m).
-        b_tf_inboard_peak_symmetric : float
-            Nominal (axisymmetric) peak toroidal field (T).
+            (e.g. conductor region) [m].
+        r_tf_wp_inboard_centre :
+            Major radius of centre of winding pack [m].
+        b_tf_inboard_peak_symmetric :
+            Nominal (axisymmetric) peak toroidal field [T].
 
         Returns
         -------
-        float:
+        float :
             Peak toroidal field at the outboard edge of the inboard TF coil winding
-            pack, including ripple (T).
+            pack, including ripple [T].
 
 
 
@@ -1517,41 +1572,20 @@ class SuperconductingTFCoil(TFCoil):
         M. Kovari, Toroidal Field Coils - Maximum Field and Ripple - Parametric
           Calculation, July 2014.
         """
-        a = np.zeros((4,))
+        a = _ripple_fit_coefficients(n_tf_coils)
+        if a is None:
+            return _unfitted_peak_field(b_tf_inboard_peak_symmetric)
 
-        #  Set fitting coefficients for different numbers of TF coils
-
-        int_n_tf = np.round(n_tf_coils)
-        match int_n_tf:
-            case 16:
-                a[0] = 0.28101e0
-                a[1] = 1.8481e0
-                a[2] = -0.88159e0
-                a[3] = 0.93834e0
-            case 18:
-                a[0] = 0.29153e0
-                a[1] = 1.81600e0
-                a[2] = -0.84178e0
-                a[3] = 0.90426e0
-            case 20:
-                a[0] = 0.29853e0
-                a[1] = 1.82130e0
-                a[2] = -0.85031e0
-                a[3] = 0.89808e0
-            case _:
-                return 1.09e0 * b_tf_inboard_peak_symmetric
-
-        #  Maximum winding pack width before adjacent packs touch
-        #  (ignoring the external case and ground wall thicknesses)
-
-        dx_tf_wp_toroidal_max = (
-            2.0e0 * r_tf_wp_inboard_centre + dr_tf_wp_no_insulation
-        ) * np.tan(np.pi / n_tf_coils)
+        dx_tf_wp_toroidal_max = _maximum_wp_width(
+            r_tf_wp_inboard_centre, dr_tf_wp_no_insulation, n_tf_coils
+        )
 
         #  Dimensionless winding pack width
         d_sc_tf = self.data.superconducting_tfcoil
 
-        d_sc_tf.tf_fit_t = dx_tf_wp_primary_toroidal / dx_tf_wp_toroidal_max
+        d_sc_tf.tf_fit_t = _normalized_wp_dimension(
+            dx_tf_wp_primary_toroidal, dx_tf_wp_toroidal_max
+        )
         if (d_sc_tf.tf_fit_t < 0.3e0) or (d_sc_tf.tf_fit_t > 1.1e0):
             logger.warning(
                 "(TF coil peak field calculation) Winding pack width out of fitted range"
@@ -1559,7 +1593,9 @@ class SuperconductingTFCoil(TFCoil):
 
         #  Dimensionless winding pack radial thickness
 
-        d_sc_tf.tf_fit_z = dr_tf_wp_no_insulation / dx_tf_wp_toroidal_max
+        d_sc_tf.tf_fit_z = _normalized_wp_dimension(
+            dr_tf_wp_no_insulation, dx_tf_wp_toroidal_max
+        )
         if (d_sc_tf.tf_fit_z < 0.26e0) or (d_sc_tf.tf_fit_z > 0.7e0):
             logger.warning(
                 "(TF coil peak field calculation) Winding pack radial thickness out of "
@@ -1568,14 +1604,12 @@ class SuperconductingTFCoil(TFCoil):
 
         #  Ratio of peak field with ripple to nominal axisymmetric peak field
 
-        d_sc_tf.f_b_tf_inboard_peak_ripple_symmetric = (
-            a[0]
-            + a[1] * np.exp(-d_sc_tf.tf_fit_t)
-            + a[2] * d_sc_tf.tf_fit_z
-            + a[3] * d_sc_tf.tf_fit_z * d_sc_tf.tf_fit_t
+        d_sc_tf.f_b_tf_inboard_peak_ripple_symmetric = _ripple_field_ratio(
+            a, d_sc_tf.tf_fit_t, d_sc_tf.tf_fit_z
         )
-
-        return d_sc_tf.f_b_tf_inboard_peak_ripple_symmetric * b_tf_inboard_peak_symmetric
+        return _scale_peak_field(
+            d_sc_tf.f_b_tf_inboard_peak_ripple_symmetric, b_tf_inboard_peak_symmetric
+        )
 
     @staticmethod
     def superconducting_tf_wp_geometry(
@@ -1593,23 +1627,23 @@ class SuperconductingTFCoil(TFCoil):
 
         Parameters
         ----------
-        i_tf_wp_geom : int
-            0: Rectangular
+        i_tf_wp_geom :
+            - 0: Rectangular
             - 1: Double rectangular
             - 2: Trapezoidal
-        r_tf_inboard_in : float
+        r_tf_inboard_in :
             Inboard inner radius [m].
-        dr_tf_nose_case : float
+        dr_tf_nose_case :
             Radial thickness of nose case [m].
-        dr_tf_wp_with_insulation : float
+        dr_tf_wp_with_insulation :
             Radial thickness of winding pack including insulation [m].
-        tan_theta_coil : float
+        tan_theta_coil :
             Tangent of coil half angle [-].
-        dx_tf_side_case_min : float
+        dx_tf_side_case_min :
             Side case thickness [m].
-        dx_tf_wp_insulation : float
+        dx_tf_wp_insulation :
             Insulation thickness [m].
-        dx_tf_wp_insertion_gap : float
+        dx_tf_wp_insertion_gap :
             Insertion gap thickness [m].
 
         Returns
@@ -1623,24 +1657,20 @@ class SuperconductingTFCoil(TFCoil):
         ProcessValueError
             If i_tf_wp_geom is not a valid SuperconductingTFWPShapeType.
         """
-        r_tf_wp_inboard_inner = r_tf_inboard_in + dr_tf_nose_case
-
-        # Radial position of outer edge of winding pack [m]
-        r_tf_wp_inboard_outer = r_tf_wp_inboard_inner + dr_tf_wp_with_insulation
-
-        # Radius of geometrical centre of winding pack [m]
-        r_tf_wp_inboard_centre = 0.5e0 * (r_tf_wp_inboard_inner + r_tf_wp_inboard_outer)
-
-        # TF toroidal thickness at the WP inner radius [m]
-        dx_tf_wp_inner_toroidal = 2.0e0 * r_tf_wp_inboard_inner * tan_theta_coil
-
-        # Minimal toroidal thickness of winding pack [m]
-        dx_tf_wp_toroidal_min = dx_tf_wp_inner_toroidal - 2.0e0 * dx_tf_side_case_min
-
-        # Radial thickness of winding pack without insulation
-        # (e.g. the conductor region) [m]
-        dr_tf_wp_no_insulation = dr_tf_wp_with_insulation - 2.0e0 * (
-            dx_tf_wp_insulation + dx_tf_wp_insertion_gap
+        (
+            r_tf_wp_inboard_inner,
+            r_tf_wp_inboard_outer,
+            r_tf_wp_inboard_centre,
+            dx_tf_wp_toroidal_min,
+            dr_tf_wp_no_insulation,
+        ) = _wp_geometry_dimensions(
+            r_tf_inboard_in,
+            dr_tf_nose_case,
+            dr_tf_wp_with_insulation,
+            tan_theta_coil,
+            dx_tf_side_case_min,
+            dx_tf_wp_insulation,
+            dx_tf_wp_insertion_gap,
         )
 
         match SuperconductingTFWPShapeType(i_tf_wp_geom):
@@ -1648,142 +1678,62 @@ class SuperconductingTFCoil(TFCoil):
             # --------------
             case SuperconductingTFWPShapeType.RECTANGULAR:
                 # Outer WP layer toroidal thickness [m]
-                dx_tf_wp_primary_toroidal = dx_tf_wp_toroidal_min
-
-                # No secondary WP here but will set for consistency
-                dx_tf_wp_secondary_toroidal = dx_tf_wp_toroidal_min
-
-                # Averaged toroidal thickness of of winding pack [m]
-                dx_tf_wp_toroidal_average = dx_tf_wp_toroidal_min
-
-                # Total cross-sectional area of winding pack [m²]
-                a_tf_wp_with_insulation = (
-                    dr_tf_wp_with_insulation * dx_tf_wp_primary_toroidal
+                (
+                    dx_tf_wp_primary_toroidal,
+                    dx_tf_wp_secondary_toroidal,
+                    dx_tf_wp_toroidal_average,
+                    a_tf_wp_with_insulation,
+                    a_tf_wp_no_insulation,
+                    a_tf_wp_ground_insulation,
+                ) = _rectangular_wp_dimensions(
+                    dx_tf_wp_toroidal_min,
+                    dr_tf_wp_with_insulation,
+                    dx_tf_wp_insulation,
+                    dx_tf_wp_insertion_gap,
                 )
-
-                # WP cross-section without insertion gap and ground insulation [m²]
-                a_tf_wp_no_insulation = (
-                    dr_tf_wp_with_insulation
-                    - 2.0e0 * (dx_tf_wp_insulation + dx_tf_wp_insertion_gap)
-                ) * (
-                    dx_tf_wp_primary_toroidal
-                    - 2.0e0 * (dx_tf_wp_insulation + dx_tf_wp_insertion_gap)
-                )
-
-                # Cross-section area of the WP ground insulation [m²]
-                a_tf_wp_ground_insulation = (
-                    dr_tf_wp_with_insulation - 2.0e0 * dx_tf_wp_insertion_gap
-                ) * (
-                    dx_tf_wp_primary_toroidal - 2.0e0 * dx_tf_wp_insertion_gap
-                ) - a_tf_wp_no_insulation
 
             # Double rectangular WP
             # ---------------------
             case SuperconductingTFWPShapeType.DOUBLE_RECTANGULAR:
                 # Thickness of winding pack section at R >
                 # d_sc_tf.r_tf_wp_inboard_centre [m]
-                dx_tf_wp_primary_toroidal = 2.0e0 * (
-                    r_tf_wp_inboard_centre * tan_theta_coil - dx_tf_side_case_min
-                )
-
-                # Thickness of winding pack section at R <
-                # d_sc_tf.r_tf_wp_inboard_centre [m]
-                dx_tf_wp_secondary_toroidal = 2.0e0 * (
-                    r_tf_wp_inboard_inner * tan_theta_coil - dx_tf_side_case_min
-                )
-
-                # Averaged toroidal thickness of of winding pack [m]
-                dx_tf_wp_toroidal_average = 0.5e0 * (
-                    dx_tf_wp_primary_toroidal + dx_tf_wp_secondary_toroidal
-                )
-
-                # Total cross-sectional area of winding pack [m²]
-                # Including ground insulation and insertion gap
-                a_tf_wp_with_insulation = (
-                    dr_tf_wp_with_insulation * dx_tf_wp_toroidal_average
-                )
-
-                # WP cross-section without insertion gap and ground insulation [m²]
-                a_tf_wp_no_insulation = (
-                    0.5e0
-                    * (
-                        dr_tf_wp_with_insulation
-                        - 2.0e0 * (dx_tf_wp_insulation + dx_tf_wp_insertion_gap)
-                    )
-                    * (
-                        dx_tf_wp_primary_toroidal
-                        + dx_tf_wp_secondary_toroidal
-                        - 4.0e0 * (dx_tf_wp_insulation + dx_tf_wp_insertion_gap)
-                    )
-                )
-
-                # Cross-section area of the WP ground insulation [m²]
-                a_tf_wp_ground_insulation = (
-                    0.5e0
-                    * (dr_tf_wp_with_insulation - 2.0e0 * dx_tf_wp_insertion_gap)
-                    * (
-                        dx_tf_wp_primary_toroidal
-                        + dx_tf_wp_secondary_toroidal
-                        - 4.0e0 * dx_tf_wp_insertion_gap
-                    )
-                    - a_tf_wp_no_insulation
+                (
+                    dx_tf_wp_primary_toroidal,
+                    dx_tf_wp_secondary_toroidal,
+                    dx_tf_wp_toroidal_average,
+                    a_tf_wp_with_insulation,
+                    a_tf_wp_no_insulation,
+                    a_tf_wp_ground_insulation,
+                ) = _double_rectangular_wp_dimensions(
+                    r_tf_wp_inboard_centre,
+                    r_tf_wp_inboard_inner,
+                    tan_theta_coil,
+                    dx_tf_side_case_min,
+                    dr_tf_wp_with_insulation,
+                    dx_tf_wp_insulation,
+                    dx_tf_wp_insertion_gap,
                 )
 
             # Trapezoidal WP
             # --------------
             case SuperconductingTFWPShapeType.TRAPEZOIDAL:
                 # Thickness of winding pack section at r_tf_wp_inboard_outer [m]
-                dx_tf_wp_primary_toroidal = 2.0e0 * (
-                    r_tf_wp_inboard_outer * tan_theta_coil - dx_tf_side_case_min
+                (
+                    dx_tf_wp_primary_toroidal,
+                    dx_tf_wp_secondary_toroidal,
+                    dx_tf_wp_toroidal_average,
+                    a_tf_wp_with_insulation,
+                    a_tf_wp_no_insulation,
+                    a_tf_wp_ground_insulation,
+                ) = _trapezoidal_wp_dimensions(
+                    r_tf_wp_inboard_outer,
+                    r_tf_wp_inboard_inner,
+                    tan_theta_coil,
+                    dx_tf_side_case_min,
+                    dr_tf_wp_with_insulation,
+                    dx_tf_wp_insulation,
+                    dx_tf_wp_insertion_gap,
                 )
-
-                # Thickness of winding pack section at r_tf_wp_inboard_inner [m]
-                dx_tf_wp_secondary_toroidal = 2.0e0 * (
-                    r_tf_wp_inboard_inner * tan_theta_coil - dx_tf_side_case_min
-                )
-
-                # Averaged toroidal thickness of of winding pack [m]
-                dx_tf_wp_toroidal_average = 0.5e0 * (
-                    dx_tf_wp_primary_toroidal + dx_tf_wp_secondary_toroidal
-                )
-
-                # Total cross-sectional area of winding pack [m²]
-                # Including ground insulation and insertion gap
-                a_tf_wp_with_insulation = (
-                    dr_tf_wp_with_insulation
-                    * 0.5
-                    * (dx_tf_wp_primary_toroidal + dx_tf_wp_secondary_toroidal)
-                )
-
-                # WP cross-section without insertion gap and ground insulation [m²]
-                a_tf_wp_no_insulation = (
-                    (
-                        dr_tf_wp_with_insulation
-                        - 2.0e0 * (dx_tf_wp_insulation + dx_tf_wp_insertion_gap)
-                    )
-                    * (
-                        (
-                            dx_tf_wp_secondary_toroidal
-                            - 2.0e0 * (dx_tf_wp_insulation + dx_tf_wp_insertion_gap)
-                        )
-                        + (
-                            dx_tf_wp_primary_toroidal
-                            - 2.0e0 * (dx_tf_wp_insulation + dx_tf_wp_insertion_gap)
-                        )
-                    )
-                    / 2
-                )
-
-                # Cross-section area of the WP ground insulation [m²]
-                a_tf_wp_ground_insulation = (
-                    dr_tf_wp_with_insulation - 2.0e0 * dx_tf_wp_insertion_gap
-                ) * (
-                    (
-                        (dx_tf_wp_primary_toroidal - 2.0e0 * dx_tf_wp_insertion_gap)
-                        + (dx_tf_wp_secondary_toroidal - 2.0e0 * dx_tf_wp_insertion_gap)
-                    )
-                    / 2
-                ) - a_tf_wp_no_insulation
 
             case _:
                 raise ProcessValueError(
@@ -1836,36 +1786,36 @@ class SuperconductingTFCoil(TFCoil):
 
         Parameters
         ----------
-        i_tf_wp_geom : int
+        i_tf_wp_geom :
             Index specifying winding pack geometry (0: rectangular, 1: double
             rectangular, else: trapezoidal).
-        i_tf_case_geom : int
+        i_tf_case_geom :
             Index specifying case geometry (0: circular, else: straight).
-        a_tf_inboard_total : float
+        a_tf_inboard_total :
             Total inboard area for TF coils [m²].
-        n_tf_coils : float
+        n_tf_coils :
             Number of TF coils.
-        a_tf_wp_with_insulation : float
+        a_tf_wp_with_insulation :
             Area of winding pack with insulation [m²].
-        a_tf_leg_outboard : float
+        a_tf_leg_outboard :
             Outboard leg cross-sectional area [m²].
-        rad_tf_coil_inboard_toroidal_half : float
+        rad_tf_coil_inboard_toroidal_half :
             Half toroidal radius of inboard coil [m].
-        r_tf_inboard_out : float
+        r_tf_inboard_out :
             Outer radius of inboard TF coil [m].
-        tan_theta_coil : float
+        tan_theta_coil :
             Tangent of coil angle theta.
-        r_tf_wp_inboard_outer : float
+        r_tf_wp_inboard_outer :
             Outer radius of inboard winding pack [m].
-        dr_tf_plasma_case : float
+        dr_tf_plasma_case :
             Radial thickness of plasma case [m].
-        r_tf_wp_inboard_inner : float
+        r_tf_wp_inboard_inner :
             Inner radius of inboard winding pack [m].
-        r_tf_inboard_in : float
+        r_tf_inboard_in :
             Inner radius of inboard TF coil [m].
-        dx_tf_side_case_min : float
+        dx_tf_side_case_min :
             Minimum lateral casing thickness [m].
-        dr_tf_wp_with_insulation : float
+        dr_tf_wp_with_insulation :
             Radial thickness of winding pack with insulation [m].
 
         Returns
@@ -1887,31 +1837,32 @@ class SuperconductingTFCoil(TFCoil):
 
         """
         # Total area of inboard TF coil case [m²]
-        a_tf_coil_inboard_case = (
-            a_tf_inboard_total / n_tf_coils
-        ) - a_tf_wp_with_insulation
-
-        # Outboard leg cross-sectional area of surrounding case [m²]
-        a_tf_coil_outboard_case = a_tf_leg_outboard - a_tf_wp_with_insulation
+        a_tf_coil_inboard_case, a_tf_coil_outboard_case = _tf_case_areas(
+            a_tf_inboard_total, n_tf_coils, a_tf_wp_with_insulation, a_tf_leg_outboard
+        )
 
         # Front casing area [m²]
         match TFPlasmaCaseType(i_tf_case_geom):
             case TFPlasmaCaseType.CIRCULAR:
                 # Circular front case
-                a_tf_plasma_case = (
-                    rad_tf_coil_inboard_toroidal_half * r_tf_inboard_out**2
-                ) - (tan_theta_coil * r_tf_wp_inboard_outer**2)
+                a_tf_plasma_case = _circular_plasma_case_area(
+                    rad_tf_coil_inboard_toroidal_half,
+                    r_tf_inboard_out,
+                    tan_theta_coil,
+                    r_tf_wp_inboard_outer,
+                )
             case TFPlasmaCaseType.STRAIGHT:
                 # Straight front case [m²]
-                a_tf_plasma_case = (
-                    (r_tf_wp_inboard_outer + dr_tf_plasma_case) ** 2
-                    - r_tf_wp_inboard_outer**2
-                ) * tan_theta_coil
+                a_tf_plasma_case = _straight_plasma_case_area(
+                    r_tf_wp_inboard_outer, dr_tf_plasma_case, tan_theta_coil
+                )
 
         # Nose casing area [m²]
-        a_tf_coil_nose_case = (
-            tan_theta_coil * r_tf_wp_inboard_inner**2
-            - rad_tf_coil_inboard_toroidal_half * r_tf_inboard_in**2
+        a_tf_coil_nose_case = _nose_case_area(
+            tan_theta_coil,
+            r_tf_wp_inboard_inner,
+            rad_tf_coil_inboard_toroidal_half,
+            r_tf_inboard_in,
         )
 
         # Report error if the casing area is negative
@@ -1928,16 +1879,14 @@ class SuperconductingTFCoil(TFCoil):
         # Rectangular casing
         match SuperconductingTFWPShapeType(i_tf_wp_geom):
             case SuperconductingTFWPShapeType.RECTANGULAR:
-                dx_tf_side_case_average = (
-                    dx_tf_side_case_min
-                    + 0.5e0 * tan_theta_coil * dr_tf_wp_with_insulation
+                dx_tf_side_case_average = _rectangular_case_average_thickness(
+                    dx_tf_side_case_min, tan_theta_coil, dr_tf_wp_with_insulation
                 )
 
             # Double rectangular WP
             case SuperconductingTFWPShapeType.DOUBLE_RECTANGULAR:
-                dx_tf_side_case_average = (
-                    dx_tf_side_case_min
-                    + 0.25e0 * tan_theta_coil * dr_tf_wp_with_insulation
+                dx_tf_side_case_average = _double_rectangular_case_average_thickness(
+                    dx_tf_side_case_min, tan_theta_coil, dr_tf_wp_with_insulation
                 )
 
             # Trapezoidal WP
@@ -1955,13 +1904,13 @@ class SuperconductingTFCoil(TFCoil):
         # Rectangular casing
         match SuperconductingTFWPShapeType(i_tf_wp_geom):
             case SuperconductingTFWPShapeType.RECTANGULAR:
-                dx_tf_side_case_peak = (
-                    dx_tf_side_case_min + tan_theta_coil * dr_tf_wp_with_insulation
+                dx_tf_side_case_peak = _rectangular_case_peak_thickness(
+                    dx_tf_side_case_min, tan_theta_coil, dr_tf_wp_with_insulation
                 )
 
             case SuperconductingTFWPShapeType.DOUBLE_RECTANGULAR:
-                dx_tf_side_case_peak = (
-                    dx_tf_side_case_min + 0.5 * tan_theta_coil * dr_tf_wp_with_insulation
+                dx_tf_side_case_peak = _double_rectangular_case_peak_thickness(
+                    dx_tf_side_case_min, tan_theta_coil, dr_tf_wp_with_insulation
                 )
 
             case SuperconductingTFWPShapeType.TRAPEZOIDAL:
@@ -1986,21 +1935,20 @@ class SuperconductingTFCoil(TFCoil):
         """
         Turn engineering turn currents/densities
         """
-        data.tfcoil.j_tf_wp = max(
-            1.0e0,
-            data.tfcoil.c_tf_total
-            / (
-                data.tfcoil.n_tf_coils
-                * data.superconducting_tfcoil.a_tf_wp_no_insulation
-            ),
+        data.tfcoil.j_tf_wp = _wp_current_density(
+            data.tfcoil.c_tf_total,
+            data.tfcoil.n_tf_coils,
+            data.superconducting_tfcoil.a_tf_wp_no_insulation,
         )
 
     def tf_coil_mass_lengths(self) -> tuple[float, float]:
         """Return the inboard length and full conductor length for one TF coil."""
-        cplen = 2.0 * (self.data.build.z_tf_inside_half + self.data.build.dr_tf_inboard)
+        cplen = _inboard_mass_length(
+            self.data.build.z_tf_inside_half, self.data.build.dr_tf_inboard
+        )
         coil_length = self.data.tfcoil.len_tf_coil
         if self.data.physics.itart == 1:
-            coil_length += cplen
+            coil_length = _st_coil_length(coil_length, cplen)
         return cplen, coil_length
 
     def tf_coil_mass_results(
@@ -2016,30 +1964,37 @@ class SuperconductingTFCoil(TFCoil):
         """Combine per-coil masses and split ST inboard and return-leg masses."""
         tf = self.data.tfcoil
         # ITER-FDR case mass scaling; see CCFE note T&M/PKNIGHT/PROCESS/026.
-        inboard_case = 2.2 * tf.den_tf_coil_case * cplen * tf.a_tf_coil_inboard_case
-        outboard_case = (
-            2.2
-            * tf.den_tf_coil_case
-            * (coil_length - cplen)
-            * tf.a_tf_coil_outboard_case
+        (
+            inboard_case,
+            m_tf_coil_case,
+            m_tf_coil_conductor,
+            winding_mass,
+            m_tf_coil,
+            m_tf_coils_total,
+        ) = _combined_coil_masses(
+            cplen,
+            coil_length,
+            m_tf_coil_wp_insulation,
+            m_tf_coil_superconductor,
+            m_tf_coil_copper,
+            m_tf_wp_steel_conduit,
+            m_tf_coil_wp_turn_insulation,
+            tf.den_tf_coil_case,
+            tf.a_tf_coil_inboard_case,
+            tf.a_tf_coil_outboard_case,
+            tf.n_tf_coils,
         )
-        m_tf_coil_case = inboard_case + outboard_case
-        m_tf_coil_conductor = (
-            m_tf_coil_superconductor
-            + m_tf_coil_copper
-            + m_tf_wp_steel_conduit
-            + m_tf_coil_wp_turn_insulation
-        )
-        winding_mass = m_tf_coil_conductor + m_tf_coil_wp_insulation
-        m_tf_coil = m_tf_coil_case + winding_mass
-        m_tf_coils_total = m_tf_coil * tf.n_tf_coils
 
         if self.data.physics.itart == 1:
             # Winding-pack material is assumed to have a uniform cross-section.
-            m_cp_total = tf.n_tf_coils * (
-                inboard_case + winding_mass * cplen / coil_length
+            m_cp_total, m_tf_return_legs_total = _st_split_masses(
+                inboard_case,
+                winding_mass,
+                cplen,
+                coil_length,
+                m_tf_coils_total,
+                tf.n_tf_coils,
             )
-            m_tf_return_legs_total = m_tf_coils_total - m_cp_total
         else:
             m_cp_total = 0.0
             m_tf_return_legs_total = 0.0
@@ -2098,7 +2053,7 @@ class SuperconductingTFCoil(TFCoil):
 
         Parameters
         ----------
-        i_tf_superconductor:
+        i_tf_superconductor :
             Switch for conductor type:
             - 1: ITER Nb3Sn, standard parameters
             - 2: Bi-2212 High Temperature Superconductor
@@ -2108,20 +2063,20 @@ class SuperconductingTFCoil(TFCoil):
             - 7: Durham Ginzburg-Landau Nb-Ti parameterisation
             - 8: Durham Ginzburg-Landau critical surface model for REBCO
             - 9: Hazelton experimental data + Zhai conceptual model for REBCO
-        j_superconductor:
-            Current density in superconductor (A/m²).
-        b_tf_inboard_peak:
-            Peak field at conductor (T).
-        strain:
+        j_superconductor :
+            Current density in superconductor [A/m²].
+        b_tf_inboard_peak :
+            Peak field at conductor [T].
+        strain :
             Strain on superconductor.
-        bc20m:
-            Critical field at zero temperature and strain (T).
-        tc0m:
-            Critical temperature at zero field and strain (K).
-        c0:
-            Constant used in NbTi critical current density calculation (A/m²).
-        temp_tf_coolant_peak_field:
-            He temperature at peak field point (K).
+        bc20m :
+            Critical field at zero temperature and strain [T].
+        tc0m :
+            Critical temperature at zero field and strain [K].
+        c0 :
+            Constant used in NbTi critical current density calculation [A/m²].
+        temp_tf_coolant_peak_field :
+            He temperature at peak field point [K].
 
         Returns
         -------
@@ -2174,7 +2129,7 @@ class SuperconductingTFCoil(TFCoil):
                     f"i_tf_superconductor={i_tf_superconductor}"
                 )
 
-        j_scale = 1.0 / max(abs(j_superconductor), 1.0)
+        j_scale = _margin_current_scale(j_superconductor)
 
         result = optimize.least_squares(
             lambda t: (
@@ -2214,7 +2169,7 @@ class SuperconductingTFCoil(TFCoil):
 
         t_zero_margin = float(result.x[0])
 
-        margin = t_zero_margin - temp_tf_coolant_peak_field
+        margin = _temperature_margin(t_zero_margin, temp_tf_coolant_peak_field)
 
         if margin <= 0:
             logger.error(
@@ -2316,7 +2271,7 @@ class CICCSuperconductingTFCoil(SuperconductingTFCoil):
 
         Parameters
         ----------
-        output : bool
+        output :
             If True, print the results of the calculations.
 
         Raises
@@ -2454,14 +2409,13 @@ class CICCSuperconductingTFCoil(SuperconductingTFCoil):
             )
         )
 
-        (
-            d_sc_tf.len_tf_coil_superconductor,
-            d_sc_tf.len_tf_superconductor_total,
-        ) = self.calculate_cable_in_conduit_superconductor_length(
-            n_tf_coils=self.data.tfcoil.n_tf_coils,
-            n_tf_coil_turns=self.data.tfcoil.n_tf_coil_turns,
-            len_tf_coil=self.tf_coil_mass_lengths()[1],
-            n_tf_turn_superconducting_cables=d_sc_tf.n_tf_turn_superconducting_cables,
+        (d_sc_tf.len_tf_coil_superconductor, d_sc_tf.len_tf_superconductor_total) = (
+            self.calculate_cable_in_conduit_superconductor_length(
+                n_tf_coils=self.data.tfcoil.n_tf_coils,
+                n_tf_coil_turns=self.data.tfcoil.n_tf_coil_turns,
+                len_tf_coil=self.tf_coil_mass_lengths()[1],
+                n_tf_turn_superconducting_cables=d_sc_tf.n_tf_turn_superconducting_cables,
+            )
         )
 
     def _run_cicc_inboard_areas(self, d_sc_tf):
@@ -2504,32 +2458,32 @@ class CICCSuperconductingTFCoil(SuperconductingTFCoil):
 
     def _run_cicc_superconductor_limits(self, d_sc_tf):
         """Run cicc superconductor limits."""
-        self.data.tfcoil.a_tf_turn = self.data.tfcoil.c_tf_total / (
-            self.data.tfcoil.j_tf_wp
-            * self.data.tfcoil.n_tf_coils
-            * self.data.tfcoil.n_tf_coil_turns
+        self.data.tfcoil.a_tf_turn = _turn_area_from_wp_density(
+            self.data.tfcoil.c_tf_total,
+            self.data.tfcoil.j_tf_wp,
+            self.data.tfcoil.n_tf_coils,
+            self.data.tfcoil.n_tf_coil_turns,
         )
 
         # Calculate allowable current density at T = T_peak + T_margin_min
-        margin_superconductor_info = self.tf_cable_in_conduit_superconductor_properties(
-            a_tf_turn_cable_space=self.data.tfcoil.a_tf_turn_cable_space_no_void,
-            a_tf_turn=self.data.tfcoil.a_tf_turn,
-            a_tf_turn_cable_space_effective=d_sc_tf.a_tf_turn_cable_space_effective,
-            f_a_tf_turn_cable_space_cooling=d_sc_tf.f_a_tf_turn_cable_space_cooling,
-            b_tf_inboard_peak=self.data.tfcoil.b_tf_inboard_peak_with_ripple,
-            f_a_tf_turn_cable_copper=self.data.tfcoil.f_a_tf_turn_cable_copper,
-            c_tf_turn=self.data.tfcoil.c_tf_turn,
-            j_tf_wp=self.data.tfcoil.j_tf_wp,
-            i_tf_superconductor=self.data.tfcoil.i_tf_sc_mat,
-            f_strain_scale=self.data.tfcoil.fhts,
-            temp_tf_coolant_peak_field=self.data.tfcoil.temp_tf_operating
-            + self.data.tfcoil.temp_tf_superconductor_margin_min,
-            bcritsc=self.data.tfcoil.bcritsc,
-            tcritsc=self.data.tfcoil.tcritsc,
-            data=self.data,
-        )
         self.data.tfcoil.j_tf_wp_temp_margin_min = (
-            margin_superconductor_info.j_tf_wp_critical
+            self.tf_cable_in_conduit_superconductor_properties(
+                a_tf_turn_cable_space=self.data.tfcoil.a_tf_turn_cable_space_no_void,
+                a_tf_turn=self.data.tfcoil.a_tf_turn,
+                a_tf_turn_cable_space_effective=d_sc_tf.a_tf_turn_cable_space_effective,
+                f_a_tf_turn_cable_space_cooling=d_sc_tf.f_a_tf_turn_cable_space_cooling,
+                b_tf_inboard_peak=self.data.tfcoil.b_tf_inboard_peak_with_ripple,
+                f_a_tf_turn_cable_copper=self.data.tfcoil.f_a_tf_turn_cable_copper,
+                c_tf_turn=self.data.tfcoil.c_tf_turn,
+                j_tf_wp=self.data.tfcoil.j_tf_wp,
+                i_tf_superconductor=self.data.tfcoil.i_tf_sc_mat,
+                f_strain_scale=self.data.tfcoil.fhts,
+                temp_tf_coolant_peak_field=self.data.tfcoil.temp_tf_operating
+                + self.data.tfcoil.temp_tf_superconductor_margin_min,
+                bcritsc=self.data.tfcoil.bcritsc,
+                tcritsc=self.data.tfcoil.tcritsc,
+                data=self.data,
+            ).j_tf_wp_critical
         )
 
         # Calculate critical current density at T = T_peak
@@ -2656,23 +2610,23 @@ class CICCSuperconductingTFCoil(SuperconductingTFCoil):
 
         Parameters
         ----------
-        a_tf_turn_cable_space:
-            Cable space - inside area (m²).
-        a_tf_turn:
-            Area per turn (i.e. entire jacketed conductor) (m²).
-        a_tf_turn_cable_space_effective:
-            Effective cable space area per turn (m²).
-        f_a_tf_turn_cable_space_cooling:
+        a_tf_turn_cable_space :
+            Cable space - inside area [m²].
+        a_tf_turn :
+            Area per turn (i.e. entire jacketed conductor) [m²].
+        a_tf_turn_cable_space_effective :
+            Effective cable space area per turn [m²].
+        f_a_tf_turn_cable_space_cooling :
             Fraction of cable space used for cooling.
-        b_tf_inboard_peak:
-            Peak field at conductor (T).
-        f_a_tf_turn_cable_copper:
+        b_tf_inboard_peak :
+            Peak field at conductor [T].
+        f_a_tf_turn_cable_copper :
             Fraction of conductor that is copper.
-        c_tf_turn:
-            Operating current per turn (A).
-        j_tf_wp:
-            Actual winding pack current density (A/m²).
-        i_tf_superconductor:
+        c_tf_turn :
+            Operating current per turn [A].
+        j_tf_wp :
+            Actual winding pack current density [A/m²].
+        i_tf_superconductor :
             Switch for conductor type:
             - 1: ITER Nb3Sn, standard parameters
             - 2: Bi-2212 High Temperature Superconductor
@@ -2682,22 +2636,22 @@ class CICCSuperconductingTFCoil(SuperconductingTFCoil):
             - 7: Durham Ginzburg-Landau Nb-Ti parameterisation
             - 8: Durham Ginzburg-Landau critical surface model for REBCO
             - 9: Hazelton experimental data + Zhai conceptual model for REBCO
-        f_strain_scale:
+        f_strain_scale :
             Adjustment factor (<= 1) to account for strain, radiation damage,
             fatigue or AC losses.
-        temp_tf_coolant_peak_field:
-            He temperature at peak field point (K).
-        bcritsc:
-            Critical field at zero temperature and strain (T)
+        temp_tf_coolant_peak_field :
+            He temperature at peak field point [K].
+        bcritsc :
+            Critical field at zero temperature and strain [T]
             (used only if i_tf_superconductor=4).
-        tcritsc:
-            Critical temperature at zero field and strain (K)
+        tcritsc :
+            Critical temperature at zero field and strain [K]
             (used only if i_tf_superconductor=4).
 
         Returns
         -------
         :
-            Superconducting TF coil limits dataclass
+            Superconducting TF coil limits dataclass.
 
         Raises
         ------
@@ -2725,8 +2679,9 @@ class CICCSuperconductingTFCoil(SuperconductingTFCoil):
             )
 
         strain = SuperconductingTFCoil._get_tf_superconductor_strain(data)
-        non_copper_fraction = 1.0 - f_a_tf_turn_cable_copper
-        conductor_fraction = 1.0 - min(f_a_tf_turn_cable_space_cooling, 0.99)
+        non_copper_fraction, conductor_fraction = _cicc_conductor_fractions(
+            f_a_tf_turn_cable_copper, f_a_tf_turn_cable_space_cooling
+        )
 
         conditions = {
             "temp_conductor": temp_tf_coolant_peak_field,
@@ -2753,7 +2708,7 @@ class CICCSuperconductingTFCoil(SuperconductingTFCoil):
                         f"TF strain={strain} was outside the region of applicability. "
                         "Used lower strain."
                     )
-                    strain = np.sign(strain) * 0.005
+                    strain = _signed_strain_limit(strain, 0.005)
 
                 critical_surface = (
                     superconductors.western_superconducting_nb3sn
@@ -2761,10 +2716,7 @@ class CICCSuperconductingTFCoil(SuperconductingTFCoil):
                     else superconductors.itersc
                 )
                 j_superconductor_critical, _, _ = critical_surface(
-                    **conditions,
-                    strain=strain,
-                    b_c20max=bc20m,
-                    temp_c0max=tc0m,
+                    **conditions, strain=strain, b_c20max=bc20m, temp_c0max=tc0m
                 )
 
             case SuperconductorModel.BI2212:
@@ -2776,9 +2728,7 @@ class CICCSuperconductingTFCoil(SuperconductingTFCoil):
                 j_strand = j_tf_wp * a_tf_turn / cable_area
 
                 j_cables_critical, _ = superconductors.bi2212(
-                    **conditions,
-                    jstrand=j_strand,
-                    f_strain=f_strain_scale,
+                    **conditions, jstrand=j_strand, f_strain=f_strain_scale
                 )
                 j_superconductor_critical = j_cables_critical / non_copper_fraction
 
@@ -2787,10 +2737,7 @@ class CICCSuperconductingTFCoil(SuperconductingTFCoil):
                 tc0m = model.temp_crit_zero_field_strain
 
                 j_superconductor_critical, _ = superconductors.jcrit_nbti(
-                    **conditions,
-                    c0=1.0e10,
-                    b_c20max=bc20m,
-                    temp_c0max=tc0m,
+                    **conditions, c0=1.0e10, b_c20max=bc20m, temp_c0max=tc0m
                 )
 
             case SuperconductorModel.DURHAM_NBTI:
@@ -2798,10 +2745,7 @@ class CICCSuperconductingTFCoil(SuperconductingTFCoil):
                 tc0m = model.temp_crit_zero_field_strain
 
                 j_superconductor_critical, _, _ = superconductors.gl_nbti(
-                    **conditions,
-                    strain=strain,
-                    b_c20max=bc20m,
-                    t_c0=tc0m,
+                    **conditions, strain=strain, b_c20max=bc20m, t_c0=tc0m
                 )
 
             case _:
@@ -2813,12 +2757,16 @@ class CICCSuperconductingTFCoil(SuperconductingTFCoil):
             # Preserve the original Bi-2212 costing convention.
             tfcoil.j_crit_str_tf = j_superconductor_critical
         else:
-            j_cables_critical = j_superconductor_critical * non_copper_fraction
+            j_cables_critical = _non_copper_critical_density(
+                j_superconductor_critical, non_copper_fraction
+            )
             tfcoil.j_crit_str_tf = j_cables_critical
 
-        c_turn_cables_critical = j_cables_critical * cable_area
-        f_c_tf_turn_operating_critical = c_tf_turn / c_turn_cables_critical
-        j_superconductor = f_c_tf_turn_operating_critical * j_superconductor_critical
+        c_turn_cables_critical, f_c_tf_turn_operating_critical, j_superconductor = (
+            _cicc_cable_operating_values(
+                j_cables_critical, cable_area, c_tf_turn, j_superconductor_critical
+            )
+        )
 
         if f_c_tf_turn_operating_critical <= 0.0:
             logger.error(
@@ -2837,21 +2785,20 @@ class CICCSuperconductingTFCoil(SuperconductingTFCoil):
                 """
             )
 
-        return TFSuperconductorLimits(
-            j_tf_wp_critical=c_turn_cables_critical / a_tf_turn,
-            j_superconductor_critical=j_superconductor_critical,
-            f_c_tf_turn_operating_critical=f_c_tf_turn_operating_critical,
-            j_superconductor=j_superconductor,
-            j_tf_coil_turn=c_tf_turn / a_tf_turn,
-            bc20m=bc20m,
-            tc0m=tc0m,
-            c_turn_cables_critical=c_turn_cables_critical,
+        return _cicc_superconductor_limits(
+            c_turn_cables_critical,
+            a_tf_turn,
+            j_superconductor_critical,
+            f_c_tf_turn_operating_critical,
+            j_superconductor,
+            c_tf_turn,
+            bc20m,
+            tc0m,
         )
 
     @staticmethod
     def calculate_cable_in_conduit_strand_count(
-        a_cable_space: float,
-        dia_superconductor_strand: float,
+        a_cable_space: float, dia_superconductor_strand: float
     ) -> int:
         """Calculates the maximum number of superconducting strands that can fit into
         a cable-in-conduit conductor, based on the available cable space, strand
@@ -2859,10 +2806,10 @@ class CICCSuperconductingTFCoil(SuperconductingTFCoil):
 
         Parameters
         ----------
-        a_cable_space : float
-            Total cross-sectional area available for the cable (in m²).
-        dia_superconductor_strand : float
-            Diameter of a single superconducting strand (in meters).
+        a_cable_space :
+            Total cross-sectional area available for the cable [m²].
+        dia_superconductor_strand :
+            Diameter of a single superconducting strand [m].
 
         Returns
         -------
@@ -2871,13 +2818,9 @@ class CICCSuperconductingTFCoil(SuperconductingTFCoil):
             accounting for the void fraction.
         """
         # Effective area available for strands (excluding voids)
-        effective_area = a_cable_space
-
-        # Area per strand (circular)
-        strand_area = np.pi * (dia_superconductor_strand / 2) ** 2
-
-        # Number of strands that fit
-        return int(effective_area / strand_area)
+        return _calculate_cable_in_conduit_strand_count(
+            a_cable_space, dia_superconductor_strand
+        )
 
     @staticmethod
     def calculate_cable_in_conduit_superconductor_length(
@@ -2891,32 +2834,26 @@ class CICCSuperconductingTFCoil(SuperconductingTFCoil):
 
         Parameters
         ----------
-        n_tf_coils: int :
-            n_tf_coils: Number of TF coils.
-        n_tf_coil_turns: int :
-            n_tf_coil_turns: Total number of turns in the TF coil winding pack.
-        len_tf_coil:
-            len_tf_coil: Length of a single TF coil (in meters).
-        n_tf_turn_superconducting_cables: int :
-            n_tf_turn_superconducting_cables: Number of superconducting cables per turn
+        n_tf_coils : int
+            Number of TF coils.
+        n_tf_coil_turns : int
+            Total number of turns in the TF coil winding pack.
+        len_tf_coil :
+            Length of a single TF coil [m].
+        n_tf_turn_superconducting_cables : int
+            Number of superconducting cables per turn
             in the TF coil.
 
         Returns
         -------
         tuple[float, float]
             Tuple containing:
-            - Length of superconductor in one TF coil (in meters).
-            - Total length of superconductor in all TF coils (in meters).
+            - Length of superconductor in one TF coil [m].
+            - Total length of superconductor in all TF coils [m].
         """
-        # Length of superconductor in one TF coil
-        len_tf_coil_superconductor = (
-            n_tf_coil_turns * len_tf_coil * n_tf_turn_superconducting_cables
+        return _tf_superconductor_lengths(
+            n_tf_coils, n_tf_coil_turns, len_tf_coil, n_tf_turn_superconducting_cables
         )
-
-        # Total length of superconductor in all TF coils
-        len_tf_superconductor_total = len_tf_coil_superconductor * n_tf_coils
-
-        return len_tf_coil_superconductor, len_tf_superconductor_total
 
     @staticmethod
     def tf_cable_in_conduit_averaged_turn_geometry(
@@ -2942,126 +2879,97 @@ class CICCSuperconductingTFCoil(SuperconductingTFCoil):
 
         Parameters
         ----------
-        j_tf_wp : float
-            Current density in the TF winding pack (in A/m²).
+        j_tf_wp :
+            Current density in the TF winding pack [A/m²].
 
-        dx_tf_turn_steel : float
-            Thickness of the steel layer in the TF turn (in meters).
+        dx_tf_turn_steel :
+            Thickness of the steel layer in the TF turn [m].
 
-        dx_tf_turn_insulation : float
-            Thickness of the insulation layer in the TF turn (in meters).
+        dx_tf_turn_insulation :
+            Thickness of the insulation layer in the TF turn [m].
 
-        dx_tf_turn_general : float
-            General dimension of the TF turn (in meters).
+        dx_tf_turn_general :
+            General dimension of the TF turn [m].
 
-        c_tf_turn : float
-            Current per turn in the TF coil (in Amperes).
+        c_tf_turn :
+            Current per turn in the TF coil [A].
 
-        i_dx_tf_turn_general_input : bool
+        i_dx_tf_turn_general_input :
             Flag indicating if the general turn dimension is provided as input.
 
-        i_dx_tf_turn_cable_space_general_input : bool
+        i_dx_tf_turn_cable_space_general_input :
             Flag indicating if the cable space dimension is provided as input.
 
-        dx_tf_turn_cable_space_general : float
-            General dimension of the cable space in the TF turn (in meters).
+        dx_tf_turn_cable_space_general :
+            General dimension of the cable space in the TF turn [m].
 
-        layer_ins : float
-            Thickness of the insulation layer in the TF turn (in meters).
+        layer_ins :
+            Thickness of the insulation layer in the TF turn [m].
 
-        a_tf_wp_no_insulation : float
-            Area of the TF winding pack without insulation (in square meters).
+        a_tf_wp_no_insulation :
+            Area of the TF winding pack without insulation [m²].
 
-        dia_tf_turn_coolant_channel : float
-            Diameter of the coolant channel in the TF turn (in meters).
+        dia_tf_turn_coolant_channel :
+            Diameter of the coolant channel in the TF turn [m].
 
-        f_a_tf_turn_cable_space_extra_void : float
+        f_a_tf_turn_cable_space_extra_void :
             Fraction of extra void space in the cable space of the TF turn.
 
         Returns
         -------
         :
-            CICC Average Turn Geometry
+            CICC Average Turn Geometry.
 
         """
         # Turn dimension is a an input
         if i_dx_tf_turn_general_input:
             # Turn area [m2]
-            a_tf_turn = dx_tf_turn_general**2
-
-            # Current per turn [A]
-            c_tf_turn = a_tf_turn * j_tf_wp
+            a_tf_turn, c_tf_turn = _input_turn_area_and_current(
+                dx_tf_turn_general, j_tf_wp
+            )
 
         # Turn cable dimension is an input
         elif i_dx_tf_turn_cable_space_general_input:
             # Turn squared dimension [m]
-            dx_tf_turn_general = dx_tf_turn_cable_space_general + 2.0e0 * (
-                dx_tf_turn_insulation + dx_tf_turn_steel
+            dx_tf_turn_general, a_tf_turn, c_tf_turn = (
+                _cable_input_turn_area_and_current(
+                    dx_tf_turn_cable_space_general,
+                    dx_tf_turn_insulation,
+                    dx_tf_turn_steel,
+                    j_tf_wp,
+                )
             )
-
-            # Turn area [m2]
-            a_tf_turn = dx_tf_turn_general**2
-
-            # Current per turn [A]
-            c_tf_turn = a_tf_turn * j_tf_wp
 
         # Current per turn is an input
         else:
             # Turn area [m2]
             # Allow for additional inter-layer insulation MDK 13/11/18
             # Area of turn including conduit and inter-layer insulation
-            a_tf_turn = c_tf_turn / j_tf_wp
-
-            # Dimension of square cross-section of each turn including inter-turn
-            # insulation [m]
-            dx_tf_turn_general = np.sqrt(a_tf_turn)
+            a_tf_turn, dx_tf_turn_general = _current_input_turn_area_and_width(
+                c_tf_turn, j_tf_wp
+            )
 
         # Square turn assumption
-        dr_tf_turn = dx_tf_turn_general
-        dx_tf_turn = dx_tf_turn_general
-
-        # See derivation in the following document
-        # k:\power plant physics and technology\process\hts\hts coil module
-        # for process.docx
-        dx_tf_turn_conduit_full_average = (
-            -layer_ins + np.sqrt(layer_ins**2 + 4.0e00 * a_tf_turn)
-        ) / 2 - 2.0e0 * dx_tf_turn_insulation
-
-        # Total number of turns per TF coil (not required to be an integer)
-        n_tf_coil_turns = a_tf_wp_no_insulation / a_tf_turn
-
-        # Area of inter-turn insulation: single turn [m2]
-        a_tf_turn_insulation = a_tf_turn - dx_tf_turn_conduit_full_average**2
-
-        # Radius of rounded corners of cable space inside conduit [m]
-        radius_tf_turn_cable_space_corners = dx_tf_turn_steel * 0.75e0
-
-        # Dimension of square cable space inside conduit [m]
-        dx_tf_turn_cable_space_average = (
-            dx_tf_turn_conduit_full_average - 2.0e0 * dx_tf_turn_steel
-        )
-
-        # Cross-sectional area of cable space per turn
-        # taking account of rounded inside corners [m2]
-        a_tf_turn_cable_space_no_void = (
-            dx_tf_turn_cable_space_average**2
-            - (4.0e0 - np.pi) * radius_tf_turn_cable_space_corners**2
-        )
-
-        # Calculate the true effective cable space by taking away the cooling
-        # channel and the extra void fraction
-
-        a_tf_turn_cable_space_effective = (
-            a_tf_turn_cable_space_no_void
-            -
-            # Coolant channel area
-            ((np.pi / 4.0e0) * dia_tf_turn_coolant_channel * dia_tf_turn_coolant_channel)
-            # Additional void area deduction
-            - (a_tf_turn_cable_space_no_void * f_a_tf_turn_cable_space_extra_void)
-        )
-
-        f_a_tf_turn_cable_space_cooling = 1 - (
-            a_tf_turn_cable_space_effective / a_tf_turn_cable_space_no_void
+        (
+            dr_tf_turn,
+            dx_tf_turn,
+            dx_tf_turn_conduit_full_average,
+            n_tf_coil_turns,
+            a_tf_turn_insulation,
+            radius_tf_turn_cable_space_corners,
+            dx_tf_turn_cable_space_average,
+            a_tf_turn_cable_space_no_void,
+            a_tf_turn_cable_space_effective,
+            f_a_tf_turn_cable_space_cooling,
+        ) = _cicc_averaged_turn_dimensions(
+            dx_tf_turn_general,
+            layer_ins,
+            a_tf_turn,
+            dx_tf_turn_insulation,
+            a_tf_wp_no_insulation,
+            dx_tf_turn_steel,
+            dia_tf_turn_coolant_channel,
+            f_a_tf_turn_cable_space_extra_void,
         )
 
         if a_tf_turn_cable_space_no_void <= 0.0e0:
@@ -3081,27 +2989,24 @@ class CICCSuperconductingTFCoil(SuperconductingTFCoil):
                     dx_tf_turn_cable_space_average,
                 )
                 radius_tf_turn_cable_space_corners = 0.0e0
-                a_tf_turn_cable_space_no_void = dx_tf_turn_cable_space_average**2
+                a_tf_turn_cable_space_no_void = _square_cable_area(
+                    dx_tf_turn_cable_space_average
+                )
 
         # Cross-sectional area of conduit jacket per turn [m2]
-        a_tf_turn_steel = (
-            dx_tf_turn_conduit_full_average**2 - a_tf_turn_cable_space_no_void
-        )
-
-        return CICCAveragedTurnGeometry(
-            a_tf_turn_cable_space_no_void=a_tf_turn_cable_space_no_void,
-            a_tf_turn_steel=a_tf_turn_steel,
-            a_tf_turn_insulation=a_tf_turn_insulation,
-            n_tf_coil_turns=n_tf_coil_turns,
-            c_tf_turn=c_tf_turn,
-            dx_tf_turn_general=dx_tf_turn_general,
-            dr_tf_turn=dr_tf_turn,
-            dx_tf_turn=dx_tf_turn,
-            dx_tf_turn_conduit_full_average=dx_tf_turn_conduit_full_average,
-            radius_tf_turn_cable_space_corners=radius_tf_turn_cable_space_corners,
-            dx_tf_turn_cable_space_average=dx_tf_turn_cable_space_average,
-            a_tf_turn_cable_space_effective=a_tf_turn_cable_space_effective,
-            f_a_tf_turn_cable_space_cooling=f_a_tf_turn_cable_space_cooling,
+        return _cicc_averaged_turn_result(
+            dx_tf_turn_conduit_full_average,
+            a_tf_turn_cable_space_no_void,
+            a_tf_turn_insulation,
+            n_tf_coil_turns,
+            c_tf_turn,
+            dx_tf_turn_general,
+            dr_tf_turn,
+            dx_tf_turn,
+            radius_tf_turn_cable_space_corners,
+            dx_tf_turn_cable_space_average,
+            a_tf_turn_cable_space_effective,
+            f_a_tf_turn_cable_space_cooling,
         )
 
     @staticmethod
@@ -3125,38 +3030,42 @@ class CICCSuperconductingTFCoil(SuperconductingTFCoil):
 
         Parameters
         ----------
-        dr_tf_wp_with_insulation : float
+        dr_tf_wp_with_insulation :
             Radial thickness of winding pack with insulation [m].
-        dx_tf_wp_insulation : float
+        dx_tf_wp_insulation :
             Thickness of winding pack insulation [m].
-        dx_tf_wp_insertion_gap : float
+        dx_tf_wp_insertion_gap :
             Thickness of winding pack insertion gap [m].
-        n_tf_wp_layers : int
+        n_tf_wp_layers :
             Number of winding pack layers (radial direction).
-        dx_tf_wp_toroidal_min : float
+        dx_tf_wp_toroidal_min :
             Minimum toroidal thickness of winding pack [m].
-        n_tf_wp_pancakes : int
+        n_tf_wp_pancakes :
             Number of winding pack pancakes (toroidal direction).
-        c_tf_coil : float
+        c_tf_coil :
             Total TF coil current [A].
-        dx_tf_turn_steel : float
+        dx_tf_turn_steel :
             Thickness of turn steel [m].
-        dx_tf_turn_insulation : float
+        dx_tf_turn_insulation :
             Thickness of turn insulation [m].
 
         Returns
         -------
         :
-            CICC Integer turn geometry
+            CICC Integer turn geometry.
         """
         # Radius of rounded corners in the cable space [m]
-        radius_tf_turn_cable_space_corners = dx_tf_turn_steel * 0.75e0
+        radius_tf_turn_cable_space_corners = _integer_cable_corner_radius(
+            dx_tf_turn_steel
+        )
 
         # Radial turn dimension [m]
-        dr_tf_turn = (
-            dr_tf_wp_with_insulation
-            - 2.0e0 * (dx_tf_wp_insulation + dx_tf_wp_insertion_gap)
-        ) / n_tf_wp_layers
+        dr_tf_turn = _integer_turn_radial_width(
+            dr_tf_wp_with_insulation,
+            dx_tf_wp_insulation,
+            dx_tf_wp_insertion_gap,
+            n_tf_wp_layers,
+        )
 
         if dr_tf_turn <= (2.0e0 * dx_tf_turn_insulation + 2.0e0 * dx_tf_turn_steel):
             logger.error(
@@ -3166,10 +3075,12 @@ class CICCSuperconductingTFCoil(SuperconductingTFCoil):
             )
 
         # Toroidal turn dimension [m]
-        dx_tf_turn = (
-            dx_tf_wp_toroidal_min
-            - 2.0e0 * (dx_tf_wp_insulation + dx_tf_wp_insertion_gap)
-        ) / n_tf_wp_pancakes
+        dx_tf_turn = _integer_turn_toroidal_width(
+            dx_tf_wp_toroidal_min,
+            dx_tf_wp_insulation,
+            dx_tf_wp_insertion_gap,
+            n_tf_wp_pancakes,
+        )
 
         if dx_tf_turn <= (2.0e0 * dx_tf_turn_insulation + 2.0e0 * dx_tf_turn_steel):
             logger.error(
@@ -3179,50 +3090,28 @@ class CICCSuperconductingTFCoil(SuperconductingTFCoil):
             )
 
         # Average turn dimension [m]
-        dx_tf_turn_general = np.sqrt(dr_tf_turn * dx_tf_turn)
-
-        # Number of TF turns
-        n_tf_coil_turns = np.double(n_tf_wp_layers * n_tf_wp_pancakes)
-
-        # Current per turn [A/turn]
-        c_tf_turn = c_tf_coil / n_tf_coil_turns
-
-        # Radial and toroidal dimension of conductor [m]
-        dr_tf_turn_conduit_full = dr_tf_turn - 2.0e0 * dx_tf_turn_insulation
-        dx_tf_turn_conduit_full_toroidal = dx_tf_turn - 2.0e0 * dx_tf_turn_insulation
-
-        # Dimension of square cable space inside conduit [m]
-        dr_tf_turn_cable_space = dr_tf_turn_conduit_full - 2.0e0 * dx_tf_turn_steel
-        dx_tf_turn_cable_space = (
-            dx_tf_turn_conduit_full_toroidal - 2.0e0 * dx_tf_turn_steel
-        )
-
-        # Cross-sectional area of cable space per turn
-        # taking account of rounded inside corners [m²]
-        a_tf_turn_cable_space_no_void = (
-            dr_tf_turn_cable_space * dx_tf_turn_cable_space
-        ) - (4.0e0 - np.pi) * radius_tf_turn_cable_space_corners**2
-
-        # Calculate the true effective cable space by taking away the cooling
-        # channel and the extra void fraction
-        a_tf_turn_cable_space_effective = (
-            a_tf_turn_cable_space_no_void
-            -
-            # Coolant channel area
-            (
-                (np.pi / 4.0e0)
-                * data.tfcoil.dia_tf_turn_coolant_channel
-                * data.tfcoil.dia_tf_turn_coolant_channel
-            )
-            # Additional void area deduction
-            - (
-                a_tf_turn_cable_space_no_void
-                * data.tfcoil.f_a_tf_turn_cable_space_extra_void
-            )
-        )
-
-        f_a_tf_turn_cable_space_cooling = 1 - (
-            a_tf_turn_cable_space_effective / a_tf_turn_cable_space_no_void
+        (
+            dx_tf_turn_general,
+            n_tf_coil_turns,
+            c_tf_turn,
+            dr_tf_turn_conduit_full,
+            dx_tf_turn_conduit_full_toroidal,
+            dr_tf_turn_cable_space,
+            dx_tf_turn_cable_space,
+            a_tf_turn_cable_space_no_void,
+            a_tf_turn_cable_space_effective,
+            f_a_tf_turn_cable_space_cooling,
+        ) = _cicc_integer_turn_dimensions(
+            dr_tf_turn,
+            dx_tf_turn,
+            n_tf_wp_layers,
+            n_tf_wp_pancakes,
+            c_tf_coil,
+            dx_tf_turn_insulation,
+            dx_tf_turn_steel,
+            radius_tf_turn_cable_space_corners,
+            data.tfcoil.dia_tf_turn_coolant_channel,
+            data.tfcoil.f_a_tf_turn_cable_space_extra_void,
         )
 
         if a_tf_turn_cable_space_no_void <= 0.0e0:
@@ -3239,42 +3128,25 @@ class CICCSuperconductingTFCoil(SuperconductingTFCoil):
                     f" {dx_tf_turn_cable_space=}"
                 )
                 radius_tf_turn_cable_space_corners = 0.0e0
-                a_tf_turn_cable_space_no_void = (
-                    dr_tf_turn_cable_space * dx_tf_turn_cable_space
+                a_tf_turn_cable_space_no_void = _rectangular_cable_area(
+                    dr_tf_turn_cable_space, dx_tf_turn_cable_space
                 )
 
         # Cross-sectional area of conduit jacket per turn [m²]
-        a_tf_turn_steel = (
-            dr_tf_turn_conduit_full * dx_tf_turn_conduit_full_toroidal
-            - a_tf_turn_cable_space_no_void
-        )
-
-        # Area of inter-turn insulation: single turn [m²]
-        a_tf_turn_insulation = (
-            dr_tf_turn * dx_tf_turn - a_tf_turn_steel - a_tf_turn_cable_space_no_void
-        )
-        return CICCIntegerTurnGeometry(
-            radius_tf_turn_cable_space_corners=radius_tf_turn_cable_space_corners,
-            dr_tf_turn=dr_tf_turn,
-            dx_tf_turn=dx_tf_turn,
-            a_tf_turn_cable_space_no_void=a_tf_turn_cable_space_no_void,
-            a_tf_turn_steel=a_tf_turn_steel,
-            a_tf_turn_insulation=a_tf_turn_insulation,
-            c_tf_turn=c_tf_turn,
-            n_tf_coil_turns=n_tf_coil_turns,
-            dr_tf_turn_conduit_full=dr_tf_turn_conduit_full,
-            dx_tf_turn_conduit_full_toroidal=dx_tf_turn_conduit_full_toroidal,
-            dx_tf_turn_conduit_full_average=(
-                np.sqrt(dr_tf_turn_conduit_full * dx_tf_turn_conduit_full_toroidal)
-            ),
-            dr_tf_turn_cable_space=dr_tf_turn_cable_space,
-            dx_tf_turn_cable_space=dx_tf_turn_cable_space,
-            dx_tf_turn_cable_space_average=(
-                np.sqrt(dr_tf_turn_cable_space * dx_tf_turn_cable_space)
-            ),
-            a_tf_turn_cable_space_effective=a_tf_turn_cable_space_effective,
-            f_a_tf_turn_cable_space_cooling=f_a_tf_turn_cable_space_cooling,
-            dx_tf_turn_general=dx_tf_turn_general,
+        return _cicc_integer_turn_result(
+            dr_tf_turn_conduit_full,
+            dx_tf_turn_conduit_full_toroidal,
+            a_tf_turn_cable_space_no_void,
+            dr_tf_turn,
+            dx_tf_turn,
+            radius_tf_turn_cable_space_corners,
+            c_tf_turn,
+            n_tf_coil_turns,
+            dr_tf_turn_cable_space,
+            dx_tf_turn_cable_space,
+            a_tf_turn_cable_space_effective,
+            f_a_tf_turn_cable_space_cooling,
+            dx_tf_turn_general,
         )
 
         # -------------
@@ -3296,60 +3168,17 @@ class CICCSuperconductingTFCoil(SuperconductingTFCoil):
         # Areas and fractions
         # -------------------
         # Central helium channel down the conductor core [m2]
-        a_tf_wp_coolant_channels = (
-            0.25e0 * n_tf_coil_turns * np.pi * dia_tf_turn_coolant_channel**2
-        )
-
-        # Total conductor cross-sectional area, taking account of void area
-        # and central helium channel [m2]
-        a_tf_wp_conductor = (
-            a_tf_turn_cable_space_no_void
-            * n_tf_coil_turns
-            * (1.0e0 - f_a_tf_turn_cable_space_extra_void)
-            - a_tf_wp_coolant_channels
-        )
-
-        # Void area in conductor for He, not including central channel [m2]
-        a_tf_wp_extra_void = (
-            a_tf_turn_cable_space_no_void
-            * n_tf_coil_turns
-            * f_a_tf_turn_cable_space_extra_void
-        )
-
-        # Area of inter-turn insulation: total [m2]
-        a_tf_coil_wp_turn_insulation = n_tf_coil_turns * a_tf_turn_insulation
-
-        # Area of steel structure in winding pack [m2]
-        a_tf_wp_steel = n_tf_coil_turns * a_tf_turn_steel
-
-        # Inboard coil steel area [m2]
-        a_tf_coil_inboard_steel = a_tf_coil_inboard_case + a_tf_wp_steel
-
-        # Inboard coil steel fraction [-]
-        f_a_tf_coil_inboard_steel = (
-            n_tf_coils * a_tf_coil_inboard_steel / a_tf_inboard_total
-        )
-
-        # Inboard coil insulation cross-section [m2]
-        a_tf_coil_inboard_insulation = (
-            a_tf_coil_wp_turn_insulation + a_tf_wp_ground_insulation
-        )
-
-        #  Inboard coil insulation fraction [-]
-        f_a_tf_coil_inboard_insulation = (
-            n_tf_coils * a_tf_coil_inboard_insulation / a_tf_inboard_total
-        )
-
-        return SuperconTFAreasFractions(
-            a_tf_wp_coolant_channels=a_tf_wp_coolant_channels,
-            a_tf_wp_conductor=a_tf_wp_conductor,
-            a_tf_wp_extra_void=a_tf_wp_extra_void,
-            a_tf_coil_wp_turn_insulation=a_tf_coil_wp_turn_insulation,
-            a_tf_wp_steel=a_tf_wp_steel,
-            a_tf_coil_inboard_steel=a_tf_coil_inboard_steel,
-            f_a_tf_coil_inboard_steel=f_a_tf_coil_inboard_steel,
-            a_tf_coil_inboard_insulation=a_tf_coil_inboard_insulation,
-            f_a_tf_coil_inboard_insulation=f_a_tf_coil_inboard_insulation,
+        return _tf_cicc_inboard_areas_and_fractions(
+            n_tf_coil_turns,
+            dia_tf_turn_coolant_channel,
+            a_tf_turn_cable_space_no_void,
+            f_a_tf_turn_cable_space_extra_void,
+            a_tf_turn_insulation,
+            a_tf_turn_steel,
+            n_tf_coils,
+            a_tf_inboard_total,
+            a_tf_coil_inboard_case,
+            a_tf_wp_ground_insulation,
         )
 
     def tf_cicc_areas_and_masses(self) -> SuperconTFAreasAndMasses:
@@ -3357,42 +3186,30 @@ class CICCSuperconductingTFCoil(SuperconductingTFCoil):
         d_sc_tf = self.data.superconducting_tfcoil
         cplen, coil_length = self.tf_coil_mass_lengths()
 
-        m_tf_coil_wp_insulation = (
-            coil_length
-            * (d_sc_tf.a_tf_wp_with_insulation - d_sc_tf.a_tf_wp_no_insulation)
-            * self.data.tfcoil.den_tf_wp_turn_insulation
+        m_tf_coil_wp_insulation = _wp_insulation_mass(
+            coil_length,
+            d_sc_tf.a_tf_wp_with_insulation,
+            d_sc_tf.a_tf_wp_no_insulation,
+            self.data.tfcoil.den_tf_wp_turn_insulation,
         )
-
-        # Copper fraction applies to the conductor area after removing coolant.
-        m_tf_coil_superconductor = (
-            coil_length
-            * self.data.tfcoil.a_tf_wp_conductor
-            * (1.0e0 - self.data.tfcoil.f_a_tf_turn_cable_copper)
-        ) * SuperconductorModel(self.data.tfcoil.i_tf_sc_mat).material.density
-
-        # Copper mass [kg]
-        m_tf_coil_copper = (
-            coil_length
-            * self.data.tfcoil.a_tf_wp_conductor
-            * self.data.tfcoil.f_a_tf_turn_cable_copper
-        ) * constants.DEN_COPPER
-        m_tf_coil_copper = max(0.0e0, m_tf_coil_copper)
-
-        # Steel conduit (sheath) mass [kg]
-        m_tf_wp_steel_conduit = (
-            coil_length
-            * self.data.tfcoil.n_tf_coil_turns
-            * self.data.tfcoil.a_tf_turn_steel
-            * self.data.fwbs.den_steel
+        volume = _cicc_superconductor_volume(
+            coil_length,
+            self.data.tfcoil.a_tf_wp_conductor,
+            self.data.tfcoil.f_a_tf_turn_cable_copper,
         )
-
-        # Conduit insulation mass [kg]
-        # (self.data.tfcoil.a_tf_coil_wp_turn_insulation already contains
-        # self.data.tfcoil.n_tf_coil_turns)
-        m_tf_coil_wp_turn_insulation = (
-            coil_length
-            * self.data.tfcoil.a_tf_coil_wp_turn_insulation
-            * self.data.tfcoil.den_tf_wp_turn_insulation
+        density = SuperconductorModel(self.data.tfcoil.i_tf_sc_mat).material.density
+        m_tf_coil_superconductor = _mass_from_volume(volume, density)
+        m_tf_coil_copper, m_tf_wp_steel_conduit, m_tf_coil_wp_turn_insulation = (
+            _cicc_winding_masses(
+                coil_length,
+                self.data.tfcoil.den_tf_wp_turn_insulation,
+                self.data.tfcoil.a_tf_wp_conductor,
+                self.data.tfcoil.f_a_tf_turn_cable_copper,
+                self.data.tfcoil.n_tf_coil_turns,
+                self.data.tfcoil.a_tf_turn_steel,
+                self.data.fwbs.den_steel,
+                self.data.tfcoil.a_tf_coil_wp_turn_insulation,
+            )
         )
 
         return self.tf_coil_mass_results(
@@ -3472,8 +3289,7 @@ class CICCSuperconductingTFCoil(SuperconductingTFCoil):
             po.ocmmnt(self.outfile, "  Conductor stiffness is user-input")
         elif self.data.tfcoil.i_tf_cond_eyoung_axial == 2:
             po.ocmmnt(
-                self.outfile,
-                "  Conductor stiffness is set by material-specific default",
+                self.outfile, "  Conductor stiffness is set by material-specific default"
             )
 
         po.ovarre(
@@ -3529,7 +3345,7 @@ class CROCOSuperconductingTFCoil(SuperconductingTFCoil):
 
         Parameters
         ----------
-        output : bool
+        output :
             If True, print the results of the calculations.
 
         Raises
@@ -3542,10 +3358,11 @@ class CROCOSuperconductingTFCoil(SuperconductingTFCoil):
         d_sc_tf = self.data.superconducting_tfcoil
 
         self._run_croco_turn_geometry(d_sc_tf)
-        self.data.tfcoil.a_tf_turn = self.data.tfcoil.c_tf_total / (
-            self.data.tfcoil.j_tf_wp
-            * self.data.tfcoil.n_tf_coils
-            * self.data.tfcoil.n_tf_coil_turns
+        self.data.tfcoil.a_tf_turn = _turn_area_from_wp_density(
+            self.data.tfcoil.c_tf_total,
+            self.data.tfcoil.j_tf_wp,
+            self.data.tfcoil.n_tf_coils,
+            self.data.tfcoil.n_tf_coil_turns,
         )
 
         self._run_croco_cable_geometry(d_sc_tf)
@@ -3718,43 +3535,41 @@ class CROCOSuperconductingTFCoil(SuperconductingTFCoil):
 
         # Area of core = area of strand
         d_sc_tf.a_tf_turn_croco_copper_bar = d_sc_tf.a_tf_croco_strand
-        d_sc_tf.a_tf_turn_croco_cable_space_copper = (
-            d_sc_tf.a_tf_croco_strand_copper_total * N_CROCO_STRANDS_TURN
-            + d_sc_tf.a_tf_turn_croco_copper_bar
+        d_sc_tf.a_tf_turn_croco_cable_space_copper = _croco_turn_copper_area(
+            d_sc_tf.a_tf_croco_strand_copper_total, d_sc_tf.a_tf_turn_croco_copper_bar
         )
 
         # Total conductor cross-sectional area, taking account of void area
         # and central helium channel [m²]
-        self.data.tfcoil.a_tf_wp_conductor = (
-            N_CROCO_STRANDS_TURN * d_sc_tf.a_tf_croco_strand
-        ) * self.data.tfcoil.n_tf_coil_turns
+        self.data.tfcoil.a_tf_wp_conductor = _croco_wp_conductor_area(
+            d_sc_tf.a_tf_croco_strand, self.data.tfcoil.n_tf_coil_turns
+        )
 
         d_sc_tf.a_tf_turn_copper_total = d_sc_tf.a_tf_turn_croco_cable_space_copper
 
-        d_sc_tf.f_a_tf_turn_copper = (
-            d_sc_tf.a_tf_turn_croco_cable_space_copper / self.data.tfcoil.a_tf_turn
+        d_sc_tf.f_a_tf_turn_copper = _croco_turn_copper_fraction(
+            d_sc_tf.a_tf_turn_croco_cable_space_copper, self.data.tfcoil.a_tf_turn
         )
 
-        d_sc_tf.a_tf_turn_croco_hastelloy = (
-            d_sc_tf.a_tf_croco_strand_hastelloy * N_CROCO_STRANDS_TURN
+        d_sc_tf.a_tf_turn_croco_hastelloy = _croco_turn_hastelloy_area(
+            d_sc_tf.a_tf_croco_strand_hastelloy
         )
 
     def _run_croco_superconductor_limits(self, d_sc_tf):
         """Run croco superconductor limits."""
-        superconductor_margin_properties = self.tf_croco_superconductor_properties(
-            a_tf_turn=self.data.tfcoil.a_tf_turn,
-            b_tf_inboard_peak=self.data.tfcoil.b_tf_inboard_peak_with_ripple,
-            cur_tf_turn=self.data.tfcoil.c_tf_turn,
-            temp_tf_peak=self.data.tfcoil.temp_tf_operating
-            + self.data.tfcoil.temp_tf_superconductor_margin_min,
-            i_tf_superconductor=self.data.tfcoil.i_tf_sc_mat,
-            dr_tf_hts_tape=d_sc_tf.dr_tf_hts_tape,
-            dx_tf_hts_tape_rebco=d_sc_tf.dx_tf_hts_tape_rebco,
-            dx_tf_hts_tape_total=d_sc_tf.dx_tf_hts_tape_total,
-            a_tf_croco_strand=d_sc_tf.a_tf_croco_strand,
-        )
         self.data.tfcoil.j_tf_wp_temp_margin_min = (
-            superconductor_margin_properties.j_tf_wp_critical
+            self.tf_croco_superconductor_properties(
+                a_tf_turn=self.data.tfcoil.a_tf_turn,
+                b_tf_inboard_peak=self.data.tfcoil.b_tf_inboard_peak_with_ripple,
+                cur_tf_turn=self.data.tfcoil.c_tf_turn,
+                temp_tf_peak=self.data.tfcoil.temp_tf_operating
+                + self.data.tfcoil.temp_tf_superconductor_margin_min,
+                i_tf_superconductor=self.data.tfcoil.i_tf_sc_mat,
+                dr_tf_hts_tape=d_sc_tf.dr_tf_hts_tape,
+                dx_tf_hts_tape_rebco=d_sc_tf.dx_tf_hts_tape_rebco,
+                dx_tf_hts_tape_total=d_sc_tf.dx_tf_hts_tape_total,
+                a_tf_croco_strand=d_sc_tf.a_tf_croco_strand,
+            ).j_tf_wp_critical
         )
 
         superconductor_critical_properties = self.tf_croco_superconductor_properties(
@@ -3884,100 +3699,70 @@ class CROCOSuperconductingTFCoil(SuperconductingTFCoil):
 
         Parameters
         ----------
-        j_tf_wp:
-            Current density in the TF winding pack (in A/m²).
-        dx_tf_turn_steel:
-            Thickness of the steel layer in the TF turn (in meters).
-        dx_tf_turn_insulation:
-            Thickness of the insulation layer in the TF turn (in meters).
+        j_tf_wp :
+            Current density in the TF winding pack [A/m²].
+        dx_tf_turn_steel :
+            Thickness of the steel layer in the TF turn [m].
+        dx_tf_turn_insulation :
+            Thickness of the insulation layer in the TF turn [m].
         dx_tf_turn_general :
-            General dimension of the TF turn (in meters).
-        c_tf_turn:
-            Current per turn in the TF coil (in Amperes).
-        i_dx_tf_turn_general_input:
+            General dimension of the TF turn [m].
+        c_tf_turn :
+            Current per turn in the TF coil [A].
+        i_dx_tf_turn_general_input :
             Flag indicating if the general turn dimension is provided as input.
-        i_dx_tf_turn_cable_space_general_input:
+        i_dx_tf_turn_cable_space_general_input :
             Flag indicating if the cable space dimension is provided as input.
-        dx_tf_turn_cable_space_general:
-            General dimension of the cable space in the TF turn (in meters).
-        layer_ins:
-            Thickness of the insulation layer in the TF turn (in meters).
-        a_tf_wp_no_insulation:
-            Area of the TF winding pack without insulation (in square meters).
+        dx_tf_turn_cable_space_general :
+            General dimension of the cable space in the TF turn [m].
+        layer_ins :
+            Thickness of the insulation layer in the TF turn [m].
+        a_tf_wp_no_insulation :
+            Area of the TF winding pack without insulation [m²].
 
         Returns
         -------
         :
-             A dataclass containing the calculated geometry of the TF turn
+             A dataclass containing the calculated geometry of the TF turn.
         """
         # Turn dimension is a an input
         if i_dx_tf_turn_general_input:
             # Turn area [m²]
-            a_tf_turn = dx_tf_turn_general**2
-
-            # Current per turn [A]
-            c_tf_turn = a_tf_turn * j_tf_wp
+            a_tf_turn, c_tf_turn = _input_turn_area_and_current(
+                dx_tf_turn_general, j_tf_wp
+            )
 
         # Turn cable dimension is an input
         elif i_dx_tf_turn_cable_space_general_input:
             # Turn squared dimension [m]
-            dx_tf_turn_general = dx_tf_turn_cable_space_general + 2.0e0 * (
-                dx_tf_turn_insulation + dx_tf_turn_steel
+            dx_tf_turn_general, a_tf_turn, c_tf_turn = (
+                _cable_input_turn_area_and_current(
+                    dx_tf_turn_cable_space_general,
+                    dx_tf_turn_insulation,
+                    dx_tf_turn_steel,
+                    j_tf_wp,
+                )
             )
-
-            # Turn area [m²]
-            a_tf_turn = dx_tf_turn_general**2
-
-            # Current per turn [A]
-            c_tf_turn = a_tf_turn * j_tf_wp
 
         # Current per turn is an input
         else:
             # Turn area [m²]
             # Allow for additional inter-layer insulation MDK 13/11/18
             # Area of turn including conduit and inter-layer insulation
-            a_tf_turn = c_tf_turn / j_tf_wp
-
-            # Dimension of square cross-section of each turn
-            # including inter-turn insulation [m]
-            dx_tf_turn_general = np.sqrt(a_tf_turn)
+            a_tf_turn, dx_tf_turn_general = _current_input_turn_area_and_width(
+                c_tf_turn, j_tf_wp
+            )
 
         # Square turn assumption
-        dr_tf_turn = dx_tf_turn_general
-        dx_tf_turn = dx_tf_turn_general
-
-        dx_tf_turn_conduit_full_average = (
-            -layer_ins + np.sqrt(layer_ins**2 + 4.0e00 * a_tf_turn)
-        ) / 2 - 2.0e0 * dx_tf_turn_insulation
-
-        # Total number of turns per TF coil (not required to be an integer)
-        n_tf_coil_turns = a_tf_wp_no_insulation / a_tf_turn
-
-        # Area of inter-turn insulation: single turn [m²]
-        a_tf_turn_insulation = a_tf_turn - dx_tf_turn_conduit_full_average**2
-
-        # Diameter of circular cable space inside conduit [m]
-        dx_tf_turn_cable_space_average = (
-            dx_tf_turn_conduit_full_average - 2.0e0 * dx_tf_turn_steel
-        )
-
-        # Cross-sectional area of conduit jacket per turn [m²]
-        a_tf_turn_steel = (
-            dx_tf_turn_conduit_full_average**2
-            - self.data.tfcoil.a_tf_turn_cable_space_no_void
-        )
-
-        return CROCOAveragedTurnGeometry(
-            a_tf_turn_cable_space_no_void=self.data.tfcoil.a_tf_turn_cable_space_no_void,
-            a_tf_turn_steel=a_tf_turn_steel,
-            a_tf_turn_insulation=a_tf_turn_insulation,
-            n_tf_coil_turns=n_tf_coil_turns,
-            c_tf_turn=c_tf_turn,
-            dx_tf_turn_general=dx_tf_turn_general,
-            dr_tf_turn=dr_tf_turn,
-            dx_tf_turn=dx_tf_turn,
-            dx_tf_turn_conduit_full_average=dx_tf_turn_conduit_full_average,
-            dx_tf_turn_cable_space_average=dx_tf_turn_cable_space_average,
+        return _croco_averaged_turn_dimensions(
+            dx_tf_turn_general,
+            layer_ins,
+            a_tf_turn,
+            dx_tf_turn_insulation,
+            a_tf_wp_no_insulation,
+            dx_tf_turn_steel,
+            c_tf_turn,
+            self.data.tfcoil.a_tf_turn_cable_space_no_void,
         )
 
     def tf_croco_superconductor_properties(
@@ -3997,28 +3782,28 @@ class CROCOSuperconductingTFCoil(SuperconductingTFCoil):
         Parameters
         ----------
         a_tf_turn :
-            Cross-sectional area of the TF turn (m²)
+            Cross-sectional area of the TF turn [m²].
         b_tf_inboard_peak :
-            Peak field at conductor (T)
+            Peak field at conductor [T].
         cur_tf_turn :
-            Operating current per turn (A)
+            Operating current per turn [A].
         temp_tf_peak :
-            Coil temperature at peak field point (K)
+            Coil temperature at peak field point [K].
         i_tf_superconductor :
             Integer identifier for the superconductor material model to use.
         dr_tf_hts_tape :
-            Thickness of the HTS tape (m)
+            Thickness of the HTS tape [m].
         dx_tf_hts_tape_rebco :
-            Width of the REBCO layer in the HTS tape (m)
+            Width of the REBCO layer in the HTS tape [m].
         dx_tf_hts_tape_total :
-            Total width of the HTS tape (m)
+            Total width of the HTS tape [m].
         a_tf_croco_strand :
-            Cross-sectional area of a CroCo strand (m²)
+            Cross-sectional area of a CroCo strand [m²].
 
         Returns
         -------
         :
-            CroCo TF superconductor limits dataclass
+            CroCo TF superconductor limits dataclass.
 
         Raises
         ------
@@ -4067,7 +3852,7 @@ class CROCOSuperconductingTFCoil(SuperconductingTFCoil):
                         f"TF strain={strain} was outside the region of applicability. "
                         f"Used lower strain."
                     )
-                    strain = np.sign(strain) * 0.7e-2
+                    strain = _signed_strain_limit(strain, 0.007)
 
                 j_superconductor_critical, _, _ = superconductors.gl_rebco(
                     temp_conductor=temp_tf_peak,
@@ -4094,7 +3879,7 @@ class CROCOSuperconductingTFCoil(SuperconductingTFCoil):
                         f"TF strain={strain} was outside the region of applicability. "
                         f"Used lower strain."
                     )
-                    strain = np.sign(strain) * 0.7e-2
+                    strain = _signed_strain_limit(strain, 0.007)
 
                 # 'high current density' as per parameterisation described in Wolf,
                 #  and based on Hazelton experimental data and Zhai conceptual model;
@@ -4122,36 +3907,13 @@ class CROCOSuperconductingTFCoil(SuperconductingTFCoil):
                 "Field on superconductor > 14 T (outside of interpolation range)"
             )
 
-        cur_tf_turn_croco_strand_critical = j_superconductor_critical * a_tf_croco_strand
-
-        # Conductor properties
-        cur_tf_turn_critical = cur_tf_turn_croco_strand_critical * N_CROCO_STRANDS_TURN
-
-        # Critical current density in winding pack
-        # a_tf_turn : Area per turn (i.e. entire jacketed conductor with insulation) (m2)
-        j_tf_wp_critical = cur_tf_turn_critical / a_tf_turn
-
-        #  Ratio of operating / critical current
-        f_c_tf_turn_operating_critical = cur_tf_turn / cur_tf_turn_critical
-
-        #  Operating current density
-        j_tf_coil_turn = cur_tf_turn / a_tf_turn
-
-        #  Actual current density in superconductor,
-        # which should be equal to jcrit(thelium+tmarg)
-        #  when we have found the desired value of tmarg
-        j_superconductor = f_c_tf_turn_operating_critical * j_superconductor_critical
-
-        return CroCoSuperconductorLimits(
-            j_tf_wp_critical=j_tf_wp_critical,
-            j_superconductor_critical=j_superconductor_critical,
-            f_c_tf_turn_operating_critical=f_c_tf_turn_operating_critical,
-            j_superconductor=j_superconductor,
-            j_tf_coil_turn=j_tf_coil_turn,
-            bc20m=bc20m,
-            tc0m=tc0m,
-            c_turn_cables_critical=cur_tf_turn_critical,
-            cur_tf_turn_croco_strand_critical=cur_tf_turn_croco_strand_critical,
+        return _croco_superconductor_limits(
+            j_superconductor_critical,
+            a_tf_croco_strand,
+            a_tf_turn,
+            cur_tf_turn,
+            bc20m,
+            tc0m,
         )
 
     @staticmethod
@@ -4163,45 +3925,18 @@ class CROCOSuperconductingTFCoil(SuperconductingTFCoil):
 
         Parameters
         ----------
-        dx_tf_turn_conduit_full_average : float
-            Thickness of the conductor in the TF turn (in meters).
-        dx_tf_turn_steel : float
-            Thickness of the steel layer in the TF turn (in meters).
+        dx_tf_turn_conduit_full_average :
+            Thickness of the conductor in the TF turn [m].
+        dx_tf_turn_steel :
+            Thickness of the steel layer in the TF turn [m].
 
         Returns
         -------
         :
-            croco cable space geometry dataclass
+            Croco cable space geometry dataclass.
         """
-        dia_tf_turn_croco_cable = (
-            dx_tf_turn_conduit_full_average / 3.0e0 - dx_tf_turn_steel * (2.0e0 / 3.0e0)
-        )
-
-        # Area of the full cable circle in the turn
-        a_tf_turn_cable_space_no_void = (
-            9.0e0 / 4.0e0 * np.pi * dia_tf_turn_croco_cable**2
-        )
-
-        # Just the area of the CroCo strands in the turn (i.e. not including voids)
-        a_tf_turn_cable_space_effective = (
-            N_CROCO_STRANDS_TURN * np.pi * (dia_tf_turn_croco_cable / 2.0e0) ** 2
-        )
-
-        a_tf_turn_steel = (
-            dx_tf_turn_conduit_full_average**2 - a_tf_turn_cable_space_no_void
-        )
-
-        f_a_tf_turn_cable_space_cooling = (
-            a_tf_turn_cable_space_no_void
-            - (N_CROCO_STRANDS_TURN + 1) * np.pi * (dia_tf_turn_croco_cable / 2.0e0) ** 2
-        ) / a_tf_turn_cable_space_no_void
-
-        return CroCoCableSpaceGeometry(
-            dia_tf_turn_croco_cable=dia_tf_turn_croco_cable,
-            a_tf_turn_cable_space_no_void=a_tf_turn_cable_space_no_void,
-            a_tf_turn_cable_space_effective=a_tf_turn_cable_space_effective,
-            a_tf_turn_steel=a_tf_turn_steel,
-            f_a_tf_turn_cable_space_cooling=f_a_tf_turn_cable_space_cooling,
+        return _tf_turn_croco_cable_space_properties(
+            dx_tf_turn_conduit_full_average, dx_tf_turn_steel
         )
 
     @staticmethod
@@ -4222,51 +3957,17 @@ class CROCOSuperconductingTFCoil(SuperconductingTFCoil):
         # -------------------
         # Central helium channel down the conductor core [m²]
         # No central channel in CroCo conductor,
-        a_tf_wp_coolant_channels = 0.0
-
-        a_tf_wp_conductor = n_tf_coil_turns * a_tf_croco_strand * N_CROCO_STRANDS_TURN
-
-        # Void area in conductor for He, not including central channel [m²]
-        a_tf_wp_extra_void = (
-            a_tf_turn_cable_space_no_void
-            * n_tf_coil_turns
-            * f_a_tf_turn_cable_space_extra_void
-        )
-
-        # Area of inter-turn insulation: total [m²]
-        a_tf_coil_wp_turn_insulation = n_tf_coil_turns * a_tf_turn_insulation
-
-        # Area of steel structure in winding pack [m²]
-        a_tf_wp_steel = n_tf_coil_turns * a_tf_turn_steel
-
-        # Inboard coil steel area [m²]
-        a_tf_coil_inboard_steel = a_tf_coil_inboard_case + a_tf_wp_steel
-
-        # Inboard coil steel fraction [-]
-        f_a_tf_coil_inboard_steel = (
-            n_tf_coils * a_tf_coil_inboard_steel / a_tf_inboard_total
-        )
-
-        # Inboard coil insulation cross-section [m²]
-        a_tf_coil_inboard_insulation = (
-            a_tf_coil_wp_turn_insulation + a_tf_wp_ground_insulation
-        )
-
-        #  Inboard coil insulation fraction [-]
-        f_a_tf_coil_inboard_insulation = (
-            n_tf_coils * a_tf_coil_inboard_insulation / a_tf_inboard_total
-        )
-
-        return SuperconTFAreasFractions(
-            a_tf_wp_coolant_channels=a_tf_wp_coolant_channels,
-            a_tf_wp_conductor=a_tf_wp_conductor,
-            a_tf_wp_extra_void=a_tf_wp_extra_void,
-            a_tf_coil_wp_turn_insulation=a_tf_coil_wp_turn_insulation,
-            a_tf_wp_steel=a_tf_wp_steel,
-            a_tf_coil_inboard_steel=a_tf_coil_inboard_steel,
-            f_a_tf_coil_inboard_steel=f_a_tf_coil_inboard_steel,
-            a_tf_coil_inboard_insulation=a_tf_coil_inboard_insulation,
-            f_a_tf_coil_inboard_insulation=f_a_tf_coil_inboard_insulation,
+        return _tf_croco_inboard_areas_and_fractions(
+            a_tf_turn_cable_space_no_void,
+            n_tf_coil_turns,
+            f_a_tf_turn_cable_space_extra_void,
+            a_tf_turn_insulation,
+            a_tf_turn_steel,
+            a_tf_coil_inboard_case,
+            n_tf_coils,
+            a_tf_inboard_total,
+            a_tf_wp_ground_insulation,
+            a_tf_croco_strand,
         )
 
     def tf_croco_areas_and_masses(self) -> SuperconTFAreasAndMasses:
@@ -4274,47 +3975,30 @@ class CROCOSuperconductingTFCoil(SuperconductingTFCoil):
         d_sc_tf = self.data.superconducting_tfcoil
         cplen, coil_length = self.tf_coil_mass_lengths()
 
-        m_tf_coil_wp_insulation = (
-            coil_length
-            * (d_sc_tf.a_tf_wp_with_insulation - d_sc_tf.a_tf_wp_no_insulation)
-            * self.data.tfcoil.den_tf_wp_turn_insulation
+        m_tf_coil_wp_insulation = _wp_insulation_mass(
+            coil_length,
+            d_sc_tf.a_tf_wp_with_insulation,
+            d_sc_tf.a_tf_wp_no_insulation,
+            self.data.tfcoil.den_tf_wp_turn_insulation,
         )
-
-        # Masses of conductor constituents
-        # ---------------------------------
-        # Superconductor mass [kg]
-        m_tf_coil_superconductor = (
-            coil_length
-            * self.data.tfcoil.n_tf_coil_turns
-            * d_sc_tf.a_tf_croco_strand_rebco
-            * N_CROCO_STRANDS_TURN
-        ) * SuperconductorModel(self.data.tfcoil.i_tf_sc_mat).material.density
-
-        # Copper mass [kg]
-        # Copper around the tape stacks in each strand plus the copper in the tapes
-        # and the central core of the cable space [kg]
-        m_tf_coil_copper = (
-            coil_length
-            * self.data.tfcoil.n_tf_coil_turns
-            * (
-                d_sc_tf.a_tf_croco_strand_copper_total * N_CROCO_STRANDS_TURN
-                + d_sc_tf.a_tf_croco_strand
+        volume = _croco_superconductor_volume(
+            coil_length,
+            self.data.tfcoil.n_tf_coil_turns,
+            d_sc_tf.a_tf_croco_strand_rebco,
+        )
+        density = SuperconductorModel(self.data.tfcoil.i_tf_sc_mat).material.density
+        m_tf_coil_superconductor = _mass_from_volume(volume, density)
+        m_tf_coil_copper, m_tf_wp_steel_conduit, m_tf_coil_wp_turn_insulation = (
+            _croco_winding_masses(
+                coil_length,
+                self.data.tfcoil.den_tf_wp_turn_insulation,
+                self.data.tfcoil.n_tf_coil_turns,
+                d_sc_tf.a_tf_croco_strand_copper_total,
+                d_sc_tf.a_tf_croco_strand,
+                self.data.tfcoil.a_tf_turn_steel,
+                self.data.fwbs.den_steel,
+                self.data.tfcoil.a_tf_coil_wp_turn_insulation,
             )
-        ) * constants.DEN_COPPER
-
-        # Steel conduit (sheath) mass [kg]
-        m_tf_wp_steel_conduit = (
-            coil_length
-            * self.data.tfcoil.n_tf_coil_turns
-            * self.data.tfcoil.a_tf_turn_steel
-            * self.data.fwbs.den_steel
-        )
-
-        # Conduit insulation mass [kg]
-        m_tf_coil_wp_turn_insulation = (
-            coil_length
-            * self.data.tfcoil.a_tf_coil_wp_turn_insulation
-            * self.data.tfcoil.den_tf_wp_turn_insulation
         )
 
         return self.tf_coil_mass_results(
@@ -4334,25 +4018,19 @@ class CROCOSuperconductingTFCoil(SuperconductingTFCoil):
         match self.data.tfcoil.quench_model:
             case "linear":
                 d_sc_tf.time2 = self.data.tfcoil.t_tf_superconductor_quench
-                croco_voltage = (
-                    2.0e0
-                    / d_sc_tf.time2
-                    * (
-                        self.data.tfcoil.e_tf_magnetic_stored_total
-                        / self.data.tfcoil.n_tf_coils
-                    )
-                    / self.data.tfcoil.c_tf_turn
+                croco_voltage = _croco_linear_voltage(
+                    d_sc_tf.time2,
+                    self.data.tfcoil.e_tf_magnetic_stored_total,
+                    self.data.tfcoil.n_tf_coils,
+                    self.data.tfcoil.c_tf_turn,
                 )
             case "exponential":
                 d_sc_tf.tau2 = self.data.tfcoil.t_tf_superconductor_quench
-                croco_voltage = (
-                    2.0e0
-                    / d_sc_tf.tau2
-                    * (
-                        self.data.tfcoil.e_tf_magnetic_stored_total
-                        / self.data.tfcoil.n_tf_coils
-                    )
-                    / self.data.tfcoil.c_tf_turn
+                croco_voltage = _croco_exponential_voltage(
+                    d_sc_tf.tau2,
+                    self.data.tfcoil.e_tf_magnetic_stored_total,
+                    self.data.tfcoil.n_tf_coils,
+                    self.data.tfcoil.c_tf_turn,
                 )
             case _:
                 return 0.0
@@ -4556,7 +4234,7 @@ class STEPSuperconductingTFCoil(SuperconductingTFCoil):
 
         Parameters
         ----------
-        output : bool
+        output :
             If True, print the results of the calculations.
 
 
@@ -4666,16 +4344,17 @@ class STEPSuperconductingTFCoil(SuperconductingTFCoil):
         self.data.tfcoil.dx_tf_turn_steel = 0.0
 
         # Cross-sectional area per turn
-        self.data.tfcoil.a_tf_turn = self.data.tfcoil.c_tf_total / (
-            self.data.tfcoil.j_tf_wp
-            * self.data.tfcoil.n_tf_coils
-            * self.data.tfcoil.n_tf_coil_turns
+        self.data.tfcoil.a_tf_turn = _turn_area_from_wp_density(
+            self.data.tfcoil.c_tf_total,
+            self.data.tfcoil.j_tf_wp,
+            self.data.tfcoil.n_tf_coils,
+            self.data.tfcoil.n_tf_coil_turns,
         )
 
-        d_sc_tf.dx_tf_hts_tape_total = (
-            d_sc_tf.dx_tf_hts_tape_rebco
-            + d_sc_tf.dx_tf_hts_tape_copper
-            + d_sc_tf.dx_tf_hts_tape_hastelloy
+        d_sc_tf.dx_tf_hts_tape_total = _step_tape_width(
+            d_sc_tf.dx_tf_hts_tape_rebco,
+            d_sc_tf.dx_tf_hts_tape_copper,
+            d_sc_tf.dx_tf_hts_tape_hastelloy,
         )
         d_sc_tf.n_tf_turn_superconducting_strands = (
             self.calculate_stacked_tape_strand_count(
@@ -4684,14 +4363,13 @@ class STEPSuperconductingTFCoil(SuperconductingTFCoil):
             )
         )
 
-        (
-            d_sc_tf.len_tf_coil_superconductor,
-            d_sc_tf.len_tf_superconductor_total,
-        ) = self.calculate_tf_step_superconductor_length(
-            n_tf_coils=self.data.tfcoil.n_tf_coils,
-            n_tf_coil_turns=self.data.tfcoil.n_tf_coil_turns,
-            len_tf_coil=self.tf_coil_mass_lengths()[1],
-            n_tf_turn_superconducting_strands=d_sc_tf.n_tf_turn_superconducting_strands,
+        (d_sc_tf.len_tf_coil_superconductor, d_sc_tf.len_tf_superconductor_total) = (
+            self.calculate_tf_step_superconductor_length(
+                n_tf_coils=self.data.tfcoil.n_tf_coils,
+                n_tf_coil_turns=self.data.tfcoil.n_tf_coil_turns,
+                len_tf_coil=self.tf_coil_mass_lengths()[1],
+                n_tf_turn_superconducting_strands=d_sc_tf.n_tf_turn_superconducting_strands,
+            )
         )
 
     def _run_step_inboard_areas(self, d_sc_tf):
@@ -4731,21 +4409,20 @@ class STEPSuperconductingTFCoil(SuperconductingTFCoil):
 
     def _run_step_superconductor_limits(self, d_sc_tf):
         """Calculate STEP superconductor limits and temperature margin."""
-        superconductor_margin_properties = self.tf_step_superconductor_properties(
-            a_tf_turn=self.data.tfcoil.a_tf_turn,
-            b_tf_inboard_peak=self.data.tfcoil.b_tf_inboard_peak_with_ripple,
-            cur_tf_turn=self.data.tfcoil.c_tf_turn,
-            temp_tf_peak=self.data.tfcoil.temp_tf_operating
-            + self.data.tfcoil.temp_tf_superconductor_margin_min,
-            i_tf_superconductor=self.data.tfcoil.i_tf_sc_mat,
-            dr_tf_hts_tape=self.data.superconducting_tfcoil.dr_tf_hts_tape,
-            dx_tf_hts_tape_rebco=self.data.superconducting_tfcoil.dx_tf_hts_tape_rebco,
-            dx_tf_hts_tape_total=self.data.superconducting_tfcoil.dx_tf_hts_tape_total,
-            n_tf_turn_superconducting_strands=self.data.superconducting_tfcoil.n_tf_turn_superconducting_strands,
-        )
-
         self.data.tfcoil.j_tf_wp_temp_margin_min = (
-            superconductor_margin_properties.j_tf_wp_critical
+            # Evaluate at the operating temperature plus the minimum margin.
+            self.tf_step_superconductor_properties(
+                a_tf_turn=self.data.tfcoil.a_tf_turn,
+                b_tf_inboard_peak=self.data.tfcoil.b_tf_inboard_peak_with_ripple,
+                cur_tf_turn=self.data.tfcoil.c_tf_turn,
+                temp_tf_peak=self.data.tfcoil.temp_tf_operating
+                + self.data.tfcoil.temp_tf_superconductor_margin_min,
+                i_tf_superconductor=self.data.tfcoil.i_tf_sc_mat,
+                dr_tf_hts_tape=self.data.superconducting_tfcoil.dr_tf_hts_tape,
+                dx_tf_hts_tape_rebco=self.data.superconducting_tfcoil.dx_tf_hts_tape_rebco,
+                dx_tf_hts_tape_total=self.data.superconducting_tfcoil.dx_tf_hts_tape_total,
+                n_tf_turn_superconducting_strands=self.data.superconducting_tfcoil.n_tf_turn_superconducting_strands,
+            ).j_tf_wp_critical
         )
 
         superconductor_critical_properties = self.tf_step_superconductor_properties(
@@ -4810,11 +4487,10 @@ class STEPSuperconductingTFCoil(SuperconductingTFCoil):
     def _run_step_quench_protection(self):
         """Calculate dump voltage; the Nb3Sn hotspot model is not valid for STEP."""
         self.data.tfcoil.j_tf_wp_quench_heat_max = float("nan")
-        self.data.tfcoil.v_tf_coil_dump_quench_kv = (
-            2.0
-            * self.data.tfcoil.e_tf_coil_magnetic_stored
-            / (self.data.tfcoil.t_tf_superconductor_quench * self.data.tfcoil.c_tf_turn)
-            / 1.0e3
+        self.data.tfcoil.v_tf_coil_dump_quench_kv = _step_dump_voltage_kv(
+            self.data.tfcoil.e_tf_coil_magnetic_stored,
+            self.data.tfcoil.t_tf_superconductor_quench,
+            self.data.tfcoil.c_tf_turn,
         )
 
     def _run_step_area_report(self):
@@ -4871,27 +4547,27 @@ class STEPSuperconductingTFCoil(SuperconductingTFCoil):
 
         Parameters
         ----------
-        dr_tf_wp_with_insulation:
+        dr_tf_wp_with_insulation :
             Radial thickness of the winding pack including insulation [m].
-        dx_tf_wp_insulation:
+        dx_tf_wp_insulation :
             Thickness of winding-pack insulation [m].
-        dx_tf_wp_insertion_gap:
+        dx_tf_wp_insertion_gap :
             Insertion gap thickness inside the winding pack [m].
-        n_tf_wp_layers:
+        n_tf_wp_layers :
             Number of radial layers (turn rows).
-        dx_tf_wp_toroidal_min:
+        dx_tf_wp_toroidal_min :
             Minimum toroidal thickness of the winding pack [m].
-        n_tf_wp_pancakes:
+        n_tf_wp_pancakes :
             Number of toroidal pancakes per radial layer.
-        c_tf_coil:
+        c_tf_coil :
             Total TF coil current [A].
-        dx_tf_turn_insulation:
+        dx_tf_turn_insulation :
             Thickness of the turn (intra-turn) insulation [m].
 
         Returns
         -------
         :
-            STEPIntegerTurnGeometry
+            STEPIntegerTurnGeometry.
 
         Notes
         -----
@@ -4910,10 +4586,12 @@ class STEPSuperconductingTFCoil(SuperconductingTFCoil):
         ‌
         """
         # Radial turn dimension [m]
-        dr_tf_turn = (
-            dr_tf_wp_with_insulation
-            - 2.0e0 * (dx_tf_wp_insulation + dx_tf_wp_insertion_gap)
-        ) / n_tf_wp_layers
+        dr_tf_turn = _step_radial_width(
+            dr_tf_wp_with_insulation,
+            dx_tf_wp_insulation,
+            dx_tf_wp_insertion_gap,
+            n_tf_wp_layers,
+        )
 
         if dr_tf_turn <= (2.0e0 * dx_tf_turn_insulation):
             logger.error(
@@ -4923,10 +4601,12 @@ class STEPSuperconductingTFCoil(SuperconductingTFCoil):
             )
 
         # Toroidal turn dimension [m]
-        dx_tf_turn = (
-            dx_tf_wp_toroidal_min
-            - 2.0e0 * (dx_tf_wp_insulation + dx_tf_wp_insertion_gap)
-        ) / n_tf_wp_pancakes
+        dx_tf_turn = _step_toroidal_width(
+            dx_tf_wp_toroidal_min,
+            dx_tf_wp_insulation,
+            dx_tf_wp_insertion_gap,
+            n_tf_wp_pancakes,
+        )
 
         if dx_tf_turn <= (2.0e0 * dx_tf_turn_insulation):
             logger.error(
@@ -4935,34 +4615,24 @@ class STEPSuperconductingTFCoil(SuperconductingTFCoil):
                 f"{dx_tf_turn=} {dx_tf_turn_insulation=}"
             )
 
-        dx_tf_turn_general = dx_tf_turn
-
-        # Number of TF turns
-        n_tf_coil_turns = np.double(n_tf_wp_layers * n_tf_wp_pancakes)
-
-        # Current per turn [A/turn]
-        c_tf_turn = c_tf_coil / n_tf_coil_turns
-
-        # Radial and toroidal dimension of conduit/stabiliser region containing tape
-        # stack and cooling pipe [m]
-        dr_tf_turn_stabiliser = dr_tf_turn - 2.0e0 * dx_tf_turn_insulation
-        dx_tf_turn_stabiliser = dx_tf_turn - 2.0e0 * dx_tf_turn_insulation
-
-        dr_tf_turn_conduit_full = dr_tf_turn_stabiliser
-        dx_tf_turn_conduit_full_toroidal = dx_tf_turn_stabiliser
-
-        dx_tf_turn_conduit_full_average = dx_tf_turn_stabiliser
-
-        dia_tf_turn_coolant_channel = min(
-            0.3 * dx_tf_turn_stabiliser, 0.8 * dr_tf_turn_stabiliser
-        )
-
-        # Place coolant channel at bottom of turn with a gap equal to 10% of conductor
-        # height
-        x_tf_turn_coolant_channel_centre = (
-            dx_tf_turn_insulation
-            + (0.15 * dx_tf_turn_stabiliser)
-            + (dia_tf_turn_coolant_channel / 2)
+        (
+            dx_tf_turn_general,
+            n_tf_coil_turns,
+            c_tf_turn,
+            dr_tf_turn_stabiliser,
+            dx_tf_turn_stabiliser,
+            dr_tf_turn_conduit_full,
+            dx_tf_turn_conduit_full_toroidal,
+            dx_tf_turn_conduit_full_average,
+            dia_tf_turn_coolant_channel,
+            x_tf_turn_coolant_channel_centre,
+        ) = _step_turn_stabiliser_and_coolant(
+            dx_tf_turn,
+            n_tf_wp_layers,
+            n_tf_wp_pancakes,
+            c_tf_coil,
+            dr_tf_turn,
+            dx_tf_turn_insulation,
         )
 
         # Check to make sure coolant channel leaves some gap to the tape stack
@@ -4976,58 +4646,20 @@ class STEPSuperconductingTFCoil(SuperconductingTFCoil):
             )
 
         # Width of the tape stack allows for 10% of copper stabiliser on each side
-        dr_tf_turn_tape_stack = dr_tf_turn_stabiliser * 0.8
-
-        # Bottom of tape stack starts at the centre of the turn and allows for 10% of
-        # conductor height above
-        dx_tf_turn_tape_stack = (dx_tf_turn / 2) - (
-            dx_tf_turn_insulation + (0.1 * dx_tf_turn_stabiliser)
-        )
-
-        dx_tf_turn_cable_space_average = dx_tf_turn_tape_stack
-
-        # Cross-sectional area of tape stack per turn [m²]
-        a_tf_turn_tape_stack = dr_tf_turn_tape_stack * dx_tf_turn_tape_stack
-
-        # The tape stack is perfectly packed with no voids
-        a_tf_turn_cable_space_no_void = a_tf_turn_tape_stack
-
-        # Area of steel conduit per turn [m²] (none in STEP design)
-        a_tf_turn_steel = 0.0
-
-        # Area of inter-turn insulation: single turn [m²]
-        a_tf_turn_insulation = (dr_tf_turn * dx_tf_turn) - (
-            dr_tf_turn_stabiliser * dx_tf_turn_stabiliser
-        )
-
-        # Area of stabiliser region per turn [m²]
-        a_tf_turn_stabiliser = (
-            dr_tf_turn_stabiliser * dx_tf_turn_stabiliser
-            - a_tf_turn_tape_stack
-            - (np.pi / 4.0e0) * dia_tf_turn_coolant_channel * dia_tf_turn_coolant_channel
-        )
-
-        return STEPIntegerTurnGeometry(
-            dr_tf_turn=dr_tf_turn,
-            dx_tf_turn=dx_tf_turn,
-            c_tf_turn=c_tf_turn,
-            n_tf_coil_turns=n_tf_coil_turns,
-            dr_tf_turn_stabiliser=dr_tf_turn_stabiliser,
-            dx_tf_turn_stabiliser=dx_tf_turn_stabiliser,
-            x_tf_turn_coolant_channel_centre=x_tf_turn_coolant_channel_centre,
-            dr_tf_turn_tape_stack=dr_tf_turn_tape_stack,
-            dx_tf_turn_tape_stack=dx_tf_turn_tape_stack,
-            a_tf_turn_tape_stack=a_tf_turn_tape_stack,
-            a_tf_turn_insulation=a_tf_turn_insulation,
-            a_tf_turn_stabiliser=a_tf_turn_stabiliser,
-            dia_tf_turn_coolant_channel=dia_tf_turn_coolant_channel,
-            a_tf_turn_cable_space_no_void=a_tf_turn_cable_space_no_void,
-            a_tf_turn_steel=a_tf_turn_steel,
-            dx_tf_turn_cable_space_average=dx_tf_turn_cable_space_average,
-            dx_tf_turn_conduit_full_average=dx_tf_turn_conduit_full_average,
-            dx_tf_turn_general=dx_tf_turn_general,
-            dr_tf_turn_conduit_full=dr_tf_turn_conduit_full,
-            dx_tf_turn_conduit_full_toroidal=dx_tf_turn_conduit_full_toroidal,
+        return _step_integer_turn_result(
+            dr_tf_turn_stabiliser,
+            dx_tf_turn,
+            dx_tf_turn_insulation,
+            dx_tf_turn_stabiliser,
+            dr_tf_turn,
+            dia_tf_turn_coolant_channel,
+            c_tf_turn,
+            n_tf_coil_turns,
+            x_tf_turn_coolant_channel_centre,
+            dx_tf_turn_conduit_full_average,
+            dx_tf_turn_general,
+            dr_tf_turn_conduit_full,
+            dx_tf_turn_conduit_full_toroidal,
         )
 
     @staticmethod
@@ -5047,21 +4679,21 @@ class STEPSuperconductingTFCoil(SuperconductingTFCoil):
 
         Parameters
         ----------
-        dia_tf_turn_coolant_channel : float
+        dia_tf_turn_coolant_channel :
             Diameter of the coolant channel in a TF coil turn [m].
-        n_tf_coil_turns : int
+        n_tf_coil_turns :
             Number of turns in the TF coil.
-        a_tf_turn_tape_stack : float
+        a_tf_turn_tape_stack :
             Area of the tape stack in a single TF coil turn [m²].
-        a_tf_turn_insulation : float
+        a_tf_turn_insulation :
             Area of the insulation in a single TF coil turn [m²].
-        a_tf_coil_inboard_case : float
+        a_tf_coil_inboard_case :
             Area of the inboard case of the TF coil [m²].
-        n_tf_coils : int
+        n_tf_coils :
             Number of TF coils.
-        a_tf_inboard_total : float
+        a_tf_inboard_total :
             Total area of the inboard section of the TF coil [m²].
-        a_tf_wp_ground_insulation : float
+        a_tf_wp_ground_insulation :
             Area of the ground insulation in the winding pack [m²].
 
         Returns
@@ -5074,48 +4706,15 @@ class STEPSuperconductingTFCoil(SuperconductingTFCoil):
         # Areas and fractions
         # -------------------
         # Central helium channel down the conductor core [m²]
-        a_tf_wp_coolant_channels = (
-            0.25e0 * n_tf_coil_turns * np.pi * dia_tf_turn_coolant_channel**2
-        )
-
-        # Total conductor cross-sectional area, taking account of void area
-        # and central helium channel [m²]
-        a_tf_wp_conductor = a_tf_turn_tape_stack * n_tf_coil_turns
-
-        # Void area in conductor for He, not including central channel [m²]
-        a_tf_wp_extra_void = 0.0
-
-        # Area of inter-turn insulation: total [m²]
-        a_tf_coil_wp_turn_insulation = n_tf_coil_turns * a_tf_turn_insulation
-
-        # Inboard coil steel area [m²]
-        a_tf_coil_inboard_steel = a_tf_coil_inboard_case
-
-        # Inboard coil steel fraction [-]
-        f_a_tf_coil_inboard_steel = (
-            n_tf_coils * a_tf_coil_inboard_steel / a_tf_inboard_total
-        )
-
-        # Inboard coil insulation cross-section [m²]
-        a_tf_coil_inboard_insulation = (
-            a_tf_coil_wp_turn_insulation + a_tf_wp_ground_insulation
-        )
-
-        #  Inboard coil insulation fraction [-]
-        f_a_tf_coil_inboard_insulation = (
-            n_tf_coils * a_tf_coil_inboard_insulation / a_tf_inboard_total
-        )
-
-        return SuperconTFAreasFractions(
-            a_tf_wp_coolant_channels=a_tf_wp_coolant_channels,
-            a_tf_wp_conductor=a_tf_wp_conductor,
-            a_tf_wp_extra_void=a_tf_wp_extra_void,
-            a_tf_coil_wp_turn_insulation=a_tf_coil_wp_turn_insulation,
-            a_tf_wp_steel=0.0,  # STEP WP has no steel
-            a_tf_coil_inboard_steel=a_tf_coil_inboard_steel,
-            f_a_tf_coil_inboard_steel=f_a_tf_coil_inboard_steel,
-            a_tf_coil_inboard_insulation=a_tf_coil_inboard_insulation,
-            f_a_tf_coil_inboard_insulation=f_a_tf_coil_inboard_insulation,
+        return _tf_step_inboard_areas_and_fractions(
+            dia_tf_turn_coolant_channel,
+            n_tf_coil_turns,
+            a_tf_turn_tape_stack,
+            a_tf_turn_insulation,
+            a_tf_coil_inboard_case,
+            n_tf_coils,
+            a_tf_inboard_total,
+            a_tf_wp_ground_insulation,
         )
 
     def tf_step_superconductor_properties(
@@ -5135,28 +4734,28 @@ class STEPSuperconductingTFCoil(SuperconductingTFCoil):
         Parameters
         ----------
         a_tf_turn :
-            Cross-sectional area of the TF turn [m²]
+            Cross-sectional area of the TF turn [m²].
         b_tf_inboard_peak :
-            Peak field at conductor [T]
+            Peak field at conductor [T].
         cur_tf_turn :
-            Operating current per turn [A]
+            Operating current per turn [A].
         temp_tf_peak :
-            Coil temperature at peak field point [K]
+            Coil temperature at peak field point [K].
         i_tf_superconductor :
             Integer identifier for the superconductor material model to use.
         dr_tf_hts_tape :
-            Thickness of the HTS tape [m]
+            Thickness of the HTS tape [m].
         dx_tf_hts_tape_rebco :
-            Width of the REBCO layer in the HTS tape [m]
+            Width of the REBCO layer in the HTS tape [m].
         dx_tf_hts_tape_total :
-            Total width of the HTS tape [m]
+            Total width of the HTS tape [m].
         n_tf_turn_superconducting_strands :
-            Number of HTS tapes stacked in the turn
+            Number of HTS tapes stacked in the turn.
 
         Returns
         -------
         :
-            TFSuperconductorLimits
+            TFSuperconductorLimits.
 
         Raises
         ------
@@ -5201,7 +4800,7 @@ class STEPSuperconductingTFCoil(SuperconductingTFCoil):
                         f"TF strain={strain} was outside the region of applicability. "
                         f"Used lower strain."
                     )
-                    strain = np.sign(strain) * 0.7e-2
+                    strain = _signed_strain_limit(strain, 0.007)
 
                 j_superconductor_critical, _, _ = superconductors.gl_rebco(
                     temp_conductor=temp_tf_peak,
@@ -5226,7 +4825,7 @@ class STEPSuperconductingTFCoil(SuperconductingTFCoil):
                         f"TF strain={strain} was outside the region of applicability. "
                         f"Used lower strain."
                     )
-                    strain = np.sign(strain) * 0.7e-2
+                    strain = _signed_strain_limit(strain, 0.007)
 
                 # 'high current density' as per parameterisation described in Wolf,
                 #  and based on Hazelton experimental data and Zhai conceptual model;
@@ -5252,42 +4851,20 @@ class STEPSuperconductingTFCoil(SuperconductingTFCoil):
                 "Field on superconductor > 14 T (outside of interpolation range)"
             )
 
-        a_tf_strand = dr_tf_hts_tape * dx_tf_hts_tape_total
-
-        cur_tf_turn_strand_critical = (
-            j_superconductor_critical * a_tf_strand * n_tf_turn_superconducting_strands
-        )
-
-        # Critical current density in winding pack
-        # a_tf_turn : Area per turn (i.e. entire jacketed conductor with insulation) (m2)
-        j_tf_wp_critical = cur_tf_turn_strand_critical / a_tf_turn
-
-        #  Ratio of operating / critical current
-        f_c_tf_turn_operating_critical = cur_tf_turn / cur_tf_turn_strand_critical
-
-        #  Operating current density
-        j_tf_coil_turn = cur_tf_turn / a_tf_turn
-
-        #  Actual current density in superconductor,
-        # which should be equal to jcrit(thelium+tmarg)
-        #  when we have found the desired value of tmarg
-        j_superconductor = f_c_tf_turn_operating_critical * j_superconductor_critical
-
-        return TFSuperconductorLimits(
-            j_tf_wp_critical=j_tf_wp_critical,
-            j_superconductor_critical=j_superconductor_critical,
-            f_c_tf_turn_operating_critical=f_c_tf_turn_operating_critical,
-            j_superconductor=j_superconductor,
-            j_tf_coil_turn=j_tf_coil_turn,
-            bc20m=bc20m,
-            tc0m=tc0m,
-            c_turn_cables_critical=cur_tf_turn_strand_critical,
+        return _step_superconductor_limits(
+            dr_tf_hts_tape,
+            dx_tf_hts_tape_total,
+            j_superconductor_critical,
+            n_tf_turn_superconducting_strands,
+            a_tf_turn,
+            cur_tf_turn,
+            bc20m,
+            tc0m,
         )
 
     @staticmethod
     def calculate_stacked_tape_strand_count(
-        dx_tape_stack: float,
-        dx_hts_tape: float,
+        dx_tape_stack: float, dx_hts_tape: float
     ) -> int:
         """
         Calculate how many HTS tapes can be placed in a vertical stacked tape conductor.
@@ -5297,9 +4874,9 @@ class STEPSuperconductingTFCoil(SuperconductingTFCoil):
 
         Parameters
         ----------
-        dx_tape_stack : float
+        dx_tape_stack :
             Available height for the tape stack [m]. Must be >= 0.
-        dx_hts_tape : float
+        dx_hts_tape :
             Height of a single HTS tape [m]. Must be > 0.
 
         Returns
@@ -5312,55 +4889,37 @@ class STEPSuperconductingTFCoil(SuperconductingTFCoil):
         ValueError
             If dx_hts_tape <= 0 or dx_tape_stack < 0.
         """
-        if dx_hts_tape <= 0:
-            raise ValueError("dx_hts_tape must be greater than 0")
-        if dx_tape_stack < 0:
-            raise ValueError("dx_tape_stack must be non-negative")
-
-        # Use floor to get the maximum whole number of tapes that fit
-        return int(np.floor(dx_tape_stack / dx_hts_tape))
+        return _calculate_stacked_tape_strand_count(dx_tape_stack, dx_hts_tape)
 
     def tf_step_areas_and_masses(self) -> SuperconTFAreasAndMasses:
         """Calculate areas and masses of superconducting TF coil components."""
         d_sc_tf = self.data.superconducting_tfcoil
         cplen, coil_length = self.tf_coil_mass_lengths()
 
-        m_tf_coil_wp_insulation = (
-            coil_length
-            * (d_sc_tf.a_tf_wp_with_insulation - d_sc_tf.a_tf_wp_no_insulation)
-            * self.data.tfcoil.den_tf_wp_turn_insulation
+        m_tf_coil_wp_insulation = _wp_insulation_mass(
+            coil_length,
+            d_sc_tf.a_tf_wp_with_insulation,
+            d_sc_tf.a_tf_wp_no_insulation,
+            self.data.tfcoil.den_tf_wp_turn_insulation,
         )
-
-        # Masses of conductor constituents
-        # Superconductor mass [kg]
-        m_tf_coil_superconductor = (
-            coil_length
-            * self.data.tfcoil.n_tf_coil_turns
-            * d_sc_tf.dx_tf_hts_tape_rebco
-            * d_sc_tf.dr_tf_hts_tape
-            * d_sc_tf.n_tf_turn_superconducting_strands
-        ) * SuperconductorModel(self.data.tfcoil.i_tf_sc_mat).material.density
-
-        # Copper mass [kg]
-        # Copper around the tape stacks and the surrounding stabiliser [kg]
-        m_tf_coil_copper = (
-            coil_length
-            * self.data.tfcoil.n_tf_coil_turns
-            * (
-                d_sc_tf.a_tf_turn_stabiliser
-                + (
-                    d_sc_tf.dx_tf_hts_tape_copper
-                    * d_sc_tf.dr_tf_hts_tape
-                    * d_sc_tf.n_tf_turn_superconducting_strands
-                )
-            )
-        ) * constants.DEN_COPPER
-
-        # Conduit insulation mass [kg]
-        m_tf_coil_wp_turn_insulation = (
-            coil_length
-            * self.data.tfcoil.a_tf_coil_wp_turn_insulation
-            * self.data.tfcoil.den_tf_wp_turn_insulation
+        volume = _step_superconductor_volume(
+            coil_length,
+            self.data.tfcoil.n_tf_coil_turns,
+            d_sc_tf.dx_tf_hts_tape_rebco,
+            d_sc_tf.dr_tf_hts_tape,
+            d_sc_tf.n_tf_turn_superconducting_strands,
+        )
+        density = SuperconductorModel(self.data.tfcoil.i_tf_sc_mat).material.density
+        m_tf_coil_superconductor = _mass_from_volume(volume, density)
+        m_tf_coil_copper, m_tf_coil_wp_turn_insulation = _step_winding_masses(
+            coil_length,
+            self.data.tfcoil.den_tf_wp_turn_insulation,
+            self.data.tfcoil.n_tf_coil_turns,
+            d_sc_tf.dr_tf_hts_tape,
+            d_sc_tf.n_tf_turn_superconducting_strands,
+            d_sc_tf.a_tf_turn_stabiliser,
+            d_sc_tf.dx_tf_hts_tape_copper,
+            self.data.tfcoil.a_tf_coil_wp_turn_insulation,
         )
 
         return self.tf_coil_mass_results(
@@ -5386,32 +4945,26 @@ class STEPSuperconductingTFCoil(SuperconductingTFCoil):
 
         Parameters
         ----------
-        n_tf_coils:
-            n_tf_coils: Number of TF coils.
-        n_tf_coil_turns:
-            n_tf_coil_turns: Total number of turns in the TF coil winding pack.
-        len_tf_coil:
-            len_tf_coil: Length of a single TF coil (in meters).
-        n_tf_turn_superconducting_strands:
-            n_tf_turn_superconducting_strands: Number of superconducting tapes/strands
+        n_tf_coils :
+            Number of TF coils.
+        n_tf_coil_turns :
+            Total number of turns in the TF coil winding pack.
+        len_tf_coil :
+            Length of a single TF coil [m].
+        n_tf_turn_superconducting_strands :
+            Number of superconducting tapes/strands
             per turn in the TF coil.
 
         Returns
         -------
         tuple[float, float]
             Tuple containing:
-            - Length of superconductor in one TF coil (in meters).
-            - Total length of superconductor in all TF coils (in meters).
+            - Length of superconductor in one TF coil [m].
+            - Total length of superconductor in all TF coils [m].
         """
-        # Length of superconductor in one TF coil
-        len_tf_coil_superconductor = (
-            n_tf_coil_turns * len_tf_coil * n_tf_turn_superconducting_strands
+        return _tf_superconductor_lengths(
+            n_tf_coils, n_tf_coil_turns, len_tf_coil, n_tf_turn_superconducting_strands
         )
-
-        # Total length of superconductor in all TF coils
-        len_tf_superconductor_total = len_tf_coil_superconductor * n_tf_coils
-
-        return len_tf_coil_superconductor, len_tf_superconductor_total
 
     def output_step_turn_info(self) -> None:
         """Output the STEP conductor geometry and properties."""
@@ -5527,14 +5080,14 @@ def lambda_term(tau: float, omega: float) -> float:
     Parameters
     ----------
     tau :
-        tau_{s,k} = (R_{s,k} - R_{c,k}) / R_k
+        tau_{s,k} = (R_{s,k} - R_{c,k}) / R_k.
     omega :
-        omega_k = R_{c,k}/R_k
+        omega_k = R_{c,k}/R_k.
 
     Returns
     -------
     :
-        integral
+        Integral.
     """
     p = 1.0 - omega**2.0
 
@@ -5560,21 +5113,21 @@ def _theta_factor_integral(
     Parameters
     ----------
     ro_vv :
-        the radius of the outboard edge of the VV CCL
+        The radius of the outboard edge of the VV CCL.
     ri_vv :
-        the radius of the inboard edge of the VV CCL
+        The radius of the inboard edge of the VV CCL.
     rm_vv :
-        the radius where the maximum height of the VV CCL occurs
+        The radius where the maximum height of the VV CCL occurs.
     h_vv :
-        the maximum height of the VV CCL
+        The maximum height of the VV CCL.
     theta1_vv :
-        the polar angle of the point at which one circular arc is
-        joined to another circular arc in the approximation to the VV CCL
+        The polar angle of the point at which one circular arc is
+        joined to another circular arc in the approximation to the VV CCL.
 
     Returns
     -------
     :
-        theta factor.
+        Theta factor.
     """
     omega, tau, zc3 = _theta_arc_geometry(h_vv, ri_vv, rm_vv, ro_vv, theta1_vv)
 
@@ -5679,28 +5232,28 @@ def vv_stress_on_quench(
     Parameters
     ----------
     coil :
-        Tf coil properties on the CCL
+        Tf coil properties on the CCL.
     vv :
-        VV properties on the CCL
+        VV properties on the CCL.
     n_tf_coils :
-        the number of TF coils
+        The number of TF coils.
     n_tf_coil_turns :
-        the number of turns per TF coil
+        The number of turns per TF coil.
     s_rp :
-        the cross-sectional area of the radial plates of the TF coil
+        The cross-sectional area of the radial plates of the TF coil.
     s_cc :
-        the cross-sectional area of the TF coil case
+        The cross-sectional area of the TF coil case.
     taud :
-        the discharge time of the TF coil when quench occurs
+        The discharge time of the TF coil when quench occurs.
     i_op :
-        the 'normal' operating current of the TF coil
+        The 'normal' operating current of the TF coil.
     d_vv :
-        the thickness of the vacuum vessel shell
+        The thickness of the vacuum vessel shell.
 
     Returns
     -------
     :
-        the maximum stress experienced by the vacuum vessel
+        The maximum stress experienced by the vacuum vessel.
 
     Notes
     -----
@@ -5787,15 +5340,15 @@ def _inductance_factor(
     Parameters
     ----------
     H :
-        the maximum height of the structure
+        The maximum height of the structure.
     ri :
-        the radius of the inboard side of the structure CCL
+        The radius of the inboard side of the structure CCL.
     ro :
-        the radius of the outboard side of the structure CCL
+        The radius of the outboard side of the structure CCL.
     rm :
-        the radius at which `H` occurs
+        The radius at which `H` occurs.
     theta1 :
-        the polar angle of the point at which one circular arc is
+        The polar angle of the point at which one circular arc is
         joined to another circular arc in the approximation to the structure CCL,
         using an arbitrary origin of coordinates (Rc2, Zc2).
     """
@@ -5816,3 +5369,1556 @@ def _inductance_factor(
         + 0.7629 * aspect_ratio**2
         - 0.06298 * (theta1 / 90)
     )
+
+
+def _wp_geometry_dimensions(
+    r_tf_inboard_in: float,
+    dr_tf_nose_case: float,
+    dr_tf_wp_with_insulation: float,
+    tan_theta_coil: float,
+    dx_tf_side_case_min: float,
+    dx_tf_wp_insulation: float,
+    dx_tf_wp_insertion_gap: float,
+) -> tuple[float, float, float, float, float]:
+    """Return winding pack radii and minimum dimensions [m]."""
+    r_tf_wp_inboard_inner = r_tf_inboard_in + dr_tf_nose_case
+
+    # Radial position of outer edge of winding pack [m]
+    r_tf_wp_inboard_outer = r_tf_wp_inboard_inner + dr_tf_wp_with_insulation
+
+    # Radius of geometrical centre of winding pack [m]
+    r_tf_wp_inboard_centre = 0.5e0 * (r_tf_wp_inboard_inner + r_tf_wp_inboard_outer)
+
+    # TF toroidal thickness at the WP inner radius [m]
+    dx_tf_wp_inner_toroidal = 2.0e0 * r_tf_wp_inboard_inner * tan_theta_coil
+
+    # Minimal toroidal thickness of winding pack [m]
+    dx_tf_wp_toroidal_min = dx_tf_wp_inner_toroidal - 2.0e0 * dx_tf_side_case_min
+
+    # Radial thickness of winding pack without insulation
+    # (e.g. the conductor region) [m]
+    dr_tf_wp_no_insulation = dr_tf_wp_with_insulation - 2.0e0 * (
+        dx_tf_wp_insulation + dx_tf_wp_insertion_gap
+    )
+    return (
+        r_tf_wp_inboard_inner,
+        r_tf_wp_inboard_outer,
+        r_tf_wp_inboard_centre,
+        dx_tf_wp_toroidal_min,
+        dr_tf_wp_no_insulation,
+    )
+
+
+def _rectangular_wp_dimensions(
+    dx_tf_wp_toroidal_min: float,
+    dr_tf_wp_with_insulation: float,
+    dx_tf_wp_insulation: float,
+    dx_tf_wp_insertion_gap: float,
+) -> tuple[float, float, float, float, float, float]:
+    """Return rectangular winding pack widths [m] and areas [m²]."""
+    dx_tf_wp_primary_toroidal = dx_tf_wp_toroidal_min
+
+    # No secondary WP here but will set for consistency
+    dx_tf_wp_secondary_toroidal = dx_tf_wp_toroidal_min
+
+    # Averaged toroidal thickness of of winding pack [m]
+    dx_tf_wp_toroidal_average = dx_tf_wp_toroidal_min
+
+    # Total cross-sectional area of winding pack [m²]
+    a_tf_wp_with_insulation = dr_tf_wp_with_insulation * dx_tf_wp_primary_toroidal
+
+    # WP cross-section without insertion gap and ground insulation [m²]
+    a_tf_wp_no_insulation = (
+        dr_tf_wp_with_insulation - 2.0e0 * (dx_tf_wp_insulation + dx_tf_wp_insertion_gap)
+    ) * (
+        dx_tf_wp_primary_toroidal
+        - 2.0e0 * (dx_tf_wp_insulation + dx_tf_wp_insertion_gap)
+    )
+
+    # Cross-section area of the WP ground insulation [m²]
+    a_tf_wp_ground_insulation = (
+        dr_tf_wp_with_insulation - 2.0e0 * dx_tf_wp_insertion_gap
+    ) * (
+        dx_tf_wp_primary_toroidal - 2.0e0 * dx_tf_wp_insertion_gap
+    ) - a_tf_wp_no_insulation
+    return (
+        dx_tf_wp_primary_toroidal,
+        dx_tf_wp_secondary_toroidal,
+        dx_tf_wp_toroidal_average,
+        a_tf_wp_with_insulation,
+        a_tf_wp_no_insulation,
+        a_tf_wp_ground_insulation,
+    )
+
+
+def _double_rectangular_wp_dimensions(
+    r_tf_wp_inboard_centre: float,
+    r_tf_wp_inboard_inner: float,
+    tan_theta_coil: float,
+    dx_tf_side_case_min: float,
+    dr_tf_wp_with_insulation: float,
+    dx_tf_wp_insulation: float,
+    dx_tf_wp_insertion_gap: float,
+) -> tuple[float, float, float, float, float, float]:
+    """Return double rectangular winding pack widths [m] and areas [m²]."""
+    dx_tf_wp_primary_toroidal = 2.0e0 * (
+        r_tf_wp_inboard_centre * tan_theta_coil - dx_tf_side_case_min
+    )
+
+    # Thickness of winding pack section at R <
+    # d_sc_tf.r_tf_wp_inboard_centre [m]
+    dx_tf_wp_secondary_toroidal = 2.0e0 * (
+        r_tf_wp_inboard_inner * tan_theta_coil - dx_tf_side_case_min
+    )
+
+    # Averaged toroidal thickness of of winding pack [m]
+    dx_tf_wp_toroidal_average = 0.5e0 * (
+        dx_tf_wp_primary_toroidal + dx_tf_wp_secondary_toroidal
+    )
+
+    # Total cross-sectional area of winding pack [m²]
+    # Including ground insulation and insertion gap
+    a_tf_wp_with_insulation = dr_tf_wp_with_insulation * dx_tf_wp_toroidal_average
+
+    # WP cross-section without insertion gap and ground insulation [m²]
+    a_tf_wp_no_insulation = (
+        0.5e0
+        * (
+            dr_tf_wp_with_insulation
+            - 2.0e0 * (dx_tf_wp_insulation + dx_tf_wp_insertion_gap)
+        )
+        * (
+            dx_tf_wp_primary_toroidal
+            + dx_tf_wp_secondary_toroidal
+            - 4.0e0 * (dx_tf_wp_insulation + dx_tf_wp_insertion_gap)
+        )
+    )
+
+    # Cross-section area of the WP ground insulation [m²]
+    a_tf_wp_ground_insulation = (
+        0.5e0
+        * (dr_tf_wp_with_insulation - 2.0e0 * dx_tf_wp_insertion_gap)
+        * (
+            dx_tf_wp_primary_toroidal
+            + dx_tf_wp_secondary_toroidal
+            - 4.0e0 * dx_tf_wp_insertion_gap
+        )
+        - a_tf_wp_no_insulation
+    )
+    return (
+        dx_tf_wp_primary_toroidal,
+        dx_tf_wp_secondary_toroidal,
+        dx_tf_wp_toroidal_average,
+        a_tf_wp_with_insulation,
+        a_tf_wp_no_insulation,
+        a_tf_wp_ground_insulation,
+    )
+
+
+def _trapezoidal_wp_dimensions(
+    r_tf_wp_inboard_outer: float,
+    r_tf_wp_inboard_inner: float,
+    tan_theta_coil: float,
+    dx_tf_side_case_min: float,
+    dr_tf_wp_with_insulation: float,
+    dx_tf_wp_insulation: float,
+    dx_tf_wp_insertion_gap: float,
+) -> tuple[float, float, float, float, float, float]:
+    """Return trapezoidal winding pack widths [m] and areas [m²]."""
+    dx_tf_wp_primary_toroidal = 2.0e0 * (
+        r_tf_wp_inboard_outer * tan_theta_coil - dx_tf_side_case_min
+    )
+
+    # Thickness of winding pack section at r_tf_wp_inboard_inner [m]
+    dx_tf_wp_secondary_toroidal = 2.0e0 * (
+        r_tf_wp_inboard_inner * tan_theta_coil - dx_tf_side_case_min
+    )
+
+    # Averaged toroidal thickness of of winding pack [m]
+    dx_tf_wp_toroidal_average = 0.5e0 * (
+        dx_tf_wp_primary_toroidal + dx_tf_wp_secondary_toroidal
+    )
+
+    # Total cross-sectional area of winding pack [m²]
+    # Including ground insulation and insertion gap
+    a_tf_wp_with_insulation = (
+        dr_tf_wp_with_insulation
+        * 0.5
+        * (dx_tf_wp_primary_toroidal + dx_tf_wp_secondary_toroidal)
+    )
+
+    # WP cross-section without insertion gap and ground insulation [m²]
+    a_tf_wp_no_insulation = (
+        (
+            dr_tf_wp_with_insulation
+            - 2.0e0 * (dx_tf_wp_insulation + dx_tf_wp_insertion_gap)
+        )
+        * (
+            (
+                dx_tf_wp_secondary_toroidal
+                - 2.0e0 * (dx_tf_wp_insulation + dx_tf_wp_insertion_gap)
+            )
+            + (
+                dx_tf_wp_primary_toroidal
+                - 2.0e0 * (dx_tf_wp_insulation + dx_tf_wp_insertion_gap)
+            )
+        )
+        / 2
+    )
+
+    # Cross-section area of the WP ground insulation [m²]
+    a_tf_wp_ground_insulation = (
+        dr_tf_wp_with_insulation - 2.0e0 * dx_tf_wp_insertion_gap
+    ) * (
+        (
+            (dx_tf_wp_primary_toroidal - 2.0e0 * dx_tf_wp_insertion_gap)
+            + (dx_tf_wp_secondary_toroidal - 2.0e0 * dx_tf_wp_insertion_gap)
+        )
+        / 2
+    ) - a_tf_wp_no_insulation
+    return (
+        dx_tf_wp_primary_toroidal,
+        dx_tf_wp_secondary_toroidal,
+        dx_tf_wp_toroidal_average,
+        a_tf_wp_with_insulation,
+        a_tf_wp_no_insulation,
+        a_tf_wp_ground_insulation,
+    )
+
+
+def _tf_case_areas(
+    a_tf_inboard_total: float,
+    n_tf_coils: float,
+    a_tf_wp_with_insulation: float,
+    a_tf_leg_outboard: float,
+) -> tuple[float, float]:
+    """Return the inboard and outboard case cross sections [m²]."""
+    a_tf_coil_inboard_case = (a_tf_inboard_total / n_tf_coils) - a_tf_wp_with_insulation
+
+    # Outboard leg cross-sectional area of surrounding case [m²]
+    a_tf_coil_outboard_case = a_tf_leg_outboard - a_tf_wp_with_insulation
+    return a_tf_coil_inboard_case, a_tf_coil_outboard_case
+
+
+def _circular_plasma_case_area(
+    rad_tf_coil_inboard_toroidal_half: float,
+    r_tf_inboard_out: float,
+    tan_theta_coil: float,
+    r_tf_wp_inboard_outer: float,
+) -> float:
+    """Return the plasma-facing case area [m²]."""
+    return (rad_tf_coil_inboard_toroidal_half * r_tf_inboard_out**2) - (
+        tan_theta_coil * r_tf_wp_inboard_outer**2
+    )
+
+
+def _straight_plasma_case_area(
+    r_tf_wp_inboard_outer: float, dr_tf_plasma_case: float, tan_theta_coil: float
+) -> float:
+    """Return the plasma-facing case area [m²]."""
+    return (
+        (r_tf_wp_inboard_outer + dr_tf_plasma_case) ** 2 - r_tf_wp_inboard_outer**2
+    ) * tan_theta_coil
+
+
+def _nose_case_area(
+    tan_theta_coil: float,
+    r_tf_wp_inboard_inner: float,
+    rad_tf_coil_inboard_toroidal_half: float,
+    r_tf_inboard_in: float,
+) -> float:
+    """Return the nose case area [m²]."""
+    return (
+        tan_theta_coil * r_tf_wp_inboard_inner**2
+        - rad_tf_coil_inboard_toroidal_half * r_tf_inboard_in**2
+    )
+
+
+def _rectangular_case_average_thickness(
+    dx_tf_side_case_min: float, tan_theta_coil: float, dr_tf_wp_with_insulation: float
+) -> float:
+    """Return the average side case thickness [m]."""
+    return dx_tf_side_case_min + 0.5e0 * tan_theta_coil * dr_tf_wp_with_insulation
+
+
+def _double_rectangular_case_average_thickness(
+    dx_tf_side_case_min: float, tan_theta_coil: float, dr_tf_wp_with_insulation: float
+) -> float:
+    """Return the average side case thickness [m]."""
+    return dx_tf_side_case_min + 0.25e0 * tan_theta_coil * dr_tf_wp_with_insulation
+
+
+def _rectangular_case_peak_thickness(
+    dx_tf_side_case_min: float, tan_theta_coil: float, dr_tf_wp_with_insulation: float
+) -> float:
+    """Return the peak side case thickness [m]."""
+    return dx_tf_side_case_min + tan_theta_coil * dr_tf_wp_with_insulation
+
+
+def _double_rectangular_case_peak_thickness(
+    dx_tf_side_case_min: float, tan_theta_coil: float, dr_tf_wp_with_insulation: float
+) -> float:
+    """Return the peak side case thickness [m]."""
+    return dx_tf_side_case_min + 0.5 * tan_theta_coil * dr_tf_wp_with_insulation
+
+
+def _quench_coil_height(z_tf_inside_half: float, dr_tf_inboard: float) -> float:
+    """Add half the inboard coil thickness to the internal TF coil half-height [m]."""
+    return z_tf_inside_half + (dr_tf_inboard / 2)
+
+
+def _quench_rm_coil(r_tf_inboard_out: float, tfa0: float) -> float:
+    """Add the first ellipse's radial semiaxis to the inboard TF outer radius [m]."""
+    return r_tf_inboard_out + tfa0
+
+
+def _quench_vv_height(
+    z_plasma_xpoint_upper: float,
+    dz_xpoint_divertor: float,
+    dz_divertor: float,
+    dz_shld_upper: float,
+    dz_vv_upper: float,
+) -> float:
+    """Use the vertical build to find the upper vessel mid-thickness height [m]."""
+    return (
+        z_plasma_xpoint_upper
+        + dz_xpoint_divertor
+        + dz_divertor
+        + dz_shld_upper
+        + (dz_vv_upper / 2)
+    )
+
+
+def _quench_ri_vv(r_vv_inboard_out: float, dr_vv_outboard: float) -> float:
+    """Subtract half the outboard vessel thickness from the inboard outer radius [m]."""
+    return r_vv_inboard_out - (dr_vv_outboard / 2)
+
+
+def _quench_ro_vv(
+    r_tf_outboard_mid: float,
+    dr_tf_outboard: float,
+    dr_tf_shld_gap: float,
+    dr_shld_thermal_outboard: float,
+    dr_shld_vv_gap_outboard: float,
+    dr_vv_outboard: float,
+) -> float:
+    """Return the outboard vessel mid-thickness radius [m] from the radial build."""
+    return (
+        r_tf_outboard_mid
+        - (dr_tf_outboard / 2)
+        - dr_tf_shld_gap
+        - dr_shld_thermal_outboard
+        - dr_shld_vv_gap_outboard
+        - (dr_vv_outboard / 2)
+    )
+
+
+def _quench_tf_vv_frac(r_tf_inboard_out: float, r_vv_inboard_out: float) -> float:
+    """Divide the inboard TF outer radius by the inboard vessel outer radius."""
+    return r_tf_inboard_out / r_vv_inboard_out
+
+
+def _inboard_mass_length(z_tf_inside_half: float, dr_tf_inboard: float) -> float:
+    """Return the inboard conductor length [m]."""
+    return 2.0 * (z_tf_inside_half + dr_tf_inboard)
+
+
+def _st_coil_length(coil_length: float, cplen: float) -> float:
+    """Return the spherical tokamak conductor length [m]."""
+    return coil_length + cplen
+
+
+def _combined_coil_masses(
+    cplen: float,
+    coil_length: float,
+    m_tf_coil_wp_insulation: float,
+    m_tf_coil_superconductor: float,
+    m_tf_coil_copper: float,
+    m_tf_wp_steel_conduit: float,
+    m_tf_coil_wp_turn_insulation: float,
+    den_tf_coil_case: float,
+    a_tf_coil_inboard_case: float,
+    a_tf_coil_outboard_case: float,
+    n_tf_coils: float,
+) -> tuple[float, float, float, float, float, float]:
+    """Return per-coil and total case, winding and coil masses [kg]."""
+    inboard_case = 2.2 * den_tf_coil_case * cplen * a_tf_coil_inboard_case
+    outboard_case = (
+        2.2 * den_tf_coil_case * (coil_length - cplen) * a_tf_coil_outboard_case
+    )
+    m_tf_coil_case = inboard_case + outboard_case
+    m_tf_coil_conductor = (
+        m_tf_coil_superconductor
+        + m_tf_coil_copper
+        + m_tf_wp_steel_conduit
+        + m_tf_coil_wp_turn_insulation
+    )
+    winding_mass = m_tf_coil_conductor + m_tf_coil_wp_insulation
+    m_tf_coil = m_tf_coil_case + winding_mass
+    m_tf_coils_total = m_tf_coil * n_tf_coils
+    return (
+        inboard_case,
+        m_tf_coil_case,
+        m_tf_coil_conductor,
+        winding_mass,
+        m_tf_coil,
+        m_tf_coils_total,
+    )
+
+
+def _st_split_masses(
+    inboard_case: float,
+    winding_mass: float,
+    cplen: float,
+    coil_length: float,
+    m_tf_coils_total: float,
+    n_tf_coils: float,
+) -> tuple[float, float]:
+    """Return the central column and return-leg masses [kg]."""
+    m_cp_total = n_tf_coils * (inboard_case + winding_mass * cplen / coil_length)
+    m_tf_return_legs_total = m_tf_coils_total - m_cp_total
+    return m_cp_total, m_tf_return_legs_total
+
+
+def _margin_current_scale(j_superconductor: float) -> float:
+    """Return one divided by the larger of one and the current density magnitude."""
+    return 1.0 / max(abs(j_superconductor), 1.0)
+
+
+def _temperature_margin(
+    t_zero_margin: float, temp_tf_coolant_peak_field: float
+) -> float:
+    """Return the solved temperature margin [K]."""
+    return t_zero_margin - temp_tf_coolant_peak_field
+
+
+def _calculate_cable_in_conduit_strand_count(
+    a_cable_space: float, dia_superconductor_strand: float
+) -> int:
+    """Truncate the ratio of cable-space area to one circular strand's area.
+
+    This area-based count does not account for packing gaps.
+    """
+    effective_area = a_cable_space
+
+    # Area per strand (circular)
+    strand_area = np.pi * (dia_superconductor_strand / 2) ** 2
+
+    # Number of strands that fit
+    return int(effective_area / strand_area)
+
+
+def _tf_superconductor_lengths(
+    n_tf_coils: int,
+    n_tf_coil_turns: int,
+    len_tf_coil: float,
+    n_superconducting_elements_per_turn: int,
+) -> tuple[float, float]:
+    """Return the TF superconductor length per coil and across all coils [m].
+
+    Parameters
+    ----------
+    n_tf_coils :
+        Number of TF coils.
+    n_tf_coil_turns :
+        Number of turns in each TF coil.
+    len_tf_coil :
+        Path length of one turn [m], including any caller-specific adjustment.
+    n_superconducting_elements_per_turn :
+        Resolved number of parallel cables or tapes per turn.
+    """
+    len_tf_coil_superconductor = (
+        n_tf_coil_turns * len_tf_coil * n_superconducting_elements_per_turn
+    )
+    return len_tf_coil_superconductor, len_tf_coil_superconductor * n_tf_coils
+
+
+def _tf_cicc_inboard_areas_and_fractions(
+    n_tf_coil_turns: int,
+    dia_tf_turn_coolant_channel: float,
+    a_tf_turn_cable_space_no_void: float,
+    f_a_tf_turn_cable_space_extra_void: float,
+    a_tf_turn_insulation: float,
+    a_tf_turn_steel: float,
+    n_tf_coils: int,
+    a_tf_inboard_total: float,
+    a_tf_coil_inboard_case: float,
+    a_tf_wp_ground_insulation: float,
+) -> SuperconTFAreasFractions:
+    """Calculate TF coil cable in conduit space winding pack areas and fractions."""
+    a_tf_wp_coolant_channels = (
+        0.25e0 * n_tf_coil_turns * np.pi * dia_tf_turn_coolant_channel**2
+    )
+
+    # Total conductor cross-sectional area, taking account of void area
+    # and central helium channel [m2]
+    a_tf_wp_conductor = (
+        a_tf_turn_cable_space_no_void
+        * n_tf_coil_turns
+        * (1.0e0 - f_a_tf_turn_cable_space_extra_void)
+        - a_tf_wp_coolant_channels
+    )
+
+    # Void area in conductor for He, not including central channel [m2]
+    a_tf_wp_extra_void = (
+        a_tf_turn_cable_space_no_void
+        * n_tf_coil_turns
+        * f_a_tf_turn_cable_space_extra_void
+    )
+
+    # Area of inter-turn insulation: total [m2]
+    a_tf_coil_wp_turn_insulation = n_tf_coil_turns * a_tf_turn_insulation
+
+    # Area of steel structure in winding pack [m2]
+    a_tf_wp_steel = n_tf_coil_turns * a_tf_turn_steel
+
+    # Inboard coil steel area [m2]
+    a_tf_coil_inboard_steel = a_tf_coil_inboard_case + a_tf_wp_steel
+
+    # Inboard coil steel fraction [-]
+    f_a_tf_coil_inboard_steel = n_tf_coils * a_tf_coil_inboard_steel / a_tf_inboard_total
+
+    # Inboard coil insulation cross-section [m2]
+    a_tf_coil_inboard_insulation = (
+        a_tf_coil_wp_turn_insulation + a_tf_wp_ground_insulation
+    )
+
+    #  Inboard coil insulation fraction [-]
+    f_a_tf_coil_inboard_insulation = (
+        n_tf_coils * a_tf_coil_inboard_insulation / a_tf_inboard_total
+    )
+
+    return SuperconTFAreasFractions(
+        a_tf_wp_coolant_channels=a_tf_wp_coolant_channels,
+        a_tf_wp_conductor=a_tf_wp_conductor,
+        a_tf_wp_extra_void=a_tf_wp_extra_void,
+        a_tf_coil_wp_turn_insulation=a_tf_coil_wp_turn_insulation,
+        a_tf_wp_steel=a_tf_wp_steel,
+        a_tf_coil_inboard_steel=a_tf_coil_inboard_steel,
+        f_a_tf_coil_inboard_steel=f_a_tf_coil_inboard_steel,
+        a_tf_coil_inboard_insulation=a_tf_coil_inboard_insulation,
+        f_a_tf_coil_inboard_insulation=f_a_tf_coil_inboard_insulation,
+    )
+
+
+def _input_turn_area_and_current(
+    dx_tf_turn_general: float, j_tf_wp: float
+) -> tuple[float, float]:
+    """Calculate input turn area and current."""
+    a_tf_turn = dx_tf_turn_general**2
+
+    # Current per turn [A]
+    c_tf_turn = a_tf_turn * j_tf_wp
+    return a_tf_turn, c_tf_turn
+
+
+def _cable_input_turn_area_and_current(
+    dx_tf_turn_cable_space_general: float,
+    dx_tf_turn_insulation: float,
+    dx_tf_turn_steel: float,
+    j_tf_wp: float,
+) -> tuple[float, float, float]:
+    """Calculate cable input turn area and current."""
+    dx_tf_turn_general = dx_tf_turn_cable_space_general + 2.0e0 * (
+        dx_tf_turn_insulation + dx_tf_turn_steel
+    )
+
+    # Turn area [m2]
+    a_tf_turn = dx_tf_turn_general**2
+
+    # Current per turn [A]
+    c_tf_turn = a_tf_turn * j_tf_wp
+    return dx_tf_turn_general, a_tf_turn, c_tf_turn
+
+
+def _current_input_turn_area_and_width(
+    c_tf_turn: float, j_tf_wp: float
+) -> tuple[float, float]:
+    """Calculate current input turn area and width."""
+    a_tf_turn = c_tf_turn / j_tf_wp
+
+    # Dimension of square cross-section of each turn including inter-turn
+    # insulation [m]
+    dx_tf_turn_general = np.sqrt(a_tf_turn)
+    return a_tf_turn, dx_tf_turn_general
+
+
+def _cicc_averaged_turn_dimensions(
+    dx_tf_turn_general: float,
+    layer_ins: float,
+    a_tf_turn: float,
+    dx_tf_turn_insulation: float,
+    a_tf_wp_no_insulation: float,
+    dx_tf_turn_steel: float,
+    dia_tf_turn_coolant_channel: float,
+    f_a_tf_turn_cable_space_extra_void: float,
+) -> tuple[float, float, float, float, float, float, float, float, float, float]:
+    """Calculate cicc averaged turn dimensions."""
+    dr_tf_turn = dx_tf_turn_general
+    dx_tf_turn = dx_tf_turn_general
+
+    # See derivation in the following document
+    # k:\power plant physics and technology\process\hts\hts coil module
+    # for process.docx
+    dx_tf_turn_conduit_full_average = (
+        -layer_ins + np.sqrt(layer_ins**2 + 4.0e00 * a_tf_turn)
+    ) / 2 - 2.0e0 * dx_tf_turn_insulation
+
+    # Total number of turns per TF coil (not required to be an integer)
+    n_tf_coil_turns = a_tf_wp_no_insulation / a_tf_turn
+
+    # Area of inter-turn insulation: single turn [m2]
+    a_tf_turn_insulation = a_tf_turn - dx_tf_turn_conduit_full_average**2
+
+    # Radius of rounded corners of cable space inside conduit [m]
+    radius_tf_turn_cable_space_corners = dx_tf_turn_steel * 0.75e0
+
+    # Dimension of square cable space inside conduit [m]
+    dx_tf_turn_cable_space_average = (
+        dx_tf_turn_conduit_full_average - 2.0e0 * dx_tf_turn_steel
+    )
+
+    # Cross-sectional area of cable space per turn
+    # taking account of rounded inside corners [m2]
+    a_tf_turn_cable_space_no_void = (
+        dx_tf_turn_cable_space_average**2
+        - (4.0e0 - np.pi) * radius_tf_turn_cable_space_corners**2
+    )
+
+    # Calculate the true effective cable space by taking away the cooling
+    # channel and the extra void fraction
+
+    a_tf_turn_cable_space_effective = (
+        a_tf_turn_cable_space_no_void
+        -
+        # Coolant channel area
+        ((np.pi / 4.0e0) * dia_tf_turn_coolant_channel * dia_tf_turn_coolant_channel)
+        # Additional void area deduction
+        - (a_tf_turn_cable_space_no_void * f_a_tf_turn_cable_space_extra_void)
+    )
+
+    f_a_tf_turn_cable_space_cooling = 1 - (
+        a_tf_turn_cable_space_effective / a_tf_turn_cable_space_no_void
+    )
+    return (
+        dr_tf_turn,
+        dx_tf_turn,
+        dx_tf_turn_conduit_full_average,
+        n_tf_coil_turns,
+        a_tf_turn_insulation,
+        radius_tf_turn_cable_space_corners,
+        dx_tf_turn_cable_space_average,
+        a_tf_turn_cable_space_no_void,
+        a_tf_turn_cable_space_effective,
+        f_a_tf_turn_cable_space_cooling,
+    )
+
+
+def _square_cable_area(dx_tf_turn_cable_space_average: float) -> float:
+    """Calculate square cable area."""
+    return dx_tf_turn_cable_space_average**2
+
+
+def _cicc_averaged_turn_result(
+    dx_tf_turn_conduit_full_average: float,
+    a_tf_turn_cable_space_no_void: float,
+    a_tf_turn_insulation: float,
+    n_tf_coil_turns: float,
+    c_tf_turn: float,
+    dx_tf_turn_general: float,
+    dr_tf_turn: float,
+    dx_tf_turn: float,
+    radius_tf_turn_cable_space_corners: float,
+    dx_tf_turn_cable_space_average: float,
+    a_tf_turn_cable_space_effective: float,
+    f_a_tf_turn_cable_space_cooling: float,
+) -> CICCAveragedTurnGeometry:
+    """Calculate cicc averaged turn result."""
+    a_tf_turn_steel = dx_tf_turn_conduit_full_average**2 - a_tf_turn_cable_space_no_void
+
+    return CICCAveragedTurnGeometry(
+        a_tf_turn_cable_space_no_void=a_tf_turn_cable_space_no_void,
+        a_tf_turn_steel=a_tf_turn_steel,
+        a_tf_turn_insulation=a_tf_turn_insulation,
+        n_tf_coil_turns=n_tf_coil_turns,
+        c_tf_turn=c_tf_turn,
+        dx_tf_turn_general=dx_tf_turn_general,
+        dr_tf_turn=dr_tf_turn,
+        dx_tf_turn=dx_tf_turn,
+        dx_tf_turn_conduit_full_average=dx_tf_turn_conduit_full_average,
+        radius_tf_turn_cable_space_corners=radius_tf_turn_cable_space_corners,
+        dx_tf_turn_cable_space_average=dx_tf_turn_cable_space_average,
+        a_tf_turn_cable_space_effective=a_tf_turn_cable_space_effective,
+        f_a_tf_turn_cable_space_cooling=f_a_tf_turn_cable_space_cooling,
+    )
+
+
+def _integer_cable_corner_radius(dx_tf_turn_steel: float) -> float:
+    """Calculate integer cable corner radius."""
+    return dx_tf_turn_steel * 0.75e0
+
+
+def _integer_turn_radial_width(
+    dr_tf_wp_with_insulation: float,
+    dx_tf_wp_insulation: float,
+    dx_tf_wp_insertion_gap: float,
+    n_tf_wp_layers: float,
+) -> float:
+    """Calculate integer turn radial width."""
+    return (
+        dr_tf_wp_with_insulation - 2.0e0 * (dx_tf_wp_insulation + dx_tf_wp_insertion_gap)
+    ) / n_tf_wp_layers
+
+
+def _integer_turn_toroidal_width(
+    dx_tf_wp_toroidal_min: float,
+    dx_tf_wp_insulation: float,
+    dx_tf_wp_insertion_gap: float,
+    n_tf_wp_pancakes: float,
+) -> float:
+    """Calculate integer turn toroidal width."""
+    return (
+        dx_tf_wp_toroidal_min - 2.0e0 * (dx_tf_wp_insulation + dx_tf_wp_insertion_gap)
+    ) / n_tf_wp_pancakes
+
+
+def _cicc_integer_turn_dimensions(
+    dr_tf_turn: float,
+    dx_tf_turn: float,
+    n_tf_wp_layers: float,
+    n_tf_wp_pancakes: float,
+    c_tf_coil: float,
+    dx_tf_turn_insulation: float,
+    dx_tf_turn_steel: float,
+    radius_tf_turn_cable_space_corners: float,
+    dia_tf_turn_coolant_channel: float,
+    f_a_tf_turn_cable_space_extra_void: float,
+) -> tuple[float, float, float, float, float, float, float, float, float, float]:
+    """Calculate cicc integer turn dimensions."""
+    dx_tf_turn_general = np.sqrt(dr_tf_turn * dx_tf_turn)
+
+    # Number of TF turns
+    n_tf_coil_turns = np.double(n_tf_wp_layers * n_tf_wp_pancakes)
+
+    # Current per turn [A/turn]
+    c_tf_turn = c_tf_coil / n_tf_coil_turns
+
+    # Radial and toroidal dimension of conductor [m]
+    dr_tf_turn_conduit_full = dr_tf_turn - 2.0e0 * dx_tf_turn_insulation
+    dx_tf_turn_conduit_full_toroidal = dx_tf_turn - 2.0e0 * dx_tf_turn_insulation
+
+    # Dimension of square cable space inside conduit [m]
+    dr_tf_turn_cable_space = dr_tf_turn_conduit_full - 2.0e0 * dx_tf_turn_steel
+    dx_tf_turn_cable_space = dx_tf_turn_conduit_full_toroidal - 2.0e0 * dx_tf_turn_steel
+
+    # Cross-sectional area of cable space per turn
+    # taking account of rounded inside corners [m²]
+    a_tf_turn_cable_space_no_void = (dr_tf_turn_cable_space * dx_tf_turn_cable_space) - (
+        4.0e0 - np.pi
+    ) * radius_tf_turn_cable_space_corners**2
+
+    # Calculate the true effective cable space by taking away the cooling
+    # channel and the extra void fraction
+    a_tf_turn_cable_space_effective = (
+        a_tf_turn_cable_space_no_void
+        -
+        # Coolant channel area
+        ((np.pi / 4.0e0) * dia_tf_turn_coolant_channel * dia_tf_turn_coolant_channel)
+        # Additional void area deduction
+        - (a_tf_turn_cable_space_no_void * f_a_tf_turn_cable_space_extra_void)
+    )
+
+    f_a_tf_turn_cable_space_cooling = 1 - (
+        a_tf_turn_cable_space_effective / a_tf_turn_cable_space_no_void
+    )
+    return (
+        dx_tf_turn_general,
+        n_tf_coil_turns,
+        c_tf_turn,
+        dr_tf_turn_conduit_full,
+        dx_tf_turn_conduit_full_toroidal,
+        dr_tf_turn_cable_space,
+        dx_tf_turn_cable_space,
+        a_tf_turn_cable_space_no_void,
+        a_tf_turn_cable_space_effective,
+        f_a_tf_turn_cable_space_cooling,
+    )
+
+
+def _rectangular_cable_area(
+    dr_tf_turn_cable_space: float, dx_tf_turn_cable_space: float
+) -> float:
+    """Calculate rectangular cable area."""
+    return dr_tf_turn_cable_space * dx_tf_turn_cable_space
+
+
+def _cicc_integer_turn_result(
+    dr_tf_turn_conduit_full: float,
+    dx_tf_turn_conduit_full_toroidal: float,
+    a_tf_turn_cable_space_no_void: float,
+    dr_tf_turn: float,
+    dx_tf_turn: float,
+    radius_tf_turn_cable_space_corners: float,
+    c_tf_turn: float,
+    n_tf_coil_turns: float,
+    dr_tf_turn_cable_space: float,
+    dx_tf_turn_cable_space: float,
+    a_tf_turn_cable_space_effective: float,
+    f_a_tf_turn_cable_space_cooling: float,
+    dx_tf_turn_general: float,
+) -> CICCIntegerTurnGeometry:
+    """Calculate cicc integer turn result."""
+    a_tf_turn_steel = (
+        dr_tf_turn_conduit_full * dx_tf_turn_conduit_full_toroidal
+        - a_tf_turn_cable_space_no_void
+    )
+
+    # Area of inter-turn insulation: single turn [m²]
+    a_tf_turn_insulation = (
+        dr_tf_turn * dx_tf_turn - a_tf_turn_steel - a_tf_turn_cable_space_no_void
+    )
+    return CICCIntegerTurnGeometry(
+        radius_tf_turn_cable_space_corners=radius_tf_turn_cable_space_corners,
+        dr_tf_turn=dr_tf_turn,
+        dx_tf_turn=dx_tf_turn,
+        a_tf_turn_cable_space_no_void=a_tf_turn_cable_space_no_void,
+        a_tf_turn_steel=a_tf_turn_steel,
+        a_tf_turn_insulation=a_tf_turn_insulation,
+        c_tf_turn=c_tf_turn,
+        n_tf_coil_turns=n_tf_coil_turns,
+        dr_tf_turn_conduit_full=dr_tf_turn_conduit_full,
+        dx_tf_turn_conduit_full_toroidal=dx_tf_turn_conduit_full_toroidal,
+        dx_tf_turn_conduit_full_average=(
+            np.sqrt(dr_tf_turn_conduit_full * dx_tf_turn_conduit_full_toroidal)
+        ),
+        dr_tf_turn_cable_space=dr_tf_turn_cable_space,
+        dx_tf_turn_cable_space=dx_tf_turn_cable_space,
+        dx_tf_turn_cable_space_average=(
+            np.sqrt(dr_tf_turn_cable_space * dx_tf_turn_cable_space)
+        ),
+        a_tf_turn_cable_space_effective=a_tf_turn_cable_space_effective,
+        f_a_tf_turn_cable_space_cooling=f_a_tf_turn_cable_space_cooling,
+        dx_tf_turn_general=dx_tf_turn_general,
+    )
+
+
+def _cicc_conductor_fractions(
+    f_a_tf_turn_cable_copper: float, f_a_tf_turn_cable_space_cooling: float
+) -> tuple[float, float]:
+    """Calculate cicc conductor fractions."""
+    non_copper_fraction = 1.0 - f_a_tf_turn_cable_copper
+    conductor_fraction = 1.0 - min(f_a_tf_turn_cable_space_cooling, 0.99)
+    return non_copper_fraction, conductor_fraction
+
+
+def _cicc_cable_operating_values(
+    j_cables_critical: float,
+    cable_area: float,
+    c_tf_turn: float,
+    j_superconductor_critical: float,
+) -> tuple[float, float, float]:
+    """Calculate cicc cable operating values."""
+    c_turn_cables_critical = j_cables_critical * cable_area
+    f_c_tf_turn_operating_critical = c_tf_turn / c_turn_cables_critical
+    j_superconductor = f_c_tf_turn_operating_critical * j_superconductor_critical
+    return c_turn_cables_critical, f_c_tf_turn_operating_critical, j_superconductor
+
+
+def _cicc_superconductor_limits(
+    c_turn_cables_critical: float,
+    a_tf_turn: float,
+    j_superconductor_critical: float,
+    f_c_tf_turn_operating_critical: float,
+    j_superconductor: float,
+    c_tf_turn: float,
+    bc20m: float,
+    tc0m: float,
+) -> TFSuperconductorLimits:
+    """Calculate cicc superconductor limits."""
+    return TFSuperconductorLimits(
+        j_tf_wp_critical=c_turn_cables_critical / a_tf_turn,
+        j_superconductor_critical=j_superconductor_critical,
+        f_c_tf_turn_operating_critical=f_c_tf_turn_operating_critical,
+        j_superconductor=j_superconductor,
+        j_tf_coil_turn=c_tf_turn / a_tf_turn,
+        bc20m=bc20m,
+        tc0m=tc0m,
+        c_turn_cables_critical=c_turn_cables_critical,
+    )
+
+
+def _cicc_winding_masses(
+    coil_length: float,
+    den_tf_wp_turn_insulation: float,
+    a_tf_wp_conductor: float,
+    f_a_tf_turn_cable_copper: float,
+    n_tf_coil_turns: float,
+    a_tf_turn_steel: float,
+    den_steel: float,
+    a_tf_coil_wp_turn_insulation: float,
+) -> tuple[float, float, float]:
+    """Return copper, turn insulation and any conduit masses [kg]."""
+    m_tf_coil_copper = (
+        coil_length * a_tf_wp_conductor * f_a_tf_turn_cable_copper
+    ) * constants.DEN_COPPER
+    m_tf_coil_copper = max(0.0e0, m_tf_coil_copper)
+
+    # Steel conduit (sheath) mass [kg]
+    m_tf_wp_steel_conduit = coil_length * n_tf_coil_turns * a_tf_turn_steel * den_steel
+
+    # Conduit insulation mass [kg]
+    # (a_tf_coil_wp_turn_insulation already contains
+    # n_tf_coil_turns)
+    m_tf_coil_wp_turn_insulation = (
+        coil_length * a_tf_coil_wp_turn_insulation * den_tf_wp_turn_insulation
+    )
+    return m_tf_coil_copper, m_tf_wp_steel_conduit, m_tf_coil_wp_turn_insulation
+
+
+def _croco_averaged_turn_dimensions(
+    dx_tf_turn_general: float,
+    layer_ins: float,
+    a_tf_turn: float,
+    dx_tf_turn_insulation: float,
+    a_tf_wp_no_insulation: float,
+    dx_tf_turn_steel: float,
+    c_tf_turn: float,
+    a_tf_turn_cable_space_no_void: float,
+) -> CROCOAveragedTurnGeometry:
+    """Calculate croco averaged turn dimensions."""
+    dr_tf_turn = dx_tf_turn_general
+    dx_tf_turn = dx_tf_turn_general
+
+    dx_tf_turn_conduit_full_average = (
+        -layer_ins + np.sqrt(layer_ins**2 + 4.0e00 * a_tf_turn)
+    ) / 2 - 2.0e0 * dx_tf_turn_insulation
+
+    # Total number of turns per TF coil (not required to be an integer)
+    n_tf_coil_turns = a_tf_wp_no_insulation / a_tf_turn
+
+    # Area of inter-turn insulation: single turn [m²]
+    a_tf_turn_insulation = a_tf_turn - dx_tf_turn_conduit_full_average**2
+
+    # Diameter of circular cable space inside conduit [m]
+    dx_tf_turn_cable_space_average = (
+        dx_tf_turn_conduit_full_average - 2.0e0 * dx_tf_turn_steel
+    )
+
+    # Cross-sectional area of conduit jacket per turn [m²]
+    a_tf_turn_steel = dx_tf_turn_conduit_full_average**2 - a_tf_turn_cable_space_no_void
+
+    return CROCOAveragedTurnGeometry(
+        a_tf_turn_cable_space_no_void=a_tf_turn_cable_space_no_void,
+        a_tf_turn_steel=a_tf_turn_steel,
+        a_tf_turn_insulation=a_tf_turn_insulation,
+        n_tf_coil_turns=n_tf_coil_turns,
+        c_tf_turn=c_tf_turn,
+        dx_tf_turn_general=dx_tf_turn_general,
+        dr_tf_turn=dr_tf_turn,
+        dx_tf_turn=dx_tf_turn,
+        dx_tf_turn_conduit_full_average=dx_tf_turn_conduit_full_average,
+        dx_tf_turn_cable_space_average=dx_tf_turn_cable_space_average,
+    )
+
+
+def _tf_turn_croco_cable_space_properties(
+    dx_tf_turn_conduit_full_average: float, dx_tf_turn_steel: float
+) -> CroCoCableSpaceGeometry:
+    """Calculate the properties of the cable space in the TF turn for a CroCo."""
+    dia_tf_turn_croco_cable = (
+        dx_tf_turn_conduit_full_average / 3.0e0 - dx_tf_turn_steel * (2.0e0 / 3.0e0)
+    )
+
+    # Area of the full cable circle in the turn
+    a_tf_turn_cable_space_no_void = 9.0e0 / 4.0e0 * np.pi * dia_tf_turn_croco_cable**2
+
+    # Just the area of the CroCo strands in the turn (i.e. not including voids)
+    a_tf_turn_cable_space_effective = (
+        N_CROCO_STRANDS_TURN * np.pi * (dia_tf_turn_croco_cable / 2.0e0) ** 2
+    )
+
+    a_tf_turn_steel = dx_tf_turn_conduit_full_average**2 - a_tf_turn_cable_space_no_void
+
+    f_a_tf_turn_cable_space_cooling = (
+        a_tf_turn_cable_space_no_void
+        - (N_CROCO_STRANDS_TURN + 1) * np.pi * (dia_tf_turn_croco_cable / 2.0e0) ** 2
+    ) / a_tf_turn_cable_space_no_void
+
+    return CroCoCableSpaceGeometry(
+        dia_tf_turn_croco_cable=dia_tf_turn_croco_cable,
+        a_tf_turn_cable_space_no_void=a_tf_turn_cable_space_no_void,
+        a_tf_turn_cable_space_effective=a_tf_turn_cable_space_effective,
+        a_tf_turn_steel=a_tf_turn_steel,
+        f_a_tf_turn_cable_space_cooling=f_a_tf_turn_cable_space_cooling,
+    )
+
+
+def _tf_croco_inboard_areas_and_fractions(
+    a_tf_turn_cable_space_no_void: float,
+    n_tf_coil_turns: int,
+    f_a_tf_turn_cable_space_extra_void: float,
+    a_tf_turn_insulation: float,
+    a_tf_turn_steel: float,
+    a_tf_coil_inboard_case: float,
+    n_tf_coils: int,
+    a_tf_inboard_total: float,
+    a_tf_wp_ground_insulation: float,
+    a_tf_croco_strand: float,
+) -> SuperconTFAreasFractions:
+    """Calculate TF coil CroCo winding pack areas and fractions."""
+    a_tf_wp_coolant_channels = 0.0
+
+    a_tf_wp_conductor = n_tf_coil_turns * a_tf_croco_strand * N_CROCO_STRANDS_TURN
+
+    # Void area in conductor for He, not including central channel [m²]
+    a_tf_wp_extra_void = (
+        a_tf_turn_cable_space_no_void
+        * n_tf_coil_turns
+        * f_a_tf_turn_cable_space_extra_void
+    )
+
+    # Area of inter-turn insulation: total [m²]
+    a_tf_coil_wp_turn_insulation = n_tf_coil_turns * a_tf_turn_insulation
+
+    # Area of steel structure in winding pack [m²]
+    a_tf_wp_steel = n_tf_coil_turns * a_tf_turn_steel
+
+    # Inboard coil steel area [m²]
+    a_tf_coil_inboard_steel = a_tf_coil_inboard_case + a_tf_wp_steel
+
+    # Inboard coil steel fraction [-]
+    f_a_tf_coil_inboard_steel = n_tf_coils * a_tf_coil_inboard_steel / a_tf_inboard_total
+
+    # Inboard coil insulation cross-section [m²]
+    a_tf_coil_inboard_insulation = (
+        a_tf_coil_wp_turn_insulation + a_tf_wp_ground_insulation
+    )
+
+    #  Inboard coil insulation fraction [-]
+    f_a_tf_coil_inboard_insulation = (
+        n_tf_coils * a_tf_coil_inboard_insulation / a_tf_inboard_total
+    )
+
+    return SuperconTFAreasFractions(
+        a_tf_wp_coolant_channels=a_tf_wp_coolant_channels,
+        a_tf_wp_conductor=a_tf_wp_conductor,
+        a_tf_wp_extra_void=a_tf_wp_extra_void,
+        a_tf_coil_wp_turn_insulation=a_tf_coil_wp_turn_insulation,
+        a_tf_wp_steel=a_tf_wp_steel,
+        a_tf_coil_inboard_steel=a_tf_coil_inboard_steel,
+        f_a_tf_coil_inboard_steel=f_a_tf_coil_inboard_steel,
+        a_tf_coil_inboard_insulation=a_tf_coil_inboard_insulation,
+        f_a_tf_coil_inboard_insulation=f_a_tf_coil_inboard_insulation,
+    )
+
+
+def _croco_superconductor_limits(
+    j_superconductor_critical: float,
+    a_tf_croco_strand: float,
+    a_tf_turn: float,
+    cur_tf_turn: float,
+    bc20m: float,
+    tc0m: float,
+) -> CroCoSuperconductorLimits:
+    """Calculate croco superconductor limits."""
+    cur_tf_turn_croco_strand_critical = j_superconductor_critical * a_tf_croco_strand
+
+    # Conductor properties
+    cur_tf_turn_critical = cur_tf_turn_croco_strand_critical * N_CROCO_STRANDS_TURN
+
+    # Critical current density in winding pack
+    # a_tf_turn : Area per turn (i.e. entire jacketed conductor with insulation) (m2)
+    j_tf_wp_critical = cur_tf_turn_critical / a_tf_turn
+
+    #  Ratio of operating / critical current
+    f_c_tf_turn_operating_critical = cur_tf_turn / cur_tf_turn_critical
+
+    #  Operating current density
+    j_tf_coil_turn = cur_tf_turn / a_tf_turn
+
+    #  Actual current density in superconductor,
+    # which should be equal to jcrit(thelium+tmarg)
+    #  when we have found the desired value of tmarg
+    j_superconductor = f_c_tf_turn_operating_critical * j_superconductor_critical
+
+    return CroCoSuperconductorLimits(
+        j_tf_wp_critical=j_tf_wp_critical,
+        j_superconductor_critical=j_superconductor_critical,
+        f_c_tf_turn_operating_critical=f_c_tf_turn_operating_critical,
+        j_superconductor=j_superconductor,
+        j_tf_coil_turn=j_tf_coil_turn,
+        bc20m=bc20m,
+        tc0m=tc0m,
+        c_turn_cables_critical=cur_tf_turn_critical,
+        cur_tf_turn_croco_strand_critical=cur_tf_turn_croco_strand_critical,
+    )
+
+
+def _croco_winding_masses(
+    coil_length: float,
+    den_tf_wp_turn_insulation: float,
+    n_tf_coil_turns: float,
+    a_tf_croco_strand_copper_total: float,
+    a_tf_croco_strand: float,
+    a_tf_turn_steel: float,
+    den_steel: float,
+    a_tf_coil_wp_turn_insulation: float,
+) -> tuple[float, float, float]:
+    """Return copper, turn insulation and any conduit masses [kg]."""
+    m_tf_coil_copper = (
+        coil_length
+        * n_tf_coil_turns
+        * (a_tf_croco_strand_copper_total * N_CROCO_STRANDS_TURN + a_tf_croco_strand)
+    ) * constants.DEN_COPPER
+
+    # Steel conduit (sheath) mass [kg]
+    m_tf_wp_steel_conduit = coil_length * n_tf_coil_turns * a_tf_turn_steel * den_steel
+
+    # Conduit insulation mass [kg]
+    m_tf_coil_wp_turn_insulation = (
+        coil_length * a_tf_coil_wp_turn_insulation * den_tf_wp_turn_insulation
+    )
+    return m_tf_coil_copper, m_tf_wp_steel_conduit, m_tf_coil_wp_turn_insulation
+
+
+def _croco_linear_voltage(
+    time2: float, e_tf_magnetic_stored_total: float, n_tf_coils: float, c_tf_turn: float
+) -> float:
+    """Calculate croco linear voltage."""
+    return 2.0e0 / time2 * (e_tf_magnetic_stored_total / n_tf_coils) / c_tf_turn
+
+
+def _croco_exponential_voltage(
+    tau2: float, e_tf_magnetic_stored_total: float, n_tf_coils: float, c_tf_turn: float
+) -> float:
+    """Calculate croco exponential voltage."""
+    return 2.0e0 / tau2 * (e_tf_magnetic_stored_total / n_tf_coils) / c_tf_turn
+
+
+def _tf_step_inboard_areas_and_fractions(
+    dia_tf_turn_coolant_channel: float,
+    n_tf_coil_turns: int,
+    a_tf_turn_tape_stack: float,
+    a_tf_turn_insulation: float,
+    a_tf_coil_inboard_case: float,
+    n_tf_coils: int,
+    a_tf_inboard_total: float,
+    a_tf_wp_ground_insulation: float,
+) -> SuperconTFAreasFractions:
+    """Calculate the areas and fractions of different components in the inboard."""
+    a_tf_wp_coolant_channels = (
+        0.25e0 * n_tf_coil_turns * np.pi * dia_tf_turn_coolant_channel**2
+    )
+
+    # Total conductor cross-sectional area, taking account of void area
+    # and central helium channel [m²]
+    a_tf_wp_conductor = a_tf_turn_tape_stack * n_tf_coil_turns
+
+    # Void area in conductor for He, not including central channel [m²]
+    a_tf_wp_extra_void = 0.0
+
+    # Area of inter-turn insulation: total [m²]
+    a_tf_coil_wp_turn_insulation = n_tf_coil_turns * a_tf_turn_insulation
+
+    # Inboard coil steel area [m²]
+    a_tf_coil_inboard_steel = a_tf_coil_inboard_case
+
+    # Inboard coil steel fraction [-]
+    f_a_tf_coil_inboard_steel = n_tf_coils * a_tf_coil_inboard_steel / a_tf_inboard_total
+
+    # Inboard coil insulation cross-section [m²]
+    a_tf_coil_inboard_insulation = (
+        a_tf_coil_wp_turn_insulation + a_tf_wp_ground_insulation
+    )
+
+    #  Inboard coil insulation fraction [-]
+    f_a_tf_coil_inboard_insulation = (
+        n_tf_coils * a_tf_coil_inboard_insulation / a_tf_inboard_total
+    )
+
+    return SuperconTFAreasFractions(
+        a_tf_wp_coolant_channels=a_tf_wp_coolant_channels,
+        a_tf_wp_conductor=a_tf_wp_conductor,
+        a_tf_wp_extra_void=a_tf_wp_extra_void,
+        a_tf_coil_wp_turn_insulation=a_tf_coil_wp_turn_insulation,
+        a_tf_wp_steel=0.0,  # STEP WP has no steel
+        a_tf_coil_inboard_steel=a_tf_coil_inboard_steel,
+        f_a_tf_coil_inboard_steel=f_a_tf_coil_inboard_steel,
+        a_tf_coil_inboard_insulation=a_tf_coil_inboard_insulation,
+        f_a_tf_coil_inboard_insulation=f_a_tf_coil_inboard_insulation,
+    )
+
+
+def _calculate_stacked_tape_strand_count(
+    dx_tape_stack: float, dx_hts_tape: float
+) -> int:
+    """Return the number of HTS tapes that fit in the tape stack.
+
+    Raises
+    ------
+    ValueError
+        If the tape width is not positive or the stack width is negative.
+    """
+    if dx_hts_tape <= 0:
+        raise ValueError("dx_hts_tape must be greater than 0")
+    if dx_tape_stack < 0:
+        raise ValueError("dx_tape_stack must be non-negative")
+
+    # Use floor to get the maximum whole number of tapes that fit
+    return int(np.floor(dx_tape_stack / dx_hts_tape))
+
+
+def _step_radial_width(
+    dr_tf_wp_with_insulation: float,
+    dx_tf_wp_insulation: float,
+    dx_tf_wp_insertion_gap: float,
+    n_tf_wp_layers: float,
+) -> float:
+    """Calculate step radial width."""
+    return (
+        dr_tf_wp_with_insulation - 2.0e0 * (dx_tf_wp_insulation + dx_tf_wp_insertion_gap)
+    ) / n_tf_wp_layers
+
+
+def _step_toroidal_width(
+    dx_tf_wp_toroidal_min: float,
+    dx_tf_wp_insulation: float,
+    dx_tf_wp_insertion_gap: float,
+    n_tf_wp_pancakes: float,
+) -> float:
+    """Calculate step toroidal width."""
+    return (
+        dx_tf_wp_toroidal_min - 2.0e0 * (dx_tf_wp_insulation + dx_tf_wp_insertion_gap)
+    ) / n_tf_wp_pancakes
+
+
+def _step_turn_stabiliser_and_coolant(
+    dx_tf_turn: float,
+    n_tf_wp_layers: float,
+    n_tf_wp_pancakes: float,
+    c_tf_coil: float,
+    dr_tf_turn: float,
+    dx_tf_turn_insulation: float,
+) -> tuple[float, float, float, float, float, float, float, float, float, float]:
+    """Calculate step turn stabiliser and coolant."""
+    dx_tf_turn_general = dx_tf_turn
+
+    # Number of TF turns
+    n_tf_coil_turns = np.double(n_tf_wp_layers * n_tf_wp_pancakes)
+
+    # Current per turn [A/turn]
+    c_tf_turn = c_tf_coil / n_tf_coil_turns
+
+    # Radial and toroidal dimension of conduit/stabiliser region containing tape
+    # stack and cooling pipe [m]
+    dr_tf_turn_stabiliser = dr_tf_turn - 2.0e0 * dx_tf_turn_insulation
+    dx_tf_turn_stabiliser = dx_tf_turn - 2.0e0 * dx_tf_turn_insulation
+
+    dr_tf_turn_conduit_full = dr_tf_turn_stabiliser
+    dx_tf_turn_conduit_full_toroidal = dx_tf_turn_stabiliser
+
+    dx_tf_turn_conduit_full_average = dx_tf_turn_stabiliser
+
+    dia_tf_turn_coolant_channel = min(
+        0.3 * dx_tf_turn_stabiliser, 0.8 * dr_tf_turn_stabiliser
+    )
+
+    # Place coolant channel at bottom of turn with a gap equal to 10% of conductor
+    # height
+    x_tf_turn_coolant_channel_centre = (
+        dx_tf_turn_insulation
+        + (0.15 * dx_tf_turn_stabiliser)
+        + (dia_tf_turn_coolant_channel / 2)
+    )
+    return (
+        dx_tf_turn_general,
+        n_tf_coil_turns,
+        c_tf_turn,
+        dr_tf_turn_stabiliser,
+        dx_tf_turn_stabiliser,
+        dr_tf_turn_conduit_full,
+        dx_tf_turn_conduit_full_toroidal,
+        dx_tf_turn_conduit_full_average,
+        dia_tf_turn_coolant_channel,
+        x_tf_turn_coolant_channel_centre,
+    )
+
+
+def _step_integer_turn_result(
+    dr_tf_turn_stabiliser: float,
+    dx_tf_turn: float,
+    dx_tf_turn_insulation: float,
+    dx_tf_turn_stabiliser: float,
+    dr_tf_turn: float,
+    dia_tf_turn_coolant_channel: float,
+    c_tf_turn: float,
+    n_tf_coil_turns: float,
+    x_tf_turn_coolant_channel_centre: float,
+    dx_tf_turn_conduit_full_average: float,
+    dx_tf_turn_general: float,
+    dr_tf_turn_conduit_full: float,
+    dx_tf_turn_conduit_full_toroidal: float,
+) -> STEPIntegerTurnGeometry:
+    """Calculate step integer turn result."""
+    dr_tf_turn_tape_stack = dr_tf_turn_stabiliser * 0.8
+
+    # Bottom of tape stack starts at the centre of the turn and allows for 10% of
+    # conductor height above
+    dx_tf_turn_tape_stack = (dx_tf_turn / 2) - (
+        dx_tf_turn_insulation + (0.1 * dx_tf_turn_stabiliser)
+    )
+
+    dx_tf_turn_cable_space_average = dx_tf_turn_tape_stack
+
+    # Cross-sectional area of tape stack per turn [m²]
+    a_tf_turn_tape_stack = dr_tf_turn_tape_stack * dx_tf_turn_tape_stack
+
+    # The tape stack is perfectly packed with no voids
+    a_tf_turn_cable_space_no_void = a_tf_turn_tape_stack
+
+    # Area of steel conduit per turn [m²] (none in STEP design)
+    a_tf_turn_steel = 0.0
+
+    # Area of inter-turn insulation: single turn [m²]
+    a_tf_turn_insulation = (dr_tf_turn * dx_tf_turn) - (
+        dr_tf_turn_stabiliser * dx_tf_turn_stabiliser
+    )
+
+    # Area of stabiliser region per turn [m²]
+    a_tf_turn_stabiliser = (
+        dr_tf_turn_stabiliser * dx_tf_turn_stabiliser
+        - a_tf_turn_tape_stack
+        - (np.pi / 4.0e0) * dia_tf_turn_coolant_channel * dia_tf_turn_coolant_channel
+    )
+
+    return STEPIntegerTurnGeometry(
+        dr_tf_turn=dr_tf_turn,
+        dx_tf_turn=dx_tf_turn,
+        c_tf_turn=c_tf_turn,
+        n_tf_coil_turns=n_tf_coil_turns,
+        dr_tf_turn_stabiliser=dr_tf_turn_stabiliser,
+        dx_tf_turn_stabiliser=dx_tf_turn_stabiliser,
+        x_tf_turn_coolant_channel_centre=x_tf_turn_coolant_channel_centre,
+        dr_tf_turn_tape_stack=dr_tf_turn_tape_stack,
+        dx_tf_turn_tape_stack=dx_tf_turn_tape_stack,
+        a_tf_turn_tape_stack=a_tf_turn_tape_stack,
+        a_tf_turn_insulation=a_tf_turn_insulation,
+        a_tf_turn_stabiliser=a_tf_turn_stabiliser,
+        dia_tf_turn_coolant_channel=dia_tf_turn_coolant_channel,
+        a_tf_turn_cable_space_no_void=a_tf_turn_cable_space_no_void,
+        a_tf_turn_steel=a_tf_turn_steel,
+        dx_tf_turn_cable_space_average=dx_tf_turn_cable_space_average,
+        dx_tf_turn_conduit_full_average=dx_tf_turn_conduit_full_average,
+        dx_tf_turn_general=dx_tf_turn_general,
+        dr_tf_turn_conduit_full=dr_tf_turn_conduit_full,
+        dx_tf_turn_conduit_full_toroidal=dx_tf_turn_conduit_full_toroidal,
+    )
+
+
+def _step_superconductor_limits(
+    dr_tf_hts_tape: float,
+    dx_tf_hts_tape_total: float,
+    j_superconductor_critical: float,
+    n_tf_turn_superconducting_strands: float,
+    a_tf_turn: float,
+    cur_tf_turn: float,
+    bc20m: float,
+    tc0m: float,
+) -> TFSuperconductorLimits:
+    """Calculate step superconductor limits."""
+    a_tf_strand = dr_tf_hts_tape * dx_tf_hts_tape_total
+
+    cur_tf_turn_strand_critical = (
+        j_superconductor_critical * a_tf_strand * n_tf_turn_superconducting_strands
+    )
+
+    # Critical current density in winding pack
+    # a_tf_turn : Area per turn (i.e. entire jacketed conductor with insulation) (m2)
+    j_tf_wp_critical = cur_tf_turn_strand_critical / a_tf_turn
+
+    #  Ratio of operating / critical current
+    f_c_tf_turn_operating_critical = cur_tf_turn / cur_tf_turn_strand_critical
+
+    #  Operating current density
+    j_tf_coil_turn = cur_tf_turn / a_tf_turn
+
+    #  Actual current density in superconductor,
+    # which should be equal to jcrit(thelium+tmarg)
+    #  when we have found the desired value of tmarg
+    j_superconductor = f_c_tf_turn_operating_critical * j_superconductor_critical
+
+    return TFSuperconductorLimits(
+        j_tf_wp_critical=j_tf_wp_critical,
+        j_superconductor_critical=j_superconductor_critical,
+        f_c_tf_turn_operating_critical=f_c_tf_turn_operating_critical,
+        j_superconductor=j_superconductor,
+        j_tf_coil_turn=j_tf_coil_turn,
+        bc20m=bc20m,
+        tc0m=tc0m,
+        c_turn_cables_critical=cur_tf_turn_strand_critical,
+    )
+
+
+def _step_winding_masses(
+    coil_length: float,
+    den_tf_wp_turn_insulation: float,
+    n_tf_coil_turns: float,
+    dr_tf_hts_tape: float,
+    n_tf_turn_superconducting_strands: float,
+    a_tf_turn_stabiliser: float,
+    dx_tf_hts_tape_copper: float,
+    a_tf_coil_wp_turn_insulation: float,
+) -> tuple[float, float]:
+    """Return copper, turn insulation and any conduit masses [kg]."""
+    m_tf_coil_copper = (
+        coil_length
+        * n_tf_coil_turns
+        * (
+            a_tf_turn_stabiliser
+            + (
+                dx_tf_hts_tape_copper
+                * dr_tf_hts_tape
+                * n_tf_turn_superconducting_strands
+            )
+        )
+    ) * constants.DEN_COPPER
+
+    # Conduit insulation mass [kg]
+    m_tf_coil_wp_turn_insulation = (
+        coil_length * a_tf_coil_wp_turn_insulation * den_tf_wp_turn_insulation
+    )
+    return m_tf_coil_copper, m_tf_coil_wp_turn_insulation
+
+
+def _cicc_superconductor_volume(
+    coil_length: float, a_tf_wp_conductor: float, f_a_tf_turn_cable_copper: float
+) -> float:
+    """Return the superconductor volume [m³]."""
+    return coil_length * a_tf_wp_conductor * (1.0 - f_a_tf_turn_cable_copper)
+
+
+def _croco_superconductor_volume(
+    coil_length: float, n_tf_coil_turns: float, a_tf_croco_strand_rebco: float
+) -> float:
+    """Return the superconductor volume [m³]."""
+    return coil_length * n_tf_coil_turns * a_tf_croco_strand_rebco * N_CROCO_STRANDS_TURN
+
+
+def _step_superconductor_volume(
+    coil_length: float,
+    n_tf_coil_turns: float,
+    dx_tf_hts_tape_rebco: float,
+    dr_tf_hts_tape: float,
+    n_tf_turn_superconducting_strands: float,
+) -> float:
+    """Return the superconductor volume [m³]."""
+    return (
+        coil_length
+        * n_tf_coil_turns
+        * dx_tf_hts_tape_rebco
+        * dr_tf_hts_tape
+        * n_tf_turn_superconducting_strands
+    )
+
+
+def _wp_insulation_mass(
+    coil_length: float,
+    a_tf_wp_with_insulation: float,
+    a_tf_wp_no_insulation: float,
+    den_tf_wp_turn_insulation: float,
+) -> float:
+    """Return the winding-pack ground insulation mass [kg]."""
+    return (
+        coil_length
+        * (a_tf_wp_with_insulation - a_tf_wp_no_insulation)
+        * den_tf_wp_turn_insulation
+    )
+
+
+def _mass_from_volume(volume: float, density: float) -> float:
+    """Convert volume [m³] and material density [kg/m³] to mass [kg]."""
+    return volume * density
+
+
+def _quench_dump_voltage(
+    c_tf_turn: float, e_tf_coil_magnetic_stored: float, t_tf_quench_dump: float
+) -> float:
+    """Return peak dump voltage in volts."""
+    return 2.0 * e_tf_coil_magnetic_stored / (t_tf_quench_dump * c_tf_turn)
+
+
+def _cable_to_turn_fraction(a_tf_turn_cable_space: float, a_tf_turn: float) -> float:
+    """Return the cable area fraction of the turn."""
+    return a_tf_turn_cable_space / a_tf_turn
+
+
+def _wp_quench_current_density(cable_fraction: float, j_cable_quench: float) -> float:
+    """Return the protected winding-pack current density [A/m²]."""
+    return cable_fraction * j_cable_quench
+
+
+def _step_tape_width(
+    dx_tf_hts_tape_rebco: float,
+    dx_tf_hts_tape_copper: float,
+    dx_tf_hts_tape_hastelloy: float,
+) -> float:
+    """Return the total STEP tape width [m]."""
+    return dx_tf_hts_tape_rebco + dx_tf_hts_tape_copper + dx_tf_hts_tape_hastelloy
+
+
+def _croco_turn_copper_area(
+    a_tf_croco_strand_copper_total: float, a_tf_turn_croco_copper_bar: float
+) -> float:
+    """Return the copper area per CroCo turn [m²]."""
+    return (
+        a_tf_croco_strand_copper_total * N_CROCO_STRANDS_TURN
+        + a_tf_turn_croco_copper_bar
+    )
+
+
+def _croco_wp_conductor_area(a_tf_croco_strand: float, n_tf_coil_turns: float) -> float:
+    """Return the final CroCo winding-pack conductor area [m²]."""
+    return (N_CROCO_STRANDS_TURN * a_tf_croco_strand) * n_tf_coil_turns
+
+
+def _croco_turn_copper_fraction(
+    a_tf_turn_croco_cable_space_copper: float, a_tf_turn: float
+) -> float:
+    """Return the CroCo turn copper area fraction."""
+    return a_tf_turn_croco_cable_space_copper / a_tf_turn
+
+
+def _croco_turn_hastelloy_area(a_tf_croco_strand_hastelloy: float) -> float:
+    """Return the Hastelloy area per CroCo turn [m²]."""
+    return a_tf_croco_strand_hastelloy * N_CROCO_STRANDS_TURN
+
+
+def _step_dump_voltage_kv(
+    e_tf_coil_magnetic_stored: float, t_tf_superconductor_quench: float, c_tf_turn: float
+) -> float:
+    """Return the STEP peak dump voltage [kV]."""
+    return (
+        2.0
+        * e_tf_coil_magnetic_stored
+        / (t_tf_superconductor_quench * c_tf_turn)
+        / 1.0e3
+    )
+
+
+def _turn_area_from_wp_density(
+    c_tf_total: float, j_tf_wp: float, n_tf_coils: float, n_tf_coil_turns: float
+) -> float:
+    """Return the turn cross section at the winding-pack current density [m²]."""
+    return c_tf_total / (j_tf_wp * n_tf_coils * n_tf_coil_turns)
+
+
+def _signed_strain_limit(strain: float, limit: float) -> float:
+    """Preserve the sign when applying the selected numerical strain limit."""
+    return np.sign(strain) * limit
+
+
+def _non_copper_critical_density(
+    j_superconductor_critical: float, non_copper_fraction: float
+) -> float:
+    """Return critical cable current density [A/m²]."""
+    return j_superconductor_critical * non_copper_fraction

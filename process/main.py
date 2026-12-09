@@ -82,13 +82,8 @@ from process.models.physics.current_drive import (
 )
 from process.models.physics.density_limit import PlasmaDensityLimit
 from process.models.physics.exhaust import PlasmaExhaust
-from process.models.physics.fusion_reactions import (
-    BeamReactions,
-    PlasmaReactions,
-)
-from process.models.physics.impurity_radiation import (
-    initialise_imprad,
-)
+from process.models.physics.fusion_reactions import BeamReactions, PlasmaReactions
+from process.models.physics.impurity_radiation import initialise_imprad
 from process.models.physics.l_h_transition import PlasmaConfinementTransition
 from process.models.physics.physics import (
     DetailedPhysics,
@@ -96,10 +91,7 @@ from process.models.physics.physics import (
     PlasmaBeta,
     PlasmaInductance,
 )
-from process.models.physics.plasma_current import (
-    PlasmaCurrent,
-    PlasmaDiamagneticCurrent,
-)
+from process.models.physics.plasma_current import PlasmaCurrent, PlasmaDiamagneticCurrent
 from process.models.physics.plasma_fields import PlasmaFields
 from process.models.physics.plasma_geometry import PlasmaGeom
 from process.models.physics.plasma_profiles import PlasmaProfile
@@ -157,12 +149,7 @@ logger = logging.getLogger("process")
     type=str,
     help="Specify which solver to use: only 'vmcon' at the moment",
 )
-@click.option(
-    "-v",
-    "--varyiterparams",
-    is_flag=True,
-    help="Vary iteration parameters",
-)
+@click.option("-v", "--varyiterparams", is_flag=True, help="Vary iteration parameters")
 @click.option(
     "-c",
     "--varyiterparamsconfig",
@@ -189,9 +176,7 @@ logger = logging.getLogger("process")
     help="Automatically update obsolete variables in the IN.DAT file",
 )
 @click.option(
-    "--full-output",
-    is_flag=True,
-    help="Run all summary plotting scripts for the output",
+    "--full-output", is_flag=True, help="Run all summary plotting scripts for the output"
 )
 @click.pass_context
 def process_cli(
@@ -592,8 +577,7 @@ class Models:
         )
         self.plasma_confinement = PlasmaConfinementTime()
         self.plasma_radiation = PlasmaRadiation(
-            plasma_profile=self.plasma_profile,
-            data_structure=self.data,
+            plasma_profile=self.plasma_profile, data_structure=self.data
         )
         self.plasma_transition = PlasmaConfinementTransition()
         self.plasma_current = PlasmaCurrent()
@@ -621,9 +605,7 @@ class Models:
             beam_reactions=self.beam_reactions,
             plasma_radiation=self.plasma_radiation,
         )
-        self.physics_detailed = DetailedPhysics(
-            plasma_profile=self.plasma_profile,
-        )
+        self.physics_detailed = DetailedPhysics(plasma_profile=self.plasma_profile)
         self.neoclassics = Neoclassics()
         self.stellarator = Stellarator(
             availability=self.availability,

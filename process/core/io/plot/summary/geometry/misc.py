@@ -37,12 +37,7 @@ def plot_fw_90_deg_pipe_bend(ax, m_file, scan: int):
     elbow_radius = m_file.get("radius_fw_channel_90_bend", scan=scan)
 
     draw_bend(
-        ax,
-        elbow_radius,
-        np.pi / 2,
-        r,
-        title="First Wall Pipe 90° Bend",
-        alpha=1.0,
+        ax, elbow_radius, np.pi / 2, r, title="First Wall Pipe 90° Bend", alpha=1.0
     )
 
 
@@ -316,23 +311,14 @@ def plot_blkt_structure(
     )
 
     # Plot vertical lines at the inner and outer radial boundaries of the blanket
-    linestyle = {
-        "color": "black",
-        "linestyle": "--",
-        "linewidth": 1.5,
-        "zorder": 10,
-    }
+    linestyle = {"color": "black", "linestyle": "--", "linewidth": 1.5, "zorder": 10}
     ax.axvline(r_blkt_inboard_in, **linestyle)
     ax.axvline(r_blkt_outboard_out, **linestyle)
     ax.axvline(r_fw_inboard_out, **linestyle)
     ax.axvline(r_fw_outboard_in, **linestyle)
 
     ax.axvline(
-        rmajor,
-        color="black",
-        linestyle="--",
-        linewidth=1.5,
-        label="Major Radius $R_0$",
+        rmajor, color="black", linestyle="--", linewidth=1.5, label="Major Radius $R_0$"
     )
 
     # Plot midplane line (horizontal dashed line at Z=0)

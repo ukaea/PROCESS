@@ -39,9 +39,7 @@ class TestVacuum:
         :type tfcoil: tests.unit.test_tfcoil.tfcoil (functional fixture)
         """
         monkeypatch.setattr(
-            vacuum.data.physics,
-            "molflow_plasma_fuelling",
-            7.5745668997694112e22,
+            vacuum.data.physics, "molflow_plasma_fuelling", 7.5745668997694112e22
         )
         monkeypatch.setattr(vacuum.data.physics, "a_plasma_surface", 1500.3146527709359)
         monkeypatch.setattr(vacuum.data.tfcoil, "n_tf_coils", 18)

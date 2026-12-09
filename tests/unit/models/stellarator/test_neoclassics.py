@@ -953,7 +953,7 @@ class InitNeoclassicsParam(NamedTuple):
                 ),
                 order="F",
             ).transpose(),
-        ),
+        )
     ],
 )
 def test_init_neoclassics(initneoclassicsparam, monkeypatch, neoclassics):

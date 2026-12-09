@@ -15,10 +15,7 @@ temp_grid, b_grid = np.meshgrid(temp_conductor, b_conductor)
 j_scaling = np.zeros_like(temp_grid)
 for i in range(temp_grid.shape[0]):
     for j in range(temp_grid.shape[1]):
-        (
-            j_scaling[i, j],
-            _,
-        ) = superconductors.bi2212(
+        (j_scaling[i, j], _) = superconductors.bi2212(
             b_conductor=b_grid[i, j],
             jstrand=0.0,
             temp_conductor=temp_grid[i, j],

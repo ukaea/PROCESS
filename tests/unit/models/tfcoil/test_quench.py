@@ -102,22 +102,7 @@ def test_copper_specific_heat_capacity():
     "Properties of Copper and Copper Alloys
     at Cryogenic Temperatures", U.S. Government Printing Office, February 1992.
     """
-    temperature_k = np.array([
-        4,
-        6,
-        8,
-        10,
-        14,
-        20,
-        30,
-        50,
-        80,
-        100,
-        120,
-        160,
-        200,
-        260,
-    ])
+    temperature_k = np.array([4, 6, 8, 10, 14, 20, 30, 50, 80, 100, 120, 160, 200, 260])
     heat_capacity_j_per_kg_k = np.array([
         0.09,
         0.23,

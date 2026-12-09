@@ -16,11 +16,7 @@ temp_grid, b_grid = np.meshgrid(temp_conductor, b_conductor)
 j_scaling = np.zeros_like(temp_grid)
 for i in range(temp_grid.shape[0]):
     for j in range(temp_grid.shape[1]):
-        (
-            j_scaling[i, j],
-            _,
-            _,
-        ) = superconductors.hijc_rebco(
+        (j_scaling[i, j], _, _) = superconductors.hijc_rebco(
             temp_conductor=temp_grid[i, j],
             b_conductor=b_grid[i, j],
             b_c20max=SuperconductorModel.HAZELTON_ZHAI_REBCO.b_crit_zero_field_strain,

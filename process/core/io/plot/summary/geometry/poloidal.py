@@ -328,10 +328,7 @@ def plot_vacuum_vessel_and_divertor(
             # Draw a rectangle (box) between the two lines and inside the vessel
             axis.add_patch(
                 patches.Rectangle(
-                    (
-                        x_scale * r_min,
-                        z_divertor_lower_bottom,
-                    ),
+                    (x_scale * r_min, z_divertor_lower_bottom),
                     x_scale * (r_max - r_min),
                     z_divertor_lower_top - z_divertor_lower_bottom,
                     facecolor="black",
@@ -392,10 +389,7 @@ def plot_vacuum_vessel_and_divertor(
             # Draw a rectangle (box) between the two lines and inside the vessel
             axis.add_patch(
                 patches.Rectangle(
-                    (
-                        x_scale * r_min,
-                        z_divertor_lower_bottom,
-                    ),
+                    (x_scale * r_min, z_divertor_lower_bottom),
                     x_scale * (r_max - r_min),
                     z_divertor_lower_top - z_divertor_lower_bottom,
                     facecolor="black",
@@ -427,10 +421,7 @@ def plot_vacuum_vessel_and_divertor(
             # Draw a rectangle (box) between the two lines and inside the vessel
             axis.add_patch(
                 patches.Rectangle(
-                    (
-                        x_scale * r_min,
-                        z_divertor_upper_bottom,
-                    ),
+                    (x_scale * r_min, z_divertor_upper_bottom),
                     x_scale * (r_max - r_min),
                     z_divertor_upper_top - z_divertor_upper_bottom,
                     facecolor="black",
@@ -517,10 +508,7 @@ def plot_shield(
             )
 
     axis.plot(
-        x_scale * np.array(shield_geometry.rs),
-        shield_geometry.zs,
-        color="black",
-        lw=0,
+        x_scale * np.array(shield_geometry.rs), shield_geometry.zs, color="black", lw=0
     )
     axis.fill(
         x_scale * np.array(shield_geometry.rs),
@@ -712,10 +700,7 @@ def plot_first_wall_top_down_cross_section(axis: Axes, mfile: MFile, scan: int):
     # Plot cooling channel in second module
     axis.add_patch(
         patches.Circle(
-            xy=(
-                dx_fw_module + dx_fw_module / 2,
-                dr_fw_wall + radius_fw_channel,
-            ),
+            xy=(dx_fw_module + dx_fw_module / 2, dr_fw_wall + radius_fw_channel),
             radius=radius_fw_channel,
             edgecolor="black",
             facecolor="#b87333",
@@ -739,10 +724,7 @@ def plot_first_wall_top_down_cross_section(axis: Axes, mfile: MFile, scan: int):
 
     # Draw width line below the second module
     axis.plot(
-        [0, 0],
-        [0, 0],
-        color="black",
-        label=f"$w_{{module}}$ = {dx_fw_module:.3f} cm",
+        [0, 0], [0, 0], color="black", label=f"$w_{{module}}$ = {dx_fw_module:.3f} cm"
     )
     axis.annotate(
         "",
@@ -754,10 +736,7 @@ def plot_first_wall_top_down_cross_section(axis: Axes, mfile: MFile, scan: int):
     # Draw dotted line above the channel
     axis.plot(
         [dx_fw_module * 1.5, dx_fw_module * 1.5],
-        [
-            2 * radius_fw_channel + dr_fw_wall,
-            2 * (radius_fw_channel + dr_fw_wall),
-        ],
+        [2 * radius_fw_channel + dr_fw_wall, 2 * (radius_fw_channel + dr_fw_wall)],
         color="black",
         linestyle="dotted",
         label=rf"$\Delta r_{{wall}}$ = {dr_fw_wall:.3f} cm",

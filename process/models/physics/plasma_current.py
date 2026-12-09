@@ -23,6 +23,523 @@ from process.models.physics.plasma_geometry import PlasmaGeometryModelType
 logger = logging.getLogger(__name__)
 
 
+def cylindrical_plasma_current(
+    rminor: float, rmajor: float, q95: float, b_plasma_toroidal_on_axis: float
+) -> float:
+    """Calculate the plasma current for a cylindrical plasma.
+
+    Parameters
+    ----------
+    rminor :
+        Plasma minor radius [m].
+    rmajor :
+        Plasma major radius [m].
+    q95 :
+        Plasma safety factor at 95% flux [-].
+    b_plasma_toroidal_on_axis :
+        Toroidal field on axis [T].
+
+    Returns
+    -------
+    float
+        Plasma current [A].
+
+    """
+    return (
+        (2.0 * np.pi / constants.RMU0)
+        * rminor**2
+        / (rmajor * q95)
+        * b_plasma_toroidal_on_axis
+    )
+
+
+def plascar_bpol_coefficients(
+    aspect: float, eps: float, kappa: float, triang: float
+) -> tuple[float, float, float, float]:
+    """Calculate the poloidal field coefficients for determining the plasma current
+    and poloidal field.
+
+
+    This internal function calculates the poloidal field coefficients,
+    which is used to calculate the poloidal field and the plasma current.
+
+    Parameters
+    ----------
+    aspect :
+        Plasma aspect ratio.
+    eps :
+        Inverse aspect ratio.
+    kappa :
+        Plasma elongation.
+    triang :
+        Plasma triangularity.
+
+    Returns
+    -------
+    :
+        Coefficients ff1, ff2, d1, d2.
+
+    References
+    ----------
+    [1] Peng, Y. K. M., Galambos, J. D., & Shipe, P. C. (1992).
+    'Small Tokamaks for Fusion Technology Testing'. Fusion Technology, 21(3P2A),
+    1729-1738. https://doi.org/10.13182/FST92-A29971
+
+    [2] J D Galambos, STAR Code : Spherical Tokamak Analysis and Reactor Code,
+    unpublished internal Oak Ridge document
+
+    """
+    # Original coding, only suitable for TARTs [STAR Code]
+
+    c1 = (kappa**2 / (1.0 + triang)) + triang
+    c2 = (kappa**2 / (1.0 - triang)) - triang
+
+    d1 = (kappa / (1.0 + triang)) ** 2 + 1.0
+    d2 = (kappa / (1.0 - triang)) ** 2 + 1.0
+
+    c1_aspect = ((c1 * eps) - 1.0) if aspect < c1 else (1.0 - (c1 * eps))
+
+    y1 = np.sqrt(c1_aspect / (1.0 + eps)) * ((1.0 + triang) / kappa)
+    y2 = np.sqrt((c2 * eps + 1.0) / (1.0 - eps)) * ((1.0 - triang) / kappa)
+
+    h2 = (1.0 + (c2 - 1.0) * (eps / 2.0)) / np.sqrt((1.0 - eps) * (c2 * eps + 1.0))
+    f2 = (d2 * (1.0 - triang) * eps) / ((1.0 - eps) * ((c2 * eps) + 1.0))
+    g = (eps * kappa) / (1.0 - (eps * triang))
+    ff2 = f2 * (g + 2.0 * h2 * np.arctan(y2))
+
+    h1 = (1.0 + (1.0 - c1) * (eps / 2.0)) / np.sqrt((1.0 + eps) * c1_aspect)
+    f1 = (d1 * (1.0 + triang) * eps) / ((1.0 + eps) * (c1 * eps - 1.0))
+
+    if aspect < c1:
+        ff1 = f1 * (g - h1 * np.log((1.0 + y1) / (1.0 - y1)))
+    else:
+        ff1 = -f1 * (-g + 2.0 * h1 * np.arctan(y1))
+
+    return ff1, ff2, d1, d2
+
+
+def current_coefficient_peng(
+    eps: float, len_plasma_poloidal: float, rminor: float
+) -> float:
+    """
+    Calculate the plasma current scaling coefficient for the Peng scaling from
+    the STAR code.
+
+    Parameters
+    ----------
+    eps :
+        Plasma inverse aspect ratio [-].
+    len_plasma_poloidal :
+        Plasma poloidal perimeter length [m].
+    rminor :
+        Plasma minor radius [m].
+
+    Returns
+    -------
+    :
+        The plasma current scaling coefficient.
+
+    References
+    ----------
+        None
+    """
+    return (
+        (1.22 - 0.68 * eps)
+        / ((1.0 - eps * eps) ** 2)
+        * (len_plasma_poloidal / (2.0 * np.pi * rminor)) ** 2
+    )
+
+
+def plasma_current_peng(
+    q95: float,
+    aspect: float,
+    rminor: float,
+    b_plasma_toroidal_on_axis: float,
+    kappa: float,
+    triang: float,
+) -> float:
+    """
+    Function to calculate plasma current (Peng scaling from the STAR code)
+
+    Parameters
+    ----------
+    - q95:
+        95% flux surface safety factor.
+    - aspect:
+        plasma aspect ratio.
+    - rminor:
+        plasma minor radius [m].
+    - b_plasma_toroidal_on_axis:
+        toroidal field on axis [T].
+    - kappa:
+        plasma elongation.
+    - triang:
+        plasma triangularity.
+
+    Returns
+    -------
+    :
+        Plasma current [MA].
+
+    This function calculates the plasma current in MA,
+    using a scaling from Peng, Galambos and Shipe (1992).
+    It is primarily used for Tight Aspect Ratio Tokamaks and is
+    selected via i_plasma_current=2.
+
+    References
+    ----------
+    [1] J D Galambos, STAR Code : Spherical Tokamak Analysis and Reactor Code,
+    unpublished internal Oak Ridge document
+
+    [2] Peng, Y. K. M., Galambos, J. D., & Shipe, P. C. (1992).
+    'Small Tokamaks for Fusion Technology Testing'. Fusion Technology, 21(3P2A),
+    1729-1738. https://doi.org/10.13182/FST92-A29971
+    """
+    # Transform q95 to qbar by inverting q95 = 1.3 * qbar * (1 - eps)^0.6
+    # (Muldrew et al., Fusion Eng. Des. 154 (2020) 111530, Eq. 19). Prior to
+    # #3320 the input safety factor was interpreted as qbar directly and q95
+    # was derived from it with the forward relation above.
+    qbar = q95 / (1.3e0 * (1.0e0 - (1.0 / aspect)) ** 0.6e0)
+
+    ff1, ff2, d1, d2 = plascar_bpol_coefficients(
+        aspect=aspect, eps=(1.0 / aspect), kappa=kappa, triang=triang
+    )
+
+    e1 = (2.0 * kappa) / (d1 * (1.0 + triang))
+    e2 = (2.0 * kappa) / (d2 * (1.0 - triang))
+
+    return (
+        rminor
+        * b_plasma_toroidal_on_axis
+        / qbar
+        * 5.0
+        * kappa
+        / (2.0 * np.pi**2)
+        * (np.arcsin(e1) / e1 + np.arcsin(e2) / e2)
+        * (ff1 + ff2)
+    )
+
+
+def current_coefficient_ipdg89(eps: float, kappa95: float, triang95: float) -> float:
+    """
+    Calculate the fq coefficient from the IPDG89 guidlines used in the plasma
+    current scaling.
+
+    Parameters
+    ----------
+    eps :
+        Plasma inverse aspect ratio.
+    kappa95 :
+        Plasma elongation 95%.
+    triang95 :
+        Plasma triangularity 95%.
+
+    Returns
+    -------
+    float
+        The fq plasma current coefficient.
+
+    References
+    ----------
+    [1] N.A. Uckan and ITER Physics Group, 'ITER Physics Design Guidelines: 1989'
+
+    [2] T.C.Hender et.al., 'Physics Assessment of the European Reactor Study',
+    AEA FUS 172, 1992
+    """
+    return (
+        0.5
+        * (1.17 - 0.65 * eps)
+        / ((1.0 - eps * eps) ** 2)
+        * (1.0 + kappa95**2 * (1.0 + 2.0 * triang95**2 - 1.2 * triang95**3))
+    )
+
+
+def todd_base_coefficient(eps: float, kappa95: float, triang95: float) -> float:
+    """Calculate the base term shared by the two Todd empirical scalings.
+
+    Parameters
+    ----------
+    eps :
+        Plasma inverse aspect ratio.
+    kappa95 :
+        Plasma elongation 95%.
+    triang95 :
+        Plasma triangularity 95%.
+
+    Returns
+    -------
+    float
+        Base fq coefficient (Todd scaling I).
+
+    References
+    ----------
+    [1] D.C.Robinson and T.N.Todd, Plasma and Contr Fusion 28 (1986) 1181
+    """
+    return (
+        (1.0 + 2.0 * eps**2)
+        * ((1.0 + kappa95**2) / 2)
+        * (1.24 - 0.54 * kappa95 + 0.3 * (kappa95**2 + triang95**2) + 0.125 * triang95)
+    )
+
+
+def current_coefficient_todd_1(eps: float, kappa95: float, triang95: float) -> float:
+    """Calculate the fq coefficient for the Todd empirical scaling I.
+
+    Parameters
+    ----------
+    eps :
+        Plasma inverse aspect ratio.
+    kappa95 :
+        Plasma elongation 95%.
+    triang95 :
+        Plasma triangularity 95%.
+
+    Returns
+    -------
+    float
+        The fq plasma current coefficient.
+
+    References
+    ----------
+    [1] D.C.Robinson and T.N.Todd, Plasma and Contr Fusion 28 (1986) 1181
+
+    [2] T.C.Hender et.al., 'Physics Assessment of the European Reactor Study',
+    AEA FUS 172, 1992
+    """
+    return todd_base_coefficient(eps=eps, kappa95=kappa95, triang95=triang95)
+
+
+def current_coefficient_todd_2(eps: float, kappa95: float, triang95: float) -> float:
+    """Calculate the fq coefficient for the Todd empirical scaling II.
+
+    Parameters
+    ----------
+    eps :
+        Plasma inverse aspect ratio.
+    kappa95 :
+        Plasma elongation 95%.
+    triang95 :
+        Plasma triangularity 95%.
+
+    Returns
+    -------
+    float
+        The fq plasma current coefficient.
+
+    References
+    ----------
+    [1] D.C.Robinson and T.N.Todd, Plasma and Contr Fusion 28 (1986) 1181
+
+    [2] T.C.Hender et.al., 'Physics Assessment of the European Reactor Study',
+    AEA FUS 172, 1992
+    """
+    return todd_base_coefficient(eps=eps, kappa95=kappa95, triang95=triang95) * (
+        1.0 + (abs(kappa95 - 1.2)) ** 3
+    )
+
+
+def current_coefficient_hastie(
+    alphaj: float,
+    alphap: float,
+    b_plasma_toroidal_on_axis: float,
+    triang95: float,
+    eps: float,
+    kappa95: float,
+    pres_plasma_on_axis: float,
+    rmu0: float,
+) -> float:
+    """
+    Routine to calculate the f_q coefficient for the Connor-Hastie model used for
+    scaling the plasma current.
+
+    Parameters
+    ----------
+    alphaj :
+            The current profile index [-].
+    alphap :
+            The pressure profile index [-].
+    b_plasma_toroidal_on_axis :
+            The toroidal field on axis [T].
+    triang95 :
+            The plasma triangularity 95% [-].
+    eps :
+            The inverse aspect ratio [-].
+    kappa95 :
+            The plasma elongation 95% [-].
+    pres_plasma_on_axis :
+            The central plasma pressure [Pa] [Pa].
+    rmu0 :
+            The vacuum permeability [H/m].
+
+    Returns
+    -------
+    float
+        The F coefficient.
+
+    This routine calculates the f_q coefficient used for scaling the plasma current,
+    using the Connor-Hastie scaling
+
+    References
+    ----------
+    [1] J.W.Connor and R.J.Hastie, Culham Lab Report CLM-M106 (1985).
+    https://scientific-publications.ukaea.uk/wp-content/uploads/CLM-M106-1.pdf
+
+    [2] T.C.Hender et.al., 'Physics Assessment of the European Reactor Study',
+    AEA FUS 172, 1992
+    """
+    # Exponent in Connor-Hastie current profile
+    lamda = alphaj
+
+    # Exponent in Connor-Hastie pressure profile
+    nu = alphap
+
+    # Central plasma beta
+    beta0 = 2.0 * rmu0 * pres_plasma_on_axis / (b_plasma_toroidal_on_axis**2)
+
+    # Plasma internal inductance
+    lamp1 = 1.0 + lamda
+    li = lamp1 / lamda * (lamp1 / lamda * np.log(lamp1) - 1.0)
+
+    # T/r in AEA FUS 172
+    kap1 = kappa95 + 1.0
+    tr = kappa95 * triang95 / kap1**2
+
+    # E/r in AEA FUS 172
+    er = (kappa95 - 1.0) / kap1
+
+    # T primed in AEA FUS 172
+    tprime = 2.0 * tr * lamp1 / (1.0 + 0.5 * lamda)
+
+    # E primed in AEA FUS 172
+    eprime = er * lamp1 / (1.0 + lamda / 3.0)
+
+    # Delta primed in AEA FUS 172
+    deltap = (0.5 * kap1 * eps * 0.5 * li) + (beta0 / (0.5 * kap1 * eps)) * lamp1**2 / (
+        1.0 + nu
+    )
+
+    # Delta/R0 in AEA FUS 172
+    deltar = beta0 / 6.0 * (1.0 + 5.0 * lamda / 6.0 + 0.25 * lamda**2) + (
+        0.5 * kap1 * eps
+    ) ** 2 * 0.125 * (1.0 - (lamda**2) / 3.0)
+
+    # F coefficient
+    return (0.5 * kap1) ** 2 * (
+        1.0
+        + eps**2 * (0.5 * kap1) ** 2
+        + 0.5 * deltap**2
+        + 2.0 * deltar
+        + 0.5 * (eprime**2 + er**2)
+        + 0.5 * (tprime**2 + 4.0 * tr**2)
+    )
+
+
+def current_coefficient_sauter(eps: float, kappa: float, triang: float) -> float:
+    """
+    Routine to calculate the f_q coefficient for the Sauter model used for scaling
+    the plasma current.
+
+    Parameters
+    ----------
+    eps : float
+            Inverse aspect ratio [-].
+    kappa : float
+            Plasma elongation at the separatrix [-].
+    triang : float
+            Plasma triangularity at the separatrix [-].
+
+    Returns
+    -------
+    float
+        The fq coefficient.
+
+    References
+    ----------
+    [1] O. Sauter, Geometric formulas for system codes including the effect of
+    negative triangularity, Fusion Engineering and Design, Volume 112, 2016,
+    Pages 633-645, ISSN 0920-3796, https://doi.org/10.1016/j.fusengdes.2016.04.033.
+    """
+    w07 = 1.0  # zero squareness - can be modified later if required
+
+    return (
+        (4.1e6 / 5.0e6)
+        * (1.0 + 1.2 * (kappa - 1.0) + 0.56 * (kappa - 1.0) ** 2)
+        * (1.0 + 0.09 * triang + 0.16 * triang**2)
+        * (1.0 + 0.45 * triang * eps)
+        / (1.0 - 0.74 * eps)
+        * (1.0 + 0.55 * (w07 - 1.0))
+    )
+
+
+def current_coefficient_fiesta(eps: float, kappa: float, triang: float) -> float:
+    """
+    Calculate the fq coefficient used in the FIESTA plasma current scaling.
+
+    Parameters
+    ----------
+    eps : float
+            Plasma inverse aspect ratio.
+    kappa : float
+            Plasma elongation at the separatrix.
+    triang : float
+            Plasma triangularity at the separatrix.
+
+    Returns
+    -------
+    :float
+        The fq plasma current coefficient.
+
+    This function calculates the fq coefficient based on the given plasma parameters
+    for the FIESTA scaling.
+
+    References
+    ----------
+    [1] S.Muldrew et.al,“PROCESS”: Systems studies of spherical tokamaks,
+    Fusion Engineering and Design, Volume 154, 2020, 111530, ISSN 0920-3796,
+    https://doi.org/10.1016/j.fusengdes.2020.111530.
+    """
+    return 0.538 * (1.0 + 2.440 * eps**2.736) * kappa**2.154 * triang**0.060
+
+
+@nb.njit(cache=True)
+def hender_diamagnetic_fraction(beta: float) -> float:
+    """Calculate the diamagnetic fraction based on the Hender fit.
+
+    Parameters
+    ----------
+    beta :
+        The plasma beta value.
+
+    Returns
+    -------
+    float
+        The diamagnetic fraction.
+
+    """
+    return beta / 2.8
+
+
+@nb.njit(cache=True)
+def scene_diamagnetic_fraction(beta: float, q95: float, q0: float) -> float:
+    """Calculate the diamagnetic fraction based on the SCENE fit by Tim Hender.
+
+    Parameters
+    ----------
+    beta :
+        The plasma beta value.
+    q95 :
+        The normalized safety factor at 95% of the plasma radius.
+    q0 :
+        The normalized safety factor at the magnetic axis.
+
+    Returns
+    -------
+    :
+        The diamagnetic fraction.
+    """
+    return beta * (0.1 * q95 / q0 + 0.44) * 0.414
+
+
 class PlasmaCurrent(Model):
     """Class to hold plasma current calculations for plasma processing."""
 
@@ -49,10 +566,7 @@ class PlasmaCurrent(Model):
             full_model_name = PlasmaCurrentModel(
                 self.data.physics.i_plasma_current
             ).full_name
-            po.ocmmnt(
-                self.outfile,
-                f"Plasma current model selected: {full_model_name} ",
-            )
+            po.ocmmnt(self.outfile, f"Plasma current model selected: {full_model_name} ")
 
             po.ovarre(
                 self.outfile,
@@ -176,15 +690,15 @@ class PlasmaCurrent(Model):
 
         Parameters
         ----------
-        alphaj : float
+        alphaj :
             Current profile index .
-        alphap : float
+        alphap :
             Pressure profile index .
-        b_plasma_toroidal_on_axis : float
+        b_plasma_toroidal_on_axis :
             Toroidal field on axis [T].
-        eps : float
+        eps :
             Inverse aspect ratio .
-        i_plasma_current : int
+        i_plasma_current :
             Current scaling model to use.
             1 = Peng analytic fit
             2 = Peng divertor scaling (TART,STAR)
@@ -195,23 +709,23 @@ class PlasmaCurrent(Model):
             7 = Connor-Hastie model
             8 = Sauter scaling (allowing negative triangularity)
             9 = FIESTA ST scaling
-        kappa : float
+        kappa :
             Plasma elongation .
-        kappa95 : float
+        kappa95 :
             Plasma elongation at 95% surface .
-        pres_plasma_on_axis : float
+        pres_plasma_on_axis :
             Central plasma pressure [Pa].
-        len_plasma_poloidal : float
+        len_plasma_poloidal :
             Plasma perimeter length [m].
-        q95 : float
+        q95 :
             Plasma safety factor at 95% flux .
-        rmajor : float
+        rmajor :
             Major radius [m].
-        rminor : float
+        rminor :
             Minor radius [m].
-        triang : float
+        triang :
             Plasma triangularity.
-        triang95 : float
+        triang95 :
             Plasma triangularity at 95% surface.
 
         Returns
@@ -277,13 +791,13 @@ class PlasmaCurrent(Model):
 
             # Peng analytical fit
             case PlasmaCurrentModel.PENG_ANALYTIC_FIT:
-                fq = self.calculate_current_coefficient_peng(
+                fq = current_coefficient_peng(
                     eps=eps, len_plasma_poloidal=len_plasma_poloidal, rminor=rminor
                 )
 
             # Peng scaling for double null divertor; TARTs [STAR Code]
             case PlasmaCurrentModel.PENG_DIVERTOR_SCALING:
-                plasma_current = 1.0e6 * self.calculate_plasma_current_peng(
+                plasma_current = 1.0e6 * plasma_current_peng(
                     q95=q95,
                     aspect=aspect_ratio,
                     rminor=rminor,
@@ -298,25 +812,25 @@ class PlasmaCurrent(Model):
 
             # ITER formula (IPDG89)
             case PlasmaCurrentModel.IPDG89_SCALING:
-                fq = self.calculate_current_coefficient_ipdg89(
+                fq = current_coefficient_ipdg89(
                     eps=eps, kappa95=kappa95, triang95=triang95
                 )
 
             # Todd empirical scalings
             # D.C.Robinson and T.N.Todd, Plasma and Contr Fusion 28 (1986) 1181
             case PlasmaCurrentModel.TODD_EMPIRICAL_SCALING_I:
-                fq = self.calculate_current_coefficient_todd(
-                    eps=eps, kappa95=kappa95, triang95=triang95, model=1
+                fq = current_coefficient_todd_1(
+                    eps=eps, kappa95=kappa95, triang95=triang95
                 )
 
             case PlasmaCurrentModel.TODD_EMPIRICAL_SCALING_II:
-                fq = self.calculate_current_coefficient_todd(
-                    eps=eps, kappa95=kappa95, triang95=triang95, model=2
+                fq = current_coefficient_todd_2(
+                    eps=eps, kappa95=kappa95, triang95=triang95
                 )
 
             # Connor-Hastie asymptotically-correct expression
             case PlasmaCurrentModel.CONNOR_HASTIE_MODEL:
-                fq = self.calculate_current_coefficient_hastie(
+                fq = current_coefficient_hastie(
                     alphaj=alphaj,
                     alphap=alphap,
                     b_plasma_toroidal_on_axis=b_plasma_toroidal_on_axis,
@@ -332,16 +846,12 @@ class PlasmaCurrent(Model):
             case PlasmaCurrentModel.SAUTER_SCALING:
                 # Assumes zero squareness, note takes kappa, delta at
                 # separatrix not _95
-                fq = self.calculate_current_coefficient_sauter(
-                    eps=eps, kappa=kappa, triang=triang
-                )
+                fq = current_coefficient_sauter(eps=eps, kappa=kappa, triang=triang)
 
             # FIESTA ST scaling
             # https://doi.org/10.1016/j.fusengdes.2020.111530.
             case PlasmaCurrentModel.FIESTA_ST_SCALING:
-                fq = self.calculate_current_coefficient_fiesta(
-                    eps=eps, kappa=kappa, triang=triang
-                )
+                fq = current_coefficient_fiesta(eps=eps, kappa=kappa, triang=triang)
             case _:
                 raise ProcessValueError(
                     "Illegal value of i_plasma_current",
@@ -351,7 +861,7 @@ class PlasmaCurrent(Model):
         # Main plasma current calculation using the fq value from the different settings
         if model != PlasmaCurrentModel.PENG_DIVERTOR_SCALING:
             plasma_current = (
-                self.calculate_cyclindrical_plasma_current(
+                cylindrical_plasma_current(
                     rminor=rminor,
                     rmajor=rmajor,
                     q95=q95,
@@ -386,31 +896,31 @@ class PlasmaCurrent(Model):
         Parameters
         ----------
         alphaj :
-            current profile index.
+            Current profile index.
         alphap :
-            pressure profile index.
+            Pressure profile index.
         b_plasma_toroidal_on_axis :
-            toroidal field on axis [T].
+            Toroidal field on axis [T].
         eps :
-            inverse aspect ratio.
+            Inverse aspect ratio.
         kappa :
-            plasma elongation.
+            Plasma elongation.
         kappa95 :
-            plasma elongation at 95% surface.
+            Plasma elongation at 95% surface.
         pres_plasma_on_axis :
-            central plasma pressure [Pa].
+            Central plasma pressure [Pa].
         len_plasma_poloidal :
-            plasma perimeter length [m].
+            Plasma perimeter length [m].
         q95 :
-            plasma safety factor at 95% flux.
+            Plasma safety factor at 95% flux.
         rmajor :
-            major radius [m].
+            Major radius [m].
         rminor :
-            minor radius [m].
+            Minor radius [m].
         triang :
-            plasma triangularity.
+            Plasma triangularity.
         triang95 :
-            plasma triangularity at 95% surface.
+            Plasma triangularity at 95% surface.
 
         Returns
         -------
@@ -563,131 +1073,34 @@ class PlasmaCurrent(Model):
     def calculate_cyclindrical_plasma_current(
         rminor: float, rmajor: float, q95: float, b_plasma_toroidal_on_axis: float
     ) -> float:
-        """Calculate the plasma current for a cylindrical plasma.
-
-        Parameters
-        ----------
-        rminor :
-            plasma minor radius [m].
-        rmajor :
-            plasma major radius [m].
-        q95 :
-            plasma safety factor at 95% flux [-].
-        b_plasma_toroidal_on_axis :
-            toroidal field on axis [T].
-
-        Returns
-        -------
-        float
-            plasma current [A].
-
-        """
-        return (
-            (2.0 * np.pi / constants.RMU0)
-            * rminor**2
-            / (rmajor * q95)
-            * b_plasma_toroidal_on_axis
+        """Compatibility wrapper for :func:`cylindrical_plasma_current`."""
+        return cylindrical_plasma_current(
+            rminor=rminor,
+            rmajor=rmajor,
+            q95=q95,
+            b_plasma_toroidal_on_axis=b_plasma_toroidal_on_axis,
         )
 
     @staticmethod
     def plascar_bpol(
         aspect: float, eps: float, kappa: float, triang: float
     ) -> tuple[float, float, float, float]:
-        """Calculate the poloidal field coefficients for determining the plasma current
-        and poloidal field.
-
-
-        This internal function calculates the poloidal field coefficients,
-        which is used to calculate the poloidal field and the plasma current.
-
-        Parameters
-        ----------
-        aspect :
-            plasma aspect ratio.
-        eps :
-            inverse aspect ratio.
-        kappa :
-            plasma elongation.
-        triang :
-            plasma triangularity.
-
-        Returns
-        -------
-        :
-            coefficients ff1, ff2, d1, d2
-
-        References
-        ----------
-        [1] Peng, Y. K. M., Galambos, J. D., & Shipe, P. C. (1992).
-        'Small Tokamaks for Fusion Technology Testing'. Fusion Technology, 21(3P2A),
-        1729-1738. https://doi.org/10.13182/FST92-A29971
-
-        [2] J D Galambos, STAR Code : Spherical Tokamak Analysis and Reactor Code,
-        unpublished internal Oak Ridge document
-
-        """
-        # Original coding, only suitable for TARTs [STAR Code]
-
-        c1 = (kappa**2 / (1.0 + triang)) + triang
-        c2 = (kappa**2 / (1.0 - triang)) - triang
-
-        d1 = (kappa / (1.0 + triang)) ** 2 + 1.0
-        d2 = (kappa / (1.0 - triang)) ** 2 + 1.0
-
-        c1_aspect = ((c1 * eps) - 1.0) if aspect < c1 else (1.0 - (c1 * eps))
-
-        y1 = np.sqrt(c1_aspect / (1.0 + eps)) * ((1.0 + triang) / kappa)
-        y2 = np.sqrt((c2 * eps + 1.0) / (1.0 - eps)) * ((1.0 - triang) / kappa)
-
-        h2 = (1.0 + (c2 - 1.0) * (eps / 2.0)) / np.sqrt((1.0 - eps) * (c2 * eps + 1.0))
-        f2 = (d2 * (1.0 - triang) * eps) / ((1.0 - eps) * ((c2 * eps) + 1.0))
-        g = (eps * kappa) / (1.0 - (eps * triang))
-        ff2 = f2 * (g + 2.0 * h2 * np.arctan(y2))
-
-        h1 = (1.0 + (1.0 - c1) * (eps / 2.0)) / np.sqrt((1.0 + eps) * c1_aspect)
-        f1 = (d1 * (1.0 + triang) * eps) / ((1.0 + eps) * (c1 * eps - 1.0))
-
-        if aspect < c1:
-            ff1 = f1 * (g - h1 * np.log((1.0 + y1) / (1.0 - y1)))
-        else:
-            ff1 = -f1 * (-g + 2.0 * h1 * np.arctan(y1))
-
-        return ff1, ff2, d1, d2
+        """Compatibility wrapper for :func:`plascar_bpol_coefficients`."""
+        return plascar_bpol_coefficients(
+            aspect=aspect, eps=eps, kappa=kappa, triang=triang
+        )
 
     @staticmethod
     def calculate_current_coefficient_peng(
         eps: float, len_plasma_poloidal: float, rminor: float
     ) -> float:
-        """
-        Calculate the plasma current scaling coefficient for the Peng scaling from
-        the STAR code.
-
-        Parameters
-        ----------
-        eps:
-            Plasma inverse aspect ratio [-].
-        len_plasma_poloidal:
-            Plasma poloidal perimeter length [m].
-        rminor:
-            Plasma minor radius [m].
-
-        Returns
-        -------
-        :
-            The plasma current scaling coefficient.
-
-        References
-        ----------
-            None
-        """
-        return (
-            (1.22 - 0.68 * eps)
-            / ((1.0 - eps * eps) ** 2)
-            * (len_plasma_poloidal / (2.0 * np.pi * rminor)) ** 2
+        """Compatibility wrapper for :func:`current_coefficient_peng`."""
+        return current_coefficient_peng(
+            eps=eps, len_plasma_poloidal=len_plasma_poloidal, rminor=rminor
         )
 
+    @staticmethod
     def calculate_plasma_current_peng(
-        self,
         q95: float,
         aspect: float,
         rminor: float,
@@ -695,154 +1108,42 @@ class PlasmaCurrent(Model):
         kappa: float,
         triang: float,
     ) -> float:
-        """
-        Function to calculate plasma current (Peng scaling from the STAR code)
-
-        Parameters
-        ----------
-        - q95:
-            95% flux surface safety factor.
-        - aspect:
-            plasma aspect ratio.
-        - rminor:
-            plasma minor radius [m].
-        - b_plasma_toroidal_on_axis:
-            toroidal field on axis [T].
-        - kappa:
-            plasma elongation.
-        - triang:
-            plasma triangularity.
-
-        Returns
-        -------
-        :
-            plasma current [MA].
-
-        This function calculates the plasma current in MA,
-        using a scaling from Peng, Galambos and Shipe (1992).
-        It is primarily used for Tight Aspect Ratio Tokamaks and is
-        selected via i_plasma_current=2.
-
-        References
-        ----------
-        [1] J D Galambos, STAR Code : Spherical Tokamak Analysis and Reactor Code,
-        unpublished internal Oak Ridge document
-
-        [2] Peng, Y. K. M., Galambos, J. D., & Shipe, P. C. (1992).
-        'Small Tokamaks for Fusion Technology Testing'. Fusion Technology, 21(3P2A),
-        1729-1738. https://doi.org/10.13182/FST92-A29971
-        """
-        # Transform q95 to qbar by inverting q95 = 1.3 * qbar * (1 - eps)^0.6
-        # (Muldrew et al., Fusion Eng. Des. 154 (2020) 111530, Eq. 19). Prior to
-        # #3320 the input safety factor was interpreted as qbar directly and q95
-        # was derived from it with the forward relation above.
-        qbar = q95 / (1.3e0 * (1.0e0 - (1.0 / aspect)) ** 0.6e0)
-
-        ff1, ff2, d1, d2 = self.plascar_bpol(
-            aspect=aspect, eps=(1.0 / aspect), kappa=kappa, triang=triang
-        )
-
-        e1 = (2.0 * kappa) / (d1 * (1.0 + triang))
-        e2 = (2.0 * kappa) / (d2 * (1.0 - triang))
-
-        return (
-            rminor
-            * b_plasma_toroidal_on_axis
-            / qbar
-            * 5.0
-            * kappa
-            / (2.0 * np.pi**2)
-            * (np.arcsin(e1) / e1 + np.arcsin(e2) / e2)
-            * (ff1 + ff2)
+        """Compatibility wrapper for :func:`plasma_current_peng`."""
+        return plasma_current_peng(
+            q95=q95,
+            aspect=aspect,
+            rminor=rminor,
+            b_plasma_toroidal_on_axis=b_plasma_toroidal_on_axis,
+            kappa=kappa,
+            triang=triang,
         )
 
     @staticmethod
     def calculate_current_coefficient_ipdg89(
         eps: float, kappa95: float, triang95: float
     ) -> float:
-        """
-        Calculate the fq coefficient from the IPDG89 guidlines used in the plasma
-        current scaling.
-
-        Parameters
-        ----------
-        eps : float
-            plasma inverse aspect ratio.
-        kappa95 : float
-            plasma elongation 95%.
-        triang95 : float
-            plasma triangularity 95%.
-
-        Returns
-        -------
-        float
-            the fq plasma current coefficient
-
-        References
-        ----------
-        [1] N.A. Uckan and ITER Physics Group, 'ITER Physics Design Guidelines: 1989'
-
-        [2] T.C.Hender et.al., 'Physics Assessment of the European Reactor Study',
-        AEA FUS 172, 1992
-        """
-        return (
-            0.5
-            * (1.17 - 0.65 * eps)
-            / ((1.0 - eps * eps) ** 2)
-            * (1.0 + kappa95**2 * (1.0 + 2.0 * triang95**2 - 1.2 * triang95**3))
-        )
+        """Compatibility wrapper for :func:`current_coefficient_ipdg89`."""
+        return current_coefficient_ipdg89(eps=eps, kappa95=kappa95, triang95=triang95)
 
     @staticmethod
     def calculate_current_coefficient_todd(
         eps: float, kappa95: float, triang95: float, model: int
     ) -> float:
-        """
-        Calculate the fq coefficient used in the two Todd plasma current scalings.
-
-        Parameters
-        ----------
-        eps: float
-            plasma inverse aspect ratio.
-        kappa95: float
-            plasma elongation 95%.
-        triang95: float
-            plasma triangularity 95%.
-
-        Returns
-        -------
-        float
-            the fq plasma current coefficient
+        """Compatibility wrapper selecting the Todd scaling I or II by model.
 
         Raises
         ------
         ProcessValueError
             If model is not 1 or 2
-
-        This function calculates the fq coefficient based on the given plasma parameters
-        for the two Todd scalings.
-
-        References
-        ----------
-        [1] D.C.Robinson and T.N.Todd, Plasma and Contr Fusion 28 (1986) 1181
-
-        [2] T.C.Hender et.al., 'Physics Assessment of the European Reactor Study',
-        AEA FUS 172, 1992
         """
-        # Calculate the Todd scaling based on the model
-        base_scaling = (
-            (1.0 + 2.0 * eps**2)
-            * ((1.0 + kappa95**2) / 2)
-            * (
-                1.24
-                - 0.54 * kappa95
-                + 0.3 * (kappa95**2 + triang95**2)
-                + 0.125 * triang95
-            )
-        )
         if model == 1:
-            return base_scaling
+            return current_coefficient_todd_1(
+                eps=eps, kappa95=kappa95, triang95=triang95
+            )
         if model == 2:
-            return base_scaling * (1.0 + (abs(kappa95 - 1.2)) ** 3)
+            return current_coefficient_todd_2(
+                eps=eps, kappa95=kappa95, triang95=triang95
+            )
         raise ProcessValueError(f"model = {model} is an invalid option")
 
     @staticmethod
@@ -856,163 +1157,31 @@ class PlasmaCurrent(Model):
         pres_plasma_on_axis: float,
         rmu0: float,
     ) -> float:
-        """
-        Routine to calculate the f_q coefficient for the Connor-Hastie model used for
-        scaling the plasma current.
-
-        Parameters
-        ----------
-        alphaj: float
-                the current profile index [-].
-        alphap: float
-                the pressure profile index [-].
-        b_plasma_toroidal_on_axis: float
-                the toroidal field on axis [T].
-        triang95: float
-                the plasma triangularity 95% [-].
-        eps: float
-                the inverse aspect ratio [-].
-        kappa95: float
-                the plasma elongation 95% [-].
-        pres_plasma_on_axis: float
-                the central plasma pressure (Pa) [Pa].
-        rmu0: float
-                the vacuum permeability [H/m].
-
-        Returns
-        -------
-        float
-            the F coefficient
-
-        This routine calculates the f_q coefficient used for scaling the plasma current,
-        using the Connor-Hastie scaling
-
-        References
-        ----------
-        [1] J.W.Connor and R.J.Hastie, Culham Lab Report CLM-M106 (1985).
-        https://scientific-publications.ukaea.uk/wp-content/uploads/CLM-M106-1.pdf
-
-        [2] T.C.Hender et.al., 'Physics Assessment of the European Reactor Study',
-        AEA FUS 172, 1992
-        """
-        # Exponent in Connor-Hastie current profile
-        lamda = alphaj
-
-        # Exponent in Connor-Hastie pressure profile
-        nu = alphap
-
-        # Central plasma beta
-        beta0 = 2.0 * rmu0 * pres_plasma_on_axis / (b_plasma_toroidal_on_axis**2)
-
-        # Plasma internal inductance
-        lamp1 = 1.0 + lamda
-        li = lamp1 / lamda * (lamp1 / lamda * np.log(lamp1) - 1.0)
-
-        # T/r in AEA FUS 172
-        kap1 = kappa95 + 1.0
-        tr = kappa95 * triang95 / kap1**2
-
-        # E/r in AEA FUS 172
-        er = (kappa95 - 1.0) / kap1
-
-        # T primed in AEA FUS 172
-        tprime = 2.0 * tr * lamp1 / (1.0 + 0.5 * lamda)
-
-        # E primed in AEA FUS 172
-        eprime = er * lamp1 / (1.0 + lamda / 3.0)
-
-        # Delta primed in AEA FUS 172
-        deltap = (0.5 * kap1 * eps * 0.5 * li) + (
-            beta0 / (0.5 * kap1 * eps)
-        ) * lamp1**2 / (1.0 + nu)
-
-        # Delta/R0 in AEA FUS 172
-        deltar = beta0 / 6.0 * (1.0 + 5.0 * lamda / 6.0 + 0.25 * lamda**2) + (
-            0.5 * kap1 * eps
-        ) ** 2 * 0.125 * (1.0 - (lamda**2) / 3.0)
-
-        # F coefficient
-        return (0.5 * kap1) ** 2 * (
-            1.0
-            + eps**2 * (0.5 * kap1) ** 2
-            + 0.5 * deltap**2
-            + 2.0 * deltar
-            + 0.5 * (eprime**2 + er**2)
-            + 0.5 * (tprime**2 + 4.0 * tr**2)
+        """Compatibility wrapper for :func:`current_coefficient_hastie`."""
+        return current_coefficient_hastie(
+            alphaj=alphaj,
+            alphap=alphap,
+            b_plasma_toroidal_on_axis=b_plasma_toroidal_on_axis,
+            triang95=triang95,
+            eps=eps,
+            kappa95=kappa95,
+            pres_plasma_on_axis=pres_plasma_on_axis,
+            rmu0=rmu0,
         )
 
     @staticmethod
     def calculate_current_coefficient_sauter(
-        eps: float,
-        kappa: float,
-        triang: float,
+        eps: float, kappa: float, triang: float
     ) -> float:
-        """
-        Routine to calculate the f_q coefficient for the Sauter model used for scaling
-        the plasma current.
-
-        Parameters
-        ----------
-        eps: float
-                inverse aspect ratio [-].
-        kappa: float
-                plasma elongation at the separatrix [-].
-        triang: float
-                plasma triangularity at the separatrix [-].
-
-        Returns
-        -------
-        float
-            the fq coefficient
-
-        References
-        ----------
-        [1] O. Sauter, Geometric formulas for system codes including the effect of
-        negative triangularity, Fusion Engineering and Design, Volume 112, 2016,
-        Pages 633-645, ISSN 0920-3796, https://doi.org/10.1016/j.fusengdes.2016.04.033.
-        """
-        w07 = 1.0  # zero squareness - can be modified later if required
-
-        return (
-            (4.1e6 / 5.0e6)
-            * (1.0 + 1.2 * (kappa - 1.0) + 0.56 * (kappa - 1.0) ** 2)
-            * (1.0 + 0.09 * triang + 0.16 * triang**2)
-            * (1.0 + 0.45 * triang * eps)
-            / (1.0 - 0.74 * eps)
-            * (1.0 + 0.55 * (w07 - 1.0))
-        )
+        """Compatibility wrapper for :func:`current_coefficient_sauter`."""
+        return current_coefficient_sauter(eps=eps, kappa=kappa, triang=triang)
 
     @staticmethod
     def calculate_current_coefficient_fiesta(
         eps: float, kappa: float, triang: float
     ) -> float:
-        """
-        Calculate the fq coefficient used in the FIESTA plasma current scaling.
-
-        Parameters
-        ----------
-        eps: float
-                plasma inverse aspect ratio.
-        kappa: float
-                plasma elongation at the separatrix.
-        triang: float
-                plasma triangularity at the separatrix.
-
-        Returns
-        -------
-        :float
-            the fq plasma current coefficient
-
-        This function calculates the fq coefficient based on the given plasma parameters
-        for the FIESTA scaling.
-
-        References
-        ----------
-        [1] S.Muldrew et.al,“PROCESS”: Systems studies of spherical tokamaks,
-        Fusion Engineering and Design, Volume 154, 2020, 111530, ISSN 0920-3796,
-        https://doi.org/10.1016/j.fusengdes.2020.111530.
-        """
-        return 0.538 * (1.0 + 2.440 * eps**2.736) * kappa**2.154 * triang**0.060
+        """Compatibility wrapper for :func:`current_coefficient_fiesta`."""
+        return current_coefficient_fiesta(eps=eps, kappa=kappa, triang=triang)
 
 
 @unique
@@ -1029,14 +1198,14 @@ class PlasmaDiamagneticCurrentModel(IntEnum):
         Parameters
         ----------
         value :
-            The enum value
+            The enum value.
         full_name :
-            The full name description of the enum member
+            The full name description of the enum member.
 
         Returns
         -------
         PlasmaDiamagneticCurrentModel
-            The new enum member
+            The new enum member.
         """
         obj = int.__new__(cls, value)
         obj._value_ = value
@@ -1050,7 +1219,7 @@ class PlasmaDiamagneticCurrentModel(IntEnum):
         Returns
         -------
         str
-            The full name description
+            The full name description.
         """
         return self._full_name_
 
@@ -1066,12 +1235,12 @@ class PlasmaDiamagneticCurrent(Model):
         """Calculate plasma diamagnetic current fractions using scalings."""
         # Hender scaling for diamagnetic current at tight self.data.physics.aspect ratio
         self.data.current_drive.f_c_plasma_diamagnetic_hender = (
-            self.diamagnetic_fraction_hender(self.data.physics.beta_total_vol_avg)
+            hender_diamagnetic_fraction(self.data.physics.beta_total_vol_avg)
         )
 
         # SCENE scaling for diamagnetic current
         self.data.current_drive.f_c_plasma_diamagnetic_scene = (
-            self.diamagnetic_fraction_scene(
+            scene_diamagnetic_fraction(
                 self.data.physics.beta_total_vol_avg,
                 self.data.physics.q95,
                 self.data.physics.q0,
@@ -1130,40 +1299,11 @@ class PlasmaDiamagneticCurrent(Model):
             )
 
     @staticmethod
-    @nb.njit(cache=True)
     def diamagnetic_fraction_hender(beta: float) -> float:
-        """Calculate the diamagnetic fraction based on the Hender fit.
-
-        Parameters
-        ----------
-        beta :
-            the plasma beta value
-
-        Returns
-        -------
-        float
-            the diamagnetic fraction
-
-        """
-        return beta / 2.8
+        """Compatibility wrapper for :func:`hender_diamagnetic_fraction`."""
+        return hender_diamagnetic_fraction(beta=beta)
 
     @staticmethod
-    @nb.njit(cache=True)
     def diamagnetic_fraction_scene(beta: float, q95: float, q0: float) -> float:
-        """Calculate the diamagnetic fraction based on the SCENE fit by Tim Hender.
-
-        Parameters
-        ----------
-        beta :
-            the plasma beta value.
-        q95 :
-            the normalized safety factor at 95% of the plasma radius.
-        q0 :
-            the normalized safety factor at the magnetic axis.
-
-        Returns
-        -------
-        :
-            the diamagnetic fraction
-        """
-        return beta * (0.1 * q95 / q0 + 0.44) * 0.414
+        """Compatibility wrapper for :func:`scene_diamagnetic_fraction`."""
+        return scene_diamagnetic_fraction(beta=beta, q95=q95, q0=q0)

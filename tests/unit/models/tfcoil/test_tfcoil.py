@@ -726,7 +726,7 @@ class TfCoilAreaAndMassesParam(NamedTuple):
             expected_tficrn=0.8197580588957678,
             expected_tfcryoarea=6381.2092203414386,
             expected_tfocrn=0.59553192892551199,
-        ),
+        )
     ],
 )
 def test_generic_tf_coil_area_and_masses(tfcoilareaandmassesparam, monkeypatch, tfcoil):
@@ -1039,32 +1039,30 @@ class StressclParam(NamedTuple):
             j_cs_flat_top_end=20726000,
             j_cs_pulse_start=0,
             n_pf_coils_in_group=np.array((1, 1, 2, 2, 0, 0, 0, 0, 0, 0, 0, 0)),
-            c_pf_coil_turn_peak_input=np.array(
-                (
-                    42200,
-                    42200,
-                    42200,
-                    42200,
-                    43000,
-                    43000,
-                    43000,
-                    43000,
-                    40000,
-                    40000,
-                    40000,
-                    40000,
-                    40000,
-                    40000,
-                    40000,
-                    40000,
-                    40000,
-                    40000,
-                    40000,
-                    40000,
-                    40000,
-                    40000,
-                ),
-            ),
+            c_pf_coil_turn_peak_input=np.array((
+                42200,
+                42200,
+                42200,
+                42200,
+                43000,
+                43000,
+                43000,
+                43000,
+                40000,
+                40000,
+                40000,
+                40000,
+                40000,
+                40000,
+                40000,
+                40000,
+                40000,
+                40000,
+                40000,
+                40000,
+                40000,
+                40000,
+            )),
             a_tf_wp_with_insulation=0.70527618095271016,
             a_tf_coil_inboard_steel=1.2952181546825934,
             a_tf_coil_inboard_insulation=0.11646247019991701,
@@ -1343,9 +1341,7 @@ class PlaneStressExpectedData:
         PlaneStressParam(
             n_radial_array=100,
             nlayers=3,
-            nu=np.array(
-                (0.29999999999999999, 0.30904421667064924, 0.29999999999999999),
-            ),
+            nu=np.array((0.29999999999999999, 0.30904421667064924, 0.29999999999999999)),
             rad=np.array((
                 2.9939411851091102,
                 3.5414797139565706,
@@ -1360,9 +1356,7 @@ class PlaneStressExpectedData:
             n_radial_array=100,
             nlayers=3,
             nu=np.array(
-                np.array(
-                    (0.29999999999999999, 0.30904421667064924, 0.29999999999999999),
-                )
+                np.array((0.29999999999999999, 0.30904421667064924, 0.29999999999999999))
             ),
             rad=np.array((
                 2.9939411851091102,
@@ -1527,15 +1521,13 @@ class ExtendedPlaneStressExpectedData:
                 43163597776.087654,
                 205000000000,
             )),
-            ey_z=np.array(
-                (
-                    48005309351.198608,
-                    2500000000,
-                    205000000000,
-                    124208626934.75433,
-                    390554854819.81116,
-                ),
-            ),
+            ey_z=np.array((
+                48005309351.198608,
+                2500000000,
+                205000000000,
+                124208626934.75433,
+                390554854819.81116,
+            )),
             d_curr=np.array((0, 0, 0, 18343613.563061949, 0)),
             rad=np.array((
                 2.3322000000000003,
@@ -1560,26 +1552,19 @@ def test_extended_plane_strain(extendedplanestrainparam):
     :param extendedplanestrainparam: the data used to mock and assert in this test.
     :type extendedplanestrainparam: extendedplanestrainparam
     """
-    (
-        rradius,
-        sigr,
-        sigt,
-        sigz,
-        str_r,
-        str_t,
-        str_z,
-        r_deflect,
-    ) = tfcoil_module.extended_plane_strain(
-        n_radial_array=extendedplanestrainparam.n_radial_array,
-        nlayers=extendedplanestrainparam.nlayers,
-        i_tf_bucking=extendedplanestrainparam.i_tf_bucking,
-        nu_t=extendedplanestrainparam.nu_t,
-        nu_zt=extendedplanestrainparam.nu_zt,
-        ey_t=extendedplanestrainparam.ey_t,
-        ey_z=extendedplanestrainparam.ey_z,
-        d_curr=extendedplanestrainparam.d_curr,
-        rad=extendedplanestrainparam.rad,
-        v_force=extendedplanestrainparam.v_force,
+    (rradius, sigr, sigt, sigz, str_r, str_t, str_z, r_deflect) = (
+        tfcoil_module.extended_plane_strain(
+            n_radial_array=extendedplanestrainparam.n_radial_array,
+            nlayers=extendedplanestrainparam.nlayers,
+            i_tf_bucking=extendedplanestrainparam.i_tf_bucking,
+            nu_t=extendedplanestrainparam.nu_t,
+            nu_zt=extendedplanestrainparam.nu_zt,
+            ey_t=extendedplanestrainparam.ey_t,
+            ey_z=extendedplanestrainparam.ey_z,
+            d_curr=extendedplanestrainparam.d_curr,
+            rad=extendedplanestrainparam.rad,
+            v_force=extendedplanestrainparam.v_force,
+        )
     )
 
     with open(
@@ -1769,7 +1754,7 @@ class EyoungParallelArrayParam(NamedTuple):
             expected_l_out=0.050841087836601018,
             expected_poisson_j_perp_out=0.30931445806415137,
             expected_eyoung_stiffest=116443733140.5881,
-        ),
+        )
     ],
 )
 def test_eyoung_t_nested_squares(eyoungtnestedsquaresparam, monkeypatch):
@@ -1786,16 +1771,13 @@ def test_eyoung_t_nested_squares(eyoungtnestedsquaresparam, monkeypatch):
     :type monkeypatch: _pytest.monkeypatch.monkeypatch
     """
 
-    (
-        _eyoung_j_out,
-        _l_out,
-        _poisson_j_perp_out,
-        eyoung_stiffest,
-    ) = tfcoil_module.eyoung_t_nested_squares(
-        n=eyoungtnestedsquaresparam.n,
-        eyoung_j_in=eyoungtnestedsquaresparam.eyoung_j_in,
-        l_in=eyoungtnestedsquaresparam.l_in,
-        poisson_j_perp_in=eyoungtnestedsquaresparam.poisson_j_perp_in,
+    (_eyoung_j_out, _l_out, _poisson_j_perp_out, eyoung_stiffest) = (
+        tfcoil_module.eyoung_t_nested_squares(
+            n=eyoungtnestedsquaresparam.n,
+            eyoung_j_in=eyoungtnestedsquaresparam.eyoung_j_in,
+            l_in=eyoungtnestedsquaresparam.l_in,
+            poisson_j_perp_in=eyoungtnestedsquaresparam.poisson_j_perp_in,
+        )
     )
 
     # assert eyoung_j_out == pytest.approx(
@@ -1893,7 +1875,7 @@ def test_eyoung_series(eyoungseriesparam, monkeypatch):
             expected_eyoung_j_out=110859361820.72557,
             expected_a_out=0.70527618095271016,
             expected_poisson_j_perp_out=0.31608714140682664,
-        ),
+        )
     ],
 )
 def test_eyoung_parallel_array(eyoungparallelarrayparam, monkeypatch):

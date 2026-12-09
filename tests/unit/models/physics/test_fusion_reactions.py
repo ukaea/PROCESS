@@ -205,13 +205,7 @@ def test_beam_fusion():
 
 def test_beam_slowing_down_state():
     beam_state = reactions.beam_slowing_down_state(
-        1000.0,
-        276.7,
-        415.0,
-        1.42,
-        1e-06,
-        130,
-        1888.0,
+        1000.0, 276.7, 415.0, 1.42, 1e-06, 130, 1888.0
     )
 
     assert beam_state.deuterium_beam_density == pytest.approx(4.1968331737565126e17)
@@ -232,10 +226,7 @@ def test__fast_ion_pressure_integral():
 
 def test_beam_target_reaction_rate():
     reaction_rate = reactions.beam_target_reaction_rate(
-        nd_beam_ion=3.16e11,
-        nd_target_ion=3.3e19,
-        sigv_beam=7.5e-22,
-        vol_plasma=1888.0,
+        nd_beam_ion=3.16e11, nd_target_ion=3.3e19, sigv_beam=7.5e-22, vol_plasma=1888.0
     )
 
     assert reaction_rate == pytest.approx(1.4766048e13)

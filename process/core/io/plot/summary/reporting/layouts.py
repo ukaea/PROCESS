@@ -173,11 +173,7 @@ def plot_upper_vertical_build(axis: Axes, mfile: MFile, colour_scheme: Literal[1
         )
 
     axis.set_xticks([])
-    axis.legend(
-        bbox_to_anchor=(0, 0),
-        loc="upper left",
-        ncol=6,
-    )
+    axis.legend(bbox_to_anchor=(0, 0), loc="upper left", ncol=6)
     axis.minorticks_on()
     axis.set_ylabel("Height [m]")
     axis.title.set_text("Upper Vertical Build")

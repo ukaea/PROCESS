@@ -40,11 +40,7 @@ __all__ = ["arc", "arc_fill", "toroidal_cross_section"]
 
 
 def toroidal_cross_section(
-    axis: Axes,
-    mfile: MFile,
-    scan: int,
-    demo_ranges: bool,
-    colour_scheme: Literal[1, 2],
+    axis: Axes, mfile: MFile, scan: int, demo_ranges: bool, colour_scheme: Literal[1, 2]
 ):
     """Function to plot toroidal cross-section"""
     axis.set_xlabel("R [m]")

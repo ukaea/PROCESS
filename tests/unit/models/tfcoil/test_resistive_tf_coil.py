@@ -543,9 +543,7 @@ def test_tf_res_heating(tfresheatingparam, monkeypatch, resistive_tf_coil):
     )
 
     monkeypatch.setattr(
-        resistive_tf_coil.data.tfcoil,
-        "p_cp_resistive",
-        tfresheatingparam.p_cp_resistive,
+        resistive_tf_coil.data.tfcoil, "p_cp_resistive", tfresheatingparam.p_cp_resistive
     )
 
     monkeypatch.setattr(
@@ -807,28 +805,23 @@ def test_cpost(cpostparam, monkeypatch, resistive_tf_coil):
         resistive_tf_coil.data.build, "z_tf_inside_half", cpostparam.z_tf_inside_half
     )
 
-    (
-        a_cp_cool,
-        vol_cond_cp,
-        respow,
-        vol_ins_cp,
-        vol_case_cp,
-        vol_gr_ins_cp,
-    ) = resistive_tf_coil.cpost(
-        r_tf_inboard_in=cpostparam.r_tf_inboard_in,
-        r_tf_inboard_out=cpostparam.r_tf_inboard_out,
-        r_cp_top=cpostparam.r_cp_top,
-        ztop=cpostparam.ztop,
-        hmaxi=cpostparam.hmaxi,
-        cas_in_th=cpostparam.cas_in_th,
-        cas_out_th=cpostparam.cas_out_th,
-        gr_ins_th=cpostparam.gr_ins_th,
-        ins_th=cpostparam.ins_th,
-        n_tf_coil_turns=cpostparam.n_tf_coil_turns,
-        curr=cpostparam.curr,
-        rho=cpostparam.rho,
-        fcool=cpostparam.fcool,
-        n_tf_coils=cpostparam.n_tf_coils,
+    (a_cp_cool, vol_cond_cp, respow, vol_ins_cp, vol_case_cp, vol_gr_ins_cp) = (
+        resistive_tf_coil.cpost(
+            r_tf_inboard_in=cpostparam.r_tf_inboard_in,
+            r_tf_inboard_out=cpostparam.r_tf_inboard_out,
+            r_cp_top=cpostparam.r_cp_top,
+            ztop=cpostparam.ztop,
+            hmaxi=cpostparam.hmaxi,
+            cas_in_th=cpostparam.cas_in_th,
+            cas_out_th=cpostparam.cas_out_th,
+            gr_ins_th=cpostparam.gr_ins_th,
+            ins_th=cpostparam.ins_th,
+            n_tf_coil_turns=cpostparam.n_tf_coil_turns,
+            curr=cpostparam.curr,
+            rho=cpostparam.rho,
+            fcool=cpostparam.fcool,
+            n_tf_coils=cpostparam.n_tf_coils,
+        )
     )
 
     assert vol_ins_cp == pytest.approx(cpostparam.expected_vol_ins_cp)

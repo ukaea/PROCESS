@@ -244,12 +244,7 @@ class RegressionTestScenario:
                 )
 
                 diffs.append(
-                    MFileVariableDifference(
-                        key,
-                        ref_value,
-                        new_value,
-                        percentage_change,
-                    )
+                    MFileVariableDifference(key, ref_value, new_value, percentage_change)
                 )
 
         return diffs

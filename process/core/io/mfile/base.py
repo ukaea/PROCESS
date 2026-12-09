@@ -455,11 +455,7 @@ class MFile:
             toml.dump(self.to_dict(keys_to_write, scan, verbose), file)
 
     def to_csv(
-        self,
-        filename: Path | None = None,
-        keys_to_write=None,
-        scan=-1,
-        verbose=False,
+        self, filename: Path | None = None, keys_to_write=None, scan=-1, verbose=False
     ):
         """Write to csv file.
 

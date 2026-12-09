@@ -12,9 +12,7 @@ from process.core.io.plot.summary.profiles.misc import (
     profiles_with_pedestal,
     read_imprad_data,
 )
-from process.data_structure.impurity_radiation_variables import (
-    IonSpecies,
-)
+from process.data_structure.impurity_radiation_variables import IonSpecies
 from process.models.physics.profiles import calculate_profile_shell_contributions
 
 if TYPE_CHECKING:
@@ -112,11 +110,7 @@ def plot_line_brem_power_density_profile(
             continue
 
         if imp_frac[species.index] > 1.0e-30:
-            axis.plot(
-                rho,
-                pden_rad_array[species.index] * 1.0e-6,
-                label=species.symbol,
-            )
+            axis.plot(rho, pden_rad_array[species.index] * 1.0e-6, label=species.symbol)
 
     axis.minorticks_on()
     # Plot a vertical line at the core region radius
@@ -151,12 +145,7 @@ def plot_line_brem_power_density_profile(
         axis.set_ylim(1e-4, axis.get_ylim()[1])
 
 
-def plot_line_brem_loss_function_profile(
-    axis: Axes,
-    mfile: MFile,
-    scan: int,
-    impp: str,
-):
+def plot_line_brem_loss_function_profile(axis: Axes, mfile: MFile, scan: int, impp: str):
     """Function to plot Line and Bremsstrahlung loss function (L_z) profile.
 
     Parameters
@@ -216,11 +205,7 @@ def plot_line_brem_loss_function_profile(
             continue
 
         if imp_frac[species.index] > 1.0e-30:
-            axis.plot(
-                rho,
-                lz[species.index],
-                label=species.symbol,
-            )
+            axis.plot(rho, lz[species.index], label=species.symbol)
     axis.legend(loc="best", ncol=4)
     axis.minorticks_on()
 
@@ -232,12 +217,7 @@ def plot_line_brem_loss_function_profile(
     axis.yaxis.grid(True, which="both", alpha=0.2)
 
 
-def plot_line_brem_power_profile(
-    axis: Axes,
-    mfile: MFile,
-    scan: int,
-    impp: str,
-):
+def plot_line_brem_power_profile(axis: Axes, mfile: MFile, scan: int, impp: str):
     """Function to plot Line and Bremsstrahlung radiation power [MW] profile.
 
     Parameters
@@ -330,11 +310,7 @@ def plot_line_brem_power_profile(
     # Only plot impurities with a significant fraction
     for species in IonSpecies:
         if species.is_impurity and imp_frac[species.index] > 1.0e-30:
-            axis.plot(
-                rho,
-                p_rad_array[species.index] * 1.0e-6,
-                label=species.symbol,
-            )
+            axis.plot(rho, p_rad_array[species.index] * 1.0e-6, label=species.symbol)
 
     axis.plot(
         rho,
@@ -381,11 +357,7 @@ def plot_line_brem_power_profile(
         color="tab:green",
         linestyle=":",
     )
-    axis.axvline(
-        x=half_thermal_energy_position,
-        color="tab:green",
-        linestyle=":",
-    )
+    axis.axvline(x=half_thermal_energy_position, color="tab:green", linestyle=":")
 
     # Ranges
     # ---
@@ -515,11 +487,7 @@ def plot_rad_density_contour(axis: Axes, mfile: MFile, scan: int, impp: str):
     axis.grid(True, which="major", linestyle="--", linewidth=0.8, alpha=0.7, zorder=1)
 
     axis.grid(True, which="minor", linestyle=":", linewidth=0.4, alpha=0.5, zorder=1)
-    props_core_reduce = {
-        "boxstyle": "round",
-        "facecolor": "khaki",
-        "alpha": 0.8,
-    }
+    props_core_reduce = {"boxstyle": "round", "facecolor": "khaki", "alpha": 0.8}
     axis.text(
         0.02,
         0.02,

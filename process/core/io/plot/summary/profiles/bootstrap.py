@@ -107,20 +107,14 @@ def plot_sauter_bootstrap_summary(fig: plt.Figure, mfile: MFile, scan: int):
     )
 
     axes_aspect_ratio = fig.add_subplot(grid[1, 0])
-    axes_aspect_ratio.plot(
-        rho,
-        sauter_params.inverse_aspect,
-        label="$\\epsilon$",
-    )
+    axes_aspect_ratio.plot(rho, sauter_params.inverse_aspect, label="$\\epsilon$")
     axes_aspect_ratio.set_xlabel("Normalized Radius")
     axes_aspect_ratio.set_ylabel("Inverse Aspect Ratio")
     axes_aspect_ratio.grid(True)
     axes_aspect_ratio.legend()
 
     axes_aspect_ratio.plot(
-        rho,
-        sauter_params.sqrt_inverse_aspect,
-        label="$\\sqrt{\\epsilon}$",
+        rho, sauter_params.sqrt_inverse_aspect, label="$\\sqrt{\\epsilon}$"
     )
     axes_aspect_ratio.legend()
 
@@ -142,11 +136,7 @@ def plot_sauter_bootstrap_summary(fig: plt.Figure, mfile: MFile, scan: int):
     axes_trapped.grid(True)
     axes_trapped.legend()
     q_profile = fig.add_subplot(grid[2, 1])
-    q_profile.plot(
-        rho,
-        sauter_params.q_profile,
-        label="Assumed $q$ profile",
-    )
+    q_profile.plot(rho, sauter_params.q_profile, label="Assumed $q$ profile")
     q_profile.set_xlabel("Normalized Radius")
     q_profile.set_ylabel("Safety Factor")
     q_profile.grid(True)

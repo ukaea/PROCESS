@@ -64,7 +64,4 @@ qbar_0.js_on_change("value", callback)
 
 # Save the plot as HTML
 output_file("profile_star_qbar.html", title="Peng q Profile")
-save(
-    row(plot, column(q95, qbar_0)),
-    filename="profile_star_qbar.html",
-)
+save(row(plot, column(q95, qbar_0)), filename="profile_star_qbar.html")

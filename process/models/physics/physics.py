@@ -29,6 +29,12 @@ from process.models.physics.current_drive import (
     CurrentDriveModel,
 )
 from process.models.physics.exhaust import calculate_brunner_divertor_power_splits
+from process.models.physics.plasma_profiles import (
+    _parabolic_density_weighted_temperature_factor as _parabolic_profile_factor,
+)
+from process.models.physics.plasma_profiles import (
+    _thermal_pressure_vol_avg_pa as _density_weighted_thermal_pressure,
+)
 from process.models.physics.profiles import (
     DensityProfilePedestalType,
     PlasmaProfileShapeType,
@@ -39,9 +45,7 @@ from process.models.pulse import PulseTimings
 if TYPE_CHECKING:
     from process.data_structure.physics_variables import PhysicsData
     from process.models.physics.bootstrap_current import PlasmaBootstrapCurrent
-    from process.models.physics.confinement_time import (
-        PlasmaConfinementTime,
-    )
+    from process.models.physics.confinement_time import PlasmaConfinementTime
     from process.models.physics.density_limit import PlasmaDensityLimit
     from process.models.physics.exhaust import PlasmaExhaust
     from process.models.physics.fusion_reactions import BeamReactions, PlasmaReactions
@@ -73,27 +77,27 @@ def calculate_cylindrical_safety_factor(
     Parameters
     ----------
     rmajor : float
-        Major radius of the tokamak in meters.
+        Major radius of the plasma (R₀) [m].
     rminor : float
-        Minor radius of the tokamak in meters.
+        Minor radius of the plasma (a) [m].
     plasma_current : float
-        Plasma current in amperes.
+        Plasma current (Iₚ) [A].
     b_plasma_toroidal_on_axis : float
-        Toroidal magnetic field on axis in tesla.
+        Toroidal magnetic field on axis (Bᴛ(R₀)) [T].
     kappa95 : float
-        Elongation at 95% of the plasma boundary.
+        Elongation at 95% of the plasma boundary (κ₉₅) [-].
     triang95 : float
-        Triangularity at 95% of the plasma boundary.
+        Triangularity at 95% of the plasma boundary (δ₉₅) [-].
 
     Returns
     -------
-    float
-        Cylindrical safety factor (dimensionless).
+    :
+        Cylindrical safety factor [-].
 
     Notes
     -----
-    The cylindrical safety factor is calculated following the IPDG89 guidelines.
-    The formula accounts for plasma elongation and triangularity effects on the
+    - The cylindrical safety factor is calculated following the IPDG89 guidelines.
+    -The formula accounts for plasma elongation and triangularity effects on the
     safety factor through the kappa95 and triang95 parameters.
 
     """
@@ -126,24 +130,24 @@ def rether(
     Parameters
     ----------
     alphan :
-        density profile index
+        Density profile index.
     alphat :
-        temperature profile index
+        Temperature profile index.
     nd_plasma_electrons_vol_avg :
-        electron density (/m3)
+        Electron density [/m3].
     dlamie :
-        ion-electron coulomb logarithm
+        ion-electron coulomb logarithm.
     te :
-        electron temperature (keV)
+        Electron temperature [keV].
     temp_plasma_ion_vol_avg_kev :
-        ion temperature (keV)
+        Ion temperature [keV].
     n_charge_plasma_effective_mass_weighted_vol_avg :
-        mass weighted plasma effective charge
+        Mass weighted plasma effective charge.
 
     Returns
     -------
-    pden_ion_electron_equilibration_mw  :
-        ion/electron equilibration power (MW/m3)
+    pden_ion_electron_equilibration_mw :
+        ion/electron equilibration power [MW/m3].
 
     """
     profie = (1.0 + alphan) ** 2 / (
@@ -173,16 +177,973 @@ def ps_fraction_scene(beta: float) -> float:
     Parameters
     ----------
     beta :
-        the plasma beta value
+        The plasma beta value (β) [-].
 
 
     Returns
     -------
     :
-        the Pfirsch-Schlüter current fraction
+        The Pfirsch-Schlüter current fraction [-].
 
     """
     return -9e-2 * beta
+
+
+def _calculate_current_profile_index_wesson(qstar: float, q0: float) -> float:
+    """Calculate the Wesson current profile index.
+
+    Parameters
+    ----------
+    qstar : float
+        Cylindrical safety factor (q*) [-].
+    q0 : float
+        Safety factor on axis (q₀) [-].
+
+    Returns
+    -------
+    :
+        The Wesson current profile index (αⱼ) [-].
+
+    Notes
+    -----
+    - It is recommended to use this method with the other Wesson relations for
+    normalised beta and normalised internal inductance.
+    - This relation is only true for the cyclindrical plasma approximation.
+
+    References
+    ----------
+    [1] Wesson, J. (2011) Tokamaks. 4th Edition, 2011 Oxford Science Publications,
+    International Series of Monographs on Physics, Volume 149.
+
+    """
+    return qstar / q0 - 1.0
+
+
+@nb.njit(cache=True)
+def _phyaux(
+    aspect: float,
+    densities: tuple[float, float, float, float],
+    plasma_current: float,
+    sbar: float,
+    confinement: tuple[float, float],
+    vol_plasma: float,
+    burnup_in: float,
+) -> tuple[float, float, float, float, float, float, float]:
+    """Return burnup, merit, fusion and fuelling rates, burn rate, and alpha times.
+
+    densities contains fuel ions, total and alpha reaction rates per m³,
+    and thermal alpha ions, in that order. confinement contains the energy
+    confinement time (s) and the particle-to-energy confinement ratio.
+    """
+    (
+        nd_plasma_fuel_ions_vol_avg,
+        fusden_total_vol_avg,
+        fusden_alpha_total_vol_avg,
+        nd_plasma_alphas_thermal_vol_avg,
+    ) = densities
+    t_energy_confinement, tauratio = confinement
+    figmer = 1.0e-6 * plasma_current * aspect**sbar
+
+    fusrat = fusden_total_vol_avg * vol_plasma
+    # Alpha particle confinement time (s): number of alphas / production rate.
+    t_alpha_confinement = (
+        0.0
+        if fusden_alpha_total_vol_avg == 0.0  # noqa: RUF069
+        else nd_plasma_alphas_thermal_vol_avg / fusden_alpha_total_vol_avg
+    )
+
+    # Fractional burnup
+    # (Consider detailed model in: G. L. Jackson, V. S. Chan, R. D. Stambaugh,
+    # Fusion Science and Technology, vol.64, no.1, July 2013, pp.8-12)
+    #
+    # burnup = fuel ion-pairs burned / initial fuel ion-pairs
+    if burnup_in <= 1.0e-9:
+        burnup = (
+            nd_plasma_alphas_thermal_vol_avg
+            / (nd_plasma_alphas_thermal_vol_avg + 0.5 * nd_plasma_fuel_ions_vol_avg)
+            / tauratio
+        )
+    else:
+        burnup = burnup_in
+
+    rndfuel = fusrat
+    # Plasma fuelling rate required to satisfy fuel-ion equilibrium (pairs/s).
+    molflow_plasma_fuelling_equilibrium = rndfuel / burnup
+    f_t_alpha_energy_confinement = t_alpha_confinement / t_energy_confinement
+
+    return (
+        burnup,
+        figmer,
+        fusrat,
+        molflow_plasma_fuelling_equilibrium,
+        rndfuel,
+        t_alpha_confinement,
+        f_t_alpha_energy_confinement,
+    )
+
+
+@nb.njit(cache=True)
+def _calculate_plasma_masses(
+    m_fuel_amu: float,
+    m_ions_total_amu: float,
+    nd_plasma_ions_total_vol_avg: float,
+    nd_plasma_fuel_ions_vol_avg: float,
+    nd_plasma_alphas_thermal_vol_avg: float,
+    vol_plasma: float,
+    nd_plasma_electrons_vol_avg: float,
+) -> tuple[float, float, float, float, float]:
+    """Calculate the plasma masses.
+
+    Parameters
+    ----------
+    m_fuel_amu :
+        Average mass of fuel [amu].
+    m_ions_total_amu :
+        Average mass of all ions [amu].
+    nd_plasma_ions_total_vol_avg :
+        Total ion density [/m³].
+    nd_plasma_fuel_ions_vol_avg :
+        Fuel ion density [/m³].
+    nd_plasma_alphas_thermal_vol_avg :
+        Alpha ash density [/m³].
+    vol_plasma :
+        Plasma volume  [m³].
+    nd_plasma_electrons_vol_avg :
+        Volume averaged electron density (⟨nₑ⟩) [/m³].
+
+    Returns
+    -------
+    :
+        A tuple containing the masses of the plasma components:
+        - m_plasma_fuel_ions: Mass of fuel ions [kg].
+        - m_plasma_ions_total: Mass of all ions [kg].
+        - m_plasma_alpha: Mass of alpha particles [kg].
+        - m_plasma_electron: Mass of electrons [kg].
+        - m_plasma: Total plasma mass [kg].
+
+    """
+    # Calculate mass of fuel ions
+    m_plasma_fuel_ions = (m_fuel_amu * constants.ATOMIC_MASS_UNIT) * (
+        nd_plasma_fuel_ions_vol_avg * vol_plasma
+    )
+
+    m_plasma_ions_total = (m_ions_total_amu * constants.ATOMIC_MASS_UNIT) * (
+        nd_plasma_ions_total_vol_avg * vol_plasma
+    )
+
+    m_plasma_alpha = (
+        nd_plasma_alphas_thermal_vol_avg * vol_plasma
+    ) * constants.ALPHA_MASS
+
+    m_plasma_electron = constants.ELECTRON_MASS * (
+        nd_plasma_electrons_vol_avg * vol_plasma
+    )
+
+    m_plasma = m_plasma_electron + m_plasma_ions_total
+
+    return (
+        m_plasma_fuel_ions,
+        m_plasma_ions_total,
+        m_plasma_alpha,
+        m_plasma_electron,
+        m_plasma,
+    )
+
+
+def _calculate_total_plasma_heating_power(
+    f_p_alpha_plasma_deposited: float,
+    p_alpha_total_mw: float,
+    p_non_alpha_charged_mw: float,
+    p_plasma_ohmic_mw: float,
+    p_hcd_injected_total_mw: float,
+) -> float:
+    """Calculate the total plasma heating power (Pₕₑₐₜ).
+
+    Parameters
+    ----------
+    f_p_alpha_plasma_deposited :
+        Fraction of alpha power deposited in plasma [-].
+    p_alpha_total_mw :
+        Total alpha power [MW].
+    p_non_alpha_charged_mw :
+        Non-alpha charged particle heating power [MW].
+    p_plasma_ohmic_mw :
+        Ohmic heating power [MW].
+    p_hcd_injected_total_mw :
+        Total heating power from HCD injection [MW].
+
+    Returns
+    -------
+    :
+        Total plasma heating power (Pₕₑₐₜ) [MW].
+    """
+    return (
+        f_p_alpha_plasma_deposited * p_alpha_total_mw
+        + p_non_alpha_charged_mw
+        + p_plasma_ohmic_mw
+        + p_hcd_injected_total_mw
+    )
+
+
+def _calculate_stored_thermal_energy(
+    vol_plasma: float,
+    nd_plasma_vol_avg: float,
+    temp_plasma_density_weighted_vol_avg_kev: float,
+) -> tuple[float, float]:
+    """Calculate the stored thermal energy in the (W) plasma.
+
+    Parameters
+    ----------
+    vol_plasma :
+        Plasma volume [m³].
+    nd_plasma_vol_avg :
+        Volume averaged plasma density (⟨n⟩) [/m³].
+    temp_plasma_density_weighted_vol_avg_kev :
+        Volume averaged density weighted plasma temperature (⟨T⟩ₙ) [keV].
+
+    Returns
+    -------
+    :
+        A tuple containing:
+        - Volume averaged thermal energy density [J/m³].
+        - Total stored thermal energy in the plasma [J].
+
+    """
+    eden_plasma_thermal_vol_avg = (
+        1.5
+        * constants.KILOELECTRON_VOLT
+        * nd_plasma_vol_avg
+        * temp_plasma_density_weighted_vol_avg_kev
+    )
+
+    e_plasma_thermal = eden_plasma_thermal_vol_avg * vol_plasma
+
+    return eden_plasma_thermal_vol_avg, e_plasma_thermal
+
+
+def _plasma_resistance(
+    kappa95: float,
+    rmajor: float,
+    rminor: float,
+    temp_plasma_electron_density_weighted_kev: float,
+    zeff: float,
+    plasma_res_factor: float,
+) -> tuple[float, float]:
+    """Return neoclassical enhancement and plasma resistance [Ω].
+
+    Parameters
+    ----------
+    kappa95 :
+        Plasma elongation at 95% flux surface (κ₉₅) [-].
+    rmajor :
+        Major radius of the plasma (R₀) [m].
+    rminor :
+        Minor radius of the plasma (a) [m].
+    temp_plasma_electron_density_weighted_kev :
+        Density weighted electron temperature of the plasma (⟨Tₑ⟩ₙ) [keV].
+    zeff :
+        Effective charge of the plasma (Zₑff) [-].
+    plasma_res_factor :
+        Plasma resistivity factor [-].
+
+    Returns
+    -------
+    :
+        A tuple containing:
+        - Neo-classical resistivity enhancement factor [-].
+        - Plasma resistance [Ω].
+
+    """
+    # Density weighted electron temperature in 10 keV units
+    t10 = temp_plasma_electron_density_weighted_kev / 10.0
+
+    # Plasma resistance, from loop voltage calculation in ITER Physics Design
+    # Guidelines: 1989
+    res_plasma = (
+        plasma_res_factor * 2.15e-9 * zeff * rmajor / (kappa95 * rminor**2 * t10**1.5)
+    )
+
+    # Neo-classical resistivity enhancement factor
+    # Taken from ITER Physics Design Guidelines: 1989
+    # The expression is valid for aspect ratios in the range 2.5 to 4.0
+
+    f_res_plasma_neo = (
+        1.0 if 2.5 >= rmajor / rminor <= 4.0 else 4.3 - 0.6 * rmajor / rminor
+    )
+
+    res_plasma *= f_res_plasma_neo
+
+    # Check to see if plasma resistance is negative
+    return f_res_plasma_neo, res_plasma
+
+
+def _plasma_ohmic_power(
+    f_c_plasma_inductive: float,
+    plasma_current: float,
+    res_plasma: float,
+    vol_plasma: float,
+) -> tuple[float, float]:
+    """Return ohmic heating density [MW/m³] and power [MW]."""
+    # Ohmic heating power per unit volume
+
+    pden_plasma_ohmic_mw = (
+        f_c_plasma_inductive * plasma_current**2 * res_plasma * 1.0e-6 / vol_plasma
+    )
+
+    # Total ohmic heating power
+    p_plasma_ohmic_mw = pden_plasma_ohmic_mw * vol_plasma
+    return pden_plasma_ohmic_mw, p_plasma_ohmic_mw
+
+
+def _integrated_power(power_density_mw: float, volume: float) -> float:
+    """Integrate volume-averaged power density [MW/m³] over volume [m³]."""
+    return power_density_mw * volume
+
+
+def _divertor_power(fraction: float, separatrix_power_mw: float) -> float:
+    """Return the power [MW] allocated to a divertor leg or SOL."""
+    return fraction * separatrix_power_mw
+
+
+def _ramp_time(plasma_current: float, current_ramp_rate: float) -> float:
+    """Return ramp time [s] for current [A] and rate [A/s]."""
+    return plasma_current / current_ramp_rate
+
+
+def _total_thermal_energy(
+    electron: float | np.ndarray, ion: float | np.ndarray
+) -> float | np.ndarray:
+    """Add electron and ion energy or energy density [J] or [J/m³]."""
+    return electron + ion
+
+
+def _impurity_ion_density(impurity_fraction: float, electron_density: float) -> float:
+    """Return impurity ion density [m⁻³]."""
+    return impurity_fraction * electron_density
+
+
+def _effective_charge_contribution(
+    impurity_fraction: float, mean_ion_charge: float | np.ndarray
+) -> float | np.ndarray:
+    """Return the impurity contribution to effective charge."""
+    return impurity_fraction * mean_ion_charge**2
+
+
+def _effective_charge_profile(
+    impurity_fractions: np.ndarray, charge_profiles: np.ndarray, profile_dtype: np.dtype
+) -> np.ndarray:
+    """Reduce species-by-radius charge profiles using a fixed output dtype."""
+    effective_charge = np.zeros(charge_profiles.shape[1], dtype=profile_dtype)
+    for imp, charge_profile in enumerate(charge_profiles):
+        # Preserve species order and rounding to the profile dtype at each addition.
+        effective_charge = np.asarray(
+            effective_charge
+            + _effective_charge_contribution(impurity_fractions[imp], charge_profile),
+            dtype=profile_dtype,
+        )
+    return effective_charge
+
+
+def _power_imbalance(power_in: float, power_out: float) -> float:
+    """Return the signed power imbalance [MW]."""
+    return power_in - power_out
+
+
+def _coulomb_log_electron_electron(
+    nd_plasma_electrons_vol_avg: float, temp_plasma_electron_vol_avg_kev: float
+) -> float:
+    """Return the electron-electron Coulomb logarithm."""
+    return (
+        31.0
+        - np.log(nd_plasma_electrons_vol_avg) / 2.0
+        + np.log(temp_plasma_electron_vol_avg_kev * 1000.0)
+    )
+
+
+def _coulomb_log_ion_electron(
+    nd_plasma_electrons_vol_avg: float, temp_plasma_electron_vol_avg_kev: float
+) -> float:
+    """Return the ion-electron Coulomb logarithm."""
+    return (
+        31.3
+        - np.log(nd_plasma_electrons_vol_avg) / 2.0
+        + np.log(temp_plasma_electron_vol_avg_kev * 1000.0)
+    )
+
+
+def _internal_current_fraction(
+    f_c_plasma_bootstrap: float,
+    f_c_plasma_diamagnetic: float,
+    f_c_plasma_pfirsch_schluter: float,
+) -> float:
+    """Sum bootstrap, diamagnetic and Pfirsch-Schlüter current fractions."""
+    return f_c_plasma_bootstrap + f_c_plasma_diamagnetic + f_c_plasma_pfirsch_schluter
+
+
+def _inductive_current_fraction(f_c_plasma_non_inductive: float) -> float:
+    """Subtract the non-inductive fraction from one and floor the result at 1e-10."""
+    return max(1e-10, 1.0 - f_c_plasma_non_inductive)
+
+
+def _auxiliary_current_fraction(
+    f_c_plasma_non_inductive: float, f_c_plasma_internal: float
+) -> float:
+    """Return the auxiliary driven fraction of plasma current."""
+    return f_c_plasma_non_inductive - f_c_plasma_internal
+
+
+def _beam_alpha_rate_density(p_beam_alpha_mw: float, vol_plasma: float) -> float:
+    """Convert beam alpha power [MW] into reactions per [m³] per [s]."""
+    return 1000000.0 * p_beam_alpha_mw / constants.DT_ALPHA_ENERGY / vol_plasma
+
+
+def _fusden_total_vol_avg(
+    fusden_plasma_vol_avg: float, beam_alpha_rate_add: float
+) -> float:
+    """Return total fusion reaction rate density [m⁻³ s⁻¹] (volume-averaged)."""
+    return fusden_plasma_vol_avg + beam_alpha_rate_add
+
+
+def _fusden_alpha_total_vol_avg(
+    fusden_plasma_alpha_vol_avg: float, beam_alpha_rate_add: float
+) -> float:
+    """Return total alpha fusion reaction rate density [m⁻³ s⁻¹] (volume-averaged)."""
+    return fusden_plasma_alpha_vol_avg + beam_alpha_rate_add
+
+
+def _dt_power_with_beam(p_plasma_dt_mw: float, p_beam_alpha_mw: float) -> float:
+    """Return total D-T power [MW] from thermal and beam components."""
+    return (
+        p_plasma_dt_mw
+        + 1.0 / (1.0 - constants.DT_NEUTRON_ENERGY_FRACTION) * p_beam_alpha_mw
+    )
+
+
+def _fusrat_total(fusden_total_vol_avg: float, vol_plasma: float) -> float:
+    """Return total fusion reaction rate [s⁻¹]."""
+    return fusden_total_vol_avg * vol_plasma
+
+
+def _fusion_gain(
+    p_fusion_total_mw: float,
+    p_hcd_injected_total_mw: float,
+    p_beam_orbit_loss_mw: float,
+    p_plasma_ohmic_mw: float,
+) -> float:
+    """Return fusion power divided by applied heating power (Qₚₗₐₛₘₐ).
+
+    Parameters
+    ----------
+    p_fusion_total_mw :
+        Total fusion power [MW].
+    p_hcd_injected_total_mw :
+        Total injected heating power [MW].
+    p_beam_orbit_loss_mw :
+        Beam orbit loss power [MW].
+    p_plasma_ohmic_mw :
+        Ohmic heating power [MW].
+
+    Returns
+    -------
+    :
+        Fusion gain (Qₚₗₐₛₘₐ) [-].
+
+    """
+    return p_fusion_total_mw / (
+        p_hcd_injected_total_mw + p_beam_orbit_loss_mw + p_plasma_ohmic_mw
+    )
+
+
+def _neutron_surface_power_density(
+    p_neutron_total_mw: float, a_plasma_surface: float
+) -> float:
+    """Return surface-averaged neutron load [MW/m²]."""
+    return p_neutron_total_mw / a_plasma_surface
+
+
+def _separatrix_power_normalizer(p_plasma_separatrix_mw: float) -> float:
+    """Return the normalizer keeping separatrix power positive [MW]."""
+    return 1 - np.exp(-p_plasma_separatrix_mw)
+
+
+def _upper_divertor_power(
+    f_p_div_lower_separatrix: float, p_plasma_separatrix_mw: float
+) -> float:
+    """Return upper divertor power [MW]."""
+    return (1.0 - f_p_div_lower_separatrix) * p_plasma_separatrix_mw
+
+
+def _magnetic_stored_energy(ind_plasma: float, plasma_current: float) -> float:
+    """Return the plasma stored magnetic energy [J].
+
+    Parameters
+    ----------
+    ind_plasma :
+        Plasma inductance (L) [H].
+    plasma_current :
+        Plasma current (Iₚ) [A].
+
+    Returns
+    -------
+    :
+        Plasma stored magnetic energy [J].
+    """
+    return 0.5 * ind_plasma * plasma_current**2
+
+
+def _pscalingmw(
+    p_electron_transport_loss_mw: float, p_ion_transport_loss_mw: float
+) -> float:
+    """Sum electron and ion transport power losses [MW]."""
+    return p_electron_transport_loss_mw + p_ion_transport_loss_mw
+
+
+def _separatrix_radial_separation(f_p_div_lower_separatrix: float) -> float:
+    """Return the Brunner outboard-midplane separatrix separation [m]."""
+    if f_p_div_lower_separatrix < 4.5e-5:
+        return 1.5e-2
+    if f_p_div_lower_separatrix > (1.0e0 - 4.5e-5):
+        return -1.5e-2
+    return -2.0e0 * 1.5e-3 * math.atanh(2.0e0 * (f_p_div_lower_separatrix - 0.5e0))
+
+
+def _total_radiation_fraction(
+    f_p_plasma_separatrix_rad: float, rad_fraction_sol: float
+) -> float:
+    """Return combined plasma and SOL radiation fraction [-]."""
+    return (
+        f_p_plasma_separatrix_rad + (1.0 - f_p_plasma_separatrix_rad) * rad_fraction_sol
+    )
+
+
+def _greenwald_density_ratio(
+    nd_plasma_electron_max_array: float, nd_plasma_electrons_vol_avg: float
+) -> float:
+    """Return the ratio of the limit to the volume-average density [-]."""
+    return nd_plasma_electron_max_array / nd_plasma_electrons_vol_avg
+
+
+def _nd_plasma_alphas_thermal_vol_avg(
+    nd_plasma_electrons_vol_avg: float, f_nd_alpha_thermal_electron: float
+) -> float:
+    """Return number density [m⁻³] from an electron density fraction."""
+    return nd_plasma_electrons_vol_avg * f_nd_alpha_thermal_electron
+
+
+def _proton_density_initial(
+    f_nd_protium_electrons: float,
+    nd_plasma_electrons_vol_avg: float,
+    nd_plasma_alphas_thermal_vol_avg: float,
+    f_plasma_fuel_helium3: float,
+) -> float:
+    """Return proton density [m⁻³] with the user-supplied floor."""
+    return max(
+        f_nd_protium_electrons * nd_plasma_electrons_vol_avg,
+        nd_plasma_alphas_thermal_vol_avg * (f_plasma_fuel_helium3 + 0.001),
+    )
+
+
+def _proton_density_from_fusion(
+    f_nd_protium_electrons: float,
+    nd_plasma_electrons_vol_avg: float,
+    nd_plasma_alphas_thermal_vol_avg: float,
+    fusden_plasma_protons_vol_avg: float,
+    fusden_alpha_total_vol_avg: float,
+) -> float:
+    """Return proton density [m⁻³] with the user-supplied floor."""
+    return max(
+        f_nd_protium_electrons * nd_plasma_electrons_vol_avg,
+        nd_plasma_alphas_thermal_vol_avg
+        * fusden_plasma_protons_vol_avg
+        / fusden_alpha_total_vol_avg,
+    )
+
+
+def _nd_beam_ions(
+    nd_plasma_electrons_vol_avg: float, f_nd_beam_electron: float
+) -> float:
+    """Return number density [m⁻³] from an electron density fraction."""
+    return nd_plasma_electrons_vol_avg * f_nd_beam_electron
+
+
+def _impurity_charge_density(
+    mean_ion_charge: float, impurity_fraction: float, nd_plasma_electrons_vol_avg: float
+) -> float:
+    """Return the mean impurity charge times its density [m⁻³]."""
+    return mean_ion_charge * (impurity_fraction * nd_plasma_electrons_vol_avg)
+
+
+def _fuel_charge_density(
+    nd_plasma_electrons_vol_avg: float,
+    nd_plasma_alphas_thermal_vol_avg: float,
+    nd_plasma_protons_vol_avg: float,
+    nd_beam_ions: float,
+    znimp: float,
+) -> float:
+    """Return the fuel charge density from quasineutrality [m⁻³]."""
+    return (
+        nd_plasma_electrons_vol_avg
+        - 2.0 * nd_plasma_alphas_thermal_vol_avg
+        - nd_plasma_protons_vol_avg
+        - nd_beam_ions
+        - znimp
+    )
+
+
+def _fuel_ion_density(znfuel: float, f_plasma_fuel_helium3: float) -> float:
+    """Return the charge-neutral fuel ion density [m⁻³]."""
+    return znfuel / (1.0 + f_plasma_fuel_helium3)
+
+
+def _hydrogen_density_fraction(
+    nd_plasma_protons_vol_avg: float,
+    f_plasma_fuel_deuterium: float,
+    f_plasma_fuel_tritium: float,
+    nd_plasma_fuel_ions_vol_avg: float,
+    nd_beam_ions: float,
+    nd_plasma_electrons_vol_avg: float,
+) -> float:
+    """Return the hydrogen density fraction for radiation [-]."""
+    return (
+        nd_plasma_protons_vol_avg
+        + (f_plasma_fuel_deuterium + f_plasma_fuel_tritium) * nd_plasma_fuel_ions_vol_avg
+        + nd_beam_ions
+    ) / nd_plasma_electrons_vol_avg
+
+
+def _helium_density_fraction(
+    f_plasma_fuel_helium3: float,
+    nd_plasma_fuel_ions_vol_avg: float,
+    nd_plasma_electrons_vol_avg: float,
+    f_nd_alpha_thermal_electron: float,
+) -> float:
+    """Return the helium density fraction for radiation [-]."""
+    return (
+        f_plasma_fuel_helium3 * nd_plasma_fuel_ions_vol_avg / nd_plasma_electrons_vol_avg
+        + f_nd_alpha_thermal_electron
+    )
+
+
+def _total_ion_density(
+    nd_plasma_fuel_ions_vol_avg: float,
+    nd_plasma_alphas_thermal_vol_avg: float,
+    nd_plasma_protons_vol_avg: float,
+    nd_beam_ions: float,
+    nd_plasma_impurities_vol_avg: float,
+) -> float:
+    """Sum ion densities by species [m⁻³] in their original order."""
+    return (
+        nd_plasma_fuel_ions_vol_avg
+        + nd_plasma_alphas_thermal_vol_avg
+        + nd_plasma_protons_vol_avg
+        + nd_beam_ions
+        + nd_plasma_impurities_vol_avg
+    )
+
+
+def _iron_argon_fraction(
+    f_nd_iron_electrons: float, f_nd_argon_electrons: float
+) -> float:
+    """Return the total iron and argon density fraction [-]."""
+    return f_nd_iron_electrons + f_nd_argon_electrons
+
+
+def _alpha_energy_partition(
+    temp_plasma_electron_vol_avg_kev: float, pc: float
+) -> tuple[float, float]:
+    """Return the birth-alpha energy fractions deposited on electrons and ions [-].
+
+    Parameters
+    ----------
+    temp_plasma_electron_vol_avg_kev :
+        Volume-averaged electron temperature (⟨Tₑ⟩) [keV].
+    pc :
+        Resolved dimensionless profile factor [-].
+    """
+    f_alpha_electron = 0.88155 * np.exp(-temp_plasma_electron_vol_avg_kev * pc / 67.4036)
+    return f_alpha_electron, 1.0 - f_alpha_electron
+
+
+def _average_fuel_mass(
+    f_plasma_fuel_deuterium: float,
+    f_plasma_fuel_tritium: float,
+    f_plasma_fuel_helium3: float,
+) -> float:
+    """Return the fuel mix average mass (amu)."""
+    return (
+        constants.M_DEUTERON_AMU * f_plasma_fuel_deuterium
+        + constants.M_TRITON_AMU * f_plasma_fuel_tritium
+        + constants.M_HELION_AMU * f_plasma_fuel_helium3
+    )
+
+
+def _average_beam_mass(f_beam_tritium: float) -> float:
+    """Return the beam mix average mass (amu)."""
+    return (
+        constants.M_DEUTERON_AMU * (1.0 - f_beam_tritium)
+        + constants.M_TRITON_AMU * f_beam_tritium
+    )
+
+
+def _light_ion_mass_density(
+    m_fuel_amu: float,
+    nd_plasma_fuel_ions_vol_avg: float,
+    nd_plasma_alphas_thermal_vol_avg: float,
+    nd_plasma_protons_vol_avg: float,
+    m_beam_amu: float,
+    nd_beam_ions: float,
+) -> float:
+    """Return mass density of light ions (amu/m³)."""
+    return (
+        m_fuel_amu * nd_plasma_fuel_ions_vol_avg
+        + constants.M_ALPHA_AMU * nd_plasma_alphas_thermal_vol_avg
+        + nd_plasma_protons_vol_avg * constants.M_PROTON_AMU
+        + m_beam_amu * nd_beam_ions
+    )
+
+
+def _impurity_mass_density(
+    nd_plasma_electrons_vol_avg: float,
+    impurity_fraction: float,
+    impurity_mass_amu: float,
+) -> float:
+    """Return the impurity contribution to ion mass density (amu/m³)."""
+    return nd_plasma_electrons_vol_avg * impurity_fraction * impurity_mass_amu
+
+
+def _light_ion_mass_weighted_charge(
+    fuel_mix: tuple[float, float, float],
+    nd_plasma_fuel_ions_vol_avg: float,
+    nd_plasma_alphas_thermal_vol_avg: float,
+    nd_plasma_protons_vol_avg: float,
+    f_beam_tritium: float,
+    nd_beam_ions: float,
+    nd_plasma_electrons_vol_avg: float,
+) -> float:
+    """Return the light-ion contribution to mass-weighted effective charge.
+
+    fuel_mix: D, T and helium-3 particle fractions.
+    """
+    f_plasma_fuel_deuterium, f_plasma_fuel_tritium, f_plasma_fuel_helium3 = fuel_mix
+    return (
+        f_plasma_fuel_deuterium * nd_plasma_fuel_ions_vol_avg / constants.M_DEUTERON_AMU
+        + f_plasma_fuel_tritium * nd_plasma_fuel_ions_vol_avg / constants.M_TRITON_AMU
+        + 4.0
+        * f_plasma_fuel_helium3
+        * nd_plasma_fuel_ions_vol_avg
+        / constants.M_HELION_AMU
+        + 4.0 * nd_plasma_alphas_thermal_vol_avg / constants.M_ALPHA_AMU
+        + nd_plasma_protons_vol_avg / constants.M_PROTON_AMU
+        + (1.0 - f_beam_tritium) * nd_beam_ions / constants.M_DEUTERON_AMU
+        + f_beam_tritium * nd_beam_ions / constants.M_TRITON_AMU
+    ) / nd_plasma_electrons_vol_avg
+
+
+def _impurity_mass_weighted_charge(
+    impurity_fraction: float, mean_ion_charge: float, impurity_mass_amu: float
+) -> float:
+    """Return an impurity contribution to mass-weighted effective charge."""
+    return impurity_fraction * mean_ion_charge**2 / impurity_mass_amu
+
+
+def _normalized_collisionality(
+    dlamie: float,
+    geometry: tuple[float, float, float, float],
+    b_plasma_toroidal_on_axis: float,
+    nd_plasma_electron_line: float,
+    e_plasma_beta: float,
+    plasma_current: float,
+) -> float:
+    """Return dimensionless plasma collisionality.
+
+    geometry: Plasma volume (m³), major radius (m), inverse aspect ratio and elongation.
+    """
+    vol_plasma, rmajor, eps, kappa = geometry
+    return (
+        1
+        / constants.RMU0
+        * (15.0 * constants.ELECTRON_CHARGE**4 * dlamie)
+        / (4.0 * np.pi**1.5 * constants.EPSILON0**2)
+        * vol_plasma**2
+        * rmajor**2
+        * b_plasma_toroidal_on_axis
+        * np.sqrt(eps)
+        * nd_plasma_electron_line**3
+        * kappa
+        / (e_plasma_beta**2 * plasma_current)
+    )
+
+
+def _normalized_gyroradius(
+    m_ions_total_amu: float,
+    e_plasma_beta: float,
+    vol_plasma: float,
+    nd_plasma_electron_line: float,
+    b_plasma_toroidal_on_axis: float,
+    eps: float,
+    rmajor: float,
+) -> float:
+    """Return dimensionless gyroradius."""
+    return np.sqrt(
+        2.0
+        * constants.PROTON_MASS
+        * m_ions_total_amu
+        * e_plasma_beta
+        / (3.0 * vol_plasma * nd_plasma_electron_line)
+    ) / (constants.ELECTRON_CHARGE * b_plasma_toroidal_on_axis * eps * rmajor)
+
+
+def _mcdonald_beta(
+    e_plasma_beta: float, vol_plasma: float, b_plasma_toroidal_on_axis: float
+) -> float:
+    """Return McDonald beta from plasma energy, volume, and field."""
+    return (
+        4.0
+        / 3.0
+        * constants.RMU0
+        * e_plasma_beta
+        / (vol_plasma * b_plasma_toroidal_on_axis**2)
+    )
+
+
+def _p_loss_mw(
+    f_p_beam_orbit_loss: float, p_beam_shine_through_mw: float, p_fw_alpha_mw: float
+) -> float:
+    """Add the beam orbit-loss fraction, shine-through power, and wall alpha power.
+
+    The current expression mixes a dimensionless fraction with powers in MW.
+    """
+    return f_p_beam_orbit_loss + p_beam_shine_through_mw + p_fw_alpha_mw
+
+
+def _p_plasma_out(
+    p_plasma_separatrix_mw: float, p_loss_mw: float, p_plasma_rad_mw: float
+) -> float:
+    """Add separatrix power, the loss term, and plasma radiation power."""
+    return p_plasma_separatrix_mw + p_loss_mw + p_plasma_rad_mw
+
+
+def _p_plasma_in(
+    p_alpha_total_mw: float,
+    p_non_alpha_charged_mw: float,
+    p_hcd_injected_total_mw: float,
+    p_plasma_ohmic_mw: float,
+) -> float:
+    """Sum alpha, other charged fusion-product, injected, and Ohmic powers [MW]."""
+    return (
+        p_alpha_total_mw
+        + p_non_alpha_charged_mw
+        + p_hcd_injected_total_mw
+        + p_plasma_ohmic_mw
+    )
+
+
+def _p_reactor_in(
+    p_fusion_total_mw: float,
+    p_blkt_multiplication_mw: float,
+    p_hcd_injected_total_mw: float,
+    p_plasma_ohmic_mw: float,
+    p_fw_blkt_coolant_pump_mw: float,
+    p_div_coolant_pump_mw: float,
+) -> float:
+    """Return p reactor in (MW)."""
+    return (
+        p_fusion_total_mw
+        + p_blkt_multiplication_mw
+        + p_hcd_injected_total_mw
+        + p_plasma_ohmic_mw
+        + p_fw_blkt_coolant_pump_mw
+        + p_div_coolant_pump_mw
+    )
+
+
+def _p_reactor_out(
+    p_plant_primary_heat_mw: float,
+    p_div_secondary_heat_mw: float,
+    p_shld_secondary_heat_mw: float,
+    p_tf_nuclear_heat_mw: float,
+    p_fw_hcd_nuclear_heat_mw: float,
+    p_fw_hcd_rad_total_mw: float,
+) -> float:
+    """Return p reactor out (MW)."""
+    return (
+        p_plant_primary_heat_mw
+        + p_div_secondary_heat_mw
+        + p_shld_secondary_heat_mw
+        + p_tf_nuclear_heat_mw
+        + p_fw_hcd_nuclear_heat_mw
+        + p_fw_hcd_rad_total_mw
+    )
+
+
+def _p_electric_demand(
+    p_plant_electric_net_mw: float,
+    p_tf_electric_supplies_mw: float,
+    p_pf_electric_supplies_mw: float,
+    p_hcd_electric_total_mw: float,
+    p_coolant_pump_elec_total_mw: float,
+    auxiliary_loads: tuple[float, float, float, float],
+) -> float:
+    """Return p electric demand (MW).
+
+    auxiliary_loads: Vacuum, cryogenic, tritium and facility loads (MW).
+    """
+    vachtmw, p_cryo_plant_electric_mw, p_tritium_plant_electric_mw, fachtmw = (
+        auxiliary_loads
+    )
+    return (
+        p_plant_electric_net_mw
+        + p_tf_electric_supplies_mw
+        + p_pf_electric_supplies_mw
+        + p_hcd_electric_total_mw
+        + p_coolant_pump_elec_total_mw
+        + vachtmw
+        + p_cryo_plant_electric_mw
+        + p_tritium_plant_electric_mw
+        + fachtmw
+    )
+
+
+def _p_plant_in_mw(p_fusion_total_mw: float, p_blkt_multiplication_mw: float) -> float:
+    """Sum fusion power and blanket energy multiplication power [MW]."""
+    return p_fusion_total_mw + p_blkt_multiplication_mw
+
+
+def _p_plant_out_mw(
+    p_plant_electric_net_mw: float,
+    p_turbine_loss_mw: float,
+    p_plant_secondary_heat_mw: float,
+) -> float:
+    """Sum net electrical power, turbine losses, and secondary heat [MW]."""
+    return p_plant_electric_net_mw + p_turbine_loss_mw + p_plant_secondary_heat_mw
+
+
+def _lh_power_ratio(p_plasma_separatrix_mw: float, p_l_h_threshold_mw: float) -> float:
+    """Return the separatrix power relative to the L-H threshold."""
+    return p_plasma_separatrix_mw / p_l_h_threshold_mw
+
+
+def _impurity_profile_density(impurity_fraction: float, profile_value: float) -> float:
+    """Return the impurity density (m⁻³) at a radial point."""
+    return impurity_fraction * profile_value
+
+
+def _ion_density_profile(
+    electron_density_profile_y: np.ndarray,
+    nd_plasma_ions_total_vol_avg: float,
+    nd_plasma_electrons_vol_avg: float,
+) -> np.ndarray:
+    """Scale the electron density profile by the mean ion-to-electron ratio."""
+    return electron_density_profile_y * (
+        nd_plasma_ions_total_vol_avg / nd_plasma_electrons_vol_avg
+    )
+
+
+def _ion_temperature_profile(
+    electron_temperature_profile_y: np.ndarray, f_temp_plasma_ion_electron: float
+) -> np.ndarray:
+    """Scale the electron temperature profile (keV) to the ion profile."""
+    return electron_temperature_profile_y * f_temp_plasma_ion_electron
 
 
 class Physics(Model):
@@ -286,15 +1247,13 @@ class Physics(Model):
 
         # Define coulomb logarithm
         # (collisions: ion-electron, electron-electron)
-        self.data.physics.dlamee = (
-            31.0
-            - (np.log(self.data.physics.nd_plasma_electrons_vol_avg) / 2.0)
-            + np.log(self.data.physics.temp_plasma_electron_vol_avg_kev * 1000.0)
+        self.data.physics.dlamee = _coulomb_log_electron_electron(
+            self.data.physics.nd_plasma_electrons_vol_avg,
+            self.data.physics.temp_plasma_electron_vol_avg_kev,
         )
-        self.data.physics.dlamie = (
-            31.3
-            - (np.log(self.data.physics.nd_plasma_electrons_vol_avg) / 2.0)
-            + np.log(self.data.physics.temp_plasma_electron_vol_avg_kev * 1000.0)
+        self.data.physics.dlamie = _coulomb_log_ion_electron(
+            self.data.physics.nd_plasma_electrons_vol_avg,
+            self.data.physics.temp_plasma_electron_vol_avg_kev,
         )
 
         # Calculate plasma current
@@ -353,8 +1312,7 @@ class Physics(Model):
                 self.data.physics.alphaj = self.data.physics.alphaj_wesson
             case _:
                 raise ProcessValueError(
-                    "Illegal value of i_alphaj",
-                    i_alphaj=self.data.physics.i_alphaj,
+                    "Illegal value of i_alphaj", i_alphaj=self.data.physics.i_alphaj
                 )
 
         # ==================================================
@@ -466,14 +1424,14 @@ class Physics(Model):
             temp_plasma_density_weighted_vol_avg_kev=self.data.physics.temp_plasma_ion_density_weighted_kev,
         )
 
-        self.data.physics.eden_plasma_thermal_vol_avg = (
-            self.data.physics.eden_plasma_electrons_thermal_vol_avg
-            + self.data.physics.eden_plasma_ions_thermal_vol_avg
+        self.data.physics.eden_plasma_thermal_vol_avg = _total_thermal_energy(
+            self.data.physics.eden_plasma_electrons_thermal_vol_avg,
+            self.data.physics.eden_plasma_ions_thermal_vol_avg,
         )
 
-        self.data.physics.e_plasma_thermal_total = (
-            self.data.physics.e_plasma_electrons_thermal
-            + self.data.physics.e_plasma_ions_thermal
+        self.data.physics.e_plasma_thermal_total = _total_thermal_energy(
+            self.data.physics.e_plasma_electrons_thermal,
+            self.data.physics.e_plasma_ions_thermal,
         )
 
         # =======================================================
@@ -481,8 +1439,8 @@ class Physics(Model):
         # Set PF coil ramp times
         if self.data.pulse.i_pulsed_plant != 1:
             if self.data.times.i_t_current_ramp_up == 0:
-                self.data.times.t_plant_pulse_plasma_current_ramp_up = (
-                    self.data.physics.plasma_current / 5.0e5
+                self.data.times.t_plant_pulse_plasma_current_ramp_up = _ramp_time(
+                    self.data.physics.plasma_current, 5.0e5
                 )
                 self.data.times.t_plant_pulse_coil_precharge = (
                     self.data.times.t_plant_pulse_plasma_current_ramp_up
@@ -493,8 +1451,8 @@ class Physics(Model):
 
         elif self.data.times.pulsetimings == 0:
             # self.data.times.t_plant_pulse_coil_precharge is input
-            self.data.times.t_plant_pulse_plasma_current_ramp_up = (
-                self.data.physics.plasma_current / 1.0e5
+            self.data.times.t_plant_pulse_plasma_current_ramp_up = _ramp_time(
+                self.data.physics.plasma_current, 1.0e5
             )
             self.data.times.t_plant_pulse_plasma_current_ramp_down = (
                 self.data.times.t_plant_pulse_plasma_current_ramp_up
@@ -573,10 +1531,10 @@ class Physics(Model):
             )
             self.data.physics.err242 = 1
 
-        self.data.current_drive.f_c_plasma_internal = (
-            self.data.current_drive.f_c_plasma_bootstrap
-            + self.data.current_drive.f_c_plasma_diamagnetic
-            + self.data.current_drive.f_c_plasma_pfirsch_schluter
+        self.data.current_drive.f_c_plasma_internal = _internal_current_fraction(
+            self.data.current_drive.f_c_plasma_bootstrap,
+            self.data.current_drive.f_c_plasma_diamagnetic,
+            self.data.current_drive.f_c_plasma_pfirsch_schluter,
         )
 
         # Plasma driven current fraction (Bootstrap + Diamagnetic
@@ -596,13 +1554,13 @@ class Physics(Model):
             self.data.physics.err243 = 1
 
         # Fraction of plasma current produced by inductive means
-        self.data.physics.f_c_plasma_inductive = max(
-            1.0e-10, (1.0e0 - self.data.physics.f_c_plasma_non_inductive)
+        self.data.physics.f_c_plasma_inductive = _inductive_current_fraction(
+            self.data.physics.f_c_plasma_non_inductive
         )
         #  Fraction of plasma current produced by auxiliary current drive
-        self.data.physics.f_c_plasma_auxiliary = (
-            self.data.physics.f_c_plasma_non_inductive
-            - self.data.current_drive.f_c_plasma_internal
+        self.data.physics.f_c_plasma_auxiliary = _auxiliary_current_fraction(
+            self.data.physics.f_c_plasma_non_inductive,
+            self.data.current_drive.f_c_plasma_internal,
         )
 
         # Auxiliary current drive power calculations
@@ -634,36 +1592,31 @@ class Physics(Model):
             self.beam_reactions.set_physics_variables()
 
         # Combine the plasma-only and beam-target fusion contributions
-        self.data.physics.p_plasma_dt_mw = (
-            self.data.physics.pden_plasma_dt_vol_avg_mw * self.data.physics.vol_plasma
+        self.data.physics.p_plasma_dt_mw = _integrated_power(
+            self.data.physics.pden_plasma_dt_vol_avg_mw, self.data.physics.vol_plasma
         )
-        self.data.physics.p_dhe3_total_mw = (
-            self.data.physics.pden_dhe3_total_vol_avg_mw * self.data.physics.vol_plasma
+        self.data.physics.p_dhe3_total_mw = _integrated_power(
+            self.data.physics.pden_dhe3_total_vol_avg_mw, self.data.physics.vol_plasma
         )
-        self.data.physics.p_dd_total_mw = (
-            self.data.physics.pden_dd_total_vol_avg_mw * self.data.physics.vol_plasma
-        )
-
-        beam_alpha_rate_add = (
-            1.0e6
-            * self.data.physics.p_beam_alpha_mw
-            / constants.DT_ALPHA_ENERGY
-            / self.data.physics.vol_plasma
-        )
-        self.data.physics.fusden_total_vol_avg = (
-            self.data.physics.fusden_plasma_vol_avg + beam_alpha_rate_add
-        )
-        self.data.physics.fusden_alpha_total_vol_avg = (
-            self.data.physics.fusden_plasma_alpha_vol_avg + beam_alpha_rate_add
-        )
-        self.data.physics.p_dt_total_mw = (
-            self.data.physics.p_plasma_dt_mw
-            + (1.0 / (1.0 - constants.DT_NEUTRON_ENERGY_FRACTION))
-            * self.data.physics.p_beam_alpha_mw
+        self.data.physics.p_dd_total_mw = _integrated_power(
+            self.data.physics.pden_dd_total_vol_avg_mw, self.data.physics.vol_plasma
         )
 
-        self.data.physics.fusrat_total = (
-            self.data.physics.fusden_total_vol_avg * self.data.physics.vol_plasma
+        beam_alpha_rate_add = _beam_alpha_rate_density(
+            self.data.physics.p_beam_alpha_mw, self.data.physics.vol_plasma
+        )
+        self.data.physics.fusden_total_vol_avg = _fusden_total_vol_avg(
+            self.data.physics.fusden_plasma_vol_avg, beam_alpha_rate_add
+        )
+        self.data.physics.fusden_alpha_total_vol_avg = _fusden_alpha_total_vol_avg(
+            self.data.physics.fusden_plasma_alpha_vol_avg, beam_alpha_rate_add
+        )
+        self.data.physics.p_dt_total_mw = _dt_power_with_beam(
+            self.data.physics.p_plasma_dt_mw, self.data.physics.p_beam_alpha_mw
+        )
+
+        self.data.physics.fusrat_total = _fusrat_total(
+            self.data.physics.fusden_total_vol_avg, self.data.physics.vol_plasma
         )
 
         # Create some derived values and add beam contribution to fusion power
@@ -731,10 +1684,11 @@ class Physics(Model):
         # Ratio of fusion to input (injection+ohmic) power
         # Moved out of current_drive model because ohmic heating is calculated
         # in the physics model
-        self.data.current_drive.big_q_plasma = self.data.physics.p_fusion_total_mw / (
-            self.data.current_drive.p_hcd_injected_total_mw
-            + self.data.current_drive.p_beam_orbit_loss_mw
-            + self.data.physics.p_plasma_ohmic_mw
+        self.data.current_drive.big_q_plasma = _fusion_gain(
+            self.data.physics.p_fusion_total_mw,
+            self.data.current_drive.p_hcd_injected_total_mw,
+            self.data.current_drive.p_beam_orbit_loss_mw,
+            self.data.physics.p_plasma_ohmic_mw,
         )
 
         # Calculate L- to H-mode power threshold for different scalings
@@ -786,15 +1740,17 @@ class Physics(Model):
 
         # ===============================
         self.data.physics.pflux_plasma_surface_neutron_avg_mw = (
-            self.data.physics.p_neutron_total_mw / self.data.physics.a_plasma_surface
+            _neutron_surface_power_density(
+                self.data.physics.p_neutron_total_mw, self.data.physics.a_plasma_surface
+            )
         )
 
         # KLUDGE: Ensure p_plasma_separatrix_mw is continuously positive
         # (physical, rather than negative potential power),
         # as required by other models (e.g.
         # Physics.calculate_density_limit())
-        self.data.physics.p_plasma_separatrix_mw /= 1 - np.exp(
-            -self.data.physics.p_plasma_separatrix_mw
+        self.data.physics.p_plasma_separatrix_mw /= _separatrix_power_normalizer(
+            self.data.physics.p_plasma_separatrix_mw
         )
 
         # if double null configuration share the power
@@ -802,13 +1758,14 @@ class Physics(Model):
         # self.data.physics.f_p_div_lower_separatrix gives the factor of power conducted
         # to the lower divertor
         if self.data.divertor.n_divertors == 2:
-            self.data.physics.p_div_lower_separatrix_mw = (
-                self.data.physics.f_p_div_lower_separatrix
-                * self.data.physics.p_plasma_separatrix_mw
+            self.data.physics.p_div_lower_separatrix_mw = _divertor_power(
+                self.data.physics.f_p_div_lower_separatrix,
+                self.data.physics.p_plasma_separatrix_mw,
             )
-            self.data.physics.p_div_upper_separatrix_mw = (
-                1.0e0 - self.data.physics.f_p_div_lower_separatrix
-            ) * self.data.physics.p_plasma_separatrix_mw
+            self.data.physics.p_div_upper_separatrix_mw = _upper_divertor_power(
+                self.data.physics.f_p_div_lower_separatrix,
+                self.data.physics.p_plasma_separatrix_mw,
+            )
             self.data.physics.p_div_separatrix_max_mw = max(
                 self.data.physics.p_div_lower_separatrix_mw,
                 self.data.physics.p_div_upper_separatrix_mw,
@@ -878,12 +1835,12 @@ class Physics(Model):
         self.data.physics.hfact_no_radiation = confinement_time_data.hfact_no_radiation
 
         # Total transport power from scaling law (MW)
-        self.data.physics.p_electron_transport_loss_mw = (
-            self.data.physics.pden_electron_transport_loss_mw
-            * self.data.physics.vol_plasma
+        self.data.physics.p_electron_transport_loss_mw = _integrated_power(
+            self.data.physics.pden_electron_transport_loss_mw,
+            self.data.physics.vol_plasma,
         )
-        self.data.physics.p_ion_transport_loss_mw = (
-            self.data.physics.pden_ion_transport_loss_mw * self.data.physics.vol_plasma
+        self.data.physics.p_ion_transport_loss_mw = _integrated_power(
+            self.data.physics.pden_ion_transport_loss_mw, self.data.physics.vol_plasma
         )
 
         # Calculate Volt-second requirements
@@ -910,8 +1867,8 @@ class Physics(Model):
             self.data.physics.ind_plasma_internal_norm,
         )
 
-        self.data.physics.e_plasma_magnetic_stored = (
-            0.5e0 * self.data.physics.ind_plasma * self.data.physics.plasma_current**2
+        self.data.physics.e_plasma_magnetic_stored = _magnetic_stored_energy(
+            self.data.physics.ind_plasma, self.data.physics.plasma_current
         )
 
         # Calculate auxiliary physics related information
@@ -947,9 +1904,9 @@ class Physics(Model):
         )
 
         # Total transport power from scaling law (MW)
-        self.data.physics.pscalingmw = (
-            self.data.physics.p_electron_transport_loss_mw
-            + self.data.physics.p_ion_transport_loss_mw
+        self.data.physics.pscalingmw = _pscalingmw(
+            self.data.physics.p_electron_transport_loss_mw,
+            self.data.physics.p_ion_transport_loss_mw,
         )
 
         # ============================================================
@@ -958,18 +1915,9 @@ class Physics(Model):
         # physics_module.dr_plasma_outboard_midplane_separatrix_separation when running
         # single null in a double null machine
         # C W Ashe
-        if self.data.physics.f_p_div_lower_separatrix < 4.5e-5:
-            self.data.physics.dr_plasma_outboard_midplane_separatrix_separation = 1.5e-2
-        elif self.data.physics.f_p_div_lower_separatrix > (1.0e0 - 4.5e-5):
-            self.data.physics.dr_plasma_outboard_midplane_separatrix_separation = -1.5e-2
-        else:
-            self.data.physics.dr_plasma_outboard_midplane_separatrix_separation = (
-                -2.0e0
-                * 1.5e-3
-                * math.atanh(
-                    2.0e0 * (self.data.physics.f_p_div_lower_separatrix - 0.5e0)
-                )
-            )
+        self.data.physics.dr_plasma_outboard_midplane_separatrix_separation = (
+            _separatrix_radial_separation(self.data.physics.f_p_div_lower_separatrix)
+        )
 
         div_power_plits = calculate_brunner_divertor_power_splits(
             dr_outboard_midplane_sep=self.data.physics.dr_plasma_outboard_midplane_separatrix_separation,
@@ -996,24 +1944,24 @@ class Physics(Model):
             div_power_plits.f_p_div_outboard_upper_separatrix
         )
 
-        self.data.physics.p_div_lower_inboard_separatrix_mw = (
-            self.data.physics.f_p_div_lower_inboard_separatrix
-            * self.data.physics.p_plasma_separatrix_mw
+        self.data.physics.p_div_lower_inboard_separatrix_mw = _divertor_power(
+            self.data.physics.f_p_div_lower_inboard_separatrix,
+            self.data.physics.p_plasma_separatrix_mw,
         )
 
-        self.data.physics.p_div_lower_outboard_separatrix_mw = (
-            self.data.physics.f_p_div_lower_outboard_separatrix
-            * self.data.physics.p_plasma_separatrix_mw
+        self.data.physics.p_div_lower_outboard_separatrix_mw = _divertor_power(
+            self.data.physics.f_p_div_lower_outboard_separatrix,
+            self.data.physics.p_plasma_separatrix_mw,
         )
 
-        self.data.physics.p_div_upper_inboard_separatrix_mw = (
-            self.data.physics.f_p_div_upper_inboard_separatrix
-            * self.data.physics.p_plasma_separatrix_mw
+        self.data.physics.p_div_upper_inboard_separatrix_mw = _divertor_power(
+            self.data.physics.f_p_div_upper_inboard_separatrix,
+            self.data.physics.p_plasma_separatrix_mw,
         )
 
-        self.data.physics.p_div_upper_outboard_separatrix_mw = (
-            self.data.physics.f_p_div_upper_outboard_separatrix
-            * self.data.physics.p_plasma_separatrix_mw
+        self.data.physics.p_div_upper_outboard_separatrix_mw = _divertor_power(
+            self.data.physics.f_p_div_upper_outboard_separatrix,
+            self.data.physics.p_plasma_separatrix_mw,
         )
 
         # Calculate some derived quantities that may not have been defined earlier
@@ -1033,13 +1981,12 @@ class Physics(Model):
             )
         )
 
-        self.data.physics.rad_fraction_total = (
-            self.data.physics.f_p_plasma_separatrix_rad
-            + (1.0e0 - self.data.physics.f_p_plasma_separatrix_rad)
-            * self.data.physics.rad_fraction_sol
+        self.data.physics.rad_fraction_total = _total_radiation_fraction(
+            self.data.physics.f_p_plasma_separatrix_rad,
+            self.data.physics.rad_fraction_sol,
         )
-        self.data.physics.pradsolmw = (
-            self.data.physics.rad_fraction_sol * self.data.physics.p_plasma_separatrix_mw
+        self.data.physics.pradsolmw = _divertor_power(
+            self.data.physics.rad_fraction_sol, self.data.physics.p_plasma_separatrix_mw
         )
 
         if 78 in self.data.numerics.icc:
@@ -1051,15 +1998,17 @@ class Physics(Model):
                     f"{self.data.reinke.fzmin}"
                 ),
             )
-            fgw = (
-                self.data.physics.nd_plasma_electron_max_array[6]
-                / self.data.physics.nd_plasma_electrons_vol_avg
+            fgw = _greenwald_density_ratio(
+                self.data.physics.nd_plasma_electron_max_array[6],
+                self.data.physics.nd_plasma_electrons_vol_avg,
             )
             # calculate separatrix temperature, if Reinke criterion is used
             self.data.physics.temp_plasma_separatrix_electron_kev = reinke_tsep(
                 self.data.physics.b_plasma_toroidal_on_axis,
-                self.data.physics.p_plasma_separatrix_mw
-                / self.data.physics.p_l_h_threshold_mw,
+                _lh_power_ratio(
+                    self.data.physics.p_plasma_separatrix_mw,
+                    self.data.physics.p_l_h_threshold_mw,
+                ),
                 self.data.physics.q95,
                 self.data.physics.rmajor,
                 self.data.physics.eps,
@@ -1088,33 +2037,8 @@ class Physics(Model):
 
     @staticmethod
     def calculate_current_profile_index_wesson(qstar: float, q0: float) -> float:
-        """Calculate the Wesson current profile index.
-
-        Parameters
-        ----------
-        qstar : float
-            Cylindrical safety factor.
-        q0 : float
-            Safety factor on axis.
-
-        Returns
-        -------
-        float
-            The Wesson current profile index.
-
-        Notes
-        -----
-            - It is recommended to use this method with the other Wesson relations for
-              normalised beta and normalised internal inductance.
-            - This relation is only true for the cyclindrical plasma approximation.
-
-        References
-        ----------
-            - Wesson, J. (2011) Tokamaks. 4th Edition, 2011 Oxford Science Publications,
-            International Series of Monographs on Physics, Volume 149.
-
-        """
-        return qstar / q0 - 1.0
+        """Forward to :func:`_calculate_current_profile_index_wesson`."""
+        return _calculate_current_profile_index_wesson(qstar, q0)
 
     def plasma_composition(self):
         """Calculates various plasma component fractional makeups.
@@ -1147,8 +2071,10 @@ class Physics(Model):
         """
         # Alpha ash portion
         self.data.physics.nd_plasma_alphas_thermal_vol_avg = (
-            self.data.physics.nd_plasma_electrons_vol_avg
-            * self.data.physics.f_nd_alpha_thermal_electron
+            _nd_plasma_alphas_thermal_vol_avg(
+                self.data.physics.nd_plasma_electrons_vol_avg,
+                self.data.physics.f_nd_alpha_thermal_electron,
+            )
         )
 
         # ======================================================================
@@ -1162,19 +2088,19 @@ class Physics(Model):
         if (
             self.data.physics.fusden_alpha_total_vol_avg < 1.0e-6
         ):  # not calculated yet...
-            self.data.physics.nd_plasma_protons_vol_avg = max(
-                self.data.physics.f_nd_protium_electrons
-                * self.data.physics.nd_plasma_electrons_vol_avg,
-                self.data.physics.nd_plasma_alphas_thermal_vol_avg
-                * (self.data.physics.f_plasma_fuel_helium3 + 1.0e-3),
+            self.data.physics.nd_plasma_protons_vol_avg = _proton_density_initial(
+                self.data.physics.f_nd_protium_electrons,
+                self.data.physics.nd_plasma_electrons_vol_avg,
+                self.data.physics.nd_plasma_alphas_thermal_vol_avg,
+                self.data.physics.f_plasma_fuel_helium3,
             )  # rough estimate
         else:
-            self.data.physics.nd_plasma_protons_vol_avg = max(
-                self.data.physics.f_nd_protium_electrons
-                * self.data.physics.nd_plasma_electrons_vol_avg,
-                self.data.physics.nd_plasma_alphas_thermal_vol_avg
-                * self.data.physics.fusden_plasma_protons_vol_avg
-                / self.data.physics.fusden_alpha_total_vol_avg,
+            self.data.physics.nd_plasma_protons_vol_avg = _proton_density_from_fusion(
+                self.data.physics.f_nd_protium_electrons,
+                self.data.physics.nd_plasma_electrons_vol_avg,
+                self.data.physics.nd_plasma_alphas_thermal_vol_avg,
+                self.data.physics.fusden_plasma_protons_vol_avg,
+                self.data.physics.fusden_alpha_total_vol_avg,
             )
 
         # ======================================================================
@@ -1185,9 +2111,9 @@ class Physics(Model):
             PlasmaIgnitionModel(self.data.physics.i_plasma_ignited)
             == PlasmaIgnitionModel.NON_IGNITED
         ):
-            self.data.physics.nd_beam_ions = (
-                self.data.physics.nd_plasma_electrons_vol_avg
-                * self.data.physics.f_nd_beam_electron
+            self.data.physics.nd_beam_ions = _nd_beam_ions(
+                self.data.physics.nd_plasma_electrons_vol_avg,
+                self.data.physics.f_nd_beam_electron,
             )
         else:
             self.data.physics.nd_beam_ions = 0.0
@@ -1200,27 +2126,28 @@ class Physics(Model):
             if not species.is_impurity:
                 continue
 
-            znimp += impurity_radiation.calculate_average_charge_at_temp(
-                imp_element_index=species.index,
-                temp_electron_kev=np.array([
-                    self.data.physics.temp_plasma_electron_vol_avg_kev
-                ]),
-                data=self.data,
-            ).squeeze() * (
-                self.data.impurity_radiation.f_nd_impurity_electrons[species.index]
-                * self.data.physics.nd_plasma_electrons_vol_avg
+            znimp += _impurity_charge_density(
+                impurity_radiation.calculate_average_charge_at_temp(
+                    imp_element_index=species.index,
+                    temp_electron_kev=np.array([
+                        self.data.physics.temp_plasma_electron_vol_avg_kev
+                    ]),
+                    data=self.data,
+                ).squeeze(),
+                self.data.impurity_radiation.f_nd_impurity_electrons[species.index],
+                self.data.physics.nd_plasma_electrons_vol_avg,
             )
 
         # ======================================================================
 
         # Fuel portion - conserve charge neutrality
         # znfuel is the sum of Zi.ni for the three fuel ions
-        znfuel = (
-            self.data.physics.nd_plasma_electrons_vol_avg
-            - 2.0 * self.data.physics.nd_plasma_alphas_thermal_vol_avg
-            - self.data.physics.nd_plasma_protons_vol_avg
-            - self.data.physics.nd_beam_ions
-            - znimp
+        znfuel = _fuel_charge_density(
+            self.data.physics.nd_plasma_electrons_vol_avg,
+            self.data.physics.nd_plasma_alphas_thermal_vol_avg,
+            self.data.physics.nd_plasma_protons_vol_avg,
+            self.data.physics.nd_beam_ions,
+            znimp,
         )
 
         # Negative znfuel can occur during solution and is always fatal,
@@ -1236,8 +2163,8 @@ class Physics(Model):
         # = nD + nT + 2*nHe3
         # So nd_plasma_fuel_ions_vol_avg = znfuel - nHe3 = znfuel
         # - f_plasma_fuel_helium3*nd_plasma_fuel_ions_vol_avg
-        self.data.physics.nd_plasma_fuel_ions_vol_avg = znfuel / (
-            1.0 + self.data.physics.f_plasma_fuel_helium3
+        self.data.physics.nd_plasma_fuel_ions_vol_avg = _fuel_ion_density(
+            znfuel, self.data.physics.f_plasma_fuel_helium3
         )
 
         # ======================================================================
@@ -1246,21 +2173,22 @@ class Physics(Model):
         # radiation calculations
         self.data.impurity_radiation.f_nd_impurity_electrons[
             IonSpecies.HYDROGEN.index
-        ] = (
-            self.data.physics.nd_plasma_protons_vol_avg
-            + (
-                self.data.physics.f_plasma_fuel_deuterium
-                + self.data.physics.f_plasma_fuel_tritium
-            )
-            * self.data.physics.nd_plasma_fuel_ions_vol_avg
-            + self.data.physics.nd_beam_ions
-        ) / self.data.physics.nd_plasma_electrons_vol_avg
+        ] = _hydrogen_density_fraction(
+            self.data.physics.nd_plasma_protons_vol_avg,
+            self.data.physics.f_plasma_fuel_deuterium,
+            self.data.physics.f_plasma_fuel_tritium,
+            self.data.physics.nd_plasma_fuel_ions_vol_avg,
+            self.data.physics.nd_beam_ions,
+            self.data.physics.nd_plasma_electrons_vol_avg,
+        )
 
         self.data.impurity_radiation.f_nd_impurity_electrons[IonSpecies.HELIUM.index] = (
-            self.data.physics.f_plasma_fuel_helium3
-            * self.data.physics.nd_plasma_fuel_ions_vol_avg
-            / self.data.physics.nd_plasma_electrons_vol_avg
-            + self.data.physics.f_nd_alpha_thermal_electron
+            _helium_density_fraction(
+                self.data.physics.f_plasma_fuel_helium3,
+                self.data.physics.nd_plasma_fuel_ions_vol_avg,
+                self.data.physics.nd_plasma_electrons_vol_avg,
+                self.data.physics.f_nd_alpha_thermal_electron,
+            )
         )
 
         # ======================================================================
@@ -1269,20 +2197,20 @@ class Physics(Model):
         self.data.physics.nd_plasma_impurities_vol_avg = 0.0
         for species in IonSpecies:
             if species.is_impurity:
-                self.data.physics.nd_plasma_impurities_vol_avg += (
-                    self.data.impurity_radiation.f_nd_impurity_electrons[species.index]
-                    * self.data.physics.nd_plasma_electrons_vol_avg
+                self.data.physics.nd_plasma_impurities_vol_avg += _impurity_ion_density(
+                    self.data.impurity_radiation.f_nd_impurity_electrons[species.index],
+                    self.data.physics.nd_plasma_electrons_vol_avg,
                 )
 
         # ======================================================================
 
         # Total ion density
-        self.data.physics.nd_plasma_ions_total_vol_avg = (
-            self.data.physics.nd_plasma_fuel_ions_vol_avg
-            + self.data.physics.nd_plasma_alphas_thermal_vol_avg
-            + self.data.physics.nd_plasma_protons_vol_avg
-            + self.data.physics.nd_beam_ions
-            + self.data.physics.nd_plasma_impurities_vol_avg
+        self.data.physics.nd_plasma_ions_total_vol_avg = _total_ion_density(
+            self.data.physics.nd_plasma_fuel_ions_vol_avg,
+            self.data.physics.nd_plasma_alphas_thermal_vol_avg,
+            self.data.physics.nd_plasma_protons_vol_avg,
+            self.data.physics.nd_beam_ions,
+            self.data.physics.nd_plasma_impurities_vol_avg,
         )
 
         # ======================================================================
@@ -1295,11 +2223,9 @@ class Physics(Model):
         self.data.physics.f_nd_plasma_oxygen_electron = (
             self.data.impurity_radiation.f_nd_impurity_electrons[IonSpecies.OXYGEN.index]
         )
-        self.data.physics.f_nd_plasma_iron_argon_electron = (
-            self.data.impurity_radiation.f_nd_impurity_electrons[IonSpecies.IRON.index]
-            + self.data.impurity_radiation.f_nd_impurity_electrons[
-                IonSpecies.ARGON.index
-            ]
+        self.data.physics.f_nd_plasma_iron_argon_electron = _iron_argon_fraction(
+            self.data.impurity_radiation.f_nd_impurity_electrons[IonSpecies.IRON.index],
+            self.data.impurity_radiation.f_nd_impurity_electrons[IonSpecies.ARGON.index],
         )
 
         # ======================================================================
@@ -1310,13 +2236,14 @@ class Physics(Model):
         self.data.physics.n_charge_plasma_effective_vol_avg = 0.0
         for imp in range(N_ION_SPECIES):
             self.data.physics.n_charge_plasma_effective_vol_avg += (
-                self.data.impurity_radiation.f_nd_impurity_electrons[imp]
-                * impurity_radiation.calculate_average_charge_at_temp(
-                    imp,
-                    np.array([self.data.physics.temp_plasma_electron_vol_avg_kev]),
-                    self.data,
-                ).squeeze()
-                ** 2
+                _effective_charge_contribution(
+                    self.data.impurity_radiation.f_nd_impurity_electrons[imp],
+                    impurity_radiation.calculate_average_charge_at_temp(
+                        imp,
+                        np.array([self.data.physics.temp_plasma_electron_vol_avg_kev]),
+                        self.data,
+                    ).squeeze(),
+                )
             )
 
         # ======================================================================
@@ -1330,62 +2257,58 @@ class Physics(Model):
         # after the very first call of plasma_composition; use old parabolic profile
         # estimate in this case.
         if self.data.physics.first_call == 1:
-            pc = (
-                (1.0 + self.data.physics.alphan)
-                * (1.0 + self.data.physics.alphat)
-                / (1.0 + self.data.physics.alphan + self.data.physics.alphat)
+            pc = _parabolic_profile_factor(
+                self.data.physics.alphan, self.data.physics.alphat
             )
             self.data.physics.first_call = 0
         else:
             pc = self.data.physics.f_temp_plasma_electron_density_vol_avg
 
-        self.data.physics.f_alpha_electron = 0.88155 * np.exp(
-            -self.data.physics.temp_plasma_electron_vol_avg_kev * pc / 67.4036
+        self.data.physics.f_alpha_electron, self.data.physics.f_alpha_ion = (
+            _alpha_energy_partition(
+                self.data.physics.temp_plasma_electron_vol_avg_kev, pc
+            )
         )
-        self.data.physics.f_alpha_ion = 1.0 - self.data.physics.f_alpha_electron
 
         # ======================================================================
 
         # Average atomic masses of injected fuel species
-        self.data.physics.m_fuel_amu = (
-            (constants.M_DEUTERON_AMU * self.data.physics.f_plasma_fuel_deuterium)
-            + (constants.M_TRITON_AMU * self.data.physics.f_plasma_fuel_tritium)
-            + (constants.M_HELION_AMU * self.data.physics.f_plasma_fuel_helium3)
+        self.data.physics.m_fuel_amu = _average_fuel_mass(
+            self.data.physics.f_plasma_fuel_deuterium,
+            self.data.physics.f_plasma_fuel_tritium,
+            self.data.physics.f_plasma_fuel_helium3,
         )
 
         # ======================================================================
 
         # Average atomic masses of injected fuel species in the neutral beams
         # Only deuterium and tritium in the beams
-        self.data.physics.m_beam_amu = (
-            constants.M_DEUTERON_AMU * (1.0 - self.data.current_drive.f_beam_tritium)
-        ) + (constants.M_TRITON_AMU * self.data.current_drive.f_beam_tritium)
+        self.data.physics.m_beam_amu = _average_beam_mass(
+            self.data.current_drive.f_beam_tritium
+        )
 
         # ======================================================================
 
         # Average mass of all ions
-        self.data.physics.m_ions_total_amu = (
-            (
-                self.data.physics.m_fuel_amu
-                * self.data.physics.nd_plasma_fuel_ions_vol_avg
-            )
-            + (
-                constants.M_ALPHA_AMU
-                * self.data.physics.nd_plasma_alphas_thermal_vol_avg
-            )
-            + (self.data.physics.nd_plasma_protons_vol_avg * constants.M_PROTON_AMU)
-            + (self.data.physics.m_beam_amu * self.data.physics.nd_beam_ions)
+        self.data.physics.m_ions_total_amu = _light_ion_mass_density(
+            self.data.physics.m_fuel_amu,
+            self.data.physics.nd_plasma_fuel_ions_vol_avg,
+            self.data.physics.nd_plasma_alphas_thermal_vol_avg,
+            self.data.physics.nd_plasma_protons_vol_avg,
+            self.data.physics.m_beam_amu,
+            self.data.physics.nd_beam_ions,
         )
         for species in IonSpecies:
             if not species.is_impurity:
                 continue
 
-            self.data.physics.m_ions_total_amu += (
-                self.data.physics.nd_plasma_electrons_vol_avg
-                * self.data.impurity_radiation.f_nd_impurity_electrons[species.index]
-                * species.mass_amu
+            self.data.physics.m_ions_total_amu += _impurity_mass_density(
+                self.data.physics.nd_plasma_electrons_vol_avg,
+                self.data.impurity_radiation.f_nd_impurity_electrons[species.index],
+                species.mass_amu,
             )
 
+        # Commit the normalization in place, as with the preceding accumulation.
         self.data.physics.m_ions_total_amu /= (
             self.data.physics.nd_plasma_ions_total_vol_avg
         )
@@ -1395,54 +2318,36 @@ class Physics(Model):
         # Mass weighted plasma effective charge
         # Σ(Z²ᵢnᵢ) / mᵢ
         self.data.physics.n_charge_plasma_effective_mass_weighted_vol_avg = (
-            (
-                self.data.physics.f_plasma_fuel_deuterium
-                * self.data.physics.nd_plasma_fuel_ions_vol_avg
-                / constants.M_DEUTERON_AMU
+            _light_ion_mass_weighted_charge(
+                (
+                    self.data.physics.f_plasma_fuel_deuterium,
+                    self.data.physics.f_plasma_fuel_tritium,
+                    self.data.physics.f_plasma_fuel_helium3,
+                ),
+                self.data.physics.nd_plasma_fuel_ions_vol_avg,
+                self.data.physics.nd_plasma_alphas_thermal_vol_avg,
+                self.data.physics.nd_plasma_protons_vol_avg,
+                self.data.current_drive.f_beam_tritium,
+                self.data.physics.nd_beam_ions,
+                self.data.physics.nd_plasma_electrons_vol_avg,
             )
-            + (
-                self.data.physics.f_plasma_fuel_tritium
-                * self.data.physics.nd_plasma_fuel_ions_vol_avg
-                / constants.M_TRITON_AMU
-            )
-            + (
-                4.0
-                * self.data.physics.f_plasma_fuel_helium3
-                * self.data.physics.nd_plasma_fuel_ions_vol_avg
-                / constants.M_HELION_AMU
-            )
-            + (
-                4.0
-                * self.data.physics.nd_plasma_alphas_thermal_vol_avg
-                / constants.M_ALPHA_AMU
-            )
-            + (self.data.physics.nd_plasma_protons_vol_avg / constants.M_PROTON_AMU)
-            + (
-                (1.0 - self.data.current_drive.f_beam_tritium)
-                * self.data.physics.nd_beam_ions
-                / constants.M_DEUTERON_AMU
-            )
-            + (
-                self.data.current_drive.f_beam_tritium
-                * self.data.physics.nd_beam_ions
-                / constants.M_TRITON_AMU
-            )
-        ) / self.data.physics.nd_plasma_electrons_vol_avg
+        )
         for species in IonSpecies:
             if not species.is_impurity:
                 continue
 
             self.data.physics.n_charge_plasma_effective_mass_weighted_vol_avg += (
-                self.data.impurity_radiation.f_nd_impurity_electrons[species.index]
-                * impurity_radiation.calculate_average_charge_at_temp(
-                    imp_element_index=species.index,
-                    temp_electron_kev=np.array([
-                        self.data.physics.temp_plasma_electron_vol_avg_kev
-                    ]),
-                    data=self.data,
-                ).squeeze()
-                ** 2
-                / species.mass_amu
+                _impurity_mass_weighted_charge(
+                    self.data.impurity_radiation.f_nd_impurity_electrons[species.index],
+                    impurity_radiation.calculate_average_charge_at_temp(
+                        imp_element_index=species.index,
+                        temp_electron_kev=np.array([
+                            self.data.physics.temp_plasma_electron_vol_avg_kev
+                        ]),
+                        data=self.data,
+                    ).squeeze(),
+                    species.mass_amu,
+                )
             )
 
         # ======================================================================
@@ -1462,90 +2367,20 @@ class Physics(Model):
         burnup_in: float,
         tauratio: float,
     ) -> tuple[float, float, float, float, float, float, float]:
-        """Calculate auxiliary plasma physics quantities.
-
-        Parameters
-        ----------
-        aspect : float
-            Plasma aspect ratio.
-        nd_plasma_fuel_ions_vol_avg : float
-            Volume-averaged fuel ion density (/m3).
-        fusden_total_vol_avg : float
-            Volume-averaged fusion reaction rate density from plasma and beams (/m3/s).
-        fusden_alpha_total_vol_avg : float
-            Volume-averaged alpha particle production rate density (/m3/s).
-        plasma_current : float
-            Plasma current (A).
-        sbar : float
-            Exponent for aspect ratio (normally 1).
-        nd_plasma_alphas_thermal_vol_avg : float
-            Volume-averaged thermal alpha ash density (/m3).
-        t_energy_confinement : float
-            Global energy confinement time (s).
-        vol_plasma : float
-            Plasma volume (m3).
-        burnup_in : float
-            Fractional plasma burnup user input.
-        tauratio : float
-            Ratio of helium ash to fuel particle confinement times.
-
-        Returns
-        -------
-        tuple
-            A tuple containing:
-
-            - burnup: fractional plasma burnup.
-            - figmer: physics figure of merit.
-            - fusrat: total number of fusion reactions per second.
-            - molflow_plasma_fuelling_equilibrium: plasma fuelling rate required
-            for fuel-ion equilibrium (nucleus-pairs/s).
-            - rndfuel: fuel burnup rate (reactions/s).
-            - t_alpha_confinement: alpha particle confinement time (s).
-            - f_t_alpha_energy_confinement: fraction of alpha energy confinement.
-        """
-        figmer = 1.0e-6 * plasma_current * aspect**sbar
-
-        # Fusion reactions per second
-        fusrat = fusden_total_vol_avg * vol_plasma
-
-        # Alpha particle confinement time (s)
-        # Number of alphas / alpha production rate
-        t_alpha_confinement = (
-            0.0
-            if fusden_alpha_total_vol_avg == 0.0  # noqa: RUF069
-            else nd_plasma_alphas_thermal_vol_avg / fusden_alpha_total_vol_avg
-        )
-
-        # Fractional burnup
-        # (Consider detailed model in: G. L. Jackson, V. S. Chan, R. D. Stambaugh,
-        # Fusion Science and Technology, vol.64, no.1, July 2013, pp.8-12)
-        #
-        # burnup = fuel ion-pairs burned / initial fuel ion-pairs
-        if burnup_in <= 1.0e-9:
-            burnup = (
-                nd_plasma_alphas_thermal_vol_avg
-                / (nd_plasma_alphas_thermal_vol_avg + 0.5 * nd_plasma_fuel_ions_vol_avg)
-                / tauratio
-            )
-        else:
-            burnup = burnup_in
-
-        # Fuel burnup rate (reactions/s)
-        rndfuel = fusrat
-
-        # Plasma fuelling rate required to satisfy fuel-ion equilibrium
-        molflow_plasma_fuelling_equilibrium = rndfuel / burnup
-
-        f_t_alpha_energy_confinement = t_alpha_confinement / t_energy_confinement
-
-        return (
-            burnup,
-            figmer,
-            fusrat,
-            molflow_plasma_fuelling_equilibrium,
-            rndfuel,
-            t_alpha_confinement,
-            f_t_alpha_energy_confinement,
+        """Forward to :func:`_phyaux`."""
+        return _phyaux(
+            aspect,
+            (
+                nd_plasma_fuel_ions_vol_avg,
+                fusden_total_vol_avg,
+                fusden_alpha_total_vol_avg,
+                nd_plasma_alphas_thermal_vol_avg,
+            ),
+            plasma_current,
+            sbar,
+            (t_energy_confinement, tauratio),
+            vol_plasma,
+            burnup_in,
         )
 
     @staticmethod
@@ -1570,31 +2405,31 @@ class Physics(Model):
         kappa95 : float
             Plasma elongation at 95% surface.
         plasma_current : float
-            Plasma current (A).
+            Plasma current [A].
         rmajor : float
-            Major radius (m).
+            Major radius [m].
         rminor : float
-            Minor radius (m).
+            Minor radius [m].
         temp_plasma_electron_density_weighted_kev : float
-            Density weighted average electron temperature (keV).
+            Density weighted average electron temperature [keV].
         vol_plasma : float
-            Plasma volume (m^3).
+            Plasma volume [m^3].
         zeff : float
             Plasma effective charge.
-        plasma_res_factor: float
-            plasma resistivity pre-factor
-        aspect: float
-            aspect ratio
+        plasma_res_factor : float
+            Plasma resistivity pre-factor.
+        aspect : float
+            aspect ratio.
 
         Returns
         -------
         Tuple[float, float, float, float]
             Tuple containing:
             - pden_plasma_ohmic_mw (float): Ohmic heating power per unit
-              volume (MW/m^3).
-            - p_plasma_ohmic_mw (float): Total ohmic heating power (MW).
+              volume [MW/m^3].
+            - p_plasma_ohmic_mw (float): Total ohmic heating power [MW].
             - f_res_plasma_neo (float): Neo-classical resistivity enhancement factor.
-            - res_plasma (float): Plasma resistance (ohm).
+            - res_plasma (float): Plasma resistance [ohm].
 
         References
         ----------
@@ -1602,44 +2437,24 @@ class Physics(Model):
             1989 [IPDG89], N. A. Uckan et al,
 
         """
-        # Density weighted electron temperature in 10 keV units
-        t10 = temp_plasma_electron_density_weighted_kev / 10.0
-
-        # Plasma resistance, from loop voltage calculation in ITER Physics Design
-        # Guidelines: 1989
-        res_plasma = (
-            plasma_res_factor
-            * 2.15e-9
-            * zeff
-            * rmajor
-            / (kappa95 * rminor**2 * t10**1.5)
+        f_res_plasma_neo, res_plasma = _plasma_resistance(
+            kappa95,
+            rmajor,
+            rminor,
+            temp_plasma_electron_density_weighted_kev,
+            zeff,
+            plasma_res_factor,
         )
 
-        # Neo-classical resistivity enhancement factor
-        # Taken from ITER Physics Design Guidelines: 1989
-        # The expression is valid for aspect ratios in the range 2.5 to 4.0
-
-        f_res_plasma_neo = (
-            1.0 if 2.5 >= rmajor / rminor <= 4.0 else 4.3 - 0.6 * rmajor / rminor
-        )
-
-        res_plasma *= f_res_plasma_neo
-
-        # Check to see if plasma resistance is negative
-        # (possible if aspect ratio is too high)
+        # Preserve the diagnostic on direct compatibility calls, before heating.
         if res_plasma <= 0.0:
             logger.error(
                 f"Negative plasma resistance res_plasma. {res_plasma=} {aspect=}"
             )
 
-        # Ohmic heating power per unit volume
-
-        pden_plasma_ohmic_mw = (
-            f_c_plasma_inductive * plasma_current**2 * res_plasma * 1.0e-6 / vol_plasma
+        pden_plasma_ohmic_mw, p_plasma_ohmic_mw = _plasma_ohmic_power(
+            f_c_plasma_inductive, plasma_current, res_plasma, vol_plasma
         )
-
-        # Total ohmic heating power
-        p_plasma_ohmic_mw = pden_plasma_ohmic_mw * vol_plasma
 
         return pden_plasma_ohmic_mw, p_plasma_ohmic_mw, f_res_plasma_neo, res_plasma
 
@@ -1695,36 +2510,27 @@ class Physics(Model):
 
     def calculate_effective_charge_ionisation_profiles(self):
         """Calculate the effective charge profiles for ionisation calculations."""
-        # Calculate the effective charge (zeff) profile across the plasma
-        # Returns an array of zeff at each radial point
-        zeff_profile = np.zeros_like(self.plasma_profile.teprofile.profile_y)
-        for i in range(len(zeff_profile)):
-            zeff_profile[i] = 0.0
-            for imp in range(N_ION_SPECIES):
-                zeff_profile[i] += (
-                    self.data.impurity_radiation.f_nd_impurity_electrons[imp]
-                    * impurity_radiation.calculate_average_charge_at_temp(
-                        imp,
-                        np.array([self.plasma_profile.teprofile.profile_y[i]]),
-                        self.data,
-                    ).squeeze()
-                    ** 2
-                )
-        self.data.physics.n_charge_plasma_effective_profile = zeff_profile
-
-        # Assign the charge profiles of each species
-        n_impurities = N_ION_SPECIES
         te_profile = self.plasma_profile.teprofile.profile_y
-        n_points = len(te_profile)
-        # Create a 2D array: (n_impurities, n_points)
-        charge_profiles = np.zeros((n_impurities, n_points))
-        for imp in range(n_impurities):
-            for i in range(n_points):
-                charge_profiles[imp, i] = (
+        charge_profiles = np.zeros((N_ION_SPECIES, len(te_profile)))
+        if te_profile.size:
+            # The interpolation wrapper reads PROCESS tables and calls Numba.
+            for imp in range(N_ION_SPECIES):
+                charge_profiles[imp] = (
                     impurity_radiation.calculate_average_charge_at_temp(
-                        imp, np.array([te_profile[i]]), self.data
-                    ).squeeze()
+                        imp, te_profile, self.data
+                    )
                 )
+            self.data.physics.n_charge_plasma_effective_profile = (
+                _effective_charge_profile(
+                    self.data.impurity_radiation.f_nd_impurity_electrons,
+                    charge_profiles,
+                    te_profile.dtype,
+                )
+            )
+        else:
+            self.data.physics.n_charge_plasma_effective_profile = np.zeros_like(
+                te_profile
+            )
         self.data.impurity_radiation.n_charge_impurity_profile = charge_profiles
 
     def outplas(self):
@@ -1734,46 +2540,34 @@ class Physics(Model):
         to a file, in a tidy format.
         """
         # Dimensionless plasma parameters. See reference below.
-        self.data.physics.nu_star = (
-            1
-            / constants.RMU0
-            * (15.0e0 * constants.ELECTRON_CHARGE**4 * self.data.physics.dlamie)
-            / (4.0e0 * np.pi**1.5e0 * constants.EPSILON0**2)
-            * self.data.physics.vol_plasma**2
-            * self.data.physics.rmajor**2
-            * self.data.physics.b_plasma_toroidal_on_axis
-            * np.sqrt(self.data.physics.eps)
-            * self.data.physics.nd_plasma_electron_line**3
-            * self.data.physics.kappa
-            / (self.data.physics.e_plasma_beta**2 * self.data.physics.plasma_current)
+        self.data.physics.nu_star = _normalized_collisionality(
+            self.data.physics.dlamie,
+            (
+                self.data.physics.vol_plasma,
+                self.data.physics.rmajor,
+                self.data.physics.eps,
+                self.data.physics.kappa,
+            ),
+            self.data.physics.b_plasma_toroidal_on_axis,
+            self.data.physics.nd_plasma_electron_line,
+            self.data.physics.e_plasma_beta,
+            self.data.physics.plasma_current,
         )
 
-        self.data.physics.rho_star = np.sqrt(
-            2.0e0
-            * constants.PROTON_MASS
-            * self.data.physics.m_ions_total_amu
-            * self.data.physics.e_plasma_beta
-            / (
-                3.0e0
-                * self.data.physics.vol_plasma
-                * self.data.physics.nd_plasma_electron_line
-            )
-        ) / (
-            constants.ELECTRON_CHARGE
-            * self.data.physics.b_plasma_toroidal_on_axis
-            * self.data.physics.eps
-            * self.data.physics.rmajor
+        self.data.physics.rho_star = _normalized_gyroradius(
+            self.data.physics.m_ions_total_amu,
+            self.data.physics.e_plasma_beta,
+            self.data.physics.vol_plasma,
+            self.data.physics.nd_plasma_electron_line,
+            self.data.physics.b_plasma_toroidal_on_axis,
+            self.data.physics.eps,
+            self.data.physics.rmajor,
         )
 
-        self.data.physics.beta_mcdonald = (
-            4.0e0
-            / 3.0e0
-            * constants.RMU0
-            * self.data.physics.e_plasma_beta
-            / (
-                self.data.physics.vol_plasma
-                * self.data.physics.b_plasma_toroidal_on_axis**2
-            )
+        self.data.physics.beta_mcdonald = _mcdonald_beta(
+            self.data.physics.e_plasma_beta,
+            self.data.physics.vol_plasma,
+            self.data.physics.b_plasma_toroidal_on_axis,
         )
 
         self.geometry.output()
@@ -1858,24 +2652,24 @@ class Physics(Model):
             self.outfile,
             "See Figure in https://ukaea.github.io/PROCESS/physics-models/plasma_power_balance",
         )
-        p_loss_mw = (
-            self.data.current_drive.f_p_beam_orbit_loss
-            + self.data.current_drive.p_beam_shine_through_mw
-            + self.data.physics.p_fw_alpha_mw
+        p_loss_mw = _p_loss_mw(
+            self.data.current_drive.f_p_beam_orbit_loss,
+            self.data.current_drive.p_beam_shine_through_mw,
+            self.data.physics.p_fw_alpha_mw,
         )
-        p_plasma_out = (
-            self.data.physics.p_plasma_separatrix_mw
-            + p_loss_mw
-            + self.data.physics.p_plasma_rad_mw
+        p_plasma_out = _p_plasma_out(
+            self.data.physics.p_plasma_separatrix_mw,
+            p_loss_mw,
+            self.data.physics.p_plasma_rad_mw,
         )
 
-        p_plasma_in = (
-            self.data.physics.p_alpha_total_mw
-            + self.data.physics.p_non_alpha_charged_mw
-            + self.data.current_drive.p_hcd_injected_total_mw
-            + self.data.physics.p_plasma_ohmic_mw
+        p_plasma_in = _p_plasma_in(
+            self.data.physics.p_alpha_total_mw,
+            self.data.physics.p_non_alpha_charged_mw,
+            self.data.current_drive.p_hcd_injected_total_mw,
+            self.data.physics.p_plasma_ohmic_mw,
         )
-        p_plasma_imbalance_mw = p_plasma_in - p_plasma_out
+        p_plasma_imbalance_mw = _power_imbalance(p_plasma_in, p_plasma_out)
         po.oshead(self.outfile, "Plasma power balance across separatrix")
         po.ocmmnt(self.outfile, "IN")
         po.ovarre(
@@ -1906,13 +2700,7 @@ class Physics(Model):
             self.data.physics.p_plasma_ohmic_mw,
             "OP ",
         )
-        po.ovarre(
-            self.outfile,
-            "TOTAL (MW)",
-            "(p_plasma_in)",
-            p_plasma_in,
-            "OP ",
-        )
+        po.ovarre(self.outfile, "TOTAL (MW)", "(p_plasma_in)", p_plasma_in, "OP ")
         po.oblnkl(self.outfile)
         po.ocmmnt(self.outfile, "OUT")
         po.ovarre(
@@ -1943,13 +2731,7 @@ class Physics(Model):
             self.data.physics.p_plasma_rad_mw,
             "OP ",
         )
-        po.ovarre(
-            self.outfile,
-            "TOTAL (MW)",
-            "(p_plasma_out)",
-            p_plasma_out,
-            "OP ",
-        )
+        po.ovarre(self.outfile, "TOTAL (MW)", "(p_plasma_out)", p_plasma_out, "OP ")
         po.ovarre(
             self.outfile,
             "Plasma power imbalance (MW)",
@@ -1961,23 +2743,23 @@ class Physics(Model):
             logger.error("Plasma power imbalance > 0.1 MW")
 
         po.oshead(self.outfile, "Power balance for reactor")
-        p_reactor_in = (
-            self.data.physics.p_fusion_total_mw
-            + self.data.fwbs.p_blkt_multiplication_mw
-            + self.data.current_drive.p_hcd_injected_total_mw
-            + self.data.physics.p_plasma_ohmic_mw
-            + self.data.primary_pumping.p_fw_blkt_coolant_pump_mw
-            + self.data.heat_transport.p_div_coolant_pump_mw
+        p_reactor_in = _p_reactor_in(
+            self.data.physics.p_fusion_total_mw,
+            self.data.fwbs.p_blkt_multiplication_mw,
+            self.data.current_drive.p_hcd_injected_total_mw,
+            self.data.physics.p_plasma_ohmic_mw,
+            self.data.primary_pumping.p_fw_blkt_coolant_pump_mw,
+            self.data.heat_transport.p_div_coolant_pump_mw,
         )
-        p_reactor_out = (
-            self.data.heat_transport.p_plant_primary_heat_mw
-            + self.data.heat_transport.p_div_secondary_heat_mw
-            + self.data.heat_transport.p_shld_secondary_heat_mw
-            + self.data.fwbs.p_tf_nuclear_heat_mw
-            + self.data.fwbs.p_fw_hcd_nuclear_heat_mw
-            + self.data.fwbs.p_fw_hcd_rad_total_mw
+        p_reactor_out = _p_reactor_out(
+            self.data.heat_transport.p_plant_primary_heat_mw,
+            self.data.heat_transport.p_div_secondary_heat_mw,
+            self.data.heat_transport.p_shld_secondary_heat_mw,
+            self.data.fwbs.p_tf_nuclear_heat_mw,
+            self.data.fwbs.p_fw_hcd_nuclear_heat_mw,
+            self.data.fwbs.p_fw_hcd_rad_total_mw,
         )
-        p_reactor_imbalance_mw = p_reactor_in - p_reactor_out
+        p_reactor_imbalance_mw = _power_imbalance(p_reactor_in, p_reactor_out)
         po.ocmmnt(self.outfile, "IN")
         po.ovarre(
             self.outfile,
@@ -2021,13 +2803,7 @@ class Physics(Model):
             self.data.heat_transport.p_div_coolant_pump_mw,
             "OP ",
         )
-        po.ovarre(
-            self.outfile,
-            "TOTAL (MW)",
-            "(p_reactor_in)",
-            p_reactor_in,
-            "OP ",
-        )
+        po.ovarre(self.outfile, "TOTAL (MW)", "(p_reactor_in)", p_reactor_in, "OP ")
         po.oblnkl(self.outfile)
         po.ocmmnt(self.outfile, "OUT")
         po.ovarre(
@@ -2072,13 +2848,7 @@ class Physics(Model):
             self.data.fwbs.p_fw_hcd_rad_total_mw,
             "OP ",
         )
-        po.ovarre(
-            self.outfile,
-            "TOTAL (MW)",
-            "(p_reactor_out)",
-            p_reactor_out,
-            "OP ",
-        )
+        po.ovarre(self.outfile, "TOTAL (MW)", "(p_reactor_out)", p_reactor_out, "OP ")
         po.ovarre(
             self.outfile,
             "Reactor power imbalance (MW)",
@@ -2090,19 +2860,21 @@ class Physics(Model):
             logger.error("Reactor power imbalance > 0.1 MW")
 
         po.oshead(self.outfile, "Electrical power balance")
-        p_electric_demand = (
-            self.data.heat_transport.p_plant_electric_net_mw
-            + self.data.heat_transport.p_tf_electric_supplies_mw
-            + self.data.pf_coil.p_pf_electric_supplies_mw
-            + self.data.heat_transport.p_hcd_electric_total_mw
-            + self.data.heat_transport.p_coolant_pump_elec_total_mw
-            + self.data.heat_transport.vachtmw
-            + self.data.heat_transport.p_cryo_plant_electric_mw
-            + self.data.heat_transport.p_tritium_plant_electric_mw
-            + self.data.heat_transport.fachtmw
+        p_electric_demand = _p_electric_demand(
+            self.data.heat_transport.p_plant_electric_net_mw,
+            self.data.heat_transport.p_tf_electric_supplies_mw,
+            self.data.pf_coil.p_pf_electric_supplies_mw,
+            self.data.heat_transport.p_hcd_electric_total_mw,
+            self.data.heat_transport.p_coolant_pump_elec_total_mw,
+            (
+                self.data.heat_transport.vachtmw,
+                self.data.heat_transport.p_cryo_plant_electric_mw,
+                self.data.heat_transport.p_tritium_plant_electric_mw,
+                self.data.heat_transport.fachtmw,
+            ),
         )
-        p_electric_imbalance = (
-            self.data.heat_transport.p_plant_electric_gross_mw - p_electric_demand
+        p_electric_imbalance = _power_imbalance(
+            self.data.heat_transport.p_plant_electric_gross_mw, p_electric_demand
         )
         po.ocmmnt(self.outfile, "GENERATION")
         po.ovarre(
@@ -2178,11 +2950,7 @@ class Physics(Model):
             "OP ",
         )
         po.ovarre(
-            self.outfile,
-            "TOTAL (MW)",
-            "(p_electric_demand)",
-            p_electric_demand,
-            "OP ",
+            self.outfile, "TOTAL (MW)", "(p_electric_demand)", p_electric_demand, "OP "
         )
         po.oblnkl(self.outfile)
         po.ovarre(
@@ -2197,15 +2965,15 @@ class Physics(Model):
 
         po.oshead(self.outfile, "Power balance for power plant")
         po.ocmmnt(self.outfile, "IN")
-        p_plant_in_mw = (
-            self.data.physics.p_fusion_total_mw + self.data.fwbs.p_blkt_multiplication_mw
+        p_plant_in_mw = _p_plant_in_mw(
+            self.data.physics.p_fusion_total_mw, self.data.fwbs.p_blkt_multiplication_mw
         )
-        p_plant_out_mw = (
-            self.data.heat_transport.p_plant_electric_net_mw
-            + self.data.power.p_turbine_loss_mw
-            + self.data.heat_transport.p_plant_secondary_heat_mw
+        p_plant_out_mw = _p_plant_out_mw(
+            self.data.heat_transport.p_plant_electric_net_mw,
+            self.data.power.p_turbine_loss_mw,
+            self.data.heat_transport.p_plant_secondary_heat_mw,
         )
-        p_plant_imbalance_mw = p_plant_in_mw - p_plant_out_mw
+        p_plant_imbalance_mw = _power_imbalance(p_plant_in_mw, p_plant_out_mw)
         po.ovarre(
             self.outfile,
             "Fusion power (MW)",
@@ -2221,11 +2989,7 @@ class Physics(Model):
             "OP ",
         )
         po.ovarre(
-            self.outfile,
-            "TOTAL (MW)",
-            "(p_nuclear_total_mw)",
-            p_plant_in_mw,
-            "OP ",
+            self.outfile, "TOTAL (MW)", "(p_nuclear_total_mw)", p_plant_in_mw, "OP "
         )
         po.oblnkl(self.outfile)
         po.ocmmnt(self.outfile, "OUT")
@@ -2250,13 +3014,7 @@ class Physics(Model):
             self.data.heat_transport.p_plant_secondary_heat_mw,
             "OP ",
         )
-        po.ovarre(
-            self.outfile,
-            "TOTAL (MW)",
-            "(p_plant_out_mw)",
-            p_plant_out_mw,
-            "OP ",
-        )
+        po.ovarre(self.outfile, "TOTAL (MW)", "(p_plant_out_mw)", p_plant_out_mw, "OP ")
         po.ovarre(
             self.outfile,
             "Power plant overall imbalance (MW)",
@@ -2348,11 +3106,7 @@ class Physics(Model):
             "OP ",
         )
         po.ovarre(
-            self.outfile,
-            "Burn-up fraction",
-            "(burnup)",
-            self.data.physics.burnup,
-            "OP ",
+            self.outfile, "Burn-up fraction", "(burnup)", self.data.physics.burnup, "OP "
         )
 
         if 78 in self.data.numerics.icc:
@@ -2940,8 +3694,12 @@ class Physics(Model):
                             self.mfile,
                             str1 + f" at point {i}",
                             f"(f_nd_impurity_electrons{imp}_{i})",
-                            self.data.impurity_radiation.f_nd_impurity_electrons[imp]
-                            * self.plasma_profile.neprofile.profile_y[i],
+                            _impurity_profile_density(
+                                self.data.impurity_radiation.f_nd_impurity_electrons[
+                                    imp
+                                ],
+                                self.plasma_profile.neprofile.profile_y[i],
+                            ),
                             "OP ",
                         )
 
@@ -3070,56 +3828,15 @@ class Physics(Model):
         vol_plasma: float,
         nd_plasma_electrons_vol_avg: float,
     ) -> tuple[float, float, float, float, float]:
-        """Calculate the plasma masses.
-
-        Parameters
-        ----------
-        m_fuel_amu : float
-            Average mass of fuel (amu).
-        m_ions_total_amu : float
-            Average mass of all ions (amu).
-        nd_plasma_ions_total_vol_avg : float
-            Total ion density (/m3).
-        nd_plasma_fuel_ions_vol_avg : float
-            Fuel ion density (/m3).
-        nd_plasma_alphas_thermal_vol_avg : float
-            Alpha ash density (/m3).
-        vol_plasma : float
-            Plasma volume (m3).
-        nd_plasma_electrons_vol_avg : float
-            Volume averaged electron density (/m3).
-
-        Returns
-        -------
-        tuple[float, float, float, float, float]
-            A tuple containing:
-
-        """
-        # Calculate mass of fuel ions
-        m_plasma_fuel_ions = (m_fuel_amu * constants.ATOMIC_MASS_UNIT) * (
-            nd_plasma_fuel_ions_vol_avg * vol_plasma
-        )
-
-        m_plasma_ions_total = (m_ions_total_amu * constants.ATOMIC_MASS_UNIT) * (
-            nd_plasma_ions_total_vol_avg * vol_plasma
-        )
-
-        m_plasma_alpha = (
-            nd_plasma_alphas_thermal_vol_avg * vol_plasma
-        ) * constants.ALPHA_MASS
-
-        m_plasma_electron = constants.ELECTRON_MASS * (
-            nd_plasma_electrons_vol_avg * vol_plasma
-        )
-
-        m_plasma = m_plasma_electron + m_plasma_ions_total
-
-        return (
-            m_plasma_fuel_ions,
-            m_plasma_ions_total,
-            m_plasma_alpha,
-            m_plasma_electron,
-            m_plasma,
+        """Forward to :func:`_calculate_plasma_masses`."""
+        return _calculate_plasma_masses(
+            m_fuel_amu,
+            m_ions_total_amu,
+            nd_plasma_ions_total_vol_avg,
+            nd_plasma_fuel_ions_vol_avg,
+            nd_plasma_alphas_thermal_vol_avg,
+            vol_plasma,
+            nd_plasma_electrons_vol_avg,
         )
 
     @staticmethod
@@ -3130,31 +3847,13 @@ class Physics(Model):
         p_plasma_ohmic_mw: float,
         p_hcd_injected_total_mw: float,
     ) -> float:
-        """Calculate the total plasma heating power (Pₕₑₐₜ).
-
-        Parameters
-        ----------
-        f_p_alpha_plasma_deposited : float
-            Fraction of alpha power deposited in plasma.
-        p_alpha_total_mw : float
-            Total alpha power (MW).
-        p_non_alpha_charged_mw : float
-            Non-alpha charged particle heating power (MW).
-        p_plasma_ohmic_mw : float
-            Ohmic heating power (MW).
-        p_hcd_injected_total_mw : float
-            Total heating power from HCD injection (MW).
-
-        Returns
-        -------
-        float
-            Total plasma heating power (MW).
-        """
-        return (
-            f_p_alpha_plasma_deposited * p_alpha_total_mw
-            + p_non_alpha_charged_mw
-            + p_plasma_ohmic_mw
-            + p_hcd_injected_total_mw
+        """Forward to :func:`_calculate_total_plasma_heating_power`."""
+        return _calculate_total_plasma_heating_power(
+            f_p_alpha_plasma_deposited,
+            p_alpha_total_mw,
+            p_non_alpha_charged_mw,
+            p_plasma_ohmic_mw,
+            p_hcd_injected_total_mw,
         )
 
     @staticmethod
@@ -3163,35 +3862,10 @@ class Physics(Model):
         nd_plasma_vol_avg: float,
         temp_plasma_density_weighted_vol_avg_kev: float,
     ) -> tuple[float, float]:
-        """Calculate the stored thermal energy in the (W) plasma.
-
-        Parameters
-        ----------
-        vol_plasma : float
-            Plasma volume [m³].
-        nd_plasma_vol_avg : float
-            Volume averaged plasma density (⟨n⟩) [/m³].
-        temp_plasma_density_weighted_vol_avg_kev : float
-            Volume averaged density weighted plasma temperature (⟨T⟩ₙ) [keV].
-
-        Returns
-        -------
-        tuple[float, float]
-            A tuple containing:
-            - Volume averaged thermal energy density (J/m³).
-            - Total stored thermal energy in the plasma (J).
-
-        """
-        eden_plasma_thermal_vol_avg = (
-            1.5
-            * constants.KILOELECTRON_VOLT
-            * nd_plasma_vol_avg
-            * temp_plasma_density_weighted_vol_avg_kev
+        """Forward to :func:`_calculate_stored_thermal_energy`."""
+        return _calculate_stored_thermal_energy(
+            vol_plasma, nd_plasma_vol_avg, temp_plasma_density_weighted_vol_avg_kev
         )
-
-        e_plasma_thermal = eden_plasma_thermal_vol_avg * vol_plasma
-
-        return eden_plasma_thermal_vol_avg, e_plasma_thermal
 
     def calculate_stored_thermal_energy_profiles(self) -> None:
         """Calculate the per-point electron thermal energy profile.
@@ -3211,19 +3885,21 @@ class Physics(Model):
         self.data.physics.eden_plasma_ions_thermal_profile, _ = (
             self.calaculate_stored_thermal_energy(
                 vol_plasma=1.0,
-                nd_plasma_vol_avg=self.plasma_profile.neprofile.profile_y
-                * (
-                    self.data.physics.nd_plasma_ions_total_vol_avg
-                    / self.data.physics.nd_plasma_electrons_vol_avg
+                nd_plasma_vol_avg=_ion_density_profile(
+                    self.plasma_profile.neprofile.profile_y,
+                    self.data.physics.nd_plasma_ions_total_vol_avg,
+                    self.data.physics.nd_plasma_electrons_vol_avg,
                 ),
-                temp_plasma_density_weighted_vol_avg_kev=self.plasma_profile.teprofile.profile_y
-                * self.data.physics.f_temp_plasma_ion_electron,
+                temp_plasma_density_weighted_vol_avg_kev=_ion_temperature_profile(
+                    self.plasma_profile.teprofile.profile_y,
+                    self.data.physics.f_temp_plasma_ion_electron,
+                ),
             )
         )
 
-        self.data.physics.eden_plasma_thermal_profile = (
-            self.data.physics.eden_plasma_electrons_thermal_profile
-            + self.data.physics.eden_plasma_ions_thermal_profile
+        self.data.physics.eden_plasma_thermal_profile = _total_thermal_energy(
+            self.data.physics.eden_plasma_electrons_thermal_profile,
+            self.data.physics.eden_plasma_ions_thermal_profile,
         )
 
         self.data.physics.e_plasma_electrons_thermal_profile = (
@@ -3244,9 +3920,9 @@ class Physics(Model):
             )
         )
 
-        self.data.physics.e_plasma_thermal_profile = (
-            self.data.physics.e_plasma_electrons_thermal_profile
-            + self.data.physics.e_plasma_ions_thermal_profile
+        self.data.physics.e_plasma_thermal_profile = _total_thermal_energy(
+            self.data.physics.e_plasma_electrons_thermal_profile,
+            self.data.physics.e_plasma_ions_thermal_profile,
         )
 
 
@@ -3256,42 +3932,42 @@ def res_diff_time(rmajor, res_plasma, kappa95):
     Parameters
     ----------
     rmajor :
-        plasma major radius (m)
+        Plasma major radius [m].
     res_plasma :
-        plasma resistivity (Ohms)
+        Plasma resistivity [Ohms].
     kappa95 :
-        plasma elongation at 95% flux surface
+        Plasma elongation at 95% flux surface.
 
     """
     return 2 * constants.RMU0 * rmajor / (res_plasma * kappa95)
 
 
 def reinke_tsep(b_plasma_toroidal_on_axis, flh, qstar, rmajor, eps, fgw, kappa, lhat):
-    """Function for calculating upstream temperature(keV) in Reinke model
-    This function calculates the upstream temperature in the
-    divertor/SoL model used for the Reinke citerion.
-    Issue #707
+    """Calculate the upstream separatrix electron temperature [keV].
+
+    Uses Reinke's scaling (see issue #707).
     M.L. Reinke 2017 Nucl. Fusion 57 034004
 
     Parameters
     ----------
     ---------_
     b_plasma_toroidal_on_axis :
-        toroidal field on axis (T)
+        Toroidal field on axis [T].
     flh :
-        fraction of Psep/P_LH
+        Fraction of Psep/P_LH.
     qstar :
-        safety factor similar to q95 (see #707)
+        Safety factor similar to q95 (see #707).
     rmajor :
-        major radius (m)
+        Major radius [m].
     eps :
-        inverse aspect ratio
+        Inverse aspect ratio.
     fgw :
-        ratio of volume averaged density to n_GW
+        Dimensionless density ratio raised to the power 0.21. PROCESS supplies
+        the Greenwald density limit divided by the volume-averaged electron density.
     kappa :
-        elongation
+        Elongation.
     lhat :
-        connection length factor
+        Connection length factor.
     """
     kappa_0 = 2.0e3  # Stangeby W/m/eV^(7/2)
 
@@ -3354,6 +4030,650 @@ class BetaComponentLimits(IntEnum):
         return self._full_name_
 
 
+@nb.njit(cache=True)
+def _calculate_plasma_beta(
+    pres_plasma: float | np.ndarray, b_field: float | np.ndarray
+) -> float | np.ndarray:
+    """Calculate the plasma beta (β) for a given pressure and field.
+
+    Plasma beta is the ratio of plasma pressure to magnetic pressure.
+
+    Parameters
+    ----------
+    pres_plasma : float | np.ndarray
+        Plasma pressure [Pa].
+    b_field : float | np.ndarray
+        Magnetic field strength [T].
+
+    Returns
+    -------
+    float | np.ndarray
+        The plasma beta [dimensionless].
+    """
+    return 2 * constants.RMU0 * pres_plasma / (b_field**2)
+
+
+@nb.njit(cache=True)
+def _calculate_beta_norm_max_wesson(ind_plasma_internal_norm: float) -> float:
+    """Calculate the Wesson normalsied beta upper limit.
+
+    Parameters
+    ----------
+    ind_plasma_internal_norm : float
+        Plasma normalised internal inductance.
+
+
+    Returns
+    -------
+    float
+        The Wesson normalised beta upper limit.
+
+    Notes
+    -----
+         - It is recommended to use this method with the other Wesson relations
+           for normalsied internal inductance and current profile index.
+         - This fit is derived from the DIII-D database for β_N >= 2.5
+
+    References
+    ----------
+         - Wesson, J. (2011) Tokamaks. 4th Edition, 2011 Oxford Science
+           Publications, International Series of Monographs on Physics, Volume 149.
+
+         - T. T. S et al., “Profile Optimization and High Beta Discharges and
+           Stability of High Elongation Plasmas in the DIII-D Tokamak,” Osti.gov,
+           Oct. 1990. https://www.osti.gov/biblio/6194284 (accessed Dec. 19, 2024).
+
+    """
+    return 4 * ind_plasma_internal_norm
+
+
+@nb.njit(cache=True)
+def _calculate_beta_norm_max_original(eps: float) -> float:
+    """Calculate the original scaling law normalsied beta upper limit.
+
+    Parameters
+    ----------
+    eps : float
+        Plasma normalised internal inductance.
+
+    Returns
+    -------
+    float
+
+    References
+    ----------
+        The original scaling law normalised beta upper limit.
+
+    """
+    return 2.7 * (1.0 + 5.0 * eps**3.5)
+
+
+@nb.njit(cache=True)
+def _calculate_beta_norm_max_menard(eps: float) -> float:
+    """Calculate the Menard normalsied beta upper limit.
+
+    Parameters
+    ----------
+    eps : float
+        Plasma normalised internal inductance.
+
+    Returns
+    -------
+    float
+        The Menard normalised beta upper limit.
+
+    Notes
+    -----
+        - Found as a reasonable fit to the computed no wall limit at f_BS ≈ 50%
+        - Uses maximum κ data from NSTX at A = 1.45, A = 1.75. Along with record
+          β_T data from DIII-D at A = 2.9 and high κ.
+
+    References
+    ----------
+        - J. E. Menard et al., “Fusion nuclear science facilities and pilot plants
+          based on the spherical tokamak,” Nuclear Fusion, vol. 56, no. 10,
+          p. 106023, Aug. 2016, doi: https://doi.org/10.1088/0029-5515/56/10/106023.
+
+    """
+    return 3.12 + 3.5 * eps**1.7
+
+
+@nb.njit(cache=True)
+def _calculate_beta_norm_max_tholerus(
+    c_beta: float, pres_plasma_on_axis: float, pres_plasma_vol_avg: float
+) -> float:
+    """Calculate the E. Tholerus normalized beta upper limit.
+
+    Parameters
+    ----------
+    c_beta : float
+        Pressure peaking factor coefficient.
+    pres_plasma_on_axis : float
+        Central plasma pressure [Pa].
+    pres_plasma_vol_avg : float
+        Volume-averaged plasma pressure [Pa].
+    c_beta : float
+
+    pres_plasma_on_axis : float
+
+    pres_plasma_vol_avg : float
+
+
+    Returns
+    -------
+    float
+        The E. Tholerus normalized beta upper limit.
+
+    Notes
+    -----
+        - This method calculates the normalized beta upper limit based on the
+          pressure peaking factor (Fp), which is defined as the ratio of the peak
+          pressure to the average pressure.
+        - The formula is derived from operational space studies of flat-top plasma
+          in the STEP power plant.
+
+    References
+    ----------
+        - E. Tholerus et al., “Flat-top plasma operational space of the STEP
+          power plant,” Nuclear Fusion, Aug. 2024,
+          doi: https://doi.org/10.1088/1741-4326/ad6ea2.
+
+    """
+    return 3.7 + (
+        (c_beta / (pres_plasma_on_axis / pres_plasma_vol_avg))
+        * (12.5 - 3.5 * (pres_plasma_on_axis / pres_plasma_vol_avg))
+    )
+
+
+@nb.njit(cache=True)
+def _calculate_beta_norm_max_stambaugh(
+    f_c_plasma_bootstrap: float, kappa: float, aspect: float
+) -> float:
+    """Calculate the Stambaugh normalized beta upper limit.
+
+    Parameters
+    ----------
+    f_c_plasma_bootstrap : float
+        Bootstrap current fraction.
+    kappa : float
+        Plasma separatrix elongation.
+    aspect : float
+        Plasma aspect ratio.
+
+
+    Returns
+    -------
+    float
+        The Stambaugh normalized beta upper limit.
+
+    Notes
+    -----
+        - This method calculates the normalized beta upper limit based on the
+          Stambaugh scaling.
+        - The formula is derived from empirical fits to high-performance,
+          steady-state tokamak equilibria.
+
+    References
+    ----------
+        - R. D. Stambaugh et al., “Fusion Nuclear Science Facility Candidates,”
+          Fusion Science and Technology, vol. 59, no. 2, pp. 279-307, Feb. 2011,
+          doi: https://doi.org/10.13182/fst59-279.
+
+        - Y. R. Lin-Liu and R. D. Stambaugh, “Optimum equilibria for high
+          performance, steady state tokamaks,” Nuclear Fusion, vol. 44, no. 4,
+          pp. 548-554, Mar. 2004, doi: https://doi.org/10.1088/0029-5515/44/4/009.
+
+    """
+    return (
+        f_c_plasma_bootstrap
+        * 10
+        * (-0.7748 + (1.2869 * kappa) - (0.2921 * kappa**2) + (0.0197 * kappa**3))
+        / (aspect**0.5523 * np.tanh((1.8524 + (0.2319 * kappa)) / aspect**0.6163))
+    )
+
+
+@nb.njit(cache=True)
+def _calculate_normalised_beta(
+    beta: float, rminor: float, c_plasma: float, b_field: float
+) -> float:
+    """Calculate normalised beta (β_N).
+
+    Parameters
+    ----------
+    beta : float
+        Plasma beta (fraction).
+    rminor : float
+        Plasma minor radius [m].
+    c_plasma : float
+        Plasma current [A].
+    b_field : float
+        Magnetic field [T].
+
+    Returns
+    -------
+    float
+        Normalised beta.
+
+    Notes
+    -----
+    - 1.0e8 is a conversion factor to get beta_N in standard units, as plasma
+      current is normally in MA and beta is in percentage instead of fraction.
+
+    """
+    return 1.0e8 * (beta * rminor * b_field) / c_plasma
+
+
+@nb.njit(cache=True)
+def _calculate_plasma_energy_from_beta(
+    beta: float, b_field: float, vol_plasma: float
+) -> float:
+    """Calculate plasma thermal energy from beta.
+
+    E_plasma = 1.5 * β * B² / (2 * μ_0) * V
+
+    Parameters
+    ----------
+    beta : float
+        Plasma beta (fraction).
+    b_field : float
+        Magnetic field [T].
+    vol_plasma : float
+        Plasma volume [m³].
+
+    Returns
+    -------
+    float
+        Plasma energy [J].
+    """
+    return (1.5e0 * beta * b_field**2) / (2.0e0 * constants.RMU0) * vol_plasma
+
+
+@nb.njit(cache=True)
+def _calculate_beta_limit_from_norm(
+    b_plasma_toroidal_on_axis: float,
+    beta_norm_max: float,
+    plasma_current: float,
+    rminor: float,
+) -> float:
+    """Calculate the maximum allowed beta (β) from a given normalised (β_N).
+
+    This subroutine calculates the beta limit using the algorithm documented in
+    AEA FUS 172.
+    The limit applies to beta defined with respect to the total B-field.
+    Switch i_beta_component determines which components of beta to include.
+
+    Parameters
+    ----------
+    b_plasma_toroidal_on_axis : float
+        Toroidal B-field on plasma axis [T].
+    beta_norm_max : float
+        Troyon-like g coefficient.
+    plasma_current : float
+        Plasma current [A].
+    rminor : float
+        Plasma minor axis [m].
+
+    Returns
+    -------
+    float
+        Beta limit as defined below.
+
+    Notes
+    -----
+        - If i_beta_component = 0, then the limit is applied to the total beta.
+        - If i_beta_component = 1, then the limit is applied to the thermal
+          beta only.
+        - If i_beta_component = 2, then the limit is applied to the thermal
+          + neutral beam beta components.
+        - If i_beta_component = 3, then the limit is applied to the toroidal beta.
+
+        - The default value for the g coefficient is beta_norm_max = 3.5.
+
+    References
+    ----------
+        - F. Troyon et.al,  “Beta limit in tokamaks. Experimental and computational
+          status,” Plasma Physics and Controlled Fusion, vol. 30, no. 11,
+          pp. 1597-1609, Oct. 1988,doi: https://doi.org/10.1088/0741-3335/30/11/019.
+
+        - T.C.Hender et.al., 'Physics Assessment of the European Reactor Study',
+          AEA FUS 172, 1992
+    """
+    # Multiplied by 0.01 to convert from % to fraction
+    return (
+        0.01
+        * beta_norm_max
+        * (plasma_current / 1.0e6)
+        / (rminor * b_plasma_toroidal_on_axis)
+    )
+
+
+@nb.njit(cache=True)
+def _calculate_poloidal_beta(
+    b_plasma_total: float, b_plasma_poloidal_average: float, beta: float
+) -> float:
+    """Calculates total poloidal beta (β_p)
+
+    Parameters
+    ----------
+    b_plasma_poloidal_average : float
+        The average poloidal magnetic field of the plasma [T].
+    beta : float
+        The plasma beta, a dimensionless parameter representing the ratio of plasma
+        pressure to magnetic pressure.
+
+    Returns
+    -------
+    float
+        The calculated total poloidal beta.
+
+    References
+    ----------
+    - J.P. Freidberg, "Plasma physics and fusion energy",
+     Cambridge University Press (2007) Page 270 ISBN 0521851076
+
+    """
+    return beta * (b_plasma_total / b_plasma_poloidal_average) ** 2
+
+
+@nb.njit(cache=True)
+def _external_plasma_inductance(eps: float, kappa: float, rmajor: float) -> float:
+    """Return external inductance (H), Hirshman and Neilson (1986).
+
+    See The Physics of Fluids 29, 790-793, doi:10.1063/1.865934.
+    """
+    aeps = (1.0 + 1.81 * np.sqrt(eps) + 2.05 * eps) * np.log(8.0 / eps) - (
+        2.0 + 9.25 * np.sqrt(eps) - 1.21 * eps
+    )
+    beps = 0.73 * np.sqrt(eps) * (1.0 + 2.0 * eps**4 - 6.0 * eps**5 + 3.7 * eps**6)
+    return rmajor * constants.RMU0 * aeps * (1.0 - eps) / (1.0 - eps + beps * kappa)
+
+
+@nb.njit(cache=True)
+def _calculate_volt_second_requirements(
+    csawth: float,
+    geometry: tuple[float, float, float],
+    current_fractions: tuple[float, float],
+    res_plasma: float,
+    plasma_current: float,
+    timing: tuple[float, float],
+    ind_plasma_internal_norm: float,
+) -> tuple[float, float, float, float, float, float, float, float]:
+    """Return internal flux, total inductance, five fluxes, and loop voltage.
+
+    Fluxes are in Wb, inductance in H, and voltage in V. geometry is
+    (eps, kappa, rmajor in m), current_fractions is (inductive, Ejima),
+    and timing is (fusion ramp, burn), both in seconds.
+
+    See Ejima et al. (1982), doi:10.1088/0029-5515/22/10/006, and Jardin
+    et al. (1994), doi:10.1088/0029-5515/34/8/i07.
+    """
+    eps, kappa, rmajor = geometry
+    t_plant_pulse_fusion_ramp, t_plant_pulse_burn = timing
+    f_c_plasma_inductive, ejima_coeff = current_fractions
+    ind_plasma_internal = constants.RMU0 * rmajor * ind_plasma_internal_norm / 2.0
+    vs_plasma_internal = ind_plasma_internal * plasma_current
+    # Start-up resistive component, ITER formula without the 10 V-s add-on.
+    vs_res_ramp = ejima_coeff * constants.RMU0 * plasma_current * rmajor
+    ind_plasma_external = _external_plasma_inductance(eps, kappa, rmajor)
+    ind_plasma_total = ind_plasma_external + ind_plasma_internal
+    vs_self_ind_ramp = ind_plasma_total * plasma_current
+    vs_plasma_ramp_required = vs_res_ramp + vs_self_ind_ramp
+    v_plasma_loop_burn = plasma_current * res_plasma * f_c_plasma_inductive
+    # Account for MHD sawtooth effects during flat-top.
+    v_burn_resistive = v_plasma_loop_burn * csawth
+    # First-iteration burn time may be incorrect for a pulsed reactor.
+    vs_plasma_burn_required = v_burn_resistive * (
+        t_plant_pulse_fusion_ramp + t_plant_pulse_burn
+    )
+    vs_plasma_total_required = vs_plasma_ramp_required + vs_plasma_burn_required
+    return (
+        vs_plasma_internal,
+        ind_plasma_total,
+        vs_plasma_burn_required,
+        vs_plasma_ramp_required,
+        vs_self_ind_ramp,
+        vs_res_ramp,
+        vs_plasma_total_required,
+        v_plasma_loop_burn,
+    )
+
+
+@nb.njit(cache=True)
+def _calculate_normalised_internal_inductance_iter_3(
+    b_plasma_poloidal_vol_avg: float, c_plasma: float, vol_plasma: float, rmajor: float
+) -> float:
+    """Calculate the normalised internal inductance using ITER-3 scaling lᵢ(3).
+
+    Parameters
+    ----------
+    b_plasma_poloidal_vol_avg : float
+        Volume-averaged poloidal magnetic field [T].
+    c_plasma : float
+        Plasma current [A].
+    vol_plasma : float
+        Plasma volume [m^3].
+    rmajor : float
+        Plasma major radius [m].
+
+    Returns
+    -------
+    float
+        The lᵢ(3) normalised internal inductance.
+
+    References
+    ----------
+        - T. C. Luce, D. A. Humphreys, G. L. Jackson, and W. M. Solomon,
+        “Inductive flux usage and its optimization in tokamak operation,”
+        Nuclear Fusion, vol. 54, no. 9, p. 093005, Jul. 2014,
+        doi: https://doi.org/10.1088/0029-5515/54/9/093005.
+
+        - G. L. Jackson et al., “ITER startup studies in the DIII-D tokamak,”
+        Nuclear Fusion, vol. 48, no. 12, p. 125002, Nov. 2008,
+        doi: https://doi.org/10.1088/0029-5515/48/12/125002.
+
+    """
+    return (
+        2
+        * vol_plasma
+        * b_plasma_poloidal_vol_avg**2
+        / (constants.RMU0**2 * c_plasma**2 * rmajor)
+    )
+
+
+@nb.njit(cache=True)
+def _calculate_internal_inductance_menard(kappa: float) -> float:
+    """Calculate the Menard plasma normalized internal inductance.
+
+    Parameters
+    ----------
+    kappa : float
+        Plasma separatrix elongation.
+
+    Returns
+    -------
+    float
+        The Menard plasma normalised internal inductance.
+
+    Notes
+    -----
+        - This relation is based off of data from NSTX for l_i in the range of
+          0.4-0.85. This model is only recommended to be used for ST's with
+          kappa > 2.5
+
+    References
+    ----------
+        - J. E. Menard et al., “Fusion nuclear science facilities and pilot plants
+          based on the spherical tokamak,” Nuclear Fusion, vol. 56, no. 10,
+          p. 106023, Aug. 2016, doi: https://doi.org/10.1088/0029-5515/56/10/106023.
+
+    """
+    return 3.4 - kappa
+
+
+@nb.njit(cache=True)
+def _calculate_internal_inductance_wesson(alphaj: float) -> float:
+    """Calculate the Wesson plasma normalized internal inductance.
+
+    Parameters
+    ----------
+    alphaj : float
+        Current profile index.
+
+    Returns
+    -------
+    float
+        The Wesson plasma normalised internal inductance.
+
+    Notes
+    -----
+        - It is recommended to use this method with the other Wesson relations for
+          normalised beta and current profile index.
+        - This relation is only true for the cyclindrical plasma approximation with
+          parabolic profiles.
+
+    References
+    ----------
+        - Wesson, J. (2011) Tokamaks. 4th Edition, 2011 Oxford Science Publications,
+        International Series of Monographs on Physics, Volume 149.
+
+    """
+    return np.log(1.65 + 0.89 * alphaj)
+
+
+@nb.njit(cache=True)
+def _fast_alpha_thermal_beta(
+    b_plasma_poloidal_average: float,
+    b_plasma_toroidal_on_axis: float,
+    nd_plasma_electrons_vol_avg: float,
+    nd_plasma_ions_total_vol_avg: float,
+    temp_plasma_electron_density_weighted_kev: float,
+    temp_plasma_ion_density_weighted_kev: float,
+) -> float:
+    """Return thermal beta for the fast-alpha scaling."""
+    return (
+        2.0
+        * constants.RMU0
+        * constants.KILOELECTRON_VOLT
+        * (
+            nd_plasma_electrons_vol_avg * temp_plasma_electron_density_weighted_kev
+            + nd_plasma_ions_total_vol_avg * temp_plasma_ion_density_weighted_kev
+        )
+        / (b_plasma_toroidal_on_axis**2 + b_plasma_poloidal_average**2)
+    )
+
+
+@nb.njit(cache=True)
+def _fast_alpha_ipdg89(
+    nd_plasma_fuel_ions_vol_avg: float,
+    nd_plasma_electrons_vol_avg: float,
+    temp_plasma_electron_density_weighted_kev: float,
+    temp_plasma_ion_density_weighted_kev: float,
+) -> float:
+    """Return the IPDG89 fast-alpha scaling factor."""
+    return min(
+        0.3,
+        0.29
+        * (nd_plasma_fuel_ions_vol_avg / nd_plasma_electrons_vol_avg) ** 2
+        * (
+            (
+                temp_plasma_electron_density_weighted_kev
+                + temp_plasma_ion_density_weighted_kev
+            )
+            / 20.0
+            - 0.37
+        ),
+    )
+
+
+@nb.njit(cache=True)
+def _fast_alpha_ward(
+    nd_plasma_fuel_ions_vol_avg: float,
+    nd_plasma_electrons_vol_avg: float,
+    temp_plasma_electron_density_weighted_kev: float,
+    temp_plasma_ion_density_weighted_kev: float,
+) -> float:
+    """Return the Ward fast-alpha scaling factor."""
+    return min(
+        0.30,
+        0.26
+        * (nd_plasma_fuel_ions_vol_avg / nd_plasma_electrons_vol_avg) ** 2
+        * np.sqrt(
+            max(
+                0.0,
+                (
+                    (
+                        temp_plasma_electron_density_weighted_kev
+                        + temp_plasma_ion_density_weighted_kev
+                    )
+                    / 20.0
+                    - 0.65
+                ),
+            )
+        ),
+    )
+
+
+@nb.njit(cache=True)
+def _scale_fast_alpha_beta(
+    beta_thermal: float,
+    fact: float,
+    pden_alpha_total_vol_avg_mw: float,
+    pden_plasma_alpha_vol_avg_mw: float,
+) -> float:
+    """Return fast-alpha beta from thermal beta and alpha power densities."""
+    fact = max(fact, 0.0)
+    fact2 = pden_alpha_total_vol_avg_mw / pden_plasma_alpha_vol_avg_mw
+    return beta_thermal * fact * fact2
+
+
+def _refer_beta_to_field(beta: float, b_total: float, b_component: float) -> float:
+    """Refer beta to a component magnetic field."""
+    return beta * (b_total / b_component) ** 2
+
+
+def _total_beta(
+    beta_thermal_vol_avg: float, beta_fast_alpha: float, beta_beam: float
+) -> float:
+    """Sum the thermal, fast-alpha and beam beta components."""
+    return beta_thermal_vol_avg + beta_fast_alpha + beta_beam
+
+
+def _toroidal_beta(
+    beta_total_vol_avg: float, b_plasma_total: float, b_plasma_toroidal_on_axis: float
+) -> float:
+    """Multiply total beta by the squared total-to-on-axis toroidal field ratio."""
+    return beta_total_vol_avg * b_plasma_total**2 / b_plasma_toroidal_on_axis**2
+
+
+def _inverse_aspect_scaled_beta(beta_poloidal_vol_avg: float, eps: float) -> float:
+    """Scale poloidal beta by inverse aspect ratio."""
+    return beta_poloidal_vol_avg * eps
+
+
+def _mirror_profile(profile: np.ndarray) -> np.ndarray:
+    """Reflect the radial profile, retaining both samples at the axis."""
+    return np.concatenate([profile[::-1], profile])
+
+
+def _toroidal_beta_profile(
+    pres_profile_total: np.ndarray, b_plasma_toroidal_profile: np.ndarray
+) -> np.ndarray:
+    """Calculate radial beta from local total pressure and toroidal field."""
+    return np.array([
+        _calculate_plasma_beta(
+            pres_plasma=pres_profile_total[i], b_field=b_plasma_toroidal_profile[i]
+        )
+        for i in range(len(b_plasma_toroidal_profile))
+    ])
+
+
+def _fast_particle_beta_fraction(
+    beta_fast_alpha: float, beta_beam: float, beta_thermal_vol_avg: float
+) -> float:
+    """Return the ratio of fast-particle beta to thermal beta."""
+    return (beta_fast_alpha + beta_beam) / beta_thermal_vol_avg
+
+
 class PlasmaBeta(Model):
     """Class to hold plasma beta calculations for plasma processing."""
 
@@ -3372,10 +4692,10 @@ class PlasmaBeta(Model):
 
         Parameters
         ----------
-        model: BetaNormMaxModel :
+        model : BetaNormMaxModel
 
-        physics_data: PhysicsData
-            data structure object containing physics data
+        physics_data : PhysicsData
+            Data structure object containing physics data.
         """
         model_map = {
             BetaNormMaxModel.USER_INPUT: physics_data.beta_norm_max,
@@ -3399,20 +4719,19 @@ class PlasmaBeta(Model):
         # Thermal beta is derived directly from the current plasma state.
         self.data.physics.beta_thermal_vol_avg = self.calculate_plasma_beta(
             pres_plasma=(
-                constants.KILOELECTRON_VOLT
-                * (
-                    self.data.physics.nd_plasma_electrons_vol_avg
-                    * self.data.physics.temp_plasma_electron_density_weighted_kev
-                    + self.data.physics.nd_plasma_ions_total_vol_avg
-                    * self.data.physics.temp_plasma_ion_density_weighted_kev
+                _density_weighted_thermal_pressure(
+                    self.data.physics.nd_plasma_electrons_vol_avg,
+                    self.data.physics.temp_plasma_electron_density_weighted_kev,
+                    self.data.physics.nd_plasma_ions_total_vol_avg,
+                    self.data.physics.temp_plasma_ion_density_weighted_kev,
                 )
             ),
             b_field=self.data.physics.b_plasma_total,
         )
 
         # Fast-alpha beta is calculated here so all tokamak beta calculations are
-        # owned by PlasmaBeta.run(). Keep fast_alpha_beta() unchanged because it is
-        # also called directly by the stellarator physics model.
+        # owned by PlasmaBeta.run(). The stellarator also calls the compatibility
+        # adapter directly with its own numerical operands and model selection.
         self.data.physics.beta_fast_alpha = self.fast_alpha_beta(
             b_plasma_poloidal_average=self.data.physics.b_plasma_surface_poloidal_average,
             b_plasma_toroidal_on_axis=self.data.physics.b_plasma_toroidal_on_axis,
@@ -3428,10 +4747,10 @@ class PlasmaBeta(Model):
         )
 
         # Total beta is derived from the thermal and fast-particle components.
-        self.data.physics.beta_total_vol_avg = (
-            self.data.physics.beta_thermal_vol_avg
-            + self.data.physics.beta_fast_alpha
-            + self.data.physics.beta_beam
+        self.data.physics.beta_total_vol_avg = _total_beta(
+            self.data.physics.beta_thermal_vol_avg,
+            self.data.physics.beta_fast_alpha,
+            self.data.physics.beta_beam,
         )
 
         # -----------------------------------------------------
@@ -3502,10 +4821,10 @@ class PlasmaBeta(Model):
         # Derived beta components
         # -----------------------------------------------------
 
-        self.data.physics.beta_toroidal_vol_avg = (
-            self.data.physics.beta_total_vol_avg
-            * self.data.physics.b_plasma_total**2
-            / self.data.physics.b_plasma_toroidal_on_axis**2
+        self.data.physics.beta_toroidal_vol_avg = _toroidal_beta(
+            self.data.physics.beta_total_vol_avg,
+            self.data.physics.b_plasma_total,
+            self.data.physics.b_plasma_toroidal_on_axis,
         )
 
         # Calculate self.data.physics.beta poloidal [-]
@@ -3515,43 +4834,29 @@ class PlasmaBeta(Model):
             beta=self.data.physics.beta_total_vol_avg,
         )
 
-        self.data.physics.beta_poloidal_eps = (
-            self.data.physics.beta_poloidal_vol_avg * self.data.physics.eps
+        self.data.physics.beta_poloidal_eps = _inverse_aspect_scaled_beta(
+            self.data.physics.beta_poloidal_vol_avg, self.data.physics.eps
         )
 
-        self.data.physics.beta_thermal_poloidal_vol_avg = (
-            self.data.physics.beta_thermal_vol_avg
-            * (
-                self.data.physics.b_plasma_total
-                / self.data.physics.b_plasma_surface_poloidal_average
-            )
-            ** 2
+        self.data.physics.beta_thermal_poloidal_vol_avg = _refer_beta_to_field(
+            self.data.physics.beta_thermal_vol_avg,
+            self.data.physics.b_plasma_total,
+            self.data.physics.b_plasma_surface_poloidal_average,
         )
 
-        self.data.physics.beta_thermal_toroidal_vol_avg = (
-            self.data.physics.beta_thermal_vol_avg
-            * (
-                self.data.physics.b_plasma_total
-                / self.data.physics.b_plasma_toroidal_on_axis
-            )
-            ** 2
+        self.data.physics.beta_thermal_toroidal_vol_avg = _refer_beta_to_field(
+            self.data.physics.beta_thermal_vol_avg,
+            self.data.physics.b_plasma_total,
+            self.data.physics.b_plasma_toroidal_on_axis,
         )
 
         # =======================================================
 
         # Mirror the pressure profiles to match the doubled toroidal field profile
-        pres_profile_total = np.concatenate([
-            self.data.physics.pres_plasma_thermal_total_profile[::-1],
-            self.data.physics.pres_plasma_thermal_total_profile,
-        ])
-
-        self.data.physics.beta_thermal_toroidal_profile = np.array([
-            self.calculate_plasma_beta(
-                pres_plasma=pres_profile_total[i],
-                b_field=self.data.physics.b_plasma_toroidal_profile[i],
-            )
-            for i in range(len(self.data.physics.b_plasma_toroidal_profile))
-        ])
+        self.data.physics.beta_thermal_toroidal_profile = _toroidal_beta_profile(
+            _mirror_profile(self.data.physics.pres_plasma_thermal_total_profile),
+            self.data.physics.b_plasma_toroidal_profile,
+        )
 
         # =======================================================
 
@@ -3562,27 +4867,23 @@ class PlasmaBeta(Model):
             b_field=self.data.physics.b_plasma_toroidal_on_axis,
         )
 
-        self.data.physics.beta_norm_toroidal = (
-            self.data.physics.beta_norm_total
-            * (
-                self.data.physics.b_plasma_total
-                / self.data.physics.b_plasma_toroidal_on_axis
-            )
-            ** 2
+        self.data.physics.beta_norm_toroidal = _refer_beta_to_field(
+            self.data.physics.beta_norm_total,
+            self.data.physics.b_plasma_total,
+            self.data.physics.b_plasma_toroidal_on_axis,
         )
 
-        self.data.physics.beta_norm_poloidal = (
-            self.data.physics.beta_norm_total
-            * (
-                self.data.physics.b_plasma_total
-                / self.data.physics.b_plasma_surface_poloidal_average
-            )
-            ** 2
+        self.data.physics.beta_norm_poloidal = _refer_beta_to_field(
+            self.data.physics.beta_norm_total,
+            self.data.physics.b_plasma_total,
+            self.data.physics.b_plasma_surface_poloidal_average,
         )
 
-        self.data.physics.f_beta_alpha_beam_thermal = (
-            self.data.physics.beta_fast_alpha + self.data.physics.beta_beam
-        ) / self.data.physics.beta_thermal_vol_avg
+        self.data.physics.f_beta_alpha_beam_thermal = _fast_particle_beta_fraction(
+            self.data.physics.beta_fast_alpha,
+            self.data.physics.beta_beam,
+            self.data.physics.beta_thermal_vol_avg,
+        )
 
         # Plasma thermal energy derived from the thermal beta
         self.data.physics.e_plasma_beta_thermal = self.calculate_plasma_energy_from_beta(
@@ -3603,260 +4904,60 @@ class PlasmaBeta(Model):
     def calculate_plasma_beta(
         pres_plasma: float | np.ndarray, b_field: float | np.ndarray
     ) -> float | np.ndarray:
-        """Calculate the plasma beta (β) for a given pressure and field.
-
-        Plasma beta is the ratio of plasma pressure to magnetic pressure.
-
-        Parameters
-        ----------
-        pres_plasma : float | np.ndarray
-            Plasma pressure (in Pascals).
-        b_field : float | np.ndarray
-            Magnetic field strength (in Tesla).
-
-        Returns
-        -------
-        float | np.ndarray
-            The plasma beta (dimensionless).
-        """
-        return 2 * constants.RMU0 * pres_plasma / (b_field**2)
+        """Forward to :func:`_calculate_plasma_beta`."""
+        return _calculate_plasma_beta(pres_plasma, b_field)
 
     @staticmethod
     @nb.njit(cache=True)
     def calculate_beta_norm_max_wesson(ind_plasma_internal_norm: float) -> float:
-        """Calculate the Wesson normalsied beta upper limit.
-
-        Parameters
-        ----------
-        ind_plasma_internal_norm : float
-            Plasma normalised internal inductance
-
-
-        Returns
-        -------
-        float
-            The Wesson normalised beta upper limit.
-
-        Notes
-        -----
-             - It is recommended to use this method with the other Wesson relations
-               for normalsied internal inductance and current profile index.
-             - This fit is derived from the DIII-D database for β_N >= 2.5
-
-        References
-        ----------
-             - Wesson, J. (2011) Tokamaks. 4th Edition, 2011 Oxford Science
-               Publications, International Series of Monographs on Physics, Volume 149.
-
-             - T. T. S et al., “Profile Optimization and High Beta Discharges and
-               Stability of High Elongation Plasmas in the DIII-D Tokamak,” Osti.gov,
-               Oct. 1990. https://www.osti.gov/biblio/6194284 (accessed Dec. 19, 2024).
-
-        """
-        return 4 * ind_plasma_internal_norm
+        """Forward to :func:`_calculate_beta_norm_max_wesson`."""
+        return _calculate_beta_norm_max_wesson(ind_plasma_internal_norm)
 
     @staticmethod
     @nb.njit(cache=True)
     def calculate_beta_norm_max_original(eps: float) -> float:
-        """Calculate the original scaling law normalsied beta upper limit.
-
-        Parameters
-        ----------
-        eps : float
-            Plasma normalised internal inductance
-
-        Returns
-        -------
-        float
-
-        References
-        ----------
-            The original scaling law normalised beta upper limit.
-
-        """
-        return 2.7 * (1.0 + 5.0 * eps**3.5)
+        """Forward to :func:`_calculate_beta_norm_max_original`."""
+        return _calculate_beta_norm_max_original(eps)
 
     @staticmethod
     @nb.njit(cache=True)
     def calculate_beta_norm_max_menard(eps: float) -> float:
-        """Calculate the Menard normalsied beta upper limit.
-
-        Parameters
-        ----------
-        eps : float
-            Plasma normalised internal inductance
-
-        Returns
-        -------
-        float
-            The Menard normalised beta upper limit.
-
-        Notes
-        -----
-            - Found as a reasonable fit to the computed no wall limit at f_BS ≈ 50%
-            - Uses maximum κ data from NSTX at A = 1.45, A = 1.75. Along with record
-              β_T data from DIII-D at A = 2.9 and high κ.
-
-        References
-        ----------
-            - J. E. Menard et al., “Fusion nuclear science facilities and pilot plants
-              based on the spherical tokamak,” Nuclear Fusion, vol. 56, no. 10,
-              p. 106023, Aug. 2016, doi: https://doi.org/10.1088/0029-5515/56/10/106023.
-
-        """
-        return 3.12 + 3.5 * eps**1.7
+        """Forward to :func:`_calculate_beta_norm_max_menard`."""
+        return _calculate_beta_norm_max_menard(eps)
 
     @staticmethod
     @nb.njit(cache=True)
     def calculate_beta_norm_max_tholerus(
         c_beta: float, pres_plasma_on_axis: float, pres_plasma_vol_avg: float
     ) -> float:
-        """Calculate the E. Tholerus normalized beta upper limit.
-
-        Parameters
-        ----------
-        c_beta : float
-            Pressure peaking factor coefficient.
-        pres_plasma_on_axis : float
-            Central plasma pressure (Pa).
-        pres_plasma_vol_avg : float
-            Volume-averaged plasma pressure (Pa).
-        c_beta: float :
-
-        pres_plasma_on_axis: float :
-
-        pres_plasma_vol_avg: float :
-
-
-        Returns
-        -------
-        float
-            The E. Tholerus normalized beta upper limit.
-
-        Notes
-        -----
-            - This method calculates the normalized beta upper limit based on the
-              pressure peaking factor (Fp), which is defined as the ratio of the peak
-              pressure to the average pressure.
-            - The formula is derived from operational space studies of flat-top plasma
-              in the STEP power plant.
-
-        References
-        ----------
-            - E. Tholerus et al., “Flat-top plasma operational space of the STEP
-              power plant,” Nuclear Fusion, Aug. 2024,
-              doi: https://doi.org/10.1088/1741-4326/ad6ea2.
-
-        """
-        return 3.7 + (
-            (c_beta / (pres_plasma_on_axis / pres_plasma_vol_avg))
-            * (12.5 - 3.5 * (pres_plasma_on_axis / pres_plasma_vol_avg))
+        """Forward to :func:`_calculate_beta_norm_max_tholerus`."""
+        return _calculate_beta_norm_max_tholerus(
+            c_beta, pres_plasma_on_axis, pres_plasma_vol_avg
         )
 
     @staticmethod
     @nb.njit(cache=True)
     def calculate_beta_norm_max_stambaugh(
-        f_c_plasma_bootstrap: float,
-        kappa: float,
-        aspect: float,
+        f_c_plasma_bootstrap: float, kappa: float, aspect: float
     ) -> float:
-        """Calculate the Stambaugh normalized beta upper limit.
-
-        Parameters
-        ----------
-        f_c_plasma_bootstrap : float
-            Bootstrap current fraction.
-        kappa : float
-            Plasma separatrix elongation.
-        aspect : float
-            Plasma aspect ratio.
-
-
-        Returns
-        -------
-        float
-            The Stambaugh normalized beta upper limit.
-
-        Notes
-        -----
-            - This method calculates the normalized beta upper limit based on the
-              Stambaugh scaling.
-            - The formula is derived from empirical fits to high-performance,
-              steady-state tokamak equilibria.
-
-        References
-        ----------
-            - R. D. Stambaugh et al., “Fusion Nuclear Science Facility Candidates,”
-              Fusion Science and Technology, vol. 59, no. 2, pp. 279-307, Feb. 2011,
-              doi: https://doi.org/10.13182/fst59-279.
-
-            - Y. R. Lin-Liu and R. D. Stambaugh, “Optimum equilibria for high
-              performance, steady state tokamaks,” Nuclear Fusion, vol. 44, no. 4,
-              pp. 548-554, Mar. 2004, doi: https://doi.org/10.1088/0029-5515/44/4/009.
-
-        """
-        return (
-            f_c_plasma_bootstrap
-            * 10
-            * (-0.7748 + (1.2869 * kappa) - (0.2921 * kappa**2) + (0.0197 * kappa**3))
-            / (aspect**0.5523 * np.tanh((1.8524 + (0.2319 * kappa)) / aspect**0.6163))
-        )
+        """Forward to :func:`_calculate_beta_norm_max_stambaugh`."""
+        return _calculate_beta_norm_max_stambaugh(f_c_plasma_bootstrap, kappa, aspect)
 
     @staticmethod
     @nb.njit(cache=True)
     def calculate_normalised_beta(
         beta: float, rminor: float, c_plasma: float, b_field: float
     ) -> float:
-        """Calculate normalised beta (β_N).
-
-        Parameters
-        ----------
-        beta : float
-            Plasma beta (fraction).
-        rminor : float
-            Plasma minor radius (m).
-        c_plasma : float
-            Plasma current (A).
-        b_field : float
-            Magnetic field (T).
-
-        Returns
-        -------
-        float
-            Normalised beta.
-
-        Notes
-        -----
-        - 1.0e8 is a conversion factor to get beta_N in standard units, as plasma
-          current is normally in MA and beta is in percentage instead of fraction.
-
-        """
-        return 1.0e8 * (beta * rminor * b_field) / c_plasma
+        """Forward to :func:`_calculate_normalised_beta`."""
+        return _calculate_normalised_beta(beta, rminor, c_plasma, b_field)
 
     @staticmethod
     @nb.njit(cache=True)
     def calculate_plasma_energy_from_beta(
         beta: float, b_field: float, vol_plasma: float
     ) -> float:
-        """Calculate plasma thermal energy from beta.
-
-        E_plasma = 1.5 * β * B² / (2 * μ_0) * V
-
-        Parameters
-        ----------
-        beta : float
-            Plasma beta (fraction).
-        b_field : float
-            Magnetic field (T).
-        vol_plasma : float
-            Plasma volume (m³).
-
-        Returns
-        -------
-        float
-            Plasma energy (J).
-        """
-        return (1.5e0 * beta * b_field**2) / (2.0e0 * constants.RMU0) * vol_plasma
+        """Forward to :func:`_calculate_plasma_energy_from_beta`."""
+        return _calculate_plasma_energy_from_beta(beta, b_field, vol_plasma)
 
     @staticmethod
     @nb.njit(cache=True)
@@ -3866,55 +4967,9 @@ class PlasmaBeta(Model):
         plasma_current: float,
         rminor: float,
     ) -> float:
-        """Calculate the maximum allowed beta (β) from a given normalised (β_N).
-
-        This subroutine calculates the beta limit using the algorithm documented in
-        AEA FUS 172.
-        The limit applies to beta defined with respect to the total B-field.
-        Switch i_beta_component determines which components of beta to include.
-
-        Parameters
-        ----------
-        b_plasma_toroidal_on_axis : float
-            Toroidal B-field on plasma axis [T].
-        beta_norm_max : float
-            Troyon-like g coefficient.
-        plasma_current : float
-            Plasma current [A].
-        rminor : float
-            Plasma minor axis [m].
-
-        Returns
-        -------
-        float
-            Beta limit as defined below.
-
-        Notes
-        -----
-            - If i_beta_component = 0, then the limit is applied to the total beta.
-            - If i_beta_component = 1, then the limit is applied to the thermal
-              beta only.
-            - If i_beta_component = 2, then the limit is applied to the thermal
-              + neutral beam beta components.
-            - If i_beta_component = 3, then the limit is applied to the toroidal beta.
-
-            - The default value for the g coefficient is beta_norm_max = 3.5.
-
-        References
-        ----------
-            - F. Troyon et.al,  “Beta limit in tokamaks. Experimental and computational
-              status,” Plasma Physics and Controlled Fusion, vol. 30, no. 11,
-              pp. 1597-1609, Oct. 1988,doi: https://doi.org/10.1088/0741-3335/30/11/019.
-
-            - T.C.Hender et.al., 'Physics Assessment of the European Reactor Study',
-              AEA FUS 172, 1992
-        """
-        # Multiplied by 0.01 to convert from % to fraction
-        return (
-            0.01
-            * beta_norm_max
-            * (plasma_current / 1.0e6)
-            / (rminor * b_plasma_toroidal_on_axis)
+        """Forward to :func:`_calculate_beta_limit_from_norm`."""
+        return _calculate_beta_limit_from_norm(
+            b_plasma_toroidal_on_axis, beta_norm_max, plasma_current, rminor
         )
 
     @staticmethod
@@ -3922,28 +4977,8 @@ class PlasmaBeta(Model):
     def calculate_poloidal_beta(
         b_plasma_total: float, b_plasma_poloidal_average: float, beta: float
     ) -> float:
-        """Calculates total poloidal beta (β_p)
-
-        Parameters
-        ----------
-        b_plasma_poloidal_average : float
-            The average poloidal magnetic field of the plasma (in Tesla).
-        beta : float
-            The plasma beta, a dimensionless parameter representing the ratio of plasma
-            pressure to magnetic pressure.
-
-        Returns
-        -------
-        float
-            The calculated total poloidal beta.
-
-        References
-        ----------
-        - J.P. Freidberg, "Plasma physics and fusion energy",
-         Cambridge University Press (2007) Page 270 ISBN 0521851076
-
-        """
-        return beta * (b_plasma_total / b_plasma_poloidal_average) ** 2
+        """Forward to :func:`_calculate_poloidal_beta`."""
+        return _calculate_poloidal_beta(b_plasma_total, b_plasma_poloidal_average, beta)
 
     @staticmethod
     @nb.njit(cache=True)
@@ -3968,27 +5003,27 @@ class PlasmaBeta(Model):
         Parameters
         ----------
         b_plasma_poloidal_average : float
-            Poloidal field (T).
+            Poloidal field [T].
         b_plasma_toroidal_on_axis : float
-            Toroidal field on axis (T).
+            Toroidal field on axis [T].
         nd_plasma_electrons_vol_avg : float
-            Electron density (m⁻³).
+            Electron density [m⁻³].
         nd_plasma_fuel_ions_vol_avg : float
-            Fuel ion density (m⁻³).
+            Fuel ion density [m⁻³].
         nd_plasma_ions_total_vol_avg : float
-            Total ion density (m⁻³).
+            Total ion density [m⁻³].
         temp_plasma_electron_density_weighted_kev : float
-            Density-weighted electron temperature (keV).
+            Density-weighted electron temperature [keV].
         temp_plasma_ion_density_weighted_kev : float
-            Density-weighted ion temperature (keV).
+            Density-weighted ion temperature [keV].
         pden_alpha_total_vol_avg_mw : float
-            Alpha power per unit volume, from beams and plasma (MW/m³).
+            Alpha power per unit volume, from beams and plasma [MW/m³].
         pden_plasma_alpha_vol_avg_mw : float
-            Alpha power per unit volume just from plasma (MW/m³).
+            Alpha power per unit volume just from plasma [MW/m³].
         i_beta_fast_alpha : int
             Switch for fast alpha pressure method.
-        f_plasma_fuel_deuterium: float
-            Plasma deuterium fuel fraction
+        f_plasma_fuel_deuterium : float
+            Plasma deuterium fuel fraction.
 
         Returns
         -------
@@ -4014,60 +5049,41 @@ class PlasmaBeta(Model):
         """
         # Determine average fast alpha density
         if f_plasma_fuel_deuterium < 1.0:
-            beta_thermal = (
-                2.0
-                * constants.RMU0
-                * constants.KILOELECTRON_VOLT
-                * (
-                    nd_plasma_electrons_vol_avg
-                    * temp_plasma_electron_density_weighted_kev
-                    + nd_plasma_ions_total_vol_avg * temp_plasma_ion_density_weighted_kev
-                )
-                / (b_plasma_toroidal_on_axis**2 + b_plasma_poloidal_average**2)
+            beta_thermal = _fast_alpha_thermal_beta(
+                b_plasma_poloidal_average,
+                b_plasma_toroidal_on_axis,
+                nd_plasma_electrons_vol_avg,
+                nd_plasma_ions_total_vol_avg,
+                temp_plasma_electron_density_weighted_kev,
+                temp_plasma_ion_density_weighted_kev,
             )
 
             # jlion: This "fact" model is heavily flawed for smaller temperatures!
             # It is unphysical for a stellarator (high n low T)
             # IPDG89 fast alpha scaling
             if i_beta_fast_alpha == 0:
-                fact = min(
-                    0.3,
-                    0.29
-                    * (nd_plasma_fuel_ions_vol_avg / nd_plasma_electrons_vol_avg) ** 2
-                    * (
-                        (
-                            temp_plasma_electron_density_weighted_kev
-                            + temp_plasma_ion_density_weighted_kev
-                        )
-                        / 20.0
-                        - 0.37
-                    ),
+                fact = _fast_alpha_ipdg89(
+                    nd_plasma_fuel_ions_vol_avg,
+                    nd_plasma_electrons_vol_avg,
+                    temp_plasma_electron_density_weighted_kev,
+                    temp_plasma_ion_density_weighted_kev,
                 )
 
             # Modified scaling, D J Ward
             else:
-                fact = min(
-                    0.30,
-                    0.26
-                    * (nd_plasma_fuel_ions_vol_avg / nd_plasma_electrons_vol_avg) ** 2
-                    * np.sqrt(
-                        max(
-                            0.0,
-                            (
-                                (
-                                    temp_plasma_electron_density_weighted_kev
-                                    + temp_plasma_ion_density_weighted_kev
-                                )
-                                / 20.0
-                                - 0.65
-                            ),
-                        )
-                    ),
+                fact = _fast_alpha_ward(
+                    nd_plasma_fuel_ions_vol_avg,
+                    nd_plasma_electrons_vol_avg,
+                    temp_plasma_electron_density_weighted_kev,
+                    temp_plasma_ion_density_weighted_kev,
                 )
 
-            fact = max(fact, 0.0)
-            fact2 = pden_alpha_total_vol_avg_mw / pden_plasma_alpha_vol_avg_mw
-            beta_fast_alpha = beta_thermal * fact * fact2
+            beta_fast_alpha = _scale_fast_alpha_beta(
+                beta_thermal,
+                fact,
+                pden_alpha_total_vol_avg_mw,
+                pden_plasma_alpha_vol_avg_mw,
+            )
 
         else:  # negligible alpha production, alpha_power_density = p_beam_alpha_mw = 0
             beta_fast_alpha = 0.0
@@ -4438,7 +5454,7 @@ class PlasmaInductance(Model):
 
         Parameters
         ----------
-        model: IndInternalNormModel :
+        model : IndInternalNormModel
         """
         model_map = {
             IndInternalNormModel.USER_INPUT: self.data.physics.ind_plasma_internal_norm,
@@ -4462,125 +5478,15 @@ class PlasmaInductance(Model):
         t_plant_pulse_burn: float,
         ind_plasma_internal_norm: float,
     ) -> tuple[float, float, float, float, float, float]:
-        """Calculate the volt-second requirements and related parameters for plasma
-        physics.
-
-        Parameters
-        ----------
-        csawth : float
-            Coefficient for sawteeth effects
-        eps : float
-            Inverse aspect ratio
-        f_c_plasma_inductive : float
-            Fraction of plasma current produced inductively
-        ejima_coeff : float
-            Ejima coefficient for resistive start-up V-s component
-        kappa : float
-            Plasma elongation
-        rmajor : float
-            Plasma major radius (m)
-        res_plasma : float
-            Plasma resistance (ohm)
-        plasma_current : float
-            Plasma current (A)
-        t_plant_pulse_fusion_ramp : float
-            Heating time (s)
-        t_plant_pulse_burn : float
-            Burn time (s)
-        ind_plasma_internal_norm : float
-            Plasma normalized internal inductance
-
-
-        Returns
-        -------
-        tuple[float, float, float, float, float, float]
-            A tuple containing:
-            - vs_plasma_internal: Internal plasma volt-seconds (Wb)
-            - ind_plasma_internal: Plasma inductance (H)
-            - vs_plasma_burn_required: Volt-seconds needed during flat-top
-              (heat+burn) (Wb)
-            - vs_plasma_ramp_required: Volt-seconds needed during ramp-up (Wb)
-            - ind_plasma_total,: Internal and external plasma inductance V-s (Wb)
-            - vs_res_ramp: Resistive losses in start-up volt-seconds (Wb)
-            - vs_plasma_total_required: Total volt-seconds needed (Wb)
-
-        References
-        ----------
-            - S. Ejima, R. W. Callis, J. L. Luxon, R. D. Stambaugh, T. S. Taylor, and
-              J. C. Wesley, “Volt-second analysis and consumption in Doublet III
-              plasmas,” Nuclear Fusion, vol. 22, no. 10, pp. 1313-1319, Oct. 1982,
-              doi:https://doi.org/10.1088/0029-5515/22/10/006.
-
-            - S. C. Jardin, C. E. Kessel, and N Pomphrey,
-            “Poloidal flux linkage requirements for the International Thermonuclear
-            Experimental Reactor,” Nuclear Fusion, vol. 34, no. 8, pp. 1145-1160,
-            Aug. 1994, doi: https://doi.org/10.1088/0029-5515/34/8/i07.
-
-            - S. P. Hirshman and G. H. Neilson, “External inductance of an axisymmetric
-              plasma,” The Physics of Fluids, vol. 29, no. 3, pp. 790-793, Mar. 1986,
-              doi: https://doi.org/10.1063/1.865934.
-
-        """
-        # Plasma internal inductance
-
-        ind_plasma_internal = constants.RMU0 * rmajor * ind_plasma_internal_norm / 2.0
-
-        # Internal plasma flux (V-s) component
-        vs_plasma_internal = ind_plasma_internal * plasma_current
-
-        # Start-up resistive component
-        # Uses ITER formula without the 10 V-s add-on
-
-        vs_res_ramp = ejima_coeff * constants.RMU0 * plasma_current * rmajor
-
-        # ======================================================================
-
-        # Hirshman and Neilson fit for external inductance
-
-        aeps = (1.0 + 1.81 * np.sqrt(eps) + 2.05 * eps) * np.log(8.0 / eps) - (
-            2.0 + 9.25 * np.sqrt(eps) - 1.21 * eps
-        )
-        beps = 0.73 * np.sqrt(eps) * (1.0 + 2.0 * eps**4 - 6.0 * eps**5 + 3.7 * eps**6)
-
-        ind_plasma_external = (
-            rmajor * constants.RMU0 * aeps * (1.0 - eps) / (1.0 - eps + beps * kappa)
-        )
-
-        # ======================================================================
-
-        ind_plasma_total = ind_plasma_external + ind_plasma_internal
-
-        # Inductive V-s component
-
-        vs_self_ind_ramp = ind_plasma_total * plasma_current
-        vs_plasma_ramp_required = vs_res_ramp + vs_self_ind_ramp
-
-        # Plasma loop voltage during flat-top
-        # Include enhancement factor in flattop V-s requirement
-        # to account for MHD sawtooth effects.
-
-        v_plasma_loop_burn = plasma_current * res_plasma * f_c_plasma_inductive
-
-        v_burn_resistive = v_plasma_loop_burn * csawth
-
-        # N.B. t_plant_pulse_burn on first iteration will not be correct
-        # if the pulsed reactor option is used, but the value
-        # will be correct on subsequent calls.
-
-        vs_plasma_burn_required = v_burn_resistive * (
-            t_plant_pulse_fusion_ramp + t_plant_pulse_burn
-        )
-        vs_plasma_total_required = vs_plasma_ramp_required + vs_plasma_burn_required
-
-        return (
-            vs_plasma_internal,
-            ind_plasma_total,
-            vs_plasma_burn_required,
-            vs_plasma_ramp_required,
-            vs_self_ind_ramp,
-            vs_res_ramp,
-            vs_plasma_total_required,
-            v_plasma_loop_burn,
+        """Forward to :func:`_calculate_volt_second_requirements`."""
+        return _calculate_volt_second_requirements(
+            csawth,
+            (eps, kappa, rmajor),
+            (f_c_plasma_inductive, ejima_coeff),
+            res_plasma,
+            plasma_current,
+            (t_plant_pulse_fusion_ramp, t_plant_pulse_burn),
+            ind_plasma_internal_norm,
         )
 
     @staticmethod
@@ -4591,102 +5497,22 @@ class PlasmaInductance(Model):
         vol_plasma: float,
         rmajor: float,
     ) -> float:
-        """Calculate the normalised internal inductance using ITER-3 scaling lᵢ(3).
-
-        Parameters
-        ----------
-        b_plasma_poloidal_vol_avg : float
-            Volume-averaged poloidal magnetic field (T).
-        c_plasma : float
-            Plasma current (A).
-        vol_plasma : float
-            Plasma volume (m^3).
-        rmajor : float
-            Plasma major radius (m).
-
-        Returns
-        -------
-        float
-            The lᵢ(3) normalised internal inductance.
-
-        References
-        ----------
-            - T. C. Luce, D. A. Humphreys, G. L. Jackson, and W. M. Solomon,
-            “Inductive flux usage and its optimization in tokamak operation,”
-            Nuclear Fusion, vol. 54, no. 9, p. 093005, Jul. 2014,
-            doi: https://doi.org/10.1088/0029-5515/54/9/093005.
-
-            - G. L. Jackson et al., “ITER startup studies in the DIII-D tokamak,”
-            Nuclear Fusion, vol. 48, no. 12, p. 125002, Nov. 2008,
-            doi: https://doi.org/10.1088/0029-5515/48/12/125002.
-
-        """
-        return (
-            2
-            * vol_plasma
-            * b_plasma_poloidal_vol_avg**2
-            / (constants.RMU0**2 * c_plasma**2 * rmajor)
+        """Forward to :func:`_calculate_normalised_internal_inductance_iter_3`."""
+        return _calculate_normalised_internal_inductance_iter_3(
+            b_plasma_poloidal_vol_avg, c_plasma, vol_plasma, rmajor
         )
 
     @staticmethod
     @nb.njit(cache=True)
     def calculate_internal_inductance_menard(kappa: float) -> float:
-        """Calculate the Menard plasma normalized internal inductance.
-
-        Parameters
-        ----------
-        kappa : float
-            Plasma separatrix elongation.
-
-        Returns
-        -------
-        float
-            The Menard plasma normalised internal inductance.
-
-        Notes
-        -----
-            - This relation is based off of data from NSTX for l_i in the range of
-              0.4-0.85. This model is only recommended to be used for ST's with
-              kappa > 2.5
-
-        References
-        ----------
-            - J. E. Menard et al., “Fusion nuclear science facilities and pilot plants
-              based on the spherical tokamak,” Nuclear Fusion, vol. 56, no. 10,
-              p. 106023, Aug. 2016, doi: https://doi.org/10.1088/0029-5515/56/10/106023.
-
-        """
-        return 3.4 - kappa
+        """Forward to :func:`_calculate_internal_inductance_menard`."""
+        return _calculate_internal_inductance_menard(kappa)
 
     @staticmethod
     @nb.njit(cache=True)
     def calculate_internal_inductance_wesson(alphaj: float) -> float:
-        """Calculate the Wesson plasma normalized internal inductance.
-
-        Parameters
-        ----------
-        alphaj : float
-            Current profile index.
-
-        Returns
-        -------
-        float
-            The Wesson plasma normalised internal inductance.
-
-        Notes
-        -----
-            - It is recommended to use this method with the other Wesson relations for
-              normalised beta and current profile index.
-            - This relation is only true for the cyclindrical plasma approximation with
-              parabolic profiles.
-
-        References
-        ----------
-            - Wesson, J. (2011) Tokamaks. 4th Edition, 2011 Oxford Science Publications,
-            International Series of Monographs on Physics, Volume 149.
-
-        """
-        return np.log(1.65 + 0.89 * alphaj)
+        """Forward to :func:`_calculate_internal_inductance_wesson`."""
+        return _calculate_internal_inductance_wesson(alphaj)
 
     def output_volt_second_information(self):
         """Output volt-second information to file."""
@@ -4833,6 +5659,531 @@ class PlasmaInductance(Model):
         po.oblnkl(self.outfile)
 
 
+@nb.njit(cache=True)
+def _calculate_debye_length(
+    temp_plasma_species_kev: float | np.ndarray, nd_plasma_species: float | np.ndarray
+) -> float | np.ndarray:
+    """Calculate the Debye length for a plasma.
+
+    Parameters
+    ----------
+    temp_plasma_species_kev : float | np.ndarray
+        Species temperature in keV.
+    nd_plasma_species : float | np.ndarray
+        Species number density [/m^3].
+
+    Returns
+    -------
+    float | np.ndarray
+        Debye length in meters.
+
+    """
+    return (
+        (constants.EPSILON0 * temp_plasma_species_kev * constants.KILOELECTRON_VOLT)
+        / (nd_plasma_species * constants.ELECTRON_CHARGE**2)
+    ) ** 0.5
+
+
+@nb.njit(cache=True)
+def _calculate_lorentz_factor(velocity: float | np.ndarray) -> float | np.ndarray:
+    """Calculate the Lorentz factor for a given velocity.
+
+    Parameters
+    ----------
+    velocity : float | np.ndarray
+        Velocity in m/s.
+
+    Returns
+    -------
+    float | np.ndarray
+        Lorentz factor [dimensionless].
+
+    """
+    return 1 / (1 - (velocity / constants.SPEED_LIGHT) ** 2) ** 0.5
+
+
+@nb.njit(cache=True)
+def _calculate_relativistic_particle_speed(
+    e_kinetic: float | np.ndarray, mass: float
+) -> float | np.ndarray:
+    """Calculate the speed of a particle given its kinetic energy and mass using
+    relativistic mechanics.
+
+    Parameters
+    ----------
+    e_kinetic : float | np.ndarray
+        Kinetic energy in Joules.
+    mass : float
+        Mass of the particle in kg.
+
+    Returns
+    -------
+    float | np.ndarray
+        Speed of the particle in m/s.
+
+    """
+    return (
+        constants.SPEED_LIGHT
+        * (1 - (1 / ((e_kinetic / (mass * constants.SPEED_LIGHT**2)) + 1) ** 2)) ** 0.5
+    )
+
+
+@nb.njit(cache=True)
+def _calculate_coulomb_log_from_impact(
+    impact_param_max: float, impact_param_min: float
+) -> float:
+    """Calculate the Coulomb logarithm from maximum and minimum impact parameters.
+
+    Parameters
+    ----------
+    impact_param_max : float
+        Maximum impact parameter in meters.
+    impact_param_min : float
+        Minimum impact parameter in meters.
+
+    Returns
+    -------
+    float
+        Coulomb logarithm [dimensionless].
+
+    """
+    return np.log(impact_param_max / impact_param_min)
+
+
+@nb.njit(cache=True)
+def _calculate_classical_distance_of_closest_approach(
+    charge1: float, charge2: float, m_reduced: float, vel_relative: float | np.ndarray
+) -> float | np.ndarray:
+    """Calculate the classical distance of closest approach for two charged
+    particles.
+
+    Parameters
+    ----------
+    charge1 :
+        Charge of particle 1 in units of elementary charge.
+    charge2 :
+        Charge of particle 2 in units of elementary charge.
+    m_reduced :
+        Reduced mass of the two-particle system in kg.
+    vel_relative :
+        Relative velocity of the two particles in m/s.
+
+    Returns
+    -------
+    float | np.ndarray
+        Distance of closest approach in meters.
+    """
+    return (charge1 * charge2 * constants.ELECTRON_CHARGE**2) / (
+        2 * np.pi * constants.EPSILON0 * m_reduced * vel_relative**2
+    )
+
+
+@nb.njit(cache=True)
+def _calculate_debroglie_wavelength(
+    mass: float, velocity: float | np.ndarray
+) -> float | np.ndarray:
+    """Calculate the de Broglie wavelength of a particle.
+
+    Parameters
+    ----------
+    mass : float
+        Mass of the particle in kg.
+    velocity : float | np.ndarray
+        Velocity of the particle in m/s.
+
+    Returns
+    -------
+    float | np.ndarray
+        De Broglie wavelength in meters.
+
+
+    Note
+    ----
+    - Reduced Planck constant (h-bar) is used in the calculation as this is for
+      scattering.
+
+    """
+    return (constants.PLANCK_CONSTANT / (2 * np.pi)) / (mass * velocity)
+
+
+@nb.njit(cache=True)
+def _calculate_plasma_frequency(
+    nd_particle: float | np.ndarray, m_particle: float, z_particle: float
+) -> float | np.ndarray:
+    """Calculate the plasma frequency for a particle species.
+
+    Parameters
+    ----------
+    nd_particle : float | np.ndarray
+        Number density of the particle species [/m^3].
+    m_particle : float
+        Mass of the particle species [kg].
+    z_particle : float
+        Charge state of the particle species [dimensionless].
+
+    Returns
+    -------
+    float | np.ndarray
+        Plasma frequency in Hz.
+
+    """
+    return np.sqrt(
+        (nd_particle * z_particle**2 * constants.ELECTRON_CHARGE**2)
+        / (m_particle * constants.EPSILON0)
+    ) / (2 * np.pi)
+
+
+@nb.njit(cache=True)
+def _calculate_larmor_frequency(
+    b_field: float | np.ndarray, m_particle: float, z_particle: float
+) -> float | np.ndarray:
+    """Calculate the Larmor frequency for a particle species.
+
+    Parameters
+    ----------
+    b_field : float | np.ndarray
+        Magnetic field strength [T].
+    m_particle : float
+        Mass of the particle species [kg].
+    z_particle : float
+        Charge state of the particle species [dimensionless].
+
+    Returns
+    -------
+    float | np.ndarray
+        Larmor frequency in Hz.
+
+    """
+    return (z_particle * constants.ELECTRON_CHARGE * b_field) / (2 * np.pi * m_particle)
+
+
+@nb.njit(cache=True)
+def _calculate_upper_hybrid_frequency(
+    freq_plasma: float | np.ndarray, freq_larmor: float | np.ndarray
+) -> float | np.ndarray:
+    """Calculate the upper hybrid frequency for a particle species.
+
+    Parameters
+    ----------
+    freq_plasma : float | np.ndarray
+        Plasma frequency of the particle species [Hz].
+    freq_larmor : float | np.ndarray
+        Larmor frequency of the particle species [Hz].
+
+    Returns
+    -------
+    float | np.ndarray
+        Upper hybrid frequency in Hz.
+    """
+    return np.sqrt(freq_plasma**2 + freq_larmor**2)
+
+
+@nb.njit(cache=True)
+def _calculate_larmor_radius(
+    vel_perp: float | np.ndarray, freq_larmor: float
+) -> float | np.ndarray:
+    """Calculate the Larmor radius for a particle species.
+
+    Parameters
+    ----------
+    vel_perp : float | np.ndarray
+        Perpendicular velocity of the particle to the magnetic field [m/s].
+    freq_larmor : float
+        Larmor frequency of the particle [Hz].
+
+    Returns
+    -------
+    float | np.ndarray
+        Larmor radius in meters.
+    """
+    return vel_perp / (freq_larmor)
+
+
+@nb.njit(cache=True)
+def _calculate_reduced_mass(mass1: float, mass2: float) -> float:
+    """
+    Calculate the reduced mass of two particles.
+
+    Parameters
+    ----------
+    mass1 :
+        Mass of particle 1 [kg].
+    mass2 :
+        Mass of particle 2 [kg].
+
+    Returns
+    -------
+        Reduced mass [kg].
+    """
+    return (mass1 * mass2) / (mass1 + mass2)
+
+
+@nb.njit(cache=True)
+def _calculate_average_relative_velocity(
+    velocity_1: float | np.ndarray, velocity_2: float | np.ndarray
+) -> float | np.ndarray:
+    """
+    Calculate the average relative velocity between two particles.
+
+    Parameters
+    ----------
+    velocity_1 :
+        Velocity of particle 1 [m/s].
+    velocity_2 :
+        Velocity of particle 2 [m/s].
+
+    Returns
+    -------
+        Average relative velocity [m/s].
+    """
+    return np.sqrt(velocity_1**2 + velocity_2**2)
+
+
+@nb.njit(cache=True)
+def _calculate_electron_electron_collision_time(
+    temp_plasma_electron_kev: float | np.ndarray,
+    nd_plasma_electrons: float | np.ndarray,
+    plasma_coulomb_log_electron_electron: float | np.ndarray,
+) -> float | np.ndarray:
+    """Calculate the electron-electron collision time for a plasma (τₑₑ).
+
+    Parameters
+    ----------
+    temp_plasma_electron_kev : float | np.ndarray
+        Electron temperature in keV.
+    nd_plasma_electrons : float | np.ndarray
+        Electron density [m^-3].
+    plasma_coulomb_log_electron_electron : float | np.ndarray
+        Coulomb logarithm for electron-electron collisions.
+
+    Returns
+    -------
+    float | np.ndarray
+        Electron-electron collision time [s].
+    """
+    return (
+        12
+        * np.sqrt(2)
+        * np.pi**1.5
+        * constants.EPSILON0**2
+        * constants.ELECTRON_MASS**0.5
+        * (temp_plasma_electron_kev * constants.KILOELECTRON_VOLT) ** 1.5
+    ) / (
+        plasma_coulomb_log_electron_electron
+        * constants.ELECTRON_CHARGE**4
+        * nd_plasma_electrons
+    )
+
+
+@nb.njit(cache=True)
+def _calculate_electron_ion_collision_time(
+    temp_plasma_electron_kev: float | np.ndarray,
+    nd_plasma_ions: float | np.ndarray,
+    plasma_coulomb_log_electron_ion: float | np.ndarray,
+    n_charge_ion: float = 1.0,
+) -> float | np.ndarray:
+    """Calculate the electron-ion collision time for a plasma (τₑᵢ).
+
+    Parameters
+    ----------
+    temp_plasma_electron_kev : float | np.ndarray
+        Electron temperature in keV.
+    nd_plasma_ions : float | np.ndarray
+        Ion density [m^-3].
+    plasma_coulomb_log_electron_ion : float | np.ndarray
+        Coulomb logarithm for electron-ion collisions.
+    n_charge_ion : float
+        Charge number (Z) of the ion.
+
+    Returns
+    -------
+    float | np.ndarray
+        Electron-ion collision time [s].
+    """
+    return (
+        12
+        * np.pi**1.5
+        * constants.EPSILON0**2
+        * constants.ELECTRON_MASS**0.5
+        * (temp_plasma_electron_kev * constants.KILOELECTRON_VOLT) ** 1.5
+    ) / (
+        np.sqrt(2)
+        * nd_plasma_ions
+        * n_charge_ion**2
+        * plasma_coulomb_log_electron_ion
+        * constants.ELECTRON_CHARGE**4
+    )
+
+
+@nb.njit(cache=True)
+def _calculate_spitzer_ion_slowing_down_time(
+    m_ion: float,
+    plasma_coulomb_log_electron_ion: float | np.ndarray,
+    temp_plasma_electrons_kev: float | np.ndarray,
+    nd_plasma_electrons: float | np.ndarray,
+    n_charge_ion: float = 1.0,
+) -> float | np.ndarray:
+    """
+    Calculate the Spitzer slowing down time for ions in a plasma.
+
+    Parameters
+    ----------
+    m_ion : float
+        Mass of the ion [kg].
+    plasma_coulomb_log_electron_ion : float | np.ndarray
+        Coulomb logarithm for electron-ion collisions.
+    temp_plasma_electrons_kev : float | np.ndarray
+        Electron temperature in keV.
+    nd_plasma_electrons : float | np.ndarray
+        Electron density [m^-3].
+    n_charge_ion : float
+        Charge number (Z) of the ion.
+
+    Returns
+    -------
+    float | np.ndarray
+        Spitzer slowing down time [s].
+    """
+    return (
+        (3 * (2 * np.pi) ** 1.5 * constants.EPSILON0**2)
+        * (m_ion * (temp_plasma_electrons_kev * constants.KILOELECTRON_VOLT) ** 1.5)
+        / (
+            nd_plasma_electrons
+            * constants.ELECTRON_CHARGE**4
+            * plasma_coulomb_log_electron_ion
+            * n_charge_ion**2
+            * np.sqrt(constants.ELECTRON_MASS)
+        )
+    )
+
+
+@nb.njit(cache=True)
+def _calculate_spitzer_resistivity(
+    n_charge: int,
+    electron_ion_coulomb_log: float | np.ndarray,
+    temp_plasma_electron_kev: float | np.ndarray,
+) -> float | np.ndarray:
+    """
+    Calculate the classical Spitzer resistivity (η) for a plasma.
+
+    Parameters
+    ----------
+    n_charge : int
+        Charge number (Z) of the ion.
+    electron_ion_coulomb_log : float | np.ndarray
+        Coulomb logarithm for electron-ion collisions.
+    temp_plasma_electron_kev : float | np.ndarray
+        Electron temperature in keV.
+
+    Returns
+    -------
+    float | np.ndarray
+        Spitzer resistivity (Ohm m).
+    """
+    return (
+        (4 * np.sqrt(2 * np.pi) / 3)
+        * (1 / (4 * np.pi * constants.EPSILON0) ** 2)
+        * (
+            n_charge
+            * constants.ELECTRON_CHARGE**2
+            * constants.ELECTRON_MASS**0.5
+            * electron_ion_coulomb_log
+        )
+        / (temp_plasma_electron_kev * constants.KILOELECTRON_VOLT) ** 1.5
+    )
+
+
+def _kev_to_joules(temperature: float | np.ndarray) -> float | np.ndarray:
+    """Convert keV per particle to J."""
+    return temperature * constants.KILOELECTRON_VOLT
+
+
+def _collision_frequency(collision_time: float | np.ndarray) -> float | np.ndarray:
+    """Convert collision time (s) to frequency (Hz)."""
+    return 1 / collision_time
+
+
+def _mean_free_path(
+    collision_time: float | np.ndarray, speed: float | np.ndarray
+) -> float | np.ndarray:
+    """Return the particle mean free path (m)."""
+    return collision_time * speed
+
+
+def _angular_frequency(frequency: float | np.ndarray) -> float | np.ndarray:
+    """Convert cyclic frequency (Hz) to angular frequency (rad/s)."""
+    return frequency * (2 * np.pi)
+
+
+def _species_density(
+    electron_density: float | np.ndarray,
+    fuel_fraction: float,
+    fuel_density: float,
+    mean_electron_density: float,
+) -> float | np.ndarray:
+    """Return the local fuel species density (m⁻³)."""
+    return electron_density * fuel_fraction * (fuel_density / mean_electron_density)
+
+
+def _thermal_alpha_density(
+    electron_density: float | np.ndarray,
+    alpha_density: float,
+    mean_electron_density: float,
+) -> float | np.ndarray:
+    """Scale electron density by the mean thermal-alpha density fraction."""
+    return electron_density * (alpha_density / mean_electron_density)
+
+
+def _isotropic_perpendicular_speed(speed: float | np.ndarray) -> float | np.ndarray:
+    """Return perpendicular speed (m/s) for isotropic motion."""
+    return np.sqrt(2 * speed**2)
+
+
+def _coulomb_log_for_pair(
+    debye_length: float,
+    velocity_1: float,
+    velocity_2: float,
+    mass_1: float,
+    mass_2: float,
+    charge_2: int,
+) -> float:
+    """Return the Coulomb logarithm for a singly charged first species."""
+    return _calculate_coulomb_log_from_impact(
+        impact_param_max=debye_length,
+        impact_param_min=max(
+            _calculate_classical_distance_of_closest_approach(
+                charge1=1,
+                charge2=charge_2,
+                m_reduced=_calculate_reduced_mass(mass_1, mass_2),
+                vel_relative=_calculate_average_relative_velocity(
+                    velocity_1, velocity_2
+                ),
+            ),
+            _calculate_debroglie_wavelength(
+                mass=_calculate_reduced_mass(mass_1, mass_2),
+                velocity=_calculate_average_relative_velocity(velocity_1, velocity_2),
+            ),
+        ),
+    )
+
+
+def _coulomb_log_profile(
+    debye_length: np.ndarray,
+    velocity_1: np.ndarray,
+    velocity_2: np.ndarray,
+    mass_1: float,
+    mass_2: float,
+    charge_2: int,
+) -> np.ndarray:
+    """Evaluate a pair's Coulomb logarithm at each Debye-length sample."""
+    return np.array([
+        _coulomb_log_for_pair(
+            debye_length[i], velocity_1[i], velocity_2[i], mass_1, mass_2, charge_2
+        )
+        for i in range(len(debye_length))
+    ])
+
+
 class DetailedPhysics(Model):
     """Class to hold detailed physics models for plasma processing."""
 
@@ -4870,72 +6221,65 @@ class DetailedPhysics(Model):
 
         self.data.physics.vel_plasma_electron_profile = (
             self.calculate_relativistic_particle_speed(
-                e_kinetic=self.plasma_profile.teprofile.profile_y
-                * constants.KILOELECTRON_VOLT,
+                e_kinetic=_kev_to_joules(self.plasma_profile.teprofile.profile_y),
                 mass=constants.ELECTRON_MASS,
             )
         )
 
         self.data.physics.vel_plasma_electron_vol_avg = (
             self.calculate_relativistic_particle_speed(
-                e_kinetic=self.data.physics.temp_plasma_electron_vol_avg_kev
-                * constants.KILOELECTRON_VOLT,
+                e_kinetic=_kev_to_joules(
+                    self.data.physics.temp_plasma_electron_vol_avg_kev
+                ),
                 mass=constants.ELECTRON_MASS,
             )
         )
 
         self.data.physics.vel_plasma_deuteron_profile = (
             self.calculate_relativistic_particle_speed(
-                e_kinetic=self.plasma_profile.tiprofile.profile_y
-                * constants.KILOELECTRON_VOLT,
+                e_kinetic=_kev_to_joules(self.plasma_profile.tiprofile.profile_y),
                 mass=constants.DEUTERON_MASS,
             )
         )
 
         self.data.physics.vel_plasma_deuteron_vol_avg = (
             self.calculate_relativistic_particle_speed(
-                e_kinetic=self.data.physics.temp_plasma_ion_vol_avg_kev
-                * constants.KILOELECTRON_VOLT,
+                e_kinetic=_kev_to_joules(self.data.physics.temp_plasma_ion_vol_avg_kev),
                 mass=constants.DEUTERON_MASS,
             )
         )
 
         self.data.physics.vel_plasma_triton_profile = (
             self.calculate_relativistic_particle_speed(
-                e_kinetic=self.plasma_profile.tiprofile.profile_y
-                * constants.KILOELECTRON_VOLT,
+                e_kinetic=_kev_to_joules(self.plasma_profile.tiprofile.profile_y),
                 mass=constants.TRITON_MASS,
             )
         )
 
         self.data.physics.vel_plasma_triton_vol_avg = (
             self.calculate_relativistic_particle_speed(
-                e_kinetic=self.data.physics.temp_plasma_ion_vol_avg_kev
-                * constants.KILOELECTRON_VOLT,
+                e_kinetic=_kev_to_joules(self.data.physics.temp_plasma_ion_vol_avg_kev),
                 mass=constants.TRITON_MASS,
             )
         )
 
         self.data.physics.vel_plasma_alpha_thermal_profile = (
             self.calculate_relativistic_particle_speed(
-                e_kinetic=self.plasma_profile.tiprofile.profile_y
-                * constants.KILOELECTRON_VOLT,
+                e_kinetic=_kev_to_joules(self.plasma_profile.tiprofile.profile_y),
                 mass=constants.ALPHA_MASS,
             )
         )
 
         self.data.physics.vel_plasma_alpha_thermal_vol_avg = (
             self.calculate_relativistic_particle_speed(
-                e_kinetic=self.data.physics.temp_plasma_ion_vol_avg_kev
-                * constants.KILOELECTRON_VOLT,
+                e_kinetic=_kev_to_joules(self.data.physics.temp_plasma_ion_vol_avg_kev),
                 mass=constants.ALPHA_MASS,
             )
         )
 
         self.data.physics.vel_plasma_alpha_birth = (
             self.calculate_relativistic_particle_speed(
-                e_kinetic=constants.DT_ALPHA_ENERGY,
-                mass=constants.ALPHA_MASS,
+                e_kinetic=constants.DT_ALPHA_ENERGY, mass=constants.ALPHA_MASS
             )
         )
 
@@ -5017,10 +6361,7 @@ class DetailedPhysics(Model):
         )
 
         self.data.physics.freq_plasma_upper_hybrid_profile = self.calculate_upper_hybrid_frequency(  # noqa: E501
-            freq_plasma=np.concatenate([
-                self.data.physics.freq_plasma_electron_profile[::-1],
-                self.data.physics.freq_plasma_electron_profile,
-            ]),
+            freq_plasma=_mirror_profile(self.data.physics.freq_plasma_electron_profile),
             freq_larmor=self.data.physics.freq_plasma_larmor_toroidal_electron_profile,
         )
 
@@ -5031,26 +6372,29 @@ class DetailedPhysics(Model):
         # Since isotropic (v⟂)² = 2(v)² for a Maxwellian distribution,
         # we can use the total velocity to calculate the Larmor radius for an isotropic
         # profile
-        self.data.physics.radius_plasma_deuteron_toroidal_larmor_isotropic_vol_avg = self.calculate_larmor_radius(  # noqa: E501
-            vel_perp=np.sqrt(2 * self.data.physics.vel_plasma_deuteron_vol_avg**2),
-            freq_larmor=self.data.physics.freq_plasma_larmor_toroidal_deuteron_vol_avg
-            * (2 * np.pi),
+        self.data.physics.radius_plasma_deuteron_toroidal_larmor_isotropic_vol_avg = (
+            self.calculate_larmor_radius(
+                vel_perp=_isotropic_perpendicular_speed(
+                    self.data.physics.vel_plasma_deuteron_vol_avg
+                ),
+                freq_larmor=_angular_frequency(
+                    self.data.physics.freq_plasma_larmor_toroidal_deuteron_vol_avg
+                ),
+            )
         )
 
         # Since isotropic (v⟂)² = 2(v)² for a Maxwellian distribution,
         # we can use the total velocity to calculate the Larmor radius for an isotropic
         # profile
-        self.data.physics.radius_plasma_deuteron_toroidal_larmor_isotropic_profile = self.calculate_larmor_radius(  # noqa: E501
-            vel_perp=np.sqrt(
-                2
-                * np.concatenate([
-                    self.data.physics.vel_plasma_deuteron_profile[::-1],
-                    self.data.physics.vel_plasma_deuteron_profile,
-                ])
-                ** 2
-            ),
-            freq_larmor=self.data.physics.freq_plasma_larmor_toroidal_deuteron_profile
-            * (2 * np.pi),
+        self.data.physics.radius_plasma_deuteron_toroidal_larmor_isotropic_profile = (
+            self.calculate_larmor_radius(
+                vel_perp=_isotropic_perpendicular_speed(
+                    _mirror_profile(self.data.physics.vel_plasma_deuteron_profile)
+                ),
+                freq_larmor=_angular_frequency(
+                    self.data.physics.freq_plasma_larmor_toroidal_deuteron_profile
+                ),
+            )
         )
 
         # Since isotropic (v⟂)² = 2(v)² for a Maxwellian distribution,
@@ -5058,9 +6402,12 @@ class DetailedPhysics(Model):
         # profile
         self.data.physics.radius_plasma_triton_toroidal_larmor_isotropic_vol_avg = (
             self.calculate_larmor_radius(
-                vel_perp=np.sqrt(2 * self.data.physics.vel_plasma_triton_vol_avg**2),
-                freq_larmor=self.data.physics.freq_plasma_larmor_toroidal_triton_vol_avg
-                * (2 * np.pi),
+                vel_perp=_isotropic_perpendicular_speed(
+                    self.data.physics.vel_plasma_triton_vol_avg
+                ),
+                freq_larmor=_angular_frequency(
+                    self.data.physics.freq_plasma_larmor_toroidal_triton_vol_avg
+                ),
             )
         )
 
@@ -5069,16 +6416,12 @@ class DetailedPhysics(Model):
         # profile
         self.data.physics.radius_plasma_triton_toroidal_larmor_isotropic_profile = (
             self.calculate_larmor_radius(
-                vel_perp=np.sqrt(
-                    2
-                    * np.concatenate([
-                        self.data.physics.vel_plasma_triton_profile[::-1],
-                        self.data.physics.vel_plasma_triton_profile,
-                    ])
-                    ** 2
+                vel_perp=_isotropic_perpendicular_speed(
+                    _mirror_profile(self.data.physics.vel_plasma_triton_profile)
                 ),
-                freq_larmor=self.data.physics.freq_plasma_larmor_toroidal_triton_profile
-                * (2 * np.pi),
+                freq_larmor=_angular_frequency(
+                    self.data.physics.freq_plasma_larmor_toroidal_triton_profile
+                ),
             )
         )
 
@@ -5087,311 +6430,114 @@ class DetailedPhysics(Model):
         # ============================
 
         self.data.physics.plasma_coulomb_log_electron_electron_vol_avg = (
-            self.calculate_coulomb_log_from_impact(
-                impact_param_max=self.data.physics.len_plasma_debye_electron_vol_avg,
-                impact_param_min=max(
-                    self.calculate_classical_distance_of_closest_approach(
-                        charge1=1,
-                        charge2=1,
-                        m_reduced=self.calculate_reduced_mass(
-                            mass1=constants.ELECTRON_MASS,
-                            mass2=constants.ELECTRON_MASS,
-                        ),
-                        vel_relative=self.calculate_average_relative_velocity(
-                            velocity_1=self.data.physics.vel_plasma_electron_vol_avg,
-                            velocity_2=self.data.physics.vel_plasma_electron_vol_avg,
-                        ),
-                    ),
-                    self.calculate_debroglie_wavelength(
-                        mass=self.calculate_reduced_mass(
-                            mass1=constants.ELECTRON_MASS,
-                            mass2=constants.ELECTRON_MASS,
-                        ),
-                        velocity=self.calculate_average_relative_velocity(
-                            velocity_1=self.data.physics.vel_plasma_electron_vol_avg,
-                            velocity_2=self.data.physics.vel_plasma_electron_vol_avg,
-                        ),
-                    ),
-                ),
+            _coulomb_log_for_pair(
+                self.data.physics.len_plasma_debye_electron_vol_avg,
+                self.data.physics.vel_plasma_electron_vol_avg,
+                self.data.physics.vel_plasma_electron_vol_avg,
+                constants.ELECTRON_MASS,
+                constants.ELECTRON_MASS,
+                1,
             )
         )
 
-        self.data.physics.plasma_coulomb_log_electron_electron_profile = np.array([
-            self.calculate_coulomb_log_from_impact(
-                impact_param_max=self.data.physics.len_plasma_debye_electron_profile[i],
-                impact_param_min=max(
-                    self.calculate_classical_distance_of_closest_approach(
-                        charge1=1,
-                        charge2=1,
-                        m_reduced=self.calculate_reduced_mass(
-                            mass1=constants.ELECTRON_MASS,
-                            mass2=constants.ELECTRON_MASS,
-                        ),
-                        vel_relative=self.calculate_average_relative_velocity(
-                            velocity_1=self.data.physics.vel_plasma_electron_profile[i],
-                            velocity_2=self.data.physics.vel_plasma_electron_profile[i],
-                        ),
-                    ),
-                    self.calculate_debroglie_wavelength(
-                        mass=self.calculate_reduced_mass(
-                            mass1=constants.ELECTRON_MASS,
-                            mass2=constants.ELECTRON_MASS,
-                        ),
-                        velocity=self.calculate_average_relative_velocity(
-                            velocity_1=self.data.physics.vel_plasma_electron_profile[i],
-                            velocity_2=self.data.physics.vel_plasma_electron_profile[i],
-                        ),
-                    ),
-                ),
+        self.data.physics.plasma_coulomb_log_electron_electron_profile = (
+            _coulomb_log_profile(
+                self.data.physics.len_plasma_debye_electron_profile,
+                self.data.physics.vel_plasma_electron_profile,
+                self.data.physics.vel_plasma_electron_profile,
+                constants.ELECTRON_MASS,
+                constants.ELECTRON_MASS,
+                1,
             )
-            for i in range(len(self.data.physics.len_plasma_debye_electron_profile))
-        ])
+        )
 
         self.data.physics.plasma_coulomb_log_electron_deuteron_vol_avg = (
-            self.calculate_coulomb_log_from_impact(
-                impact_param_max=self.data.physics.len_plasma_debye_electron_vol_avg,
-                impact_param_min=max(
-                    self.calculate_classical_distance_of_closest_approach(
-                        charge1=1,
-                        charge2=1,
-                        m_reduced=self.calculate_reduced_mass(
-                            mass1=constants.ELECTRON_MASS,
-                            mass2=constants.DEUTERON_MASS,
-                        ),
-                        vel_relative=self.calculate_average_relative_velocity(
-                            velocity_1=self.data.physics.vel_plasma_electron_vol_avg,
-                            velocity_2=self.data.physics.vel_plasma_deuteron_vol_avg,
-                        ),
-                    ),
-                    self.calculate_debroglie_wavelength(
-                        mass=self.calculate_reduced_mass(
-                            mass1=constants.ELECTRON_MASS,
-                            mass2=constants.DEUTERON_MASS,
-                        ),
-                        velocity=self.calculate_average_relative_velocity(
-                            velocity_1=self.data.physics.vel_plasma_electron_vol_avg,
-                            velocity_2=self.data.physics.vel_plasma_deuteron_vol_avg,
-                        ),
-                    ),
-                ),
+            _coulomb_log_for_pair(
+                self.data.physics.len_plasma_debye_electron_vol_avg,
+                self.data.physics.vel_plasma_electron_vol_avg,
+                self.data.physics.vel_plasma_deuteron_vol_avg,
+                constants.ELECTRON_MASS,
+                constants.DEUTERON_MASS,
+                1,
             )
         )
 
-        self.data.physics.plasma_coulomb_log_electron_deuteron_profile = np.array([
-            self.calculate_coulomb_log_from_impact(
-                impact_param_max=self.data.physics.len_plasma_debye_electron_profile[i],
-                impact_param_min=max(
-                    self.calculate_classical_distance_of_closest_approach(
-                        charge1=1,
-                        charge2=1,
-                        m_reduced=self.calculate_reduced_mass(
-                            mass1=constants.DEUTERON_MASS,
-                            mass2=constants.ELECTRON_MASS,
-                        ),
-                        vel_relative=self.calculate_average_relative_velocity(
-                            velocity_1=self.data.physics.vel_plasma_deuteron_profile[i],
-                            velocity_2=self.data.physics.vel_plasma_electron_profile[i],
-                        ),
-                    ),
-                    self.calculate_debroglie_wavelength(
-                        mass=self.calculate_reduced_mass(
-                            mass1=constants.DEUTERON_MASS,
-                            mass2=constants.ELECTRON_MASS,
-                        ),
-                        velocity=self.calculate_average_relative_velocity(
-                            velocity_1=self.data.physics.vel_plasma_deuteron_profile[i],
-                            velocity_2=self.data.physics.vel_plasma_electron_profile[i],
-                        ),
-                    ),
-                ),
+        self.data.physics.plasma_coulomb_log_electron_deuteron_profile = (
+            _coulomb_log_profile(
+                self.data.physics.len_plasma_debye_electron_profile,
+                self.data.physics.vel_plasma_deuteron_profile,
+                self.data.physics.vel_plasma_electron_profile,
+                constants.DEUTERON_MASS,
+                constants.ELECTRON_MASS,
+                1,
             )
-            for i in range(len(self.data.physics.len_plasma_debye_electron_profile))
-        ])
+        )
 
         self.data.physics.plasma_coulomb_log_electron_triton_vol_avg = (
-            self.calculate_coulomb_log_from_impact(
-                impact_param_max=self.data.physics.len_plasma_debye_electron_vol_avg,
-                impact_param_min=max(
-                    self.calculate_classical_distance_of_closest_approach(
-                        charge1=1,
-                        charge2=1,
-                        m_reduced=self.calculate_reduced_mass(
-                            mass1=constants.ELECTRON_MASS,
-                            mass2=constants.TRITON_MASS,
-                        ),
-                        vel_relative=self.calculate_average_relative_velocity(
-                            velocity_1=self.data.physics.vel_plasma_electron_vol_avg,
-                            velocity_2=self.data.physics.vel_plasma_triton_vol_avg,
-                        ),
-                    ),
-                    self.calculate_debroglie_wavelength(
-                        mass=self.calculate_reduced_mass(
-                            mass1=constants.ELECTRON_MASS,
-                            mass2=constants.TRITON_MASS,
-                        ),
-                        velocity=self.calculate_average_relative_velocity(
-                            velocity_1=self.data.physics.vel_plasma_electron_vol_avg,
-                            velocity_2=self.data.physics.vel_plasma_triton_vol_avg,
-                        ),
-                    ),
-                ),
+            _coulomb_log_for_pair(
+                self.data.physics.len_plasma_debye_electron_vol_avg,
+                self.data.physics.vel_plasma_electron_vol_avg,
+                self.data.physics.vel_plasma_triton_vol_avg,
+                constants.ELECTRON_MASS,
+                constants.TRITON_MASS,
+                1,
             )
         )
 
-        self.data.physics.plasma_coulomb_log_electron_triton_profile = np.array([
-            self.calculate_coulomb_log_from_impact(
-                impact_param_max=self.data.physics.len_plasma_debye_electron_profile[i],
-                impact_param_min=max(
-                    self.calculate_classical_distance_of_closest_approach(
-                        charge1=1,
-                        charge2=1,
-                        m_reduced=self.calculate_reduced_mass(
-                            mass1=constants.TRITON_MASS,
-                            mass2=constants.ELECTRON_MASS,
-                        ),
-                        vel_relative=self.calculate_average_relative_velocity(
-                            velocity_1=self.data.physics.vel_plasma_triton_profile[i],
-                            velocity_2=self.data.physics.vel_plasma_electron_profile[i],
-                        ),
-                    ),
-                    self.calculate_debroglie_wavelength(
-                        mass=self.calculate_reduced_mass(
-                            mass1=constants.TRITON_MASS,
-                            mass2=constants.ELECTRON_MASS,
-                        ),
-                        velocity=self.calculate_average_relative_velocity(
-                            velocity_1=self.data.physics.vel_plasma_triton_profile[i],
-                            velocity_2=self.data.physics.vel_plasma_electron_profile[i],
-                        ),
-                    ),
-                ),
+        self.data.physics.plasma_coulomb_log_electron_triton_profile = (
+            _coulomb_log_profile(
+                self.data.physics.len_plasma_debye_electron_profile,
+                self.data.physics.vel_plasma_triton_profile,
+                self.data.physics.vel_plasma_electron_profile,
+                constants.TRITON_MASS,
+                constants.ELECTRON_MASS,
+                1,
             )
-            for i in range(len(self.data.physics.len_plasma_debye_electron_profile))
-        ])
+        )
 
         self.data.physics.plasma_coulomb_log_deuteron_triton_vol_avg = (
-            self.calculate_coulomb_log_from_impact(
-                impact_param_max=self.data.physics.len_plasma_debye_electron_vol_avg,
-                impact_param_min=max(
-                    self.calculate_classical_distance_of_closest_approach(
-                        charge1=1,
-                        charge2=1,
-                        m_reduced=self.calculate_reduced_mass(
-                            mass1=constants.DEUTERON_MASS,
-                            mass2=constants.TRITON_MASS,
-                        ),
-                        vel_relative=self.calculate_average_relative_velocity(
-                            velocity_1=self.data.physics.vel_plasma_deuteron_vol_avg,
-                            velocity_2=self.data.physics.vel_plasma_triton_vol_avg,
-                        ),
-                    ),
-                    self.calculate_debroglie_wavelength(
-                        mass=self.calculate_reduced_mass(
-                            mass1=constants.DEUTERON_MASS,
-                            mass2=constants.TRITON_MASS,
-                        ),
-                        velocity=self.calculate_average_relative_velocity(
-                            velocity_1=self.data.physics.vel_plasma_deuteron_vol_avg,
-                            velocity_2=self.data.physics.vel_plasma_triton_vol_avg,
-                        ),
-                    ),
-                ),
+            _coulomb_log_for_pair(
+                self.data.physics.len_plasma_debye_electron_vol_avg,
+                self.data.physics.vel_plasma_deuteron_vol_avg,
+                self.data.physics.vel_plasma_triton_vol_avg,
+                constants.DEUTERON_MASS,
+                constants.TRITON_MASS,
+                1,
             )
         )
 
-        self.data.physics.plasma_coulomb_log_deuteron_triton_profile = np.array([
-            self.calculate_coulomb_log_from_impact(
-                impact_param_max=self.data.physics.len_plasma_debye_electron_profile[i],
-                impact_param_min=max(
-                    self.calculate_classical_distance_of_closest_approach(
-                        charge1=1,
-                        charge2=1,
-                        m_reduced=self.calculate_reduced_mass(
-                            mass1=constants.TRITON_MASS,
-                            mass2=constants.DEUTERON_MASS,
-                        ),
-                        vel_relative=self.calculate_average_relative_velocity(
-                            velocity_1=self.data.physics.vel_plasma_triton_profile[i],
-                            velocity_2=self.data.physics.vel_plasma_deuteron_profile[i],
-                        ),
-                    ),
-                    self.calculate_debroglie_wavelength(
-                        mass=self.calculate_reduced_mass(
-                            mass1=constants.TRITON_MASS,
-                            mass2=constants.DEUTERON_MASS,
-                        ),
-                        velocity=self.calculate_average_relative_velocity(
-                            velocity_1=self.data.physics.vel_plasma_triton_profile[i],
-                            velocity_2=self.data.physics.vel_plasma_deuteron_profile[i],
-                        ),
-                    ),
-                ),
+        self.data.physics.plasma_coulomb_log_deuteron_triton_profile = (
+            _coulomb_log_profile(
+                self.data.physics.len_plasma_debye_electron_profile,
+                self.data.physics.vel_plasma_triton_profile,
+                self.data.physics.vel_plasma_deuteron_profile,
+                constants.TRITON_MASS,
+                constants.DEUTERON_MASS,
+                1,
             )
-            for i in range(len(self.data.physics.len_plasma_debye_electron_profile))
-        ])
-
-        self.data.physics.plasma_coulomb_log_electron_alpha_thermal_vol_avg = self.calculate_coulomb_log_from_impact(  # noqa: E501
-            impact_param_max=self.data.physics.len_plasma_debye_electron_vol_avg,
-            impact_param_min=max(
-                self.calculate_classical_distance_of_closest_approach(
-                    charge1=1,
-                    charge2=1,
-                    m_reduced=self.calculate_reduced_mass(
-                        mass1=constants.ELECTRON_MASS,
-                        mass2=constants.ALPHA_MASS,
-                    ),
-                    vel_relative=self.calculate_average_relative_velocity(
-                        velocity_1=self.data.physics.vel_plasma_electron_vol_avg,
-                        velocity_2=self.data.physics.vel_plasma_alpha_thermal_vol_avg,
-                    ),
-                ),
-                self.calculate_debroglie_wavelength(
-                    mass=self.calculate_reduced_mass(
-                        mass1=constants.ELECTRON_MASS,
-                        mass2=constants.ALPHA_MASS,
-                    ),
-                    velocity=self.calculate_average_relative_velocity(
-                        velocity_1=self.data.physics.vel_plasma_electron_vol_avg,
-                        velocity_2=self.data.physics.vel_plasma_alpha_thermal_vol_avg,
-                    ),
-                ),
-            ),
         )
 
-        self.data.physics.plasma_coulomb_log_electron_alpha_thermal_profile = np.array([
-            self.calculate_coulomb_log_from_impact(
-                impact_param_max=self.data.physics.len_plasma_debye_electron_profile[i],
-                impact_param_min=max(
-                    self.calculate_classical_distance_of_closest_approach(
-                        charge1=1,
-                        charge2=2,
-                        m_reduced=self.calculate_reduced_mass(
-                            mass1=constants.ELECTRON_MASS,
-                            mass2=constants.ALPHA_MASS,
-                        ),
-                        vel_relative=self.calculate_average_relative_velocity(
-                            velocity_1=self.data.physics.vel_plasma_electron_profile[i],
-                            velocity_2=self.data.physics.vel_plasma_alpha_thermal_profile[
-                                i
-                            ],
-                        ),
-                    ),
-                    self.calculate_debroglie_wavelength(
-                        mass=self.calculate_reduced_mass(
-                            mass1=constants.ELECTRON_MASS,
-                            mass2=constants.ALPHA_MASS,
-                        ),
-                        velocity=self.calculate_average_relative_velocity(
-                            velocity_1=self.data.physics.vel_plasma_electron_profile[i],
-                            velocity_2=self.data.physics.vel_plasma_alpha_thermal_profile[
-                                i
-                            ],
-                        ),
-                    ),
-                ),
+        self.data.physics.plasma_coulomb_log_electron_alpha_thermal_vol_avg = (
+            _coulomb_log_for_pair(
+                self.data.physics.len_plasma_debye_electron_vol_avg,
+                self.data.physics.vel_plasma_electron_vol_avg,
+                self.data.physics.vel_plasma_alpha_thermal_vol_avg,
+                constants.ELECTRON_MASS,
+                constants.ALPHA_MASS,
+                1,
             )
-            for i in range(len(self.data.physics.len_plasma_debye_electron_profile))
-        ])
+        )
+
+        self.data.physics.plasma_coulomb_log_electron_alpha_thermal_profile = (
+            _coulomb_log_profile(
+                self.data.physics.len_plasma_debye_electron_profile,
+                self.data.physics.vel_plasma_electron_profile,
+                self.data.physics.vel_plasma_alpha_thermal_profile,
+                constants.ELECTRON_MASS,
+                constants.ALPHA_MASS,
+                2,
+            )
+        )
 
         # ============================
         # Collision times
@@ -5412,11 +6558,11 @@ class DetailedPhysics(Model):
         self.data.physics.t_plasma_electron_deuteron_collision_vol_avg = self.calculate_electron_ion_collision_time(  # noqa: E501
             temp_plasma_electron_kev=self.data.physics.temp_plasma_electron_vol_avg_kev,
             nd_plasma_ions=(
-                self.data.physics.nd_plasma_electrons_vol_avg
-                * self.data.physics.f_plasma_fuel_deuterium
-                * (
-                    self.data.physics.nd_plasma_fuel_ions_vol_avg
-                    / self.data.physics.nd_plasma_electrons_vol_avg
+                _species_density(
+                    self.data.physics.nd_plasma_electrons_vol_avg,
+                    self.data.physics.f_plasma_fuel_deuterium,
+                    self.data.physics.nd_plasma_fuel_ions_vol_avg,
+                    self.data.physics.nd_plasma_electrons_vol_avg,
                 )
             ),
             plasma_coulomb_log_electron_ion=self.data.physics.plasma_coulomb_log_electron_deuteron_vol_avg,
@@ -5426,11 +6572,11 @@ class DetailedPhysics(Model):
         self.data.physics.t_plasma_electron_deuteron_collision_profile = self.calculate_electron_ion_collision_time(  # noqa: E501
             temp_plasma_electron_kev=self.plasma_profile.teprofile.profile_y,
             nd_plasma_ions=(
-                self.plasma_profile.neprofile.profile_y
-                * self.data.physics.f_plasma_fuel_deuterium
-                * (
-                    self.data.physics.nd_plasma_fuel_ions_vol_avg
-                    / self.data.physics.nd_plasma_electrons_vol_avg
+                _species_density(
+                    self.plasma_profile.neprofile.profile_y,
+                    self.data.physics.f_plasma_fuel_deuterium,
+                    self.data.physics.nd_plasma_fuel_ions_vol_avg,
+                    self.data.physics.nd_plasma_electrons_vol_avg,
                 )
             ),
             plasma_coulomb_log_electron_ion=self.data.physics.plasma_coulomb_log_electron_deuteron_profile,
@@ -5440,11 +6586,11 @@ class DetailedPhysics(Model):
         self.data.physics.t_plasma_electron_triton_collision_vol_avg = self.calculate_electron_ion_collision_time(  # noqa: E501
             temp_plasma_electron_kev=self.data.physics.temp_plasma_electron_vol_avg_kev,
             nd_plasma_ions=(
-                self.data.physics.nd_plasma_electrons_vol_avg
-                * self.data.physics.f_plasma_fuel_tritium
-                * (
-                    self.data.physics.nd_plasma_fuel_ions_vol_avg
-                    / self.data.physics.nd_plasma_electrons_vol_avg
+                _species_density(
+                    self.data.physics.nd_plasma_electrons_vol_avg,
+                    self.data.physics.f_plasma_fuel_tritium,
+                    self.data.physics.nd_plasma_fuel_ions_vol_avg,
+                    self.data.physics.nd_plasma_electrons_vol_avg,
                 )
             ),
             plasma_coulomb_log_electron_ion=self.data.physics.plasma_coulomb_log_electron_triton_vol_avg,
@@ -5454,11 +6600,11 @@ class DetailedPhysics(Model):
         self.data.physics.t_plasma_electron_triton_collision_profile = self.calculate_electron_ion_collision_time(  # noqa: E501
             temp_plasma_electron_kev=self.plasma_profile.teprofile.profile_y,
             nd_plasma_ions=(
-                self.plasma_profile.neprofile.profile_y
-                * self.data.physics.f_plasma_fuel_tritium
-                * (
-                    self.data.physics.nd_plasma_fuel_ions_vol_avg
-                    / self.data.physics.nd_plasma_electrons_vol_avg
+                _species_density(
+                    self.plasma_profile.neprofile.profile_y,
+                    self.data.physics.f_plasma_fuel_tritium,
+                    self.data.physics.nd_plasma_fuel_ions_vol_avg,
+                    self.data.physics.nd_plasma_electrons_vol_avg,
                 )
             ),
             plasma_coulomb_log_electron_ion=self.data.physics.plasma_coulomb_log_electron_triton_profile,
@@ -5468,10 +6614,10 @@ class DetailedPhysics(Model):
         self.data.physics.t_plasma_electron_alpha_thermal_collision_vol_avg = self.calculate_electron_ion_collision_time(  # noqa: E501
             temp_plasma_electron_kev=self.data.physics.temp_plasma_electron_vol_avg_kev,
             nd_plasma_ions=(
-                self.data.physics.nd_plasma_electrons_vol_avg
-                * (
-                    self.data.physics.nd_plasma_alphas_thermal_vol_avg
-                    / self.data.physics.nd_plasma_electrons_vol_avg
+                _thermal_alpha_density(
+                    self.data.physics.nd_plasma_electrons_vol_avg,
+                    self.data.physics.nd_plasma_alphas_thermal_vol_avg,
+                    self.data.physics.nd_plasma_electrons_vol_avg,
                 )
             ),
             plasma_coulomb_log_electron_ion=self.data.physics.plasma_coulomb_log_electron_alpha_thermal_vol_avg,
@@ -5481,10 +6627,10 @@ class DetailedPhysics(Model):
         self.data.physics.t_plasma_electron_alpha_thermal_collision_profile = self.calculate_electron_ion_collision_time(  # noqa: E501
             temp_plasma_electron_kev=self.plasma_profile.teprofile.profile_y,
             nd_plasma_ions=(
-                self.plasma_profile.neprofile.profile_y
-                * (
-                    self.data.physics.nd_plasma_alphas_thermal_vol_avg
-                    / self.data.physics.nd_plasma_electrons_vol_avg
+                _thermal_alpha_density(
+                    self.plasma_profile.neprofile.profile_y,
+                    self.data.physics.nd_plasma_alphas_thermal_vol_avg,
+                    self.data.physics.nd_plasma_electrons_vol_avg,
                 )
             ),
             plasma_coulomb_log_electron_ion=self.data.physics.plasma_coulomb_log_electron_alpha_thermal_profile,
@@ -5496,35 +6642,51 @@ class DetailedPhysics(Model):
         # ============================
 
         self.data.physics.freq_plasma_electron_electron_collision_vol_avg = (
-            1 / self.data.physics.t_plasma_electron_electron_collision_vol_avg
+            _collision_frequency(
+                self.data.physics.t_plasma_electron_electron_collision_vol_avg
+            )
         )
 
         self.data.physics.freq_plasma_electron_electron_collision_profile = (
-            1 / self.data.physics.t_plasma_electron_electron_collision_profile
+            _collision_frequency(
+                self.data.physics.t_plasma_electron_electron_collision_profile
+            )
         )
 
         self.data.physics.freq_plasma_electron_deuteron_collision_vol_avg = (
-            1 / self.data.physics.t_plasma_electron_deuteron_collision_vol_avg
+            _collision_frequency(
+                self.data.physics.t_plasma_electron_deuteron_collision_vol_avg
+            )
         )
 
         self.data.physics.freq_plasma_electron_deuteron_collision_profile = (
-            1 / self.data.physics.t_plasma_electron_deuteron_collision_profile
+            _collision_frequency(
+                self.data.physics.t_plasma_electron_deuteron_collision_profile
+            )
         )
 
         self.data.physics.freq_plasma_electron_triton_collision_vol_avg = (
-            1 / self.data.physics.t_plasma_electron_triton_collision_vol_avg
+            _collision_frequency(
+                self.data.physics.t_plasma_electron_triton_collision_vol_avg
+            )
         )
 
         self.data.physics.freq_plasma_electron_triton_collision_profile = (
-            1 / self.data.physics.t_plasma_electron_triton_collision_profile
+            _collision_frequency(
+                self.data.physics.t_plasma_electron_triton_collision_profile
+            )
         )
 
         self.data.physics.freq_plasma_electron_alpha_thermal_collision_vol_avg = (
-            1 / self.data.physics.t_plasma_electron_alpha_thermal_collision_vol_avg
+            _collision_frequency(
+                self.data.physics.t_plasma_electron_alpha_thermal_collision_vol_avg
+            )
         )
 
         self.data.physics.freq_plasma_electron_alpha_thermal_collision_profile = (
-            1 / self.data.physics.t_plasma_electron_alpha_thermal_collision_profile
+            _collision_frequency(
+                self.data.physics.t_plasma_electron_alpha_thermal_collision_profile
+            )
         )
 
         # ============================
@@ -5532,43 +6694,59 @@ class DetailedPhysics(Model):
         # ============================
 
         self.data.physics.len_plasma_electron_electron_mean_free_path_vol_avg = (
-            self.data.physics.t_plasma_electron_electron_collision_vol_avg
-            * self.data.physics.vel_plasma_electron_vol_avg
+            _mean_free_path(
+                self.data.physics.t_plasma_electron_electron_collision_vol_avg,
+                self.data.physics.vel_plasma_electron_vol_avg,
+            )
         )
 
         self.data.physics.len_plasma_electron_electron_mean_free_path_profile = (
-            self.data.physics.t_plasma_electron_electron_collision_profile
-            * self.data.physics.vel_plasma_electron_profile
+            _mean_free_path(
+                self.data.physics.t_plasma_electron_electron_collision_profile,
+                self.data.physics.vel_plasma_electron_profile,
+            )
         )
 
         self.data.physics.len_plasma_electron_deuteron_mean_free_path_vol_avg = (
-            self.data.physics.t_plasma_electron_deuteron_collision_vol_avg
-            * self.data.physics.vel_plasma_electron_vol_avg
+            _mean_free_path(
+                self.data.physics.t_plasma_electron_deuteron_collision_vol_avg,
+                self.data.physics.vel_plasma_electron_vol_avg,
+            )
         )
 
         self.data.physics.len_plasma_electron_deuteron_mean_free_path_profile = (
-            self.data.physics.t_plasma_electron_deuteron_collision_profile
-            * self.data.physics.vel_plasma_electron_profile
+            _mean_free_path(
+                self.data.physics.t_plasma_electron_deuteron_collision_profile,
+                self.data.physics.vel_plasma_electron_profile,
+            )
         )
 
         self.data.physics.len_plasma_electron_triton_mean_free_path_vol_avg = (
-            self.data.physics.t_plasma_electron_triton_collision_vol_avg
-            * self.data.physics.vel_plasma_electron_vol_avg
+            _mean_free_path(
+                self.data.physics.t_plasma_electron_triton_collision_vol_avg,
+                self.data.physics.vel_plasma_electron_vol_avg,
+            )
         )
 
         self.data.physics.len_plasma_electron_triton_mean_free_path_profile = (
-            self.data.physics.t_plasma_electron_triton_collision_profile
-            * self.data.physics.vel_plasma_electron_profile
+            _mean_free_path(
+                self.data.physics.t_plasma_electron_triton_collision_profile,
+                self.data.physics.vel_plasma_electron_profile,
+            )
         )
 
         self.data.physics.len_plasma_electron_alpha_thermal_mean_free_path_vol_avg = (
-            self.data.physics.t_plasma_electron_alpha_thermal_collision_vol_avg
-            * self.data.physics.vel_plasma_electron_vol_avg
+            _mean_free_path(
+                self.data.physics.t_plasma_electron_alpha_thermal_collision_vol_avg,
+                self.data.physics.vel_plasma_electron_vol_avg,
+            )
         )
 
         self.data.physics.len_plasma_electron_alpha_thermal_mean_free_path_profile = (
-            self.data.physics.t_plasma_electron_alpha_thermal_collision_profile
-            * self.data.physics.vel_plasma_electron_profile
+            _mean_free_path(
+                self.data.physics.t_plasma_electron_alpha_thermal_collision_profile,
+                self.data.physics.vel_plasma_electron_profile,
+            )
         )
 
         # ============================
@@ -5613,92 +6791,30 @@ class DetailedPhysics(Model):
         temp_plasma_species_kev: float | np.ndarray,
         nd_plasma_species: float | np.ndarray,
     ) -> float | np.ndarray:
-        """Calculate the Debye length for a plasma.
-
-        Parameters
-        ----------
-        temp_plasma_species_kev : float | np.ndarray
-            Species temperature in keV.
-        nd_plasma_species : float | np.ndarray
-            Species number density (/m^3).
-
-        Returns
-        -------
-        float | np.ndarray
-            Debye length in meters.
-
-        """
-        return (
-            (constants.EPSILON0 * temp_plasma_species_kev * constants.KILOELECTRON_VOLT)
-            / (nd_plasma_species * constants.ELECTRON_CHARGE**2)
-        ) ** 0.5
+        """Forward to :func:`_calculate_debye_length`."""
+        return _calculate_debye_length(temp_plasma_species_kev, nd_plasma_species)
 
     @staticmethod
     @nb.njit(cache=True)
     def calculate_lorentz_factor(velocity: float | np.ndarray) -> float | np.ndarray:
-        """Calculate the Lorentz factor for a given velocity.
-
-        Parameters
-        ----------
-        velocity : float | np.ndarray
-            Velocity in m/s.
-
-        Returns
-        -------
-        float | np.ndarray
-            Lorentz factor (dimensionless).
-
-        """
-        return 1 / (1 - (velocity / constants.SPEED_LIGHT) ** 2) ** 0.5
+        """Forward to :func:`_calculate_lorentz_factor`."""
+        return _calculate_lorentz_factor(velocity)
 
     @staticmethod
     @nb.njit(cache=True)
     def calculate_relativistic_particle_speed(
         e_kinetic: float | np.ndarray, mass: float
     ) -> float | np.ndarray:
-        """Calculate the speed of a particle given its kinetic energy and mass using
-        relativistic mechanics.
-
-        Parameters
-        ----------
-        e_kinetic : float | np.ndarray
-            Kinetic energy in Joules.
-        mass : float
-            Mass of the particle in kg.
-
-        Returns
-        -------
-        float | np.ndarray
-            Speed of the particle in m/s.
-
-        """
-        return (
-            constants.SPEED_LIGHT
-            * (1 - (1 / ((e_kinetic / (mass * constants.SPEED_LIGHT**2)) + 1) ** 2))
-            ** 0.5
-        )
+        """Forward to :func:`_calculate_relativistic_particle_speed`."""
+        return _calculate_relativistic_particle_speed(e_kinetic, mass)
 
     @staticmethod
     @nb.njit(cache=True)
     def calculate_coulomb_log_from_impact(
         impact_param_max: float, impact_param_min: float
     ) -> float:
-        """Calculate the Coulomb logarithm from maximum and minimum impact parameters.
-
-        Parameters
-        ----------
-        impact_param_max : float
-            Maximum impact parameter in meters.
-        impact_param_min : float
-            Minimum impact parameter in meters.
-
-        Returns
-        -------
-        float
-            Coulomb logarithm (dimensionless).
-
-        """
-        return np.log(impact_param_max / impact_param_min)
+        """Forward to :func:`_calculate_coulomb_log_from_impact`."""
+        return _calculate_coulomb_log_from_impact(impact_param_max, impact_param_min)
 
     @staticmethod
     @nb.njit(cache=True)
@@ -5708,27 +6824,9 @@ class DetailedPhysics(Model):
         m_reduced: float,
         vel_relative: float | np.ndarray,
     ) -> float | np.ndarray:
-        """Calculate the classical distance of closest approach for two charged
-        particles.
-
-        Parameters
-        ----------
-        charge1 :
-            Charge of particle 1 in units of elementary charge.
-        charge2 :
-            Charge of particle 2 in units of elementary charge.
-        m_reduced:
-            Reduced mass of the two-particle system in kg.
-        vel_relative:
-            Relative velocity of the two particles in m/s.
-
-        Returns
-        -------
-        float | np.ndarray
-            Distance of closest approach in meters.
-        """
-        return (charge1 * charge2 * constants.ELECTRON_CHARGE**2) / (
-            2 * np.pi * constants.EPSILON0 * m_reduced * vel_relative**2
+        """Forward to :func:`_calculate_classical_distance_of_closest_approach`."""
+        return _calculate_classical_distance_of_closest_approach(
+            charge1, charge2, m_reduced, vel_relative
         )
 
     @staticmethod
@@ -5736,164 +6834,54 @@ class DetailedPhysics(Model):
     def calculate_debroglie_wavelength(
         mass: float, velocity: float | np.ndarray
     ) -> float | np.ndarray:
-        """Calculate the de Broglie wavelength of a particle.
-
-        Parameters
-        ----------
-        mass : float
-            Mass of the particle in kg.
-        velocity : float | np.ndarray
-            Velocity of the particle in m/s.
-
-        Returns
-        -------
-        float | np.ndarray
-            de Broglie wavelength in meters.
-
-
-        Note
-        ----
-        - Reduced Planck constant (h-bar) is used in the calculation as this is for
-          scattering.
-
-        """
-        return (constants.PLANCK_CONSTANT / (2 * np.pi)) / (mass * velocity)
+        """Forward to :func:`_calculate_debroglie_wavelength`."""
+        return _calculate_debroglie_wavelength(mass, velocity)
 
     @staticmethod
     @nb.njit(cache=True)
     def calculate_plasma_frequency(
         nd_particle: float | np.ndarray, m_particle: float, z_particle: float
     ) -> float | np.ndarray:
-        """Calculate the plasma frequency for a particle species.
-
-        Parameters
-        ----------
-        nd_particle : float | np.ndarray
-            Number density of the particle species (/m^3).
-        m_particle : float
-            Mass of the particle species (kg).
-        z_particle : float
-            Charge state of the particle species (dimensionless).
-
-        Returns
-        -------
-        float | np.ndarray
-            Plasma frequency in Hz.
-
-        """
-        return np.sqrt(
-            (nd_particle * z_particle**2 * constants.ELECTRON_CHARGE**2)
-            / (m_particle * constants.EPSILON0)
-        ) / (2 * np.pi)
+        """Forward to :func:`_calculate_plasma_frequency`."""
+        return _calculate_plasma_frequency(nd_particle, m_particle, z_particle)
 
     @staticmethod
     @nb.njit(cache=True)
     def calculate_larmor_frequency(
         b_field: float | np.ndarray, m_particle: float, z_particle: float
     ) -> float | np.ndarray:
-        """Calculate the Larmor frequency for a particle species.
-
-        Parameters
-        ----------
-        b_field : float | np.ndarray
-            Magnetic field strength (T).
-        m_particle : float
-            Mass of the particle species (kg).
-        z_particle : float
-            Charge state of the particle species (dimensionless).
-
-        Returns
-        -------
-        float | np.ndarray
-            Larmor frequency in Hz.
-
-        """
-        return (z_particle * constants.ELECTRON_CHARGE * b_field) / (
-            2 * np.pi * m_particle
-        )
+        """Forward to :func:`_calculate_larmor_frequency`."""
+        return _calculate_larmor_frequency(b_field, m_particle, z_particle)
 
     @staticmethod
     @nb.njit(cache=True)
     def calculate_upper_hybrid_frequency(
         freq_plasma: float | np.ndarray, freq_larmor: float | np.ndarray
     ) -> float | np.ndarray:
-        """Calculate the upper hybrid frequency for a particle species.
-
-        Parameters
-        ----------
-        freq_plasma : float | np.ndarray
-            Plasma frequency of the particle species (Hz).
-        freq_larmor : float | np.ndarray
-            Larmor frequency of the particle species (Hz).
-
-        Returns
-        -------
-        float | np.ndarray
-            Upper hybrid frequency in Hz.
-        """
-        return np.sqrt(freq_plasma**2 + freq_larmor**2)
+        """Forward to :func:`_calculate_upper_hybrid_frequency`."""
+        return _calculate_upper_hybrid_frequency(freq_plasma, freq_larmor)
 
     @staticmethod
     @nb.njit(cache=True)
     def calculate_larmor_radius(
-        vel_perp: float | np.ndarray,
-        freq_larmor: float,
+        vel_perp: float | np.ndarray, freq_larmor: float
     ) -> float | np.ndarray:
-        """Calculate the Larmor radius for a particle species.
-
-        Parameters
-        ----------
-        vel_perp : float | np.ndarray
-            Perpendicular velocity of the particle to the magnetic field (m/s).
-        freq_larmor : float
-            Larmor frequency of the particle (Hz).
-
-        Returns
-        -------
-        float | np.ndarray
-            Larmor radius in meters.
-        """
-        return vel_perp / (freq_larmor)
+        """Forward to :func:`_calculate_larmor_radius`."""
+        return _calculate_larmor_radius(vel_perp, freq_larmor)
 
     @staticmethod
     @nb.njit(cache=True)
     def calculate_reduced_mass(mass1: float, mass2: float) -> float:
-        """
-        Calculate the reduced mass of two particles.
-
-        Parameters
-        ----------
-        mass1:
-            Mass of particle 1 (kg).
-        mass2:
-            Mass of particle 2 (kg).
-
-        Returns
-        -------
-            Reduced mass (kg).
-        """
-        return (mass1 * mass2) / (mass1 + mass2)
+        """Forward to :func:`_calculate_reduced_mass`."""
+        return _calculate_reduced_mass(mass1, mass2)
 
     @staticmethod
     @nb.njit(cache=True)
     def calculate_average_relative_velocity(
         velocity_1: float | np.ndarray, velocity_2: float | np.ndarray
     ) -> float | np.ndarray:
-        """
-        Calculate the average relative velocity between two particles.
-
-        Parameters
-        ----------
-        velocity_1:
-            Velocity of particle 1 (m/s).
-        velocity_2:
-            Velocity of particle 2 (m/s).
-
-        Returns
-        -------
-            Average relative velocity (m/s).
-        """
-        return np.sqrt(velocity_1**2 + velocity_2**2)
+        """Forward to :func:`_calculate_average_relative_velocity`."""
+        return _calculate_average_relative_velocity(velocity_1, velocity_2)
 
     @staticmethod
     @nb.njit(cache=True)
@@ -5902,33 +6890,11 @@ class DetailedPhysics(Model):
         nd_plasma_electrons: float | np.ndarray,
         plasma_coulomb_log_electron_electron: float | np.ndarray,
     ) -> float | np.ndarray:
-        """Calculate the electron-electron collision time for a plasma (τₑₑ).
-
-        Parameters
-        ----------
-        temp_plasma_electron_kev : float | np.ndarray
-            Electron temperature in keV.
-        nd_plasma_electrons : float | np.ndarray
-            Electron density (m^-3).
-        plasma_coulomb_log_electron_electron : float | np.ndarray
-            Coulomb logarithm for electron-electron collisions.
-
-        Returns
-        -------
-        float | np.ndarray
-            Electron-electron collision time (s).
-        """
-        return (
-            12
-            * np.sqrt(2)
-            * np.pi**1.5
-            * constants.EPSILON0**2
-            * constants.ELECTRON_MASS**0.5
-            * (temp_plasma_electron_kev * constants.KILOELECTRON_VOLT) ** 1.5
-        ) / (
-            plasma_coulomb_log_electron_electron
-            * constants.ELECTRON_CHARGE**4
-            * nd_plasma_electrons
+        """Forward to :func:`_calculate_electron_electron_collision_time`."""
+        return _calculate_electron_electron_collision_time(
+            temp_plasma_electron_kev,
+            nd_plasma_electrons,
+            plasma_coulomb_log_electron_electron,
         )
 
     @staticmethod
@@ -5939,36 +6905,12 @@ class DetailedPhysics(Model):
         plasma_coulomb_log_electron_ion: float | np.ndarray,
         n_charge_ion: float = 1.0,
     ) -> float | np.ndarray:
-        """Calculate the electron-ion collision time for a plasma (τₑᵢ).
-
-        Parameters
-        ----------
-        temp_plasma_electron_kev : float | np.ndarray
-            Electron temperature in keV.
-        nd_plasma_ions : float | np.ndarray
-            Ion density (m^-3).
-        plasma_coulomb_log_electron_ion : float | np.ndarray
-            Coulomb logarithm for electron-ion collisions.
-        n_charge_ion : float
-            Charge number (Z) of the ion.
-
-        Returns
-        -------
-        float | np.ndarray
-            Electron-ion collision time (s).
-        """
-        return (
-            12
-            * np.pi**1.5
-            * constants.EPSILON0**2
-            * constants.ELECTRON_MASS**0.5
-            * (temp_plasma_electron_kev * constants.KILOELECTRON_VOLT) ** 1.5
-        ) / (
-            np.sqrt(2)
-            * nd_plasma_ions
-            * n_charge_ion**2
-            * plasma_coulomb_log_electron_ion
-            * constants.ELECTRON_CHARGE**4
+        """Forward to :func:`_calculate_electron_ion_collision_time`."""
+        return _calculate_electron_ion_collision_time(
+            temp_plasma_electron_kev,
+            nd_plasma_ions,
+            plasma_coulomb_log_electron_ion,
+            n_charge_ion,
         )
 
     @staticmethod
@@ -5980,37 +6922,13 @@ class DetailedPhysics(Model):
         nd_plasma_electrons: float | np.ndarray,
         n_charge_ion: float = 1.0,
     ) -> float | np.ndarray:
-        """
-        Calculate the Spitzer slowing down time for ions in a plasma.
-
-        Parameters
-        ----------
-        m_ion : float
-            Mass of the ion (kg).
-        plasma_coulomb_log_electron_ion : float | np.ndarray
-            Coulomb logarithm for electron-ion collisions.
-        temp_plasma_electrons_kev : float | np.ndarray
-            Electron temperature in keV.
-        nd_plasma_electrons : float | np.ndarray
-            Electron density (m^-3).
-        n_charge_ion : float
-            Charge number (Z) of the ion.
-
-        Returns
-        -------
-        float | np.ndarray
-            Spitzer slowing down time (s).
-        """
-        return (
-            (3 * (2 * np.pi) ** 1.5 * constants.EPSILON0**2)
-            * (m_ion * (temp_plasma_electrons_kev * constants.KILOELECTRON_VOLT) ** 1.5)
-            / (
-                nd_plasma_electrons
-                * constants.ELECTRON_CHARGE**4
-                * plasma_coulomb_log_electron_ion
-                * n_charge_ion**2
-                * np.sqrt(constants.ELECTRON_MASS)
-            )
+        """Forward to :func:`_calculate_spitzer_ion_slowing_down_time`."""
+        return _calculate_spitzer_ion_slowing_down_time(
+            m_ion,
+            plasma_coulomb_log_electron_ion,
+            temp_plasma_electrons_kev,
+            nd_plasma_electrons,
+            n_charge_ion,
         )
 
     @staticmethod
@@ -6020,33 +6938,9 @@ class DetailedPhysics(Model):
         electron_ion_coulomb_log: float | np.ndarray,
         temp_plasma_electron_kev: float | np.ndarray,
     ) -> float | np.ndarray:
-        """
-        Calculate the classical Spitzer resistivity (η) for a plasma.
-
-        Parameters
-        ----------
-        n_charge : int
-            Charge number (Z) of the ion.
-        electron_ion_coulomb_log : float | np.ndarray
-            Coulomb logarithm for electron-ion collisions.
-        temp_plasma_electron_kev : float | np.ndarray
-            Electron temperature in keV.
-
-        Returns
-        -------
-        float | np.ndarray
-            Spitzer resistivity (Ohm m).
-        """
-        return (
-            (4 * np.sqrt(2 * np.pi) / 3)
-            * (1 / (4 * np.pi * constants.EPSILON0) ** 2)
-            * (
-                n_charge
-                * constants.ELECTRON_CHARGE**2
-                * constants.ELECTRON_MASS**0.5
-                * electron_ion_coulomb_log
-            )
-            / (temp_plasma_electron_kev * constants.KILOELECTRON_VOLT) ** 1.5
+        """Forward to :func:`_calculate_spitzer_resistivity`."""
+        return _calculate_spitzer_resistivity(
+            n_charge, electron_ion_coulomb_log, temp_plasma_electron_kev
         )
 
     def output_detailed_physics(self):

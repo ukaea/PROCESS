@@ -32,20 +32,10 @@ R = r0.value + a.value * np.cos(
 )
 Z = kappa.value * a.value * np.sin(x + square_value * np.sin(2 * x))
 
-source = ColumnDataSource(
-    data={
-        "x": R,
-        "y": Z,
-        "linspace": x,
-    }
-)
+source = ColumnDataSource(data={"x": R, "y": Z, "linspace": x})
 
 plot = figure(
-    x_range=(0, 10),
-    y_range=(0, 10),
-    width=650,
-    height=800,
-    title="divtart divertor box",
+    x_range=(0, 10), y_range=(0, 10), width=650, height=800, title="divtart divertor box"
 )
 plot.xaxis.axis_label = r"Radius"
 plot.yaxis.axis_label = r"Height"

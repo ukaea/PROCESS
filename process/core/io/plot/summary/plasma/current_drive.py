@@ -40,45 +40,15 @@ def plot_current_drive_info(axis: Axes, mfile: MFile, scan: int):
     i_hcd_primary = mfile.get("i_hcd_primary", scan=scan)
 
     if nbi := (i_hcd_primary in {5, 8}):
-        axis.text(
-            -0.05,
-            1,
-            "Neutral Beam Current Drive:",
-            ha="left",
-            va="center",
-        )
+        axis.text(-0.05, 1, "Neutral Beam Current Drive:", ha="left", va="center")
     if ecrh := (i_hcd_primary in {3, 7, 10, 11, 13}):
-        axis.text(
-            -0.05,
-            1,
-            "Electron Cyclotron Current Drive:",
-            ha="left",
-            va="center",
-        )
+        axis.text(-0.05, 1, "Electron Cyclotron Current Drive:", ha="left", va="center")
     if ebw := (i_hcd_primary == 12):
-        axis.text(
-            -0.05,
-            1,
-            "Electron Bernstein Wave Drive:",
-            ha="left",
-            va="center",
-        )
+        axis.text(-0.05, 1, "Electron Bernstein Wave Drive:", ha="left", va="center")
     if lhcd := (i_hcd_primary in {1, 4, 6}):
-        axis.text(
-            -0.05,
-            1,
-            "Lower Hybrid Current Drive:",
-            ha="left",
-            va="center",
-        )
+        axis.text(-0.05, 1, "Lower Hybrid Current Drive:", ha="left", va="center")
     if iccd := (i_hcd_primary == 2):
-        axis.text(
-            -0.05,
-            1,
-            "Ion Cyclotron Current Drive:",
-            ha="left",
-            va="center",
-        )
+        axis.text(-0.05, 1, "Ion Cyclotron Current Drive:", ha="left", va="center")
 
     i_hcd_secondary = mfile.get("i_hcd_secondary", scan=scan) or 0
     if i_hcd_secondary in {5, 8}:
@@ -178,12 +148,7 @@ def plot_current_drive_info(axis: Axes, mfile: MFile, scan: int):
     # Secondary heating logic — common across all cases
     if mfile.get("i_hcd_secondary", scan=scan) != 0:
         data.insert(
-            1,
-            (
-                "pinjmwfix",
-                f"{secondary_heating} secondary auxiliary power",
-                "MW",
-            ),
+            1, ("pinjmwfix", f"{secondary_heating} secondary auxiliary power", "MW")
         )
         data[0] = ((pinjie - pinjmwfix), "Primary auxiliary power", "MW")
         data.insert(2, (pinjie, "Total auxillary power", "MW"))
@@ -282,11 +247,7 @@ def plot_ebw_ecrh_coupling_graph(axis: Axes, mfile: MFile, scan: int):
     # Plot a vertical line at the on-axis value of the toroidal B-field
     b_on_axis = mfile.get("b_plasma_toroidal_on_axis", scan=scan)
     axis.axvline(
-        b_on_axis,
-        color="black",
-        linestyle="-",
-        linewidth=2.5,
-        label="On-axis $B_T$",
+        b_on_axis, color="black", linestyle="-", linewidth=2.5, label="On-axis $B_T$"
     )
     axis.minorticks_on()
 
@@ -339,11 +300,7 @@ def plot_bootstrap_comparison(axis: Axes, mfile: MFile, scan: int):
 
     # Plot average, standard deviation, and median as text
     axis.text(
-        1.02,
-        0.2,
-        f"Average: {avg_bootstrap:.4f}",
-        transform=axis.transAxes,
-        fontsize=9,
+        1.02, 0.2, f"Average: {avg_bootstrap:.4f}", transform=axis.transAxes, fontsize=9
     )
     axis.text(
         1.02,

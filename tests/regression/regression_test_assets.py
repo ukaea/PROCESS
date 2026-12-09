@@ -124,10 +124,7 @@ class RegressionTestAssetCollector:
         ]
 
         # order tracked MFiles to match order of the git log
-        return sorted(
-            tracked_mfiles,
-            key=lambda m: self._hashes.index(m.hash),
-        )
+        return sorted(tracked_mfiles, key=lambda m: self._hashes.index(m.hash))
 
     @staticmethod
     def _get_tracked_mfile(file: Path):

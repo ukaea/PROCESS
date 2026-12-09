@@ -123,7 +123,7 @@ class ExternalCryoGeometryParam(NamedTuple):
             expected_dewmkg=14308715.179356484,
             expected_dz_tf_cryostat=5.514694530398824,
             expected_dz_pf_cryostat=5.3441455565624985,
-        ),
+        )
     ],
 )
 def test_external_cryo_geometry(externalcryogeometryparam, monkeypatch, cryostat):
@@ -140,9 +140,7 @@ def test_external_cryo_geometry(externalcryogeometryparam, monkeypatch, cryostat
     :type monkeypatch: _pytest.monkeypatch.monkeypatch
     """
     monkeypatch.setattr(
-        cryostat.data.build,
-        "f_z_cryostat",
-        externalcryogeometryparam.f_z_cryostat,
+        cryostat.data.build, "f_z_cryostat", externalcryogeometryparam.f_z_cryostat
     )
     monkeypatch.setattr(
         cryostat.data.build,
@@ -150,9 +148,7 @@ def test_external_cryo_geometry(externalcryogeometryparam, monkeypatch, cryostat
         externalcryogeometryparam.z_tf_inside_half,
     )
     monkeypatch.setattr(
-        cryostat.data.build,
-        "dr_tf_inboard",
-        externalcryogeometryparam.dr_tf_inboard,
+        cryostat.data.build, "dr_tf_inboard", externalcryogeometryparam.dr_tf_inboard
     )
     monkeypatch.setattr(
         cryostat.data.build, "dr_cryostat", externalcryogeometryparam.dr_cryostat
@@ -163,9 +159,7 @@ def test_external_cryo_geometry(externalcryogeometryparam, monkeypatch, cryostat
         externalcryogeometryparam.r_cryostat_inboard,
     )
     monkeypatch.setattr(
-        cryostat.data.fwbs,
-        "dr_pf_cryostat",
-        externalcryogeometryparam.dr_pf_cryostat,
+        cryostat.data.fwbs, "dr_pf_cryostat", externalcryogeometryparam.dr_pf_cryostat
     )
     monkeypatch.setattr(
         cryostat.data.fwbs,
@@ -173,9 +167,7 @@ def test_external_cryo_geometry(externalcryogeometryparam, monkeypatch, cryostat
         externalcryogeometryparam.z_cryostat_half_inside,
     )
     monkeypatch.setattr(
-        cryostat.data.fwbs,
-        "vol_cryostat",
-        externalcryogeometryparam.vol_cryostat,
+        cryostat.data.fwbs, "vol_cryostat", externalcryogeometryparam.vol_cryostat
     )
     monkeypatch.setattr(cryostat.data.fwbs, "m_vv", externalcryogeometryparam.m_vv)
     monkeypatch.setattr(cryostat.data.fwbs, "vol_vv", externalcryogeometryparam.vol_vv)
@@ -199,9 +191,7 @@ def test_external_cryo_geometry(externalcryogeometryparam, monkeypatch, cryostat
         externalcryogeometryparam.dz_tf_cryostat,
     )
     monkeypatch.setattr(
-        cryostat.data.blanket,
-        "dz_pf_cryostat",
-        externalcryogeometryparam.dz_pf_cryostat,
+        cryostat.data.blanket, "dz_pf_cryostat", externalcryogeometryparam.dz_pf_cryostat
     )
 
     cryostat.external_cryo_geometry()

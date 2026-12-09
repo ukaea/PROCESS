@@ -11,8 +11,8 @@ def calculate_max_force_density(a_tf_wp_no_insulation, data: DataStructure):
     ----------
     a_tf_wp_no_insulation :
 
-    data: DataStructure
-        data structure object
+    data : DataStructure
+        data structure object.
     """
     data.tfcoil.max_force_density = (
         data.stellarator_config.stella_config_max_force_density
@@ -55,8 +55,8 @@ def calculate_max_lateral_force_density(a_tf_wp_no_insulation, data: DataStructu
     ----------
     a_tf_wp_no_insulation :
 
-    data: DataStructure
-        data structure object
+    data : DataStructure
+        data structure object.
     """
     return (
         data.stellarator_config.stella_config_max_lateral_force_density
@@ -77,8 +77,8 @@ def calculate_max_radial_force_density(a_tf_wp_no_insulation, data):
     ----------
     a_tf_wp_no_insulation :
 
-    data: DataStructure
-        data structure object
+    data : DataStructure
+        data structure object.
     """
     return (
         data.stellarator_config.stella_config_max_radial_force_density

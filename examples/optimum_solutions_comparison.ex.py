@@ -73,10 +73,7 @@ import shutil
 import tempfile
 from pathlib import Path
 
-from process.core.io.plot.solutions import (
-    RunMetadata,
-    plot_mfile_solutions,
-)
+from process.core.io.plot.solutions import RunMetadata, plot_mfile_solutions
 from process.core.repository import get_process_root
 from process.main import SingleRun
 
@@ -116,14 +113,11 @@ single_run.run()
 # %%
 large_tokamak_mfile = working_dir / "large_tokamak_MFILE.DAT"
 # Plot the solution
-runs_metadata = [
-    RunMetadata(large_tokamak_mfile, "large tokamak"),
-]
+runs_metadata = [RunMetadata(large_tokamak_mfile, "large tokamak")]
 
 # Figure and dataframe returned for optional further modification
 fig1, df1 = plot_mfile_solutions(
-    runs_metadata=runs_metadata,
-    plot_title="Large tokamak solution",
+    runs_metadata=runs_metadata, plot_title="Large tokamak solution"
 )
 df1
 
@@ -146,15 +140,11 @@ large_tokamak_varied_min_net_electric_mfile = (
 )
 runs_metadata = [
     RunMetadata(large_tokamak_mfile, "original"),
-    RunMetadata(
-        large_tokamak_varied_min_net_electric_mfile,
-        "changed min net electric",
-    ),
+    RunMetadata(large_tokamak_varied_min_net_electric_mfile, "changed min net electric"),
 ]
 
 fig2, df2 = plot_mfile_solutions(
-    runs_metadata=runs_metadata,
-    plot_title="2 large tokamak solutions",
+    runs_metadata=runs_metadata, plot_title="2 large tokamak solutions"
 )
 df2
 
@@ -204,10 +194,7 @@ f.suptitle("Inequality Constraint Equations", y=1.6, x=1.4)
 # %%
 runs_metadata = [
     RunMetadata(large_tokamak_mfile, "large tokamak 1"),
-    RunMetadata(
-        large_tokamak_varied_min_net_electric_mfile,
-        "large tokamak 2",
-    ),
+    RunMetadata(large_tokamak_varied_min_net_electric_mfile, "large tokamak 2"),
 ]
 
 fig3, df3 = plot_mfile_solutions(

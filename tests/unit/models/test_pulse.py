@@ -1266,11 +1266,7 @@ def test_tohswg(tohswgparam, monkeypatch, pulse):
     ],
 )
 def test_calculate_burn_time_valid(
-    vs_cs_pf_total_burn,
-    v_plasma_loop_burn,
-    t_plant_pulse_fusion_ramp,
-    expected,
-    pulse,
+    vs_cs_pf_total_burn, v_plasma_loop_burn, t_plant_pulse_fusion_ramp, expected, pulse
 ):
     result = pulse.calculate_burn_time(
         vs_cs_pf_total_burn=vs_cs_pf_total_burn,

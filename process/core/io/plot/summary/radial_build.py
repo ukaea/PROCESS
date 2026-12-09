@@ -4,9 +4,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from process.core.io.plot.summary.constants import (
-    RADIAL_BUILD,
-)
+from process.core.io.plot.summary.constants import RADIAL_BUILD
 
 if TYPE_CHECKING:
     from process.core.io.mfile import MFile

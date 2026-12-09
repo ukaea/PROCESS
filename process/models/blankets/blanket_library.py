@@ -58,6 +58,407 @@ class FWBlktCoolantLoopTypes(IntEnum):
     SEPARATE_LOOPS = 1
 
 
+# ---------------------------------------------------------------------------
+# Numerical kernels
+#
+# Module-level, stateless calculations on resolved numerical operands. Model
+# selectors (IntEnum switches, raw integer codes, replacement flags and label
+# strings) are resolved by the calling adapters on BlanketLibrary and its
+# subclasses. Kernels never read or write model state.
+# ---------------------------------------------------------------------------
+
+
+def _blkt_internal_lower_height(
+    z_plasma_xpoint_lower: float,
+    dz_xpoint_divertor: float,
+    dz_divertor: float,
+    dz_blkt_upper: float,
+) -> float:
+    """Internal lower height of the blanket (m)."""
+    return z_plasma_xpoint_lower + dz_xpoint_divertor + dz_divertor - dz_blkt_upper
+
+
+def _blkt_internal_upper_height_single_null(
+    z_plasma_xpoint_upper: float,
+    dr_fw_plasma_gap_inboard: float,
+    dr_fw_plasma_gap_outboard: float,
+    dr_fw_inboard: float,
+    dr_fw_outboard: float,
+) -> float:
+    """Internal upper height of the blanket for a single-null plasma (m)."""
+    return z_plasma_xpoint_upper + 0.5 * (
+        dr_fw_plasma_gap_inboard
+        + dr_fw_plasma_gap_outboard
+        + dr_fw_inboard
+        + dr_fw_outboard
+    )
+
+
+def _blkt_half_height(z_bottom: float, z_top: float) -> float:
+    """Average of the internal top and bottom heights (m)."""
+    return 0.5 * (z_top + z_bottom)
+
+
+def _coverage_adjusted_blanket_surfaces_volumes(
+    a_inboard_full_coverage: float,
+    a_total_full_coverage: float,
+    n_divertors: int,
+    vol_inboard_full_coverage: float,
+    vol_total_full_coverage: float,
+    f_ster_div_volume: float,
+    f_a_fw_outboard_hcd: float,
+) -> tuple[float, float, float, float]:
+    """Outboard surface and volume, and total surface and volume, after coverage.
+
+    Returns
+    -------
+    :
+        (a_blkt_outboard_surface, a_blkt_total_surface,
+        vol_blkt_outboard, vol_blkt_total).
+    """
+    f_ster_div_surface = n_divertors * f_ster_div_volume
+    a_blkt_outboard_surface = (
+        a_total_full_coverage * (1.0 - f_ster_div_surface - f_a_fw_outboard_hcd)
+        - a_inboard_full_coverage
+    )
+    a_blkt_total_surface = a_inboard_full_coverage + a_blkt_outboard_surface
+
+    vol_blkt_outboard = (
+        vol_total_full_coverage * (1.0 - f_ster_div_volume - f_a_fw_outboard_hcd)
+        - vol_inboard_full_coverage
+    )
+    vol_blkt_total = vol_inboard_full_coverage + vol_blkt_outboard
+
+    return (
+        a_blkt_outboard_surface,
+        a_blkt_total_surface,
+        vol_blkt_outboard,
+        vol_blkt_total,
+    )
+
+
+def _ramanujan_perimeter(a: float, b: float) -> float:
+    """Ellipse circumference using the Ramanujan approximation (m)."""
+    return np.pi * (3.0 * (a + b) - np.sqrt((3.0 * a + b) * (a + 3.0 * b)))
+
+
+def _poloidal_segment_length(
+    ptor: float, f_divertor_poloidal: float, n_modules_poloidal: int
+) -> float:
+    """Blanket poloidal segment length after removing the divertor length (m).
+
+    ``f_divertor_poloidal`` is the poloidal fraction removed by divertors, already
+    scaled by the number of divertors by the calling adapter.
+    """
+    return 0.5 * ptor * (1.0 - f_divertor_poloidal) / n_modules_poloidal
+
+
+def _outboard_plasma_angle_single_null(deg_div_poloidal_plasma: float) -> float:
+    """Poloidal angle subtended by the outboard blanket, single-null (degrees)."""
+    return 180.0 + deg_div_poloidal_plasma
+
+
+def _bz_liquid_radial_width_both_sides(
+    len_radial_inboard: float,
+    len_radial_outboard: float,
+    r_f_liq_ib: float,
+    r_f_liq_ob: float,
+    nopol: float,
+) -> float:
+    """Minimum radial liquid breeder pipe width over both sides (m)."""
+    return (
+        min((len_radial_inboard * r_f_liq_ib), (len_radial_outboard * r_f_liq_ob))
+        / nopol
+    )
+
+
+def _bz_liquid_toroidal_width_both_sides(
+    len_toroidal_inboard: float,
+    len_toroidal_outboard: float,
+    w_f_liq_ib: float,
+    w_f_liq_ob: float,
+    nopipes: float,
+) -> float:
+    """Minimum toroidal liquid breeder pipe width over both sides (m)."""
+    return (
+        min((len_toroidal_inboard * w_f_liq_ib), (len_toroidal_outboard * w_f_liq_ob))
+        / nopipes
+    )
+
+
+def _bz_liquid_radial_width_outboard(
+    len_radial_outboard: float, r_f_liq_ob: float, nopol: float
+) -> float:
+    """Radial liquid breeder pipe width, outboard only (m)."""
+    return (len_radial_outboard * r_f_liq_ob) / nopol
+
+
+def _bz_liquid_toroidal_width_outboard(
+    len_toroidal_outboard: float, w_f_liq_ob: float, nopipes: float
+) -> float:
+    """Toroidal liquid breeder pipe width, outboard only (m)."""
+    return (len_toroidal_outboard * w_f_liq_ob) / nopipes
+
+
+def _bz_pipes_too_small_both_sides(
+    len_poloidal_inboard: float, len_poloidal_outboard: float, b_bz_liq: float
+) -> bool:
+    """True if either poloidal segment is shorter than three pipe widths."""
+    return (len_poloidal_inboard < (b_bz_liq * 3)) or (
+        len_poloidal_outboard < (b_bz_liq * 3)
+    )
+
+
+def _bz_pipes_too_small_outboard(len_poloidal_outboard: float, b_bz_liq: float) -> bool:
+    """True if the outboard poloidal segment is shorter than three pipe widths."""
+    return len_poloidal_outboard < (b_bz_liq * 3)
+
+
+def _channel_total_length(
+    n_radial_sections: float,
+    len_radial: float,
+    n_poloidal_sections: float,
+    len_poloidal: float,
+) -> float:
+    """Total primary coolant flow length through a module (m)."""
+    return n_radial_sections * len_radial + n_poloidal_sections * len_poloidal
+
+
+def _midpoint_temperature(temp_a: float, temp_b: float) -> float:
+    """Mid value of an inlet/outlet temperature pair (K)."""
+    return (temp_a + temp_b) * 0.5
+
+
+def _coolant_density_out_of_range(density: float) -> bool:
+    """True if a coolant density is non-physical."""
+    return density > 1e9 or density <= 0 or np.isnan(density)
+
+
+def _pbli_properties(mid_temp_liq: float) -> tuple[float, float, float, float, float]:
+    """PbLi density, specific heat, thermal conductivity, viscosity and
+    electrical conductivity at the mid temperature (K).
+    """
+    density = 1.052e4 * (1 - mid_temp_liq * 1.13e-4)
+
+    specific_heat = 1.95e2 - mid_temp_liq * 9.116e-3
+
+    thermal_conductivity = 1.95 + (mid_temp_liq - 273.15) * 1.96e-2
+
+    dynamic_viscosity = (
+        6.11e-3
+        - (2.257e-5 * (mid_temp_liq - 273.15))
+        + (3.766e-8 * (mid_temp_liq - 273.15) ** 2)
+        - (2.289e-11 * (mid_temp_liq - 273.15) ** 3)
+    )
+
+    electrical_conductivity = 1.0 / (
+        1.03e-6 - (6.75e-11 * mid_temp_liq) + (4.18e-13 * mid_temp_liq**2)
+    )
+
+    return (
+        density,
+        specific_heat,
+        thermal_conductivity,
+        dynamic_viscosity,
+        electrical_conductivity,
+    )
+
+
+def _pbli_outside_temperature_range(mid_temp_liq: float) -> bool:
+    """True if the mid temperature is outside the PbLi property validity ranges."""
+    t_ranges = np.zeros((5, 2))
+
+    t_ranges[:4, 0] = 508.0
+    t_ranges[:4, 1] = 880.0
+
+    t_ranges[4, 0] = 600.0
+    t_ranges[4, 1] = 800.0
+
+    return bool(
+        (t_ranges[:, 0] > mid_temp_liq).any() or (t_ranges[:, 1] < mid_temp_liq).any()
+    )
+
+
+def _li_properties(mid_temp_liq: float) -> tuple[float, float, float, float]:
+    """Li density, specific heat, viscosity and electrical conductivity at the
+    mid temperature (K).
+    """
+    density = (
+        504.43
+        - (0.2729 * mid_temp_liq)
+        - (8.0035e-5 * mid_temp_liq**2)
+        + (3.799e-8 * mid_temp_liq**3)
+    )
+    specific_heat = (
+        31.227
+        + (0.205e6 * mid_temp_liq ** (-2))
+        - (5.265e-3 * mid_temp_liq)
+        + (2.628e6 * mid_temp_liq ** (-2))
+    )
+    dynamic_viscosity = np.exp(
+        -4.16e0 - (0.64 * np.log(mid_temp_liq)) + (262.1 / mid_temp_liq)
+    )
+    electrical_conductivity = (
+        (0.9249e9 * mid_temp_liq) + 2.3167e6 - (0.7131e3 * mid_temp_liq)
+    )
+    return density, specific_heat, dynamic_viscosity, electrical_conductivity
+
+
+def _blanket_field_ib_present(
+    b_plasma_toroidal_on_axis: float,
+    rmajor: float,
+    aspect: float,
+    dr_blkt_inboard: float,
+) -> float:
+    """Toroidal field at the inboard blanket with an inboard blanket present (T)."""
+    return (
+        b_plasma_toroidal_on_axis
+        * rmajor
+        / (rmajor - (rmajor / aspect) - (dr_blkt_inboard / 2))
+    )
+
+
+def _blanket_field_ib_absent(
+    b_plasma_toroidal_on_axis: float, rmajor: float, aspect: float
+) -> float:
+    """Toroidal field at the inboard edge with no inboard blanket (T)."""
+    return b_plasma_toroidal_on_axis * rmajor / (rmajor - (rmajor / aspect))
+
+
+def _blanket_field_ob(
+    b_plasma_toroidal_on_axis: float,
+    rmajor: float,
+    aspect: float,
+    dr_blkt_outboard: float,
+) -> float:
+    """Toroidal field at the outboard blanket (T)."""
+    return (
+        b_plasma_toroidal_on_axis
+        * rmajor
+        / (rmajor + (rmajor / aspect) + (dr_blkt_outboard / 2))
+    )
+
+
+def _hartmann_numbers(
+    b_mag_blkt: np.ndarray, a_bz_liq: float, conduct_liq: float, vsc_liq: float
+) -> np.ndarray:
+    """Hartmann numbers for the inboard and outboard blanket breeder flows."""
+    con_vsc_rat = conduct_liq / vsc_liq
+    return np.asarray(b_mag_blkt) * a_bz_liq / 2.0 * np.sqrt(con_vsc_rat)
+
+
+def _circular_channel_velocity(
+    mass_flow_rate: float, flow_density: float, radius_channel: float
+) -> float:
+    """Velocity in a circular channel (m/s)."""
+    return mass_flow_rate / (flow_density * np.pi * radius_channel * radius_channel)
+
+
+def _rectangular_channel_velocity(
+    mass_flow_rate: float, flow_density: float, a_channel: float, b_channel: float
+) -> float:
+    """Velocity in a rectangular channel (m/s)."""
+    return mass_flow_rate / (flow_density * a_channel * b_channel)
+
+
+def _mhd_pressure_drop_thin_conducting_walls(
+    vel: float,
+    conduct_liq: float,
+    b_mag: float,
+    l_channel: float,
+    half_wth_a: float,
+    half_wth_b: float,
+    wall_conductance_thickness: float,
+) -> float:
+    """MHD pressure drop per long poloidal section, thin conducting walls
+    [Miy1986] (Pa).
+
+    ``wall_conductance_thickness`` is the product of the channel wall conductance
+    and the secondary wall thickness.
+    """
+    r_i = half_wth_b / (conduct_liq * half_wth_a)
+    r_w = half_wth_b / wall_conductance_thickness
+    big_c = r_i / r_w
+    kp = big_c / (1 + half_wth_a / (3 * half_wth_b) + big_c)
+    return kp * conduct_liq * vel * (b_mag**2) * l_channel
+
+
+def _mhd_pressure_drop_insulating_fci(
+    vel: float,
+    vsc: float,
+    conduct_liq: float,
+    b_mag: float,
+    l_channel: float,
+    half_wth_a: float,
+) -> float:
+    """MHD pressure drop per long poloidal section, perfectly insulating FCIs
+    [Mal1995] (Pa).
+    """
+    return vel * b_mag * l_channel * np.sqrt(conduct_liq * vsc / half_wth_a)
+
+
+def _channel_count(
+    f_a_blkt_cooling_channels: float,
+    vol_blkt: float,
+    radius_fw_channel: float,
+    len_channel_total: float,
+) -> float:
+    """Number of coolant pipes from the cooling area fraction and channel size.
+
+    Assumes up/down flow, two 90 degree bends per length.
+    """
+    return (f_a_blkt_cooling_channels * vol_blkt) / (
+        np.pi * radius_fw_channel * radius_fw_channel * len_channel_total
+    )
+
+
+def _pipe_count(
+    nopipes: float, n_modules_toroidal: float, n_modules_poloidal: float
+) -> float:
+    """Total number of liquid breeder pipes in all modules."""
+    return nopipes * n_modules_toroidal * n_modules_poloidal
+
+
+def _channel_mass_flow(mflow_total: float, n_channels: float) -> float:
+    """Mass flow rate per coolant pipe (kg/s)."""
+    return mflow_total / n_channels
+
+
+def _breeder_mass_flow_per_pipe(mflow_liq: float, npblk: float) -> float:
+    """Liquid breeder mass flow rate per pipe (kg/s)."""
+    return mflow_liq / npblk
+
+
+def _breeder_recirculation_flow(n_liq_recirc: float, wht_liq: float) -> float:
+    """Breeder mass flow rate for tritium extraction (kg/s).
+
+    ``n_liq_recirc`` is the number of recirculations per day.
+    """
+    return (n_liq_recirc * wht_liq) / (24 * 3600)
+
+
+def _partitioned_heat_mw(p_total_mw: float, part: float, total: float) -> float:
+    """Nuclear heat (MW) assigned to a part of a total by a geometric fraction."""
+    return p_total_mw * part / total
+
+
+def _structure_or_breeder_heat_mw(
+    p_total_mw: float, heat_fraction: float, vol_part: float, vol_total: float
+) -> float:
+    """Nuclear heat (MW) in the blanket structure or liquid breeder (dual-coolant)."""
+    return (p_total_mw * heat_fraction) * (vol_part / vol_total)
+
+
+def _fw_heat_fraction(p_fw_mw: float, psurf_fw: float, p_bz_mw: float) -> float:
+    """Fraction of heat removed by the first wall in a shared coolant loop."""
+    return (p_fw_mw + psurf_fw) / (p_fw_mw + psurf_fw + p_bz_mw)
+
+
+def _mixed_coolant_temperature(fraction: float, t_hot: float, t_cold: float) -> float:
+    """Coolant temperature after mixing a fraction of hot and cold coolant (K)."""
+    return (fraction * t_hot) + (1 - fraction) * t_cold
+
+
 class BlanketLibrary(Model):
     """Module containing blanket library routines"""
 
@@ -188,53 +589,57 @@ class BlanketLibrary(Model):
 
         Parameters
         ----------
-        z_plasma_xpoint_lower : float
-            Lower vertical position of the plasma x-point (m)
-        dz_xpoint_divertor : float
-            Vertical distance from x-point to divertor (m)
-        dz_divertor : float
-            Vertical thickness of the divertor (m)
-        z_plasma_xpoint_upper : float
-            Upper vertical position of the plasma x-point (m)
-        dr_fw_plasma_gap_inboard : float
-            Radial gap between first wall and plasma on inboard side (m)
-        dr_fw_plasma_gap_outboard : float
-            Radial gap between first wall and plasma on outboard side (m)
-        dr_fw_inboard : float
-            Radial thickness of the first wall on inboard side (m)
-        dr_fw_outboard : float
-            Radial thickness of the first wall on outboard side (m)
-        dz_blkt_upper : float
-            Vertical thickness of the upper blanket (m)
-        n_divertors : int
-            Number of divertors (1 for single null, 2 for double null)
+        z_plasma_xpoint_lower :
+            Lower vertical position of the plasma x-point [m].
+        dz_xpoint_divertor :
+            Vertical distance from x-point to divertor [m].
+        dz_divertor :
+            Vertical thickness of the divertor [m].
+        z_plasma_xpoint_upper :
+            Upper vertical position of the plasma x-point [m].
+        dr_fw_plasma_gap_inboard :
+            Radial gap between first wall and plasma on inboard side [m].
+        dr_fw_plasma_gap_outboard :
+            Radial gap between first wall and plasma on outboard side [m].
+        dr_fw_inboard :
+            Radial thickness of the first wall on inboard side [m].
+        dr_fw_outboard :
+            Radial thickness of the first wall on outboard side [m].
+        dz_blkt_upper :
+            Vertical thickness of the upper blanket [m].
+        n_divertors :
+            Number of divertors (1 for single null, 2 for double null).
 
         Returns
         -------
         float
-            Calculated blanket half-height (m)
+            Calculated blanket half-height [m].
         """
         # Calculate component internal lower half-height (m)
         # Blanket
-        z_bottom = (
-            z_plasma_xpoint_lower + dz_xpoint_divertor + dz_divertor - dz_blkt_upper
+        z_bottom = _blkt_internal_lower_height(
+            z_plasma_xpoint_lower=z_plasma_xpoint_lower,
+            dz_xpoint_divertor=dz_xpoint_divertor,
+            dz_divertor=dz_divertor,
+            dz_blkt_upper=dz_blkt_upper,
         )
 
         # Calculate component internal upper half-height (m)
         # If a double null machine then symmetric
+        # (n_divertors topology switch resolved here, not in the kernels)
         if n_divertors == 2:
             z_top = z_bottom
         else:
-            # Blanket
-            z_top = z_plasma_xpoint_upper + 0.5 * (
-                dr_fw_plasma_gap_inboard
-                + dr_fw_plasma_gap_outboard
-                + dr_fw_inboard
-                + dr_fw_outboard
+            z_top = _blkt_internal_upper_height_single_null(
+                z_plasma_xpoint_upper=z_plasma_xpoint_upper,
+                dr_fw_plasma_gap_inboard=dr_fw_plasma_gap_inboard,
+                dr_fw_plasma_gap_outboard=dr_fw_plasma_gap_outboard,
+                dr_fw_inboard=dr_fw_inboard,
+                dr_fw_outboard=dr_fw_outboard,
             )
 
         # Average of top and bottom (m)
-        return 0.5 * (z_top + z_bottom)
+        return _blkt_half_height(z_bottom, z_top)
 
     @staticmethod
     def calculate_dshaped_blkt_areas(
@@ -252,31 +657,31 @@ class BlanketLibrary(Model):
 
         Parameters
         ----------
-        r_shld_inboard_inner : float
-            Inner radius of inboard shield (m)
-        dr_shld_inboard : float
-            Thickness of inboard shield (m)
-        dr_blkt_inboard : float
-            Thickness of inboard blanket (m)
-        dr_fw_inboard : float
-            Thickness of inboard first wall (m)
-        dr_fw_plasma_gap_inboard : float
-            Radial gap between inboard first wall and plasma (m)
-        rminor : float
-            Minor radius of the plasma (m)
-        dr_fw_plasma_gap_outboard : float
-            Radial gap between outboard first wall and plasma (m)
-        dr_fw_outboard : float
-            Thickness of outboard first wall (m)
-        dz_blkt_half : float
-            Half-height of the blanket (m)
+        r_shld_inboard_inner :
+            Inner radius of inboard shield [m].
+        dr_shld_inboard :
+            Thickness of inboard shield [m].
+        dr_blkt_inboard :
+            Thickness of inboard blanket [m].
+        dr_fw_inboard :
+            Thickness of inboard first wall [m].
+        dr_fw_plasma_gap_inboard :
+            Radial gap between inboard first wall and plasma [m].
+        rminor :
+            Minor radius of the plasma [m].
+        dr_fw_plasma_gap_outboard :
+            Radial gap between outboard first wall and plasma [m].
+        dr_fw_outboard :
+            Thickness of outboard first wall [m].
+        dz_blkt_half :
+            Half-height of the blanket [m].
 
         Returns
         -------
         :
-            Tuple containing inboard blanket surface area (m²),
-            outboard blanket surface area (m²),
-            and total blanket surface area (m²)
+            Tuple containing inboard blanket surface area [m²],
+            outboard blanket surface area [m²],
+            and total blanket surface area [m²].
         """
         # Calculate major radius to outer edge of inboard ...
         # ... section (m)
@@ -296,11 +701,9 @@ class BlanketLibrary(Model):
             + dr_fw_outboard
         )
 
-        (
-            a_blkt_inboard_surface,
-            a_blkt_outboard_surface,
-            a_blkt_total_surface,
-        ) = dshellarea(rmajor=r1, rminor=r2, zminor=dz_blkt_half)
+        (a_blkt_inboard_surface, a_blkt_outboard_surface, a_blkt_total_surface) = (
+            dshellarea(rmajor=r1, rminor=r2, zminor=dz_blkt_half)
+        )
 
         return a_blkt_inboard_surface, a_blkt_outboard_surface, a_blkt_total_surface
 
@@ -322,34 +725,34 @@ class BlanketLibrary(Model):
 
         Parameters
         ----------
-        r_shld_inboard_inner : float
-            Inner radius of inboard shield (m)
-        dr_shld_inboard : float
-            Thickness of inboard shield (m)
-        dr_blkt_inboard : float
-            Thickness of inboard blanket (m)
-        dr_fw_inboard : float
-            Thickness of inboard first wall (m)
-        dr_fw_plasma_gap_inboard : float
-            Radial gap between inboard first wall and plasma (m)
-        rminor : float
-            Minor radius of the plasma (m)
-        dr_fw_plasma_gap_outboard : float
-            Radial gap between outboard first wall and plasma (m)
-        dr_fw_outboard : float
-            Thickness of outboard first wall (m)
-        dz_blkt_half : float
-            Half-height of the blanket (m)
-        dr_blkt_outboard : float
-            Thickness of outboard blanket (m)
-        dz_blkt_upper : float
-            Upper vertical thickness of the blanket (m)
+        r_shld_inboard_inner :
+            Inner radius of inboard shield [m].
+        dr_shld_inboard :
+            Thickness of inboard shield [m].
+        dr_blkt_inboard :
+            Thickness of inboard blanket [m].
+        dr_fw_inboard :
+            Thickness of inboard first wall [m].
+        dr_fw_plasma_gap_inboard :
+            Radial gap between inboard first wall and plasma [m].
+        rminor :
+            Minor radius of the plasma [m].
+        dr_fw_plasma_gap_outboard :
+            Radial gap between outboard first wall and plasma [m].
+        dr_fw_outboard :
+            Thickness of outboard first wall [m].
+        dz_blkt_half :
+            Half-height of the blanket [m].
+        dr_blkt_outboard :
+            Thickness of outboard blanket [m].
+        dz_blkt_upper :
+            Upper vertical thickness of the blanket [m].
 
         Returns
         -------
         tuple[float, float, float]
-            Tuple containing inboard blanket volume (m³), outboard blanket volume (m³),
-            and total blanket volume (m³)
+            Tuple containing inboard blanket volume [m³], outboard blanket volume [m³],
+            and total blanket volume [m³].
         """
         # Calculate major radius to outer edge of inboard ...
         # ... section (m)
@@ -367,11 +770,7 @@ class BlanketLibrary(Model):
             + dr_fw_outboard
         )
 
-        (
-            vol_blkt_inboard,
-            vol_blkt_outboard,
-            vol_blkt_total,
-        ) = dshellvol(
+        (vol_blkt_inboard, vol_blkt_outboard, vol_blkt_total) = dshellvol(
             rmajor=r1,
             rminor=r2,
             zminor=dz_blkt_half,
@@ -399,33 +798,33 @@ class BlanketLibrary(Model):
 
         Parameters
         ----------
-        rmajor : float
-            Major radius of the plasma (m)
-        rminor : float
-            Minor radius of the plasma (m)
-        triang : float
-            Triangularity of the plasma
-        r_shld_inboard_inner : float
-            Inner radius of inboard shield (m)
-        dr_shld_inboard : float
-            Thickness of inboard shield (m)
-        dr_blkt_inboard : float
-            Thickness of inboard blanket (m)
-        r_shld_outboard_outer : float
-            Outer radius of outboard shield (m)
-        dr_shld_outboard : float
-            Thickness of outboard shield (m)
-        dr_blkt_outboard : float
-            Thickness of outboard blanket (m)
-        dz_blkt_half : float
-            Half-height of the blanket (m)
+        rmajor :
+            Major radius of the plasma [m].
+        rminor :
+            Minor radius of the plasma [m].
+        triang :
+            Triangularity of the plasma.
+        r_shld_inboard_inner :
+            Inner radius of inboard shield [m].
+        dr_shld_inboard :
+            Thickness of inboard shield [m].
+        dr_blkt_inboard :
+            Thickness of inboard blanket [m].
+        r_shld_outboard_outer :
+            Outer radius of outboard shield [m].
+        dr_shld_outboard :
+            Thickness of outboard shield [m].
+        dr_blkt_outboard :
+            Thickness of outboard blanket [m].
+        dz_blkt_half :
+            Half-height of the blanket [m].
 
         Returns
         -------
         :
-            Tuple containing inboard blanket surface area (m²),
-            outboard blanket surface area (m²),
-            and total blanket surface area (m²)
+            Tuple containing inboard blanket surface area [m²],
+            outboard blanket surface area [m²],
+            and total blanket surface area [m²].
         """
         # Major radius to centre of inboard and outboard ellipses (m)
         # (coincident in radius with top of plasma)
@@ -445,11 +844,9 @@ class BlanketLibrary(Model):
 
         # Calculate surface area, assuming 100% coverage
 
-        (
-            a_blkt_inboard_surface,
-            a_blkt_outboard_surface,
-            a_blkt_total_surface,
-        ) = eshellarea(r1, r2, r3, dz_blkt_half)
+        (a_blkt_inboard_surface, a_blkt_outboard_surface, a_blkt_total_surface) = (
+            eshellarea(r1, r2, r3, dz_blkt_half)
+        )
 
         return a_blkt_inboard_surface, a_blkt_outboard_surface, a_blkt_total_surface
 
@@ -471,34 +868,34 @@ class BlanketLibrary(Model):
 
         Parameters
         ----------
-        rmajor : float
-            Major radius of the plasma (m)
-        rminor : float
-            Minor radius of the plasma (m)
-        triang : float
-            Triangularity of the plasma
-        r_shld_inboard_inner : float
-            Inner radius of inboard shield (m)
-        dr_shld_inboard : float
-            Thickness of inboard shield (m)
-        dr_blkt_inboard : float
-            Thickness of inboard blanket (m)
-        r_shld_outboard_outer : float
-            Outer radius of outboard shield (m)
-        dr_shld_outboard : float
-            Thickness of outboard shield (m)
-        dr_blkt_outboard : float
-            Thickness of outboard blanket (m)
-        dz_blkt_half : float
-            Half-height of the blanket (m)
-        dz_blkt_upper : float
-            Upper vertical thickness of the blanket (m)
+        rmajor :
+            Major radius of the plasma [m].
+        rminor :
+            Minor radius of the plasma [m].
+        triang :
+            Triangularity of the plasma.
+        r_shld_inboard_inner :
+            Inner radius of inboard shield [m].
+        dr_shld_inboard :
+            Thickness of inboard shield [m].
+        dr_blkt_inboard :
+            Thickness of inboard blanket [m].
+        r_shld_outboard_outer :
+            Outer radius of outboard shield [m].
+        dr_shld_outboard :
+            Thickness of outboard shield [m].
+        dr_blkt_outboard :
+            Thickness of outboard blanket [m].
+        dz_blkt_half :
+            Half-height of the blanket [m].
+        dz_blkt_upper :
+            Upper vertical thickness of the blanket [m].
 
         Returns
         -------
         tuple[float, float, float]
-            Tuple containing inboard blanket volume (m³), outboard blanket volume (m³),
-            and total blanket volume (m³)
+            Tuple containing inboard blanket volume [m³], outboard blanket volume [m³],
+            and total blanket volume [m³].
         """
         # Major radius to centre of inboard and outboard ellipses (m)
         # (coincident in radius with top of plasma)
@@ -518,11 +915,7 @@ class BlanketLibrary(Model):
 
         # Calculate surface area, assuming 100% coverage
 
-        (
-            vol_blkt_inboard,
-            vol_blkt_outboard,
-            vol_blkt_total,
-        ) = eshellvol(
+        (vol_blkt_inboard, vol_blkt_outboard, vol_blkt_total) = eshellvol(
             rshell=r1,
             rmini=r2,
             rmino=r3,
@@ -539,54 +932,31 @@ class BlanketLibrary(Model):
 
         Apply coverage factors to volumes
         """
-        # Apply blanket coverage factors
-        if self.data.divertor.n_divertors == 2:
-            # double null configuration
-            self.data.build.a_blkt_outboard_surface = (
-                self.data.build.a_blkt_total_surface_full_coverage
-                * (
-                    1.0
-                    - 2.0 * self.data.fwbs.f_ster_div_single
-                    - self.data.fwbs.f_a_fw_outboard_hcd
-                )
-                - self.data.build.a_blkt_inboard_surface_full_coverage
-            )
-        else:
-            # single null configuration
-            self.data.build.a_blkt_outboard_surface = (
-                self.data.build.a_blkt_total_surface_full_coverage
-                * (
-                    1.0
-                    - self.data.fwbs.f_ster_div_single
-                    - self.data.fwbs.f_a_fw_outboard_hcd
-                )
-                - self.data.build.a_blkt_inboard_surface_full_coverage
-            )
+        # Divertor poloidal fraction: double null removes two divertor segments.
+        # The topology switch is resolved here; the kernel receives the operand.
 
-        self.data.build.a_blkt_total_surface = (
-            self.data.build.a_blkt_inboard_surface_full_coverage
-            + self.data.build.a_blkt_outboard_surface
+        (
+            self.data.build.a_blkt_outboard_surface,
+            self.data.build.a_blkt_total_surface,
+            self.data.fwbs.vol_blkt_outboard,
+            vol_blkt_total,
+        ) = _coverage_adjusted_blanket_surfaces_volumes(
+            a_inboard_full_coverage=self.data.build.a_blkt_inboard_surface_full_coverage,
+            a_total_full_coverage=self.data.build.a_blkt_total_surface_full_coverage,
+            n_divertors=self.data.divertor.n_divertors,
+            vol_inboard_full_coverage=self.data.fwbs.vol_blkt_inboard_full_coverage,
+            vol_total_full_coverage=self.data.fwbs.vol_blkt_total_full_coverage,
+            f_ster_div_volume=self.data.fwbs.f_ster_div_single,
+            f_a_fw_outboard_hcd=self.data.fwbs.f_a_fw_outboard_hcd,
         )
 
-        self.data.fwbs.vol_blkt_outboard = (
-            self.data.fwbs.vol_blkt_total_full_coverage
-            * (
-                1.0
-                - self.data.fwbs.f_ster_div_single
-                - self.data.fwbs.f_a_fw_outboard_hcd
-            )
-            - self.data.fwbs.vol_blkt_inboard_full_coverage
-        )
         self.data.fwbs.vol_blkt_inboard = self.data.fwbs.vol_blkt_inboard_full_coverage
 
         self.data.build.a_blkt_inboard_surface = (
             self.data.build.a_blkt_inboard_surface_full_coverage
         )
 
-        self.data.fwbs.vol_blkt_total = (
-            self.data.fwbs.vol_blkt_inboard_full_coverage
-            + self.data.fwbs.vol_blkt_outboard
-        )
+        self.data.fwbs.vol_blkt_total = vol_blkt_total
 
     def output_blkt_volumes_and_areas(self):
         """Outputs blanket volumes and areas to the output file"""
@@ -702,7 +1072,7 @@ class BlanketLibrary(Model):
 
         Parameters
         ----------
-        output: bool
+        output :
 
         Raises
         ------
@@ -727,9 +1097,9 @@ class BlanketLibrary(Model):
         )
         if i_fw_blkt_shared_coolant == FWBlktCoolantLoopTypes.SHARED_LOOP:
             # Use FW inlet temp and BB outlet temp
-            mid_temp = (
-                self.data.fwbs.temp_fw_coolant_in + self.data.fwbs.temp_blkt_coolant_out
-            ) * 0.5
+            mid_temp = _midpoint_temperature(
+                self.data.fwbs.temp_fw_coolant_in, self.data.fwbs.temp_blkt_coolant_out
+            )
             # FW/BB
             fw_bb_fluid_properties = FluidProperties.of(
                 CoolantType(self.data.fwbs.i_fw_coolant_type).full_name,
@@ -757,9 +1127,9 @@ class BlanketLibrary(Model):
         # If FW and BB have different coolants...
         else:
             # FW
-            mid_temp_fw = (
-                self.data.fwbs.temp_fw_coolant_in + self.data.fwbs.temp_fw_coolant_out
-            ) * 0.5
+            mid_temp_fw = _midpoint_temperature(
+                self.data.fwbs.temp_fw_coolant_in, self.data.fwbs.temp_fw_coolant_out
+            )
             fw_fluid_properties = FluidProperties.of(
                 CoolantType(self.data.fwbs.i_fw_coolant_type).full_name,
                 temperature=mid_temp_fw,
@@ -775,10 +1145,9 @@ class BlanketLibrary(Model):
             self.data.fwbs.visc_fw_coolant = fw_fluid_properties.viscosity
 
             # BB
-            mid_temp_bl = (
-                self.data.fwbs.temp_blkt_coolant_in
-                + self.data.fwbs.temp_blkt_coolant_out
-            ) * 0.5
+            mid_temp_bl = _midpoint_temperature(
+                self.data.fwbs.temp_blkt_coolant_in, self.data.fwbs.temp_blkt_coolant_out
+            )
             bb_fluid_properties = FluidProperties.of(
                 CoolantType(self.data.fwbs.i_blkt_coolant_type).full_name,
                 temperature=mid_temp_bl,
@@ -793,20 +1162,12 @@ class BlanketLibrary(Model):
             )
             self.data.fwbs.visc_blkt_coolant = bb_fluid_properties.viscosity
 
-        if (
-            self.data.fwbs.den_fw_coolant > 1e9
-            or self.data.fwbs.den_fw_coolant <= 0
-            or np.isnan(self.data.fwbs.den_fw_coolant)
-        ):
+        if _coolant_density_out_of_range(self.data.fwbs.den_fw_coolant):
             raise ProcessValueError(
                 "Error in primary_coolant_properties. "
                 f"{self.data.fwbs.den_fw_coolant = }"
             )
-        if (
-            self.data.fwbs.den_blkt_coolant > 1e9
-            or self.data.fwbs.den_blkt_coolant <= 0
-            or np.isnan(self.data.fwbs.den_blkt_coolant)
-        ):
+        if _coolant_density_out_of_range(self.data.fwbs.den_blkt_coolant):
             raise ProcessValueError(
                 "Error in primary_coolant_properties. "
                 f"{self.data.fwbs.den_blkt_coolant = }"
@@ -1027,40 +1388,26 @@ class BlanketLibrary(Model):
                 == InboardBlanketConfiguration.INBOARD_BLANKET_PRESENT
             ):
                 # Radial direction
-                self.data.fwbs.b_bz_liq = (
-                    min(
-                        (
-                            self.data.blanket.len_blkt_inboard_coolant_channel_radial
-                            * self.data.fwbs.r_f_liq_ib
-                        ),
-                        (
-                            self.data.blanket.len_blkt_outboard_coolant_channel_radial
-                            * self.data.fwbs.r_f_liq_ob
-                        ),
-                    )
-                    / self.data.fwbs.nopol
+                self.data.fwbs.b_bz_liq = _bz_liquid_radial_width_both_sides(
+                    len_radial_inboard=self.data.blanket.len_blkt_inboard_coolant_channel_radial,
+                    len_radial_outboard=self.data.blanket.len_blkt_outboard_coolant_channel_radial,
+                    r_f_liq_ib=self.data.fwbs.r_f_liq_ib,
+                    r_f_liq_ob=self.data.fwbs.r_f_liq_ob,
+                    nopol=self.data.fwbs.nopol,
                 )
                 # Toroidal direction
-                self.data.fwbs.a_bz_liq = (
-                    min(
-                        (
-                            self.data.blanket.len_blkt_inboard_segment_toroidal
-                            * self.data.fwbs.w_f_liq_ib
-                        ),
-                        (
-                            self.data.blanket.len_blkt_outboard_segment_toroidal
-                            * self.data.fwbs.w_f_liq_ob
-                        ),
-                    )
-                    / self.data.fwbs.nopipes
+                self.data.fwbs.a_bz_liq = _bz_liquid_toroidal_width_both_sides(
+                    len_toroidal_inboard=self.data.blanket.len_blkt_inboard_segment_toroidal,
+                    len_toroidal_outboard=self.data.blanket.len_blkt_outboard_segment_toroidal,
+                    w_f_liq_ib=self.data.fwbs.w_f_liq_ib,
+                    w_f_liq_ob=self.data.fwbs.w_f_liq_ob,
+                    nopipes=self.data.fwbs.nopipes,
                 )
                 # Poloidal
-                if (
-                    self.data.blanket.len_blkt_inboard_segment_poloidal
-                    < (self.data.fwbs.b_bz_liq * 3)
-                ) or (
-                    self.data.blanket.len_blkt_outboard_segment_poloidal
-                    < (self.data.fwbs.b_bz_liq * 3)
+                if _bz_pipes_too_small_both_sides(
+                    len_poloidal_inboard=self.data.blanket.len_blkt_inboard_segment_poloidal,
+                    len_poloidal_outboard=self.data.blanket.len_blkt_outboard_segment_poloidal,
+                    b_bz_liq=self.data.fwbs.b_bz_liq,
                 ):
                     logger.error(
                         "Your blanket modules are too small for the Liquid Metal pipes"
@@ -1069,18 +1416,21 @@ class BlanketLibrary(Model):
             # Unless there is no IB blanket...
             else:
                 # Radial direction
-                self.data.fwbs.b_bz_liq = (
-                    self.data.blanket.len_blkt_outboard_coolant_channel_radial
-                    * self.data.fwbs.r_f_liq_ob
-                ) / self.data.fwbs.nopol
+                self.data.fwbs.b_bz_liq = _bz_liquid_radial_width_outboard(
+                    len_radial_outboard=self.data.blanket.len_blkt_outboard_coolant_channel_radial,
+                    r_f_liq_ob=self.data.fwbs.r_f_liq_ob,
+                    nopol=self.data.fwbs.nopol,
+                )
                 # Toroidal direction
-                self.data.fwbs.a_bz_liq = (
-                    self.data.blanket.len_blkt_outboard_segment_toroidal
-                    * self.data.fwbs.w_f_liq_ob
-                ) / self.data.fwbs.nopipes
+                self.data.fwbs.a_bz_liq = _bz_liquid_toroidal_width_outboard(
+                    len_toroidal_outboard=self.data.blanket.len_blkt_outboard_segment_toroidal,
+                    w_f_liq_ob=self.data.fwbs.w_f_liq_ob,
+                    nopipes=self.data.fwbs.nopipes,
+                )
                 # Poloidal
-                if self.data.blanket.len_blkt_outboard_segment_poloidal < (
-                    self.data.fwbs.b_bz_liq * 3
+                if _bz_pipes_too_small_outboard(
+                    len_poloidal_outboard=self.data.blanket.len_blkt_outboard_segment_poloidal,
+                    b_bz_liq=self.data.fwbs.b_bz_liq,
                 ):
                     logger.error(
                         "Your blanket modules are too small for the Liquid Metal pipes"
@@ -1088,17 +1438,17 @@ class BlanketLibrary(Model):
 
         # Calculate total flow lengths, used for pressure drop calculation
         # Blanket primary coolant flow
-        self.data.blanket.len_blkt_inboard_channel_total = (
-            self.data.fwbs.n_blkt_inboard_module_coolant_sections_radial
-            * self.data.blanket.len_blkt_inboard_coolant_channel_radial
-            + self.data.fwbs.n_blkt_inboard_module_coolant_sections_poloidal
-            * self.data.blanket.len_blkt_inboard_segment_poloidal
+        self.data.blanket.len_blkt_inboard_channel_total = _channel_total_length(
+            n_radial_sections=self.data.fwbs.n_blkt_inboard_module_coolant_sections_radial,
+            len_radial=self.data.blanket.len_blkt_inboard_coolant_channel_radial,
+            n_poloidal_sections=self.data.fwbs.n_blkt_inboard_module_coolant_sections_poloidal,
+            len_poloidal=self.data.blanket.len_blkt_inboard_segment_poloidal,
         )
-        self.data.blanket.len_blkt_outboard_channel_total = (
-            self.data.fwbs.n_blkt_outboard_module_coolant_sections_radial
-            * self.data.blanket.len_blkt_outboard_coolant_channel_radial
-            + self.data.fwbs.n_blkt_outboard_module_coolant_sections_poloidal
-            * self.data.blanket.len_blkt_outboard_segment_poloidal
+        self.data.blanket.len_blkt_outboard_channel_total = _channel_total_length(
+            n_radial_sections=self.data.fwbs.n_blkt_outboard_module_coolant_sections_radial,
+            len_radial=self.data.blanket.len_blkt_outboard_coolant_channel_radial,
+            n_poloidal_sections=self.data.fwbs.n_blkt_outboard_module_coolant_sections_poloidal,
+            len_poloidal=self.data.blanket.len_blkt_outboard_segment_poloidal,
         )
 
     def thermo_hydraulic_model_pressure_drop_calculations(self, output: bool):
@@ -1114,7 +1464,7 @@ class BlanketLibrary(Model):
 
         Parameters
         ----------
-        output: bool
+        output :
 
         """
         npoltoti = 0
@@ -1159,13 +1509,13 @@ class BlanketLibrary(Model):
         # FW Pipe Flow and Velocity
 
         # Mass flow rate per FW coolant pipe (kg/s):
-        self.data.blanket.mflow_fw_inboard_coolant_channel = (
-            self.data.blanket.mflow_fw_inboard_coolant_total
-            / self.data.blanket.n_fw_inboard_channels
+        self.data.blanket.mflow_fw_inboard_coolant_channel = _channel_mass_flow(
+            mflow_total=self.data.blanket.mflow_fw_inboard_coolant_total,
+            n_channels=self.data.blanket.n_fw_inboard_channels,
         )
-        self.data.blanket.mflow_fw_outboard_coolant_channel = (
-            self.data.blanket.mflow_fw_outboard_coolant_total
-            / self.data.blanket.n_fw_outboard_channels
+        self.data.blanket.mflow_fw_outboard_coolant_channel = _channel_mass_flow(
+            mflow_total=self.data.blanket.mflow_fw_outboard_coolant_total,
+            n_channels=self.data.blanket.n_fw_outboard_channels,
         )
 
         # Coolant velocity in FW (m/s)
@@ -1185,27 +1535,26 @@ class BlanketLibrary(Model):
             # Calc total num of pipes (in all inboard modules) from
             # coolant frac and channel dimensions
             # Assumes up/down flow, two 90 deg bends per length
-            self.data.blanket.n_blkt_outboard_channels = (
-                self.data.fwbs.f_a_blkt_cooling_channels
-                * self.data.fwbs.vol_blkt_outboard
-            ) / (
-                np.pi
-                * self.data.fwbs.radius_fw_channel
-                * self.data.fwbs.radius_fw_channel
-                * self.data.blanket.len_blkt_outboard_channel_total
+            self.data.blanket.n_blkt_outboard_channels = _channel_count(
+                f_a_blkt_cooling_channels=self.data.fwbs.f_a_blkt_cooling_channels,
+                vol_blkt=self.data.fwbs.vol_blkt_outboard,
+                radius_fw_channel=self.data.fwbs.radius_fw_channel,
+                len_channel_total=self.data.blanket.len_blkt_outboard_channel_total,
             )
-            npblkto_liq = (
-                self.data.fwbs.nopipes
-                * self.data.fwbs.n_blkt_outboard_modules_toroidal
-                * self.data.fwbs.n_blkt_outboard_modules_poloidal
+            npblkto_liq = _pipe_count(
+                nopipes=self.data.fwbs.nopipes,
+                n_modules_toroidal=self.data.fwbs.n_blkt_outboard_modules_toroidal,
+                n_modules_poloidal=self.data.fwbs.n_blkt_outboard_modules_poloidal,
             )
 
             # Mass flow rate per coolant pipe
-            self.data.blanket.mflow_blkt_outboard_coolant_channel = (
-                self.data.blanket.mflow_blkt_outboard_coolant
-                / self.data.blanket.n_blkt_outboard_channels
+            self.data.blanket.mflow_blkt_outboard_coolant_channel = _channel_mass_flow(
+                mflow_total=self.data.blanket.mflow_blkt_outboard_coolant,
+                n_channels=self.data.blanket.n_blkt_outboard_channels,
             )
-            mfblktpo_liq = self.data.blanket.mfblkto_liq / npblkto_liq
+            mfblktpo_liq = _breeder_mass_flow_per_pipe(
+                mflow_liq=self.data.blanket.mfblkto_liq, npblk=npblkto_liq
+            )
             # Coolant velocites in blanket (m/s)
             # Assume BZ structure has same channel width as FW
             self.data.blanket.vel_blkt_outboard_coolant = self.flow_velocity(
@@ -1226,29 +1575,28 @@ class BlanketLibrary(Model):
                 # Calc total num of pipes (in all inboard modules) from
                 # coolant frac and channel dimensions
                 # Assumes up/down flow, two 90 deg bends per length
-                self.data.blanket.n_blkt_inboard_channels = (
-                    self.data.fwbs.f_a_blkt_cooling_channels
-                    * self.data.fwbs.vol_blkt_inboard
-                ) / (
-                    np.pi
-                    * self.data.fwbs.radius_fw_channel
-                    * self.data.fwbs.radius_fw_channel
-                    * self.data.blanket.len_blkt_inboard_channel_total
+                self.data.blanket.n_blkt_inboard_channels = _channel_count(
+                    f_a_blkt_cooling_channels=self.data.fwbs.f_a_blkt_cooling_channels,
+                    vol_blkt=self.data.fwbs.vol_blkt_inboard,
+                    radius_fw_channel=self.data.fwbs.radius_fw_channel,
+                    len_channel_total=self.data.blanket.len_blkt_inboard_channel_total,
                 )
                 # Have DEMO DCLL set here for now
-                npblkti_liq = (
-                    self.data.fwbs.nopipes
-                    * self.data.fwbs.n_blkt_inboard_modules_toroidal
-                    * self.data.fwbs.n_blkt_inboard_modules_poloidal
+                npblkti_liq = _pipe_count(
+                    nopipes=self.data.fwbs.nopipes,
+                    n_modules_toroidal=self.data.fwbs.n_blkt_inboard_modules_toroidal,
+                    n_modules_poloidal=self.data.fwbs.n_blkt_inboard_modules_poloidal,
                 )
 
                 # Mass flow rate per coolant pipe
                 self.data.blanket.mflow_blkt_inboard_coolant_channel = (
-                    self.data.blanket.mflow_blkt_inboard_coolant
-                    / self.data.blanket.n_blkt_inboard_channels
+                    _channel_mass_flow(
+                        mflow_total=self.data.blanket.mflow_blkt_inboard_coolant,
+                        n_channels=self.data.blanket.n_blkt_inboard_channels,
+                    )
                 )
-                self.data.blanket.mfblktpi_liq = (
-                    self.data.blanket.mfblkti_liq / npblkti_liq
+                self.data.blanket.mfblktpi_liq = _breeder_mass_flow_per_pipe(
+                    mflow_liq=self.data.blanket.mfblkti_liq, npblk=npblkti_liq
                 )
 
                 # Coolant velocites in blanket (m/s)
@@ -1269,25 +1617,22 @@ class BlanketLibrary(Model):
             # Calc total num of pipes (in all inboard modules) from
             # coolant frac and channel dimensions
             # Assumes up/down flow, two 90 deg bends per length
-            self.data.blanket.n_blkt_outboard_channels = (
-                self.data.fwbs.f_a_blkt_cooling_channels
-                * self.data.fwbs.vol_blkt_outboard
-            ) / (
-                np.pi
-                * self.data.fwbs.radius_fw_channel
-                * self.data.fwbs.radius_fw_channel
-                * self.data.blanket.len_blkt_outboard_channel_total
+            self.data.blanket.n_blkt_outboard_channels = _channel_count(
+                f_a_blkt_cooling_channels=self.data.fwbs.f_a_blkt_cooling_channels,
+                vol_blkt=self.data.fwbs.vol_blkt_outboard,
+                radius_fw_channel=self.data.fwbs.radius_fw_channel,
+                len_channel_total=self.data.blanket.len_blkt_outboard_channel_total,
             )
-            npblkto_liq = (
-                self.data.fwbs.nopipes
-                * self.data.fwbs.n_blkt_outboard_modules_toroidal
-                * self.data.fwbs.n_blkt_outboard_modules_poloidal
+            npblkto_liq = _pipe_count(
+                nopipes=self.data.fwbs.nopipes,
+                n_modules_toroidal=self.data.fwbs.n_blkt_outboard_modules_toroidal,
+                n_modules_poloidal=self.data.fwbs.n_blkt_outboard_modules_poloidal,
             )
 
             # Mass flow rate per coolant pipe
-            self.data.blanket.mflow_blkt_outboard_coolant_channel = (
-                self.data.blanket.mflow_blkt_outboard_coolant
-                / self.data.blanket.n_blkt_outboard_channels
+            self.data.blanket.mflow_blkt_outboard_coolant_channel = _channel_mass_flow(
+                mflow_total=self.data.blanket.mflow_blkt_outboard_coolant,
+                n_channels=self.data.blanket.n_blkt_outboard_channels,
             )
 
             # Coolant velocity in blanket (m/s)
@@ -1303,10 +1648,13 @@ class BlanketLibrary(Model):
             # Use the number of desired recirculations ([Aub2013]=10)
             # and mass from dcll_masses
             # N.B. wht_liq is BZ mass, does not include manifold.
-            self.data.blanket.mfblkto_liq = (
-                self.data.fwbs.n_liq_recirc * self.data.fwbs.wht_liq_ob
-            ) / (24 * 3600)
-            self.data.blanket.mfblktpo_liq = self.data.blanket.mfblkto_liq / npblkto_liq
+            self.data.blanket.mfblkto_liq = _breeder_recirculation_flow(
+                n_liq_recirc=self.data.fwbs.n_liq_recirc,
+                wht_liq=self.data.fwbs.wht_liq_ob,
+            )
+            self.data.blanket.mfblktpo_liq = _breeder_mass_flow_per_pipe(
+                mflow_liq=self.data.blanket.mfblkto_liq, npblk=npblkto_liq
+            )
             velblkto_liq = self.flow_velocity(
                 i_channel_shape=2,
                 mass_flow_rate=self.data.blanket.mfblktpo_liq,
@@ -1320,26 +1668,25 @@ class BlanketLibrary(Model):
                 # Calc total num of pipes (in all inboard modules) from
                 # coolant frac and channel dimensions
                 # Assumes up/down flow, two 90 deg bends per length
-                self.data.blanket.n_blkt_inboard_channels = (
-                    self.data.fwbs.f_a_blkt_cooling_channels
-                    * self.data.fwbs.vol_blkt_inboard
-                ) / (
-                    np.pi
-                    * self.data.fwbs.radius_fw_channel
-                    * self.data.fwbs.radius_fw_channel
-                    * self.data.blanket.len_blkt_inboard_channel_total
+                self.data.blanket.n_blkt_inboard_channels = _channel_count(
+                    f_a_blkt_cooling_channels=self.data.fwbs.f_a_blkt_cooling_channels,
+                    vol_blkt=self.data.fwbs.vol_blkt_inboard,
+                    radius_fw_channel=self.data.fwbs.radius_fw_channel,
+                    len_channel_total=self.data.blanket.len_blkt_inboard_channel_total,
                 )
                 # Have DEMO DCLL set here for now
-                npblkti_liq = (
-                    self.data.fwbs.nopipes
-                    * self.data.fwbs.n_blkt_inboard_modules_toroidal
-                    * self.data.fwbs.n_blkt_inboard_modules_poloidal
+                npblkti_liq = _pipe_count(
+                    nopipes=self.data.fwbs.nopipes,
+                    n_modules_toroidal=self.data.fwbs.n_blkt_inboard_modules_toroidal,
+                    n_modules_poloidal=self.data.fwbs.n_blkt_inboard_modules_poloidal,
                 )
 
                 # Mass flow rate per coolant pipe
                 self.data.blanket.mflow_blkt_inboard_coolant_channel = (
-                    self.data.blanket.mflow_blkt_inboard_coolant
-                    / self.data.blanket.n_blkt_inboard_channels
+                    _channel_mass_flow(
+                        mflow_total=self.data.blanket.mflow_blkt_inboard_coolant,
+                        n_channels=self.data.blanket.n_blkt_inboard_channels,
+                    )
                 )
 
                 # Coolant velocity in blanket (m/s)
@@ -1355,11 +1702,12 @@ class BlanketLibrary(Model):
                 # Use the number of desired recirculations ([Aub2013]=10) and
                 # mass from dcll_masses
                 # N.B. wht_liq is BZ mass, does not include manifold.
-                self.data.blanket.mfblkti_liq = (
-                    self.data.fwbs.n_liq_recirc * self.data.fwbs.wht_liq_ib
-                ) / (24 * 3600)
-                self.data.blanket.mfblktpi_liq = (
-                    self.data.blanket.mfblkti_liq / npblkti_liq
+                self.data.blanket.mfblkti_liq = _breeder_recirculation_flow(
+                    n_liq_recirc=self.data.fwbs.n_liq_recirc,
+                    wht_liq=self.data.fwbs.wht_liq_ib,
+                )
+                self.data.blanket.mfblktpi_liq = _breeder_mass_flow_per_pipe(
+                    mflow_liq=self.data.blanket.mfblkti_liq, npblk=npblkti_liq
                 )
                 velblkti_liq = self.flow_velocity(
                     i_channel_shape=2,
@@ -1372,20 +1720,17 @@ class BlanketLibrary(Model):
             # Calculate total number of pipes (in all outboard modules) from
             # coolant fraction and
             # channel dimensions (assumes up/down flow, two 90 deg bends per length)
-            self.data.blanket.n_blkt_outboard_channels = (
-                self.data.fwbs.f_a_blkt_cooling_channels
-                * self.data.fwbs.vol_blkt_outboard
-            ) / (
-                np.pi
-                * self.data.fwbs.radius_fw_channel
-                * self.data.fwbs.radius_fw_channel
-                * self.data.blanket.len_blkt_outboard_channel_total
+            self.data.blanket.n_blkt_outboard_channels = _channel_count(
+                f_a_blkt_cooling_channels=self.data.fwbs.f_a_blkt_cooling_channels,
+                vol_blkt=self.data.fwbs.vol_blkt_outboard,
+                radius_fw_channel=self.data.fwbs.radius_fw_channel,
+                len_channel_total=self.data.blanket.len_blkt_outboard_channel_total,
             )
 
             # Mass flow rate per coolant pipe
-            self.data.blanket.mflow_blkt_outboard_coolant_channel = (
-                self.data.blanket.mflow_blkt_outboard_coolant
-                / self.data.blanket.n_blkt_outboard_channels
+            self.data.blanket.mflow_blkt_outboard_coolant_channel = _channel_mass_flow(
+                mflow_total=self.data.blanket.mflow_blkt_outboard_coolant,
+                n_channels=self.data.blanket.n_blkt_outboard_channels,
             )
 
             # Coolant velocity in blanket (m/s)
@@ -1403,20 +1748,19 @@ class BlanketLibrary(Model):
                 # Calc total num of pipes (in all inboard modules) from
                 # coolant frac and channel dimensions
                 # Assumes up/down flow, two 90 deg bends per length
-                self.data.blanket.n_blkt_inboard_channels = (
-                    self.data.fwbs.f_a_blkt_cooling_channels
-                    * self.data.fwbs.vol_blkt_inboard
-                ) / (
-                    np.pi
-                    * self.data.fwbs.radius_fw_channel
-                    * self.data.fwbs.radius_fw_channel
-                    * self.data.blanket.len_blkt_inboard_channel_total
+                self.data.blanket.n_blkt_inboard_channels = _channel_count(
+                    f_a_blkt_cooling_channels=self.data.fwbs.f_a_blkt_cooling_channels,
+                    vol_blkt=self.data.fwbs.vol_blkt_inboard,
+                    radius_fw_channel=self.data.fwbs.radius_fw_channel,
+                    len_channel_total=self.data.blanket.len_blkt_inboard_channel_total,
                 )
 
                 # Mass flow rate per coolant pipe
                 self.data.blanket.mflow_blkt_inboard_coolant_channel = (
-                    self.data.blanket.mflow_blkt_inboard_coolant
-                    / self.data.blanket.n_blkt_inboard_channels
+                    _channel_mass_flow(
+                        mflow_total=self.data.blanket.mflow_blkt_inboard_coolant,
+                        n_channels=self.data.blanket.n_blkt_inboard_channels,
+                    )
                 )
 
                 # Coolant velocity in blanket (m/s)
@@ -1675,14 +2019,14 @@ class BlanketLibrary(Model):
         Parameters
         ----------
         dz_blkt_half :
-            Half-height of the blanket module (m)
+            Half-height of the blanket module [m].
         n_blkt_inboard_modules_poloidal :
-            Number of inboard blanket modules in poloidal direction
+            Number of inboard blanket modules in poloidal direction.
 
         Returns
         -------
         :
-            Segment length of inboard blanket module in poloidal direction (m)
+            Segment length of inboard blanket module in poloidal direction [m].
         """
         # D-shaped machine
         # Segment vertical inboard surface (m)
@@ -1703,24 +2047,24 @@ class BlanketLibrary(Model):
         Parameters
         ----------
         n_blkt_outboard_modules_poloidal :
-            Number of outboard blanket modules in poloidal direction
+            Number of outboard blanket modules in poloidal direction.
         dr_fw_plasma_gap_inboard :
-            Radial gap between inboard first wall and plasma (m)
+            Radial gap between inboard first wall and plasma [m].
         rminor :
-            Minor radius of the plasma (m)
+            Minor radius of the plasma [m].
         dr_fw_plasma_gap_outboard :
-            Radial gap between outboard first wall and plasma (m)
+            Radial gap between outboard first wall and plasma [m].
         dz_blkt_half :
-            Half-height of the blanket module (m)
+            Half-height of the blanket module [m].
         n_divertors :
-            Number of divertors (1 for single null, 2 for double null)
+            Number of divertors (1 for single null, 2 for double null).
         f_ster_div_single :
-            Fractional poloidal length of the divertor in single null configuration
+            Fractional poloidal length of the divertor in single null configuration.
 
         Returns
         -------
         :
-            Segment length of outboard blanket module in poloidal direction (m)
+            Segment length of outboard blanket module in poloidal direction [m].
         """
         # Calculate perimeter of ellipse that defines the internal
         # surface of the outboard first wall / blanket
@@ -1731,26 +2075,16 @@ class BlanketLibrary(Model):
         # Internal half-height of blanket (m)
         b = dz_blkt_half
 
-        # Calculate ellipse circumference using Ramanujan approximation (m)
-        ptor = np.pi * (3.0 * (a + b) - np.sqrt((3.0 * a + b) * (a + 3.0 * b)))
+        ptor = _ramanujan_perimeter(a, b)
 
-        # Calculate blanket poloidal length and segment, subtracting divertor length (m)
+        # Divertor poloidal fraction: double null removes two divertor segments
+        # (n_divertors topology switch resolved here, not in the kernel)
         # kit hcll version only had the single null option
-        if n_divertors == 2:
-            # Double null configuration
-            len_blkt_outboard_segment_poloidal = (
-                0.5
-                * ptor
-                * (1.0 - 2.0 * f_ster_div_single)
-                / n_blkt_outboard_modules_poloidal
-            )
-        else:
-            # single null configuration
-            len_blkt_outboard_segment_poloidal = (
-                0.5 * ptor * (1.0 - f_ster_div_single) / n_blkt_outboard_modules_poloidal
-            )
+        f_divertor_poloidal = n_divertors * f_ster_div_single
 
-        return len_blkt_outboard_segment_poloidal
+        return _poloidal_segment_length(
+            ptor, f_divertor_poloidal, n_blkt_outboard_modules_poloidal
+        )
 
     @staticmethod
     def calculate_elliptical_inboard_blkt_segment_poloidal(
@@ -1768,26 +2102,26 @@ class BlanketLibrary(Model):
         Parameters
         ----------
         rmajor :
-            Major radius of the plasma (m)
+            Major radius of the plasma [m].
         rminor :
-            Minor radius of the plasma (m)
+            Minor radius of the plasma [m].
         triang :
-            Triangularity of the plasma
+            Triangularity of the plasma.
         dr_fw_plasma_gap_inboard :
-            Radial gap between inboard first wall and plasma (m)
+            Radial gap between inboard first wall and plasma [m].
         dz_blkt_half :
-            Half-height of the blanket module (m)
+            Half-height of the blanket module [m].
         n_blkt_inboard_modules_poloidal :
-            Number of inboard blanket modules in poloidal direction
+            Number of inboard blanket modules in poloidal direction.
         n_divertors :
-            Number of divertors (1 for single null, 2 for double null)
+            Number of divertors (1 for single null, 2 for double null).
         f_ster_div_single :
-            Fractional poloidal length of the divertor in single null configuration
+            Fractional poloidal length of the divertor in single null configuration.
 
         Returns
         -------
         :
-            Segment length of inboard blanket module in poloidal direction (m)
+            Segment length of inboard blanket module in poloidal direction [m].
         """
         # Major radius where half-ellipses 'meet' (m)
         r1 = rmajor - rminor * triang
@@ -1798,30 +2132,19 @@ class BlanketLibrary(Model):
         # Distance between r1 and nearest edge of inboard first wall / blanket (m)
         a = r1 - (rmajor - rminor - dr_fw_plasma_gap_inboard)
 
-        # Calculate ellipse circumference using Ramanujan approximation (m)
-        ptor = np.pi * (3.0 * (a + b) - np.sqrt((3.0 * a + b) * (a + 3.0 * b)))
+        ptor = _ramanujan_perimeter(a, b)
 
         # Calculate inboard blanket poloidal length and segment,
         # subtracting divertor length (m)
         # Assume divertor lies between the two ellipses,
         # so fraction f_ster_div_single still applies
-
         # kit hcll version only had the single null option
-        if n_divertors == 2:
-            # Double null configuration
-            len_blkt_inboard_segment_poloidal = (
-                0.5
-                * ptor
-                * (1.0 - 2.0 * f_ster_div_single)
-                / n_blkt_inboard_modules_poloidal
-            )
-        else:
-            # single null configuration
-            len_blkt_inboard_segment_poloidal = (
-                0.5 * ptor * (1.0 - f_ster_div_single) / n_blkt_inboard_modules_poloidal
-            )
+        # (n_divertors topology switch resolved here, not in the kernel)
+        f_divertor_poloidal = n_divertors * f_ster_div_single
 
-        return len_blkt_inboard_segment_poloidal
+        return _poloidal_segment_length(
+            ptor, f_divertor_poloidal, n_blkt_inboard_modules_poloidal
+        )
 
     @staticmethod
     def calculate_elliptical_outboard_blkt_segment_poloidal(
@@ -1839,26 +2162,26 @@ class BlanketLibrary(Model):
         Parameters
         ----------
         rmajor :
-            Major radius of the plasma (m)
+            Major radius of the plasma [m].
         rminor :
-            Minor radius of the plasma (m)
+            Minor radius of the plasma [m].
         triang :
-            Triangularity of the plasma
+            Triangularity of the plasma.
         dz_blkt_half :
-            Half-height of the blanket module (m)
+            Half-height of the blanket module [m].
         dr_fw_plasma_gap_outboard :
-            Radial gap between outboard first wall and plasma (m)
+            Radial gap between outboard first wall and plasma [m].
         n_blkt_outboard_modules_poloidal :
-            Number of outboard blanket modules in poloidal direction
+            Number of outboard blanket modules in poloidal direction.
         n_divertors :
-            Number of divertors (1 for single null, 2 for double null)
+            Number of divertors (1 for single null, 2 for double null).
         f_ster_div_single :
-            Fractional poloidal length of the divertor in single null configuration
+            Fractional poloidal length of the divertor in single null configuration.
 
         Returns
         -------
         :
-            Segment length of outboard blanket module in poloidal direction (m)
+            Segment length of outboard blanket module in poloidal direction [m].
         """
         # Major radius where half-ellipses 'meet' (m)
         r1 = rmajor - rminor * triang
@@ -1869,26 +2192,18 @@ class BlanketLibrary(Model):
         # Distance between r1 and inner edge of outboard first wall / blanket (m)
         a = rmajor + rminor + dr_fw_plasma_gap_outboard - r1
 
-        # Calculate ellipse circumference using Ramanujan approximation (m)
-        ptor = np.pi * (3.0 * (a + b) - np.sqrt((3.0 * a + b) * (a + 3.0 * b)))
+        ptor = _ramanujan_perimeter(a, b)
 
         # kit hcll version only had the single null option
         # Calculate outboard blanket poloidal length and segment,
         # subtracting divertor length (m)
-        if n_divertors == 2:
-            # Double null configuration
-            len_blkt_outboard_segment_poloidal = (
-                0.5
-                * ptor
-                * (1.0 - 2.0 * f_ster_div_single)
-                / n_blkt_outboard_modules_poloidal
-            )
-        else:
-            # single null configuration
-            len_blkt_outboard_segment_poloidal = (
-                0.5 * ptor * (1.0 - f_ster_div_single) / n_blkt_outboard_modules_poloidal
-            )
-        return len_blkt_outboard_segment_poloidal
+        # (n_divertors topology switch resolved here, not in the kernel)
+        #
+        f_divertor_poloidal = n_divertors * f_ster_div_single
+
+        return _poloidal_segment_length(
+            ptor, f_divertor_poloidal, n_blkt_outboard_modules_poloidal
+        )
 
     def liquid_breeder_properties(self, output: bool = False):
         """Calculates the fluid properties of the
@@ -1900,8 +2215,8 @@ class BlanketLibrary(Model):
 
         Parameters
         ----------
-        output: bool
-             (Default value = False)
+        output :
+             (Default value = False).
 
         References
         ----------
@@ -1941,32 +2256,13 @@ class BlanketLibrary(Model):
             # electrical_conductivity      A V-1 m-1  T in Kelvin     range = 600-800 K
 
             # Caculate properties
-            self.data.fwbs.den_liq = 1.052e4 * (1 - mid_temp_liq * 1.13e-4)
-
-            self.data.fwbs.specific_heat_liq = 1.95e2 - mid_temp_liq * 9.116e-3
-
-            self.data.fwbs.thermal_conductivity_liq = (
-                1.95 + (mid_temp_liq - 273.15) * 1.96e-2
-            )
-
-            self.data.fwbs.dynamic_viscosity_liq = (
-                6.11e-3
-                - (2.257e-5 * (mid_temp_liq - 273.15))
-                + (3.766e-8 * (mid_temp_liq - 273.15) ** 2)
-                - (2.289e-11 * (mid_temp_liq - 273.15) ** 3)
-            )
-
-            t_ranges = np.zeros((5, 2))
-
-            t_ranges[:4, 0] = 508.0
-            t_ranges[:4, 1] = 880.0
-
-            self.data.fwbs.electrical_conductivity_liq = 1.0 / (
-                1.03e-6 - (6.75e-11 * mid_temp_liq) + (4.18e-13 * mid_temp_liq**2)
-            )
-
-            t_ranges[4, 0] = 600.0
-            t_ranges[4, 1] = 800.0
+            (
+                self.data.fwbs.den_liq,
+                self.data.fwbs.specific_heat_liq,
+                self.data.fwbs.thermal_conductivity_liq,
+                self.data.fwbs.dynamic_viscosity_liq,
+                self.data.fwbs.electrical_conductivity_liq,
+            ) = _pbli_properties(mid_temp_liq)
 
         # If the liquid metal is Li...
         elif self.data.fwbs.i_blkt_liquid_breeder_type == 1:
@@ -1982,83 +2278,58 @@ class BlanketLibrary(Model):
             # New from 'Application of lithium in systems of fusion reactors.
             # 1. Physical and chemical properties of lithium'
             # Lyublinski et al., 2009, Plasma Devicec and Operations
-            self.data.fwbs.den_liq = (
-                504.43
-                - (0.2729 * mid_temp_liq)
-                - (8.0035e-5 * mid_temp_liq**2)
-                + (3.799e-8 * mid_temp_liq**3)
-            )
-            self.data.fwbs.specific_heat_liq = (
-                31.227
-                + (0.205e6 * mid_temp_liq ** (-2))
-                - (5.265e-3 * mid_temp_liq)
-                + (2.628e6 * mid_temp_liq ** (-2))
-            )
             # thermal_conductivity_liq also in paper
-            self.data.fwbs.dynamic_viscosity_liq = np.exp(
-                -4.16e0 - (0.64 * np.log(mid_temp_liq)) + (262.1 / mid_temp_liq)
-            )
-            self.data.fwbs.electrical_conductivity_liq = (
-                (0.9249e9 * mid_temp_liq) + 2.3167e6 - (0.7131e3 * mid_temp_liq)
-            )
+            (
+                self.data.fwbs.den_liq,
+                self.data.fwbs.specific_heat_liq,
+                self.data.fwbs.dynamic_viscosity_liq,
+                self.data.fwbs.electrical_conductivity_liq,
+            ) = _li_properties(mid_temp_liq)
 
         # Magnetic field strength in T for Hartmann calculation
         # IB
+        # Magnetic field operands are chosen by the inboard blanket configuration
         if (
             self.data.build.i_blkt_inboard
             == InboardBlanketConfiguration.INBOARD_BLANKET_PRESENT
         ):
-            self.data.fwbs.b_mag_blkt[0] = (
-                self.data.physics.b_plasma_toroidal_on_axis
-                * self.data.physics.rmajor
-                / (
-                    self.data.physics.rmajor
-                    - (self.data.physics.rmajor / self.data.physics.aspect)
-                    - (self.data.build.dr_blkt_inboard / 2)
-                )
+            self.data.fwbs.b_mag_blkt[0] = _blanket_field_ib_present(
+                b_plasma_toroidal_on_axis=self.data.physics.b_plasma_toroidal_on_axis,
+                rmajor=self.data.physics.rmajor,
+                aspect=self.data.physics.aspect,
+                dr_blkt_inboard=self.data.build.dr_blkt_inboard,
             )
         # We do not use this if there is no IB blanket, but will use edge as fill value
         if (
             self.data.build.i_blkt_inboard
             == InboardBlanketConfiguration.NO_INBOARD_BLANKET
         ):
-            self.data.fwbs.b_mag_blkt[0] = (
-                self.data.physics.b_plasma_toroidal_on_axis
-                * self.data.physics.rmajor
-                / (
-                    self.data.physics.rmajor
-                    - (self.data.physics.rmajor / self.data.physics.aspect)
-                )
+            self.data.fwbs.b_mag_blkt[0] = _blanket_field_ib_absent(
+                b_plasma_toroidal_on_axis=self.data.physics.b_plasma_toroidal_on_axis,
+                rmajor=self.data.physics.rmajor,
+                aspect=self.data.physics.aspect,
             )
         # OB
-        self.data.fwbs.b_mag_blkt[1] = (
-            self.data.physics.b_plasma_toroidal_on_axis
-            * self.data.physics.rmajor
-            / (
-                self.data.physics.rmajor
-                + (self.data.physics.rmajor / self.data.physics.aspect)
-                + (self.data.build.dr_blkt_outboard / 2)
-            )
+        self.data.fwbs.b_mag_blkt[1] = _blanket_field_ob(
+            b_plasma_toroidal_on_axis=self.data.physics.b_plasma_toroidal_on_axis,
+            rmajor=self.data.physics.rmajor,
+            aspect=self.data.physics.aspect,
+            dr_blkt_outboard=self.data.build.dr_blkt_outboard,
         )
 
         # Calculate Hartmann number
-        con_vsc_rat = (
-            self.data.fwbs.electrical_conductivity_liq
-            / self.data.fwbs.dynamic_viscosity_liq
-        )
         # Use toroidal width of the rectangular cooling channel
         # as characteristic length scale
-        self.data.fwbs.hartmann_liq = (
-            np.asarray(self.data.fwbs.b_mag_blkt)
-            * self.data.fwbs.a_bz_liq
-            / 2.0
-            * np.sqrt(con_vsc_rat)
+        self.data.fwbs.hartmann_liq = _hartmann_numbers(
+            b_mag_blkt=self.data.fwbs.b_mag_blkt,
+            a_bz_liq=self.data.fwbs.a_bz_liq,
+            conduct_liq=self.data.fwbs.electrical_conductivity_liq,
+            vsc_liq=self.data.fwbs.dynamic_viscosity_liq,
         )
 
         # Error for temperature range of breeder property realtions
         if self.data.fwbs.i_blkt_liquid_breeder_type == 0 and (
-            (t_ranges[:, 0] > mid_temp_liq).any()
-            or (t_ranges[:, 1] < mid_temp_liq).any()
+            _pbli_outside_temperature_range(mid_temp_liq)
         ):
             logger.error(
                 "Outside temperature limit for one or more "
@@ -2087,8 +2358,7 @@ class BlanketLibrary(Model):
                     self.outfile, "Dynamic viscosity : Max T = 880 K, Min T = 508 K"
                 )
                 po.ocmmnt(
-                    self.outfile,
-                    "Electrical conductivity: Max T = 800 K, Min T = 600 K",
+                    self.outfile, "Electrical conductivity: Max T = 800 K, Min T = 600 K"
                 )
 
         if not output:
@@ -2177,27 +2447,30 @@ class BlanketLibrary(Model):
             1: circle (primary)
             2: rectangle (secondary)
         mass_flow_rate :
-            Coolant mass flow rate per pipe (kg/s)
+            Coolant mass flow rate per pipe [kg/s].
         flow_density :
-            Coolant density
+            Coolant density.
 
         Raises
         ------
         ProcessValueError
             If i_channel_shape is an invalid option (not in [1,2])
         """
+        # Channel shape switch is resolved here; the kernels take the geometry
         if i_channel_shape == 1:
-            return mass_flow_rate / (
-                flow_density
-                * np.pi
-                * self.data.fwbs.radius_fw_channel
-                * self.data.fwbs.radius_fw_channel
+            return _circular_channel_velocity(
+                mass_flow_rate=mass_flow_rate,
+                flow_density=flow_density,
+                radius_channel=self.data.fwbs.radius_fw_channel,
             )
 
         # If secondary coolant then rectangular channels assumed
         if i_channel_shape == 2:
-            return mass_flow_rate / (
-                flow_density * self.data.fwbs.a_bz_liq * self.data.fwbs.b_bz_liq
+            return _rectangular_channel_velocity(
+                mass_flow_rate=mass_flow_rate,
+                flow_density=flow_density,
+                a_channel=self.data.fwbs.a_bz_liq,
+                b_channel=self.data.fwbs.b_bz_liq,
             )
 
         raise ProcessValueError(
@@ -2253,22 +2526,22 @@ class BlanketLibrary(Model):
 
         Parameters
         ----------
-        output: bool
+        output :
 
         """  # noqa: E501
         ######################################################
         # Pre calculations needed for thermo-hydraulic model #
         ######################################################
         # IB/OB FW (MW)
-        self.data.blanket.p_fw_inboard_nuclear_heat_mw = (
-            self.data.fwbs.p_fw_nuclear_heat_total_mw
-            * self.data.first_wall.a_fw_inboard
-            / self.data.first_wall.a_fw_total
+        self.data.blanket.p_fw_inboard_nuclear_heat_mw = _partitioned_heat_mw(
+            p_total_mw=self.data.fwbs.p_fw_nuclear_heat_total_mw,
+            part=self.data.first_wall.a_fw_inboard,
+            total=self.data.first_wall.a_fw_total,
         )
-        self.data.blanket.p_fw_outboard_nuclear_heat_mw = (
-            self.data.fwbs.p_fw_nuclear_heat_total_mw
-            * self.data.first_wall.a_fw_outboard
-            / self.data.first_wall.a_fw_total
+        self.data.blanket.p_fw_outboard_nuclear_heat_mw = _partitioned_heat_mw(
+            p_total_mw=self.data.fwbs.p_fw_nuclear_heat_total_mw,
+            part=self.data.first_wall.a_fw_outboard,
+            total=self.data.first_wall.a_fw_total,
         )
 
         # IB/OB Blanket (MW)
@@ -2278,17 +2551,17 @@ class BlanketLibrary(Model):
             self.data.build.i_blkt_inboard
             == InboardBlanketConfiguration.INBOARD_BLANKET_PRESENT
         ):
-            self.data.blanket.p_blkt_nuclear_heat_inboard_mw = (
-                self.data.fwbs.p_blkt_nuclear_heat_total_mw
-                * self.data.fwbs.vol_blkt_inboard
-                / self.data.fwbs.vol_blkt_total
+            self.data.blanket.p_blkt_nuclear_heat_inboard_mw = _partitioned_heat_mw(
+                p_total_mw=self.data.fwbs.p_blkt_nuclear_heat_total_mw,
+                part=self.data.fwbs.vol_blkt_inboard,
+                total=self.data.fwbs.vol_blkt_total,
             )
 
         # Neutron power deposited in outboard blanket (MW)
-        self.data.blanket.p_blkt_nuclear_heat_outboard_mw = (
-            self.data.fwbs.p_blkt_nuclear_heat_total_mw
-            * self.data.fwbs.vol_blkt_outboard
-            / self.data.fwbs.vol_blkt_total
+        self.data.blanket.p_blkt_nuclear_heat_outboard_mw = _partitioned_heat_mw(
+            p_total_mw=self.data.fwbs.p_blkt_nuclear_heat_total_mw,
+            part=self.data.fwbs.vol_blkt_outboard,
+            total=self.data.fwbs.vol_blkt_total,
         )
 
         # For a dual-coolant blanket, some fraction of the power goes into the
@@ -2300,20 +2573,30 @@ class BlanketLibrary(Model):
             f_nuc_pow_bz_liq = 1 - self.data.fwbs.f_nuc_pow_bz_struct
 
             # Inboard blanket calc. Will return 0 if no inboard dr_shld_inboard thickness
-            pnucblkti_struct = (
-                self.data.fwbs.p_blkt_nuclear_heat_total_mw
-                * self.data.fwbs.f_nuc_pow_bz_struct
-            ) * (self.data.fwbs.vol_blkt_inboard / self.data.fwbs.vol_blkt_total)
-            pnucblkti_liq = (
-                self.data.fwbs.p_blkt_nuclear_heat_total_mw * f_nuc_pow_bz_liq
-            ) * (self.data.fwbs.vol_blkt_inboard / self.data.fwbs.vol_blkt_total)
-            pnucblkto_struct = (
-                self.data.fwbs.p_blkt_nuclear_heat_total_mw
-                * self.data.fwbs.f_nuc_pow_bz_struct
-            ) * (self.data.fwbs.vol_blkt_outboard / self.data.fwbs.vol_blkt_total)
-            pnucblkto_liq = (
-                self.data.fwbs.p_blkt_nuclear_heat_total_mw * f_nuc_pow_bz_liq
-            ) * (self.data.fwbs.vol_blkt_outboard / self.data.fwbs.vol_blkt_total)
+            pnucblkti_struct = _structure_or_breeder_heat_mw(
+                p_total_mw=self.data.fwbs.p_blkt_nuclear_heat_total_mw,
+                heat_fraction=self.data.fwbs.f_nuc_pow_bz_struct,
+                vol_part=self.data.fwbs.vol_blkt_inboard,
+                vol_total=self.data.fwbs.vol_blkt_total,
+            )
+            pnucblkti_liq = _structure_or_breeder_heat_mw(
+                p_total_mw=self.data.fwbs.p_blkt_nuclear_heat_total_mw,
+                heat_fraction=f_nuc_pow_bz_liq,
+                vol_part=self.data.fwbs.vol_blkt_inboard,
+                vol_total=self.data.fwbs.vol_blkt_total,
+            )
+            pnucblkto_struct = _structure_or_breeder_heat_mw(
+                p_total_mw=self.data.fwbs.p_blkt_nuclear_heat_total_mw,
+                heat_fraction=self.data.fwbs.f_nuc_pow_bz_struct,
+                vol_part=self.data.fwbs.vol_blkt_outboard,
+                vol_total=self.data.fwbs.vol_blkt_total,
+            )
+            pnucblkto_liq = _structure_or_breeder_heat_mw(
+                p_total_mw=self.data.fwbs.p_blkt_nuclear_heat_total_mw,
+                heat_fraction=f_nuc_pow_bz_liq,
+                vol_part=self.data.fwbs.vol_blkt_outboard,
+                vol_total=self.data.fwbs.vol_blkt_total,
+            )
 
         # FW and BB Mass Flow ###########
 
@@ -2331,38 +2614,26 @@ class BlanketLibrary(Model):
         if self.data.fwbs.i_fw_blkt_shared_coolant == FWBlktCoolantLoopTypes.SHARED_LOOP:
             # Fraction of heat to be removed by IB/OB FW
             if self.data.fwbs.i_blkt_dual_coolant == 2:
-                f_nuc_fwi = (
-                    self.data.blanket.p_fw_inboard_nuclear_heat_mw
-                    + self.data.fwbs.psurffwi
-                ) / (
-                    self.data.blanket.p_fw_inboard_nuclear_heat_mw
-                    + self.data.fwbs.psurffwi
-                    + pnucblkti_struct
+                f_nuc_fwi = _fw_heat_fraction(
+                    p_fw_mw=self.data.blanket.p_fw_inboard_nuclear_heat_mw,
+                    psurf_fw=self.data.fwbs.psurffwi,
+                    p_bz_mw=pnucblkti_struct,
                 )
-                f_nuc_fwo = (
-                    self.data.blanket.p_fw_outboard_nuclear_heat_mw
-                    + self.data.fwbs.psurffwo
-                ) / (
-                    self.data.blanket.p_fw_outboard_nuclear_heat_mw
-                    + self.data.fwbs.psurffwo
-                    + pnucblkto_struct
+                f_nuc_fwo = _fw_heat_fraction(
+                    p_fw_mw=self.data.blanket.p_fw_outboard_nuclear_heat_mw,
+                    psurf_fw=self.data.fwbs.psurffwo,
+                    p_bz_mw=pnucblkto_struct,
                 )
             else:
-                f_nuc_fwi = (
-                    self.data.blanket.p_fw_inboard_nuclear_heat_mw
-                    + self.data.fwbs.psurffwi
-                ) / (
-                    self.data.blanket.p_fw_inboard_nuclear_heat_mw
-                    + self.data.fwbs.psurffwi
-                    + self.data.blanket.p_blkt_nuclear_heat_inboard_mw
+                f_nuc_fwi = _fw_heat_fraction(
+                    p_fw_mw=self.data.blanket.p_fw_inboard_nuclear_heat_mw,
+                    psurf_fw=self.data.fwbs.psurffwi,
+                    p_bz_mw=self.data.blanket.p_blkt_nuclear_heat_inboard_mw,
                 )
-                f_nuc_fwo = (
-                    self.data.blanket.p_fw_outboard_nuclear_heat_mw
-                    + self.data.fwbs.psurffwo
-                ) / (
-                    self.data.blanket.p_fw_outboard_nuclear_heat_mw
-                    + self.data.fwbs.psurffwo
-                    + self.data.blanket.p_blkt_nuclear_heat_outboard_mw
+                f_nuc_fwo = _fw_heat_fraction(
+                    p_fw_mw=self.data.blanket.p_fw_outboard_nuclear_heat_mw,
+                    psurf_fw=self.data.fwbs.psurffwo,
+                    p_bz_mw=self.data.blanket.p_blkt_nuclear_heat_outboard_mw,
                 )
 
             # Outlet FW/inlet BB temp (mass flow FW = mass flow BB)
@@ -2370,16 +2641,20 @@ class BlanketLibrary(Model):
                 self.data.build.i_blkt_inboard
                 == InboardBlanketConfiguration.INBOARD_BLANKET_PRESENT
             ):
-                temp_fw_coolant_out = (
-                    f_nuc_fwi * self.data.fwbs.temp_blkt_coolant_out
-                ) + (1 - f_nuc_fwi) * self.data.fwbs.temp_fw_coolant_in
+                temp_fw_coolant_out = _mixed_coolant_temperature(
+                    fraction=f_nuc_fwi,
+                    t_hot=self.data.fwbs.temp_blkt_coolant_out,
+                    t_cold=self.data.fwbs.temp_fw_coolant_in,
+                )
                 temp_blkt_coolant_in = temp_fw_coolant_out
             else:
                 temp_fw_coolant_out = self.data.fwbs.temp_fw_coolant_out
 
-            temp_fw_coolant_out = (f_nuc_fwo * self.data.fwbs.temp_blkt_coolant_out) + (
-                1 - f_nuc_fwo
-            ) * self.data.fwbs.temp_fw_coolant_in
+            temp_fw_coolant_out = _mixed_coolant_temperature(
+                fraction=f_nuc_fwo,
+                t_hot=self.data.fwbs.temp_blkt_coolant_out,
+                t_cold=self.data.fwbs.temp_fw_coolant_in,
+            )
             temp_blkt_coolant_in = temp_fw_coolant_out
 
         elif (
@@ -2517,9 +2792,10 @@ class BlanketLibrary(Model):
             # Use the number of desired recirculations ([Aub2013]=10)
             # and mass from dcll_masses
             # N.B. wht_liq is BZ mass, does not include manifold.
-            self.data.blanket.mfblkto_liq = (
-                self.data.fwbs.n_liq_recirc * self.data.fwbs.wht_liq_ob
-            ) / (24 * 3600)
+            self.data.blanket.mfblkto_liq = _breeder_recirculation_flow(
+                n_liq_recirc=self.data.fwbs.n_liq_recirc,
+                wht_liq=self.data.fwbs.wht_liq_ob,
+            )
 
             # If there is an IB blanket...
             if (
@@ -2538,9 +2814,10 @@ class BlanketLibrary(Model):
                 )
 
                 # Mass flow rate for inboard breeder flow (kg/s)
-                self.data.fwbs.mfblkti_liq = (
-                    self.data.fwbs.n_liq_recirc * self.data.fwbs.wht_liq_ib
-                ) / (24 * 3600)
+                self.data.fwbs.mfblkti_liq = _breeder_recirculation_flow(
+                    n_liq_recirc=self.data.fwbs.n_liq_recirc,
+                    wht_liq=self.data.fwbs.wht_liq_ib,
+                )
 
         # If the blanket is single-coolant with solid breeder...
         else:
@@ -3022,35 +3299,35 @@ class BlanketLibrary(Model):
 
         Parameters
         ----------
-        output : bool
+        output :
             Whether to write output to file.
-        icoolpump : int
+        icoolpump :
             Switch for coolant type (1=primary He/H2O, 2=secondary PbLi/Li).
-        vel_coolant : float
-            Coolant flow velocity (m/s).
-        len_pipe : float
-            Total flow length along pipe (m).
-        n_pipe_90_deg_bends : int
+        vel_coolant :
+            Coolant flow velocity [m/s].
+        len_pipe :
+            Total flow length along pipe [m].
+        n_pipe_90_deg_bends :
             Number of 90 degree bends in pipe.
-        n_pipe_180_deg_bends : int
+        n_pipe_180_deg_bends :
             Number of 180 degree bends in pipe.
-        den_coolant : float
-            Coolant density (kg/m³).
-        visc_coolant_dynamic : float
-            Coolant dynamic viscosity (Pa s).
-        coolant_electrical_conductivity : float
-            Coolant electrical conductivity (A V⁻¹ m⁻¹).
-        pol_channel_length : float
-            Length of poloidal channel section (m).
-        nopolchan : int
+        den_coolant :
+            Coolant density [kg/m³].
+        visc_coolant_dynamic :
+            Coolant dynamic viscosity [Pa s].
+        coolant_electrical_conductivity :
+            Coolant electrical conductivity [A V⁻¹ m⁻¹].
+        pol_channel_length :
+            Length of poloidal channel section [m].
+        nopolchan :
             Number of poloidal channel sections.
-        label : str
+        label :
             Description label for output.
 
         Returns
         -------
         tuple
-            Total pressure drop (Pa) and friction loss parameters.
+            Total pressure drop [Pa] and friction loss parameters.
         """
         radius_pipe_90_deg_bend, radius_pipe_180_deg_bend = calculate_pipe_bend_radius(
             i_ps=icoolpump,
@@ -3115,19 +3392,19 @@ class BlanketLibrary(Model):
         Parameters
         ----------
         vel :
-            liquid metal coolant/breeder flow velocity (m/s)
+            Liquid metal coolant/breeder flow velocity [m/s].
         vsc :
-            liquid metal visosity
+            Liquid metal visosity.
         conduct_liq :
-            liquid metal conductivity
+            Liquid metal conductivity.
         l_channel :
-            length long poloidal sections of channel
+            Length long poloidal sections of channel.
         num_pol :
-            number long poloidal sections of channel
+            Number long poloidal sections of channel.
         label :
-            description of calculation
-        output: bool
-             (Default value = False)
+            Description of calculation.
+        output : bool
+             (Default value = False).
 
         References
         ----------
@@ -3159,7 +3436,7 @@ class BlanketLibrary(Model):
         Control fusion, 63, 124002
 
         """
-        # Magnetic field strength in IB or OB blanket
+        # Magnetic field strength in IB or OB blanket (label resolved here)
         if label == "Inboard blanket breeder liquid":
             b_mag = self.data.fwbs.b_mag_blkt[0]  # IB
         if label == "Outboard blanket breeder liquid":
@@ -3170,26 +3447,34 @@ class BlanketLibrary(Model):
         half_wth_a = self.data.fwbs.a_bz_liq * 0.5
         half_wth_b = self.data.fwbs.b_bz_liq * 0.5
 
-        # If have thin conducting walls...
+        # Channel type switch resolved here (1 = perfectly insulating FCIs,
+        # otherwise thin conducting walls); only the selected kernel is evaluated
         if self.data.fwbs.i_blkt_liquid_breeder_channel_type != 1:
-            # Caculate resistances of fluid and walls
-            r_i = half_wth_b / (conduct_liq * half_wth_a)
-            r_w = half_wth_b / (
-                self.data.fwbs.bz_channel_conduct_liq * self.data.fwbs.th_wall_secondary
+            # Thin conducting walls [Miy1986]
+            mhd_pressure_drop = _mhd_pressure_drop_thin_conducting_walls(
+                vel=vel,
+                conduct_liq=conduct_liq,
+                b_mag=b_mag,
+                l_channel=l_channel,
+                half_wth_a=half_wth_a,
+                half_wth_b=half_wth_b,
+                wall_conductance_thickness=(
+                    self.data.fwbs.bz_channel_conduct_liq
+                    * self.data.fwbs.th_wall_secondary
+                ),
             )
-            big_c = r_i / r_w
-            #  Calculate pressure drop for conducting wall [Miy1986]
-            kp = big_c / (1 + half_wth_a / (3 * half_wth_b) + big_c)
-            mhd_pressure_drop = kp * conduct_liq * vel * (b_mag**2) * l_channel
-
-        # If have perfcetly insulating FCIs...
         else:
-            # Calculate pressure drop for (perfectly) insulating FCI [Mal1995]
-            mhd_pressure_drop = (
-                vel * b_mag * l_channel * np.sqrt(conduct_liq * vsc / half_wth_a)
+            # Perfectly insulating FCI [Mal1995]
+            mhd_pressure_drop = _mhd_pressure_drop_insulating_fci(
+                vel=vel,
+                vsc=vsc,
+                conduct_liq=conduct_liq,
+                b_mag=b_mag,
+                l_channel=l_channel,
+                half_wth_a=half_wth_a,
             )
 
-        # Total (Pa)
+        # Total (Pa): num_pol long poloidal sections
         liquid_breeder_pressure_drop_mhd = num_pol * mhd_pressure_drop
 
         if output:
@@ -3596,13 +3881,15 @@ class OutboardBlanket(BlanketLibrary):
         """Calculate basic outboard blanket geometry"""
         self.component_volumes()
 
-        dia_blkt_channel = pipe_hydraulic_diameter(
-            i_channel_shape=1,
-            radius_fw_channel=self.data.fwbs.radius_fw_channel,
-            a_bz_liq=self.data.fwbs.a_bz_liq,
-            b_bz_liq=self.data.fwbs.b_bz_liq,
+        self.data.fwbs.radius_blkt_channel = (
+            pipe_hydraulic_diameter(
+                i_channel_shape=1,
+                radius_fw_channel=self.data.fwbs.radius_fw_channel,
+                a_bz_liq=self.data.fwbs.a_bz_liq,
+                b_bz_liq=self.data.fwbs.b_bz_liq,
+            )
+            / 2
         )
-        self.data.fwbs.radius_blkt_channel = dia_blkt_channel / 2
         (
             self.data.fwbs.radius_blkt_channel_90_bend,
             self.data.fwbs.radius_blkt_channel_180_bend,
@@ -3621,15 +3908,15 @@ class OutboardBlanket(BlanketLibrary):
 
         Parameters
         ----------
-        n_divertors : int
+        n_divertors :
             Number of divertors in the design (1 or 2).
-        deg_div_poloidal_plasma : float
-            Poloidal angle subtended by the divertor at the plasma mid-plane (degrees).
+        deg_div_poloidal_plasma :
+            Poloidal angle subtended by the divertor at the plasma mid-plane [degrees].
 
         Returns
         -------
         float
-            Poloidal angle subtended by outboard blanket at plasma mid-plane (degrees).
+            Poloidal angle subtended by outboard blanket at plasma mid-plane [degrees].
 
         Raises
         ------
@@ -3637,7 +3924,7 @@ class OutboardBlanket(BlanketLibrary):
             If n_divertors is not 1 or 2.
         """
         if n_divertors == 1:
-            return 180.0 + deg_div_poloidal_plasma
+            return _outboard_plasma_angle_single_null(deg_div_poloidal_plasma)
         if n_divertors == 2:
             return 180.0
         raise ProcessValueError(
@@ -3666,20 +3953,20 @@ class OutboardBlanket(BlanketLibrary):
         Parameters
         ----------
         rminor :
-            Plasma minor radius (m).
+            Plasma minor radius [m].
         dr_blkt_outboard :
-            Radial thickness of outboard blanket (m).
+            Radial thickness of outboard blanket [m].
         dz_blkt_half :
-            Vertical half-height of outboard blanket (m).
+            Vertical half-height of outboard blanket [m].
         dr_fw_plasma_gap_outboard :
-            Outboard first wall to plasma gap (m).
+            Outboard first wall to plasma gap [m].
         dr_fw_outboard :
-            Radial thickness of outboard first wall (m).
+            Radial thickness of outboard first wall [m].
 
         Returns
         -------
         deg_blkt_outboard_poloidal_plasma :
-            Poloidal angle subtended by outboard blanket at plasma mid-plane (degrees).
+            Poloidal angle subtended by outboard blanket at plasma mid-plane [degrees].
         """
         return np.degrees(
             2.0
@@ -3706,19 +3993,19 @@ class OutboardBlanket(BlanketLibrary):
 
         Parameters
         ----------
-        n_blkt_outboard_modules_toroidal : int
+        n_blkt_outboard_modules_toroidal :
             Number of outboard blanket modules in the toroidal direction.
-        rmajor : float
-            Major radius (m).
-        rminor : float
-            Minor radius (m).
-        dr_fw_plasma_gap_outboard : float
-            Outboard first wall to plasma gap (m).
+        rmajor :
+            Major radius [m].
+        rminor :
+            Minor radius [m].
+        dr_fw_plasma_gap_outboard :
+            Outboard first wall to plasma gap [m].
 
         Returns
         -------
         float
-            Length of outboard blanket segment in the toroidal direction (m).
+            Length of outboard blanket segment in the toroidal direction [m].
         """
         return (
             2.0 * np.pi * (rmajor + rminor + dr_fw_plasma_gap_outboard)
@@ -3732,13 +4019,15 @@ class InboardBlanket(BlanketLibrary):
         """Calculate basic inboard blanket geometry"""
         self.component_volumes()
 
-        dia_blkt_channel = pipe_hydraulic_diameter(
-            i_channel_shape=1,
-            radius_fw_channel=self.data.fwbs.radius_fw_channel,
-            a_bz_liq=self.data.fwbs.a_bz_liq,
-            b_bz_liq=self.data.fwbs.b_bz_liq,
+        self.data.fwbs.radius_blkt_channel = (
+            pipe_hydraulic_diameter(
+                i_channel_shape=1,
+                radius_fw_channel=self.data.fwbs.radius_fw_channel,
+                a_bz_liq=self.data.fwbs.a_bz_liq,
+                b_bz_liq=self.data.fwbs.b_bz_liq,
+            )
+            / 2
         )
-        self.data.fwbs.radius_blkt_channel = dia_blkt_channel / 2
         (
             self.data.fwbs.radius_blkt_channel_90_bend,
             self.data.fwbs.radius_blkt_channel_180_bend,
@@ -3752,9 +4041,7 @@ class InboardBlanket(BlanketLibrary):
 
     @staticmethod
     def calculate_blkt_inboard_poloidal_plasma_angle(
-        rminor: float,
-        dz_blkt_half: float,
-        dr_fw_plasma_gap_inboard: float,
+        rminor: float, dz_blkt_half: float, dr_fw_plasma_gap_inboard: float
     ) -> float:
         """Calculate the poloidal angle subtended by the inboard blanket
         at the plasma mid-plane.
@@ -3764,16 +4051,16 @@ class InboardBlanket(BlanketLibrary):
         Parameters
         ----------
         rminor :
-            Plasma minor radius (m).
+            Plasma minor radius [m].
         dz_blkt_half :
-            Vertical half-height of inboard blanket (m).
+            Vertical half-height of inboard blanket [m].
         dr_fw_plasma_gap_inboard :
-            Inboard first wall to plasma gap (m).
+            Inboard first wall to plasma gap [m].
 
         Returns
         -------
         deg_blkt_inboard_poloidal_plasma :
-            Poloidal angle subtended by inboard blanket at plasma mid-plane (degrees).
+            Poloidal angle subtended by inboard blanket at plasma mid-plane [degrees].
         """
         return np.degrees(
             2.0 * np.arctan(dz_blkt_half / (rminor + dr_fw_plasma_gap_inboard))
@@ -3791,19 +4078,19 @@ class InboardBlanket(BlanketLibrary):
 
         Parameters
         ----------
-        n_blkt_inboard_modules_toroidal : int
+        n_blkt_inboard_modules_toroidal :
             Number of inboard blanket modules in the toroidal direction.
-        rmajor : float
-            Major radius (m).
-        rminor : float
-            Minor radius (m).
-        dr_fw_plasma_gap_inboard : float
-            Inboard first wall to plasma gap (m).
+        rmajor :
+            Major radius [m].
+        rminor :
+            Minor radius [m].
+        dr_fw_plasma_gap_inboard :
+            Inboard first wall to plasma gap [m].
 
         Returns
         -------
         float
-            Length of inboard blanket segment in the toroidal direction (m).
+            Length of inboard blanket segment in the toroidal direction [m].
         """
         return (
             2.0 * np.pi * (rmajor + rminor + dr_fw_plasma_gap_inboard)

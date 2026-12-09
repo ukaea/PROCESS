@@ -61,21 +61,9 @@ def plot_header(axis: Axes, mfile: MFile, scan: int):
 
     axis.text(-0.05, 4.0, "Colour Legend:", ha="left", va="center")
     axis.text(
-        0.0,
-        3.0,
-        "ITR --> Iteration variable",
-        color="red",
-        ha="left",
-        va="center",
+        0.0, 3.0, "ITR --> Iteration variable", color="red", ha="left", va="center"
     )
-    axis.text(
-        0.0,
-        2.0,
-        "OP  --> Output variable",
-        color="blue",
-        ha="left",
-        va="center",
-    )
+    axis.text(0.0, 2.0, "OP  --> Output variable", color="blue", ha="left", va="center")
 
     H = mfile.get("f_nd_impurity_electrons(01)", scan=scan)
     He = mfile.get("f_nd_impurity_electrons(02)", scan=scan)
@@ -138,11 +126,7 @@ def plot_header(axis: Axes, mfile: MFile, scan: int):
         count += 1
 
     if count > 11:
-        data = [
-            ("", "", ""),
-            ("", "", ""),
-            ("", "More than 11 impurities", ""),
-        ]
+        data = [("", "", ""), ("", "", ""), ("", "More than 11 impurities", "")]
     else:
         axis.text(-0.05, -6.4, "Plasma composition:", ha="left", va="center")
         axis.text(
@@ -184,13 +168,7 @@ def plot_separatrix_power_split(axis: Axes, mfile: MFile, scan: int, colour_sche
     p_lower_inboard = mfile.get("p_div_lower_inboard_separatrix_mw", scan=scan)
     p_lower_outboard = mfile.get("p_div_lower_outboard_separatrix_mw", scan=scan)
 
-    power_values = [
-        p_sep,
-        p_outboard,
-        p_inboard,
-        p_lower_inboard,
-        p_lower_outboard,
-    ]
+    power_values = [p_sep, p_outboard, p_inboard, p_lower_inboard, p_lower_outboard]
 
     p_upper_inboard = None
     p_upper_outboard = None
@@ -309,18 +287,8 @@ def plot_separatrix_power_split(axis: Axes, mfile: MFile, scan: int, colour_sche
     }
 
     arrows = [
-        ArrowSpec(
-            start=centre_pos,
-            end=outboard_pos,
-            options=arrow_props,
-            zorder=1,
-        ),
-        ArrowSpec(
-            start=centre_pos,
-            end=inboard_pos,
-            options=arrow_props,
-            zorder=1,
-        ),
+        ArrowSpec(start=centre_pos, end=outboard_pos, options=arrow_props, zorder=1),
+        ArrowSpec(start=centre_pos, end=inboard_pos, options=arrow_props, zorder=1),
         ArrowSpec(
             start=outboard_pos,
             end=lower_outboard_pos,

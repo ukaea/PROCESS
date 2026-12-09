@@ -16,6 +16,186 @@ from process.models.engineering.ivc_functions import (
 logger = logging.getLogger(__name__)
 
 
+def _shield_bottom_height(
+    z_plasma_xpoint_lower: float, dz_xpoint_divertor: float, dz_divertor: float
+) -> float:
+    """Return the lower shield height (m) from the X-point and divertor dimensions."""
+    return z_plasma_xpoint_lower + dz_xpoint_divertor + dz_divertor
+
+
+def _shield_upper_height(
+    z_plasma_xpoint_upper: float,
+    dr_fw_plasma_gap_inboard: float,
+    dr_fw_plasma_gap_outboard: float,
+    dr_fw_inboard: float,
+    dr_fw_outboard: float,
+    dz_blkt_upper: float,
+) -> float:
+    """Return the upper shield height (m) from the upper build dimensions."""
+    z_top = z_plasma_xpoint_upper + 0.5 * (
+        dr_fw_plasma_gap_inboard
+        + dr_fw_plasma_gap_outboard
+        + dr_fw_inboard
+        + dr_fw_outboard
+    )
+    z_top += dz_blkt_upper
+    return z_top
+
+
+def _shield_half_height(z_top: float, z_bottom: float) -> float:
+    """Return the average of the resolved top and bottom heights (m)."""
+    return 0.5 * (z_top + z_bottom)
+
+
+def _calculate_shield_half_height(
+    z_plasma_xpoint_lower: float,
+    dz_xpoint_divertor: float,
+    dz_divertor: float,
+    n_divertors: int,
+    z_plasma_xpoint_upper: float,
+    dr_fw_plasma_gap_inboard: float,
+    dr_fw_plasma_gap_outboard: float,
+    dr_fw_inboard: float,
+    dr_fw_outboard: float,
+    dz_blkt_upper: float,
+) -> float:
+    """Resolve the divertor topology before averaging the shield heights."""
+    z_bottom = _shield_bottom_height(
+        z_plasma_xpoint_lower, dz_xpoint_divertor, dz_divertor
+    )
+    # If a double null machine then symmetric
+    if n_divertors == 2:
+        z_top = z_bottom
+    else:
+        z_top = _shield_upper_height(
+            z_plasma_xpoint_upper,
+            dr_fw_plasma_gap_inboard,
+            dr_fw_plasma_gap_outboard,
+            dr_fw_inboard,
+            dr_fw_outboard,
+            dz_blkt_upper,
+        )
+    return _shield_half_height(z_top, z_bottom)
+
+
+def _dshaped_shield_volumes(
+    r_shld_inboard_inner: float,
+    dr_shld_inboard: float,
+    dr_fw_inboard: float,
+    dr_fw_plasma_gap_inboard: float,
+    rminor: float,
+    dr_fw_plasma_gap_outboard: float,
+    dr_fw_outboard: float,
+    dr_blkt_inboard: float,
+    dr_blkt_outboard: float,
+    dz_shld_half: float,
+    dr_shld_outboard: float,
+    dz_shld_upper: float,
+) -> tuple[float, float, float]:
+    """Return inboard, outboard and total D-shaped shield volumes (m³)."""
+    r_1 = r_shld_inboard_inner + dr_shld_inboard
+    r_2 = (
+        dr_fw_inboard
+        + dr_fw_plasma_gap_inboard
+        + 2.0 * rminor
+        + dr_fw_plasma_gap_outboard
+        + dr_fw_outboard
+    )
+    r_2 = dr_blkt_inboard + r_2 + dr_blkt_outboard
+    return dshellvol(
+        rmajor=r_1,
+        rminor=r_2,
+        zminor=dz_shld_half,
+        drin=dr_shld_inboard,
+        drout=dr_shld_outboard,
+        dz=dz_shld_upper,
+    )
+
+
+def _dshaped_shield_areas(
+    r_shld_inboard_inner: float,
+    dr_shld_inboard: float,
+    dr_fw_inboard: float,
+    dr_fw_plasma_gap_inboard: float,
+    rminor: float,
+    dr_fw_plasma_gap_outboard: float,
+    dr_fw_outboard: float,
+    dr_blkt_inboard: float,
+    dr_blkt_outboard: float,
+    dz_shld_half: float,
+) -> tuple[float, float, float]:
+    """Return inboard, outboard and total D-shaped shield areas (m²)."""
+    r_1 = r_shld_inboard_inner + dr_shld_inboard
+    r_2 = (
+        dr_fw_inboard
+        + dr_fw_plasma_gap_inboard
+        + 2.0 * rminor
+        + dr_fw_plasma_gap_outboard
+        + dr_fw_outboard
+    )
+    r_2 = dr_blkt_inboard + r_2 + dr_blkt_outboard
+    return dshellarea(rmajor=r_1, rminor=r_2, zminor=dz_shld_half)
+
+
+def _elliptical_shield_volumes(
+    r_shld_inboard_inner: float,
+    r_shld_outboard_outer: float,
+    rmajor: float,
+    triang: float,
+    dr_shld_inboard: float,
+    rminor: float,
+    dz_shld_half: float,
+    dr_shld_outboard: float,
+    dz_shld_upper: float,
+) -> tuple[float, float, float]:
+    """Return inboard, outboard and total elliptical shield volumes (m³)."""
+    # Major radius to centre of both ellipses, coincident with the plasma top (m).
+    r_1 = rmajor - rminor * triang
+    r_2 = r_1 - r_shld_inboard_inner
+    r_2 -= dr_shld_inboard
+    r_3 = r_shld_outboard_outer - r_1
+    r_3 -= dr_shld_outboard
+    return eshellvol(
+        rshell=r_1,
+        rmini=r_2,
+        rmino=r_3,
+        zminor=dz_shld_half,
+        drin=dr_shld_inboard,
+        drout=dr_shld_outboard,
+        dz=dz_shld_upper,
+    )
+
+
+def _elliptical_shield_areas(
+    r_shld_inboard_inner: float,
+    r_shld_outboard_outer: float,
+    rmajor: float,
+    triang: float,
+    dr_shld_inboard: float,
+    rminor: float,
+    dz_shld_half: float,
+    dr_shld_outboard: float,
+) -> tuple[float, float, float]:
+    """Return inboard, outboard and total elliptical shield areas (m²)."""
+    # Major radius to centre of both ellipses, coincident with the plasma top (m).
+    r_1 = rmajor - rminor * triang
+    r_2 = r_1 - r_shld_inboard_inner
+    r_2 -= dr_shld_inboard
+    r_3 = r_shld_outboard_outer - r_1
+    r_3 -= dr_shld_outboard
+    return eshellarea(rshell=r_1, rmini=r_2, rmino=r_3, zminor=dz_shld_half)
+
+
+def _covered_shield_measure(fraction: float, measure: float) -> float:
+    """Scale a shield area or volume by its dimensionless coverage fraction."""
+    return fraction * measure
+
+
+def _total_shield_measure(inboard: float, outboard: float) -> float:
+    """Sum the inboard and outboard areas (m²) or volumes (m³)."""
+    return inboard + outboard
+
+
 class Shield(Model):
     """Class containing shield calculations
 
@@ -118,25 +298,25 @@ class Shield(Model):
             )
 
         # Apply shield coverage factors
-        self.data.build.a_shld_inboard_surface = (
-            self.data.fwbs.fvolsi * self.data.build.a_shld_inboard_surface
+        self.data.build.a_shld_inboard_surface = _covered_shield_measure(
+            self.data.fwbs.fvolsi, self.data.build.a_shld_inboard_surface
         )
-        self.data.build.a_shld_outboard_surface = (
-            self.data.fwbs.fvolso * self.data.build.a_shld_outboard_surface
+        self.data.build.a_shld_outboard_surface = _covered_shield_measure(
+            self.data.fwbs.fvolso, self.data.build.a_shld_outboard_surface
         )
-        self.data.build.a_shld_total_surface = (
-            self.data.build.a_shld_inboard_surface
-            + self.data.build.a_shld_outboard_surface
+        self.data.build.a_shld_total_surface = _total_shield_measure(
+            self.data.build.a_shld_inboard_surface,
+            self.data.build.a_shld_outboard_surface,
         )
 
-        self.data.blanket.vol_shld_inboard = (
-            self.data.fwbs.fvolsi * self.data.blanket.vol_shld_inboard
+        self.data.blanket.vol_shld_inboard = _covered_shield_measure(
+            self.data.fwbs.fvolsi, self.data.blanket.vol_shld_inboard
         )
-        self.data.blanket.vol_shld_outboard = (
-            self.data.fwbs.fvolso * self.data.blanket.vol_shld_outboard
+        self.data.blanket.vol_shld_outboard = _covered_shield_measure(
+            self.data.fwbs.fvolso, self.data.blanket.vol_shld_outboard
         )
-        self.data.fwbs.vol_shld_total = (
-            self.data.blanket.vol_shld_inboard + self.data.blanket.vol_shld_outboard
+        self.data.fwbs.vol_shld_total = _total_shield_measure(
+            self.data.blanket.vol_shld_inboard, self.data.blanket.vol_shld_outboard
         )
 
     @staticmethod
@@ -156,45 +336,39 @@ class Shield(Model):
 
         Parameters
         ----------
-        z_plasma_xpoint_lower:
+        z_plasma_xpoint_lower :
 
-        dz_xpoint_divertor:
+        dz_xpoint_divertor :
 
-        dz_divertor:
+        dz_divertor :
 
-        n_divertors: int :
+        n_divertors :
 
-        z_plasma_xpoint_upper:
+        z_plasma_xpoint_upper :
 
-        dr_fw_plasma_gap_inboard:
+        dr_fw_plasma_gap_inboard :
 
-        dr_fw_plasma_gap_outboard:
+        dr_fw_plasma_gap_outboard :
 
-        dr_fw_inboard:
+        dr_fw_inboard :
 
-        dr_fw_outboard:
+        dr_fw_outboard :
 
-        dz_blkt_upper:
+        dz_blkt_upper :
 
         """
-        z_bottom = z_plasma_xpoint_lower + dz_xpoint_divertor + dz_divertor
-
-        # Calculate component internal upper half-height (m)
-        # If a double null machine then symmetric
-        if n_divertors == 2:
-            z_top = z_bottom
-        else:
-            z_top = z_plasma_xpoint_upper + 0.5 * (
-                dr_fw_plasma_gap_inboard
-                + dr_fw_plasma_gap_outboard
-                + dr_fw_inboard
-                + dr_fw_outboard
-            )
-
-            z_top += dz_blkt_upper
-
-        # Average of top and bottom (m)
-        return 0.5 * (z_top + z_bottom)
+        return _calculate_shield_half_height(
+            z_plasma_xpoint_lower,
+            dz_xpoint_divertor,
+            dz_divertor,
+            n_divertors,
+            z_plasma_xpoint_upper,
+            dr_fw_plasma_gap_inboard,
+            dr_fw_plasma_gap_outboard,
+            dr_fw_inboard,
+            dr_fw_outboard,
+            dz_blkt_upper,
+        )
 
     @staticmethod
     def calculate_dshaped_shield_volumes(
@@ -215,56 +389,45 @@ class Shield(Model):
 
         Parameters
         ----------
-        r_shld_inboard_inner:
+        r_shld_inboard_inner :
 
-        dr_shld_inboard:
+        dr_shld_inboard :
 
-        dr_fw_inboard:
+        dr_fw_inboard :
 
-        dr_fw_plasma_gap_inboard:
+        dr_fw_plasma_gap_inboard :
 
-        rminor:
+        rminor :
 
-        dr_fw_plasma_gap_outboard:
+        dr_fw_plasma_gap_outboard :
 
-        dr_fw_outboard:
+        dr_fw_outboard :
 
-        dr_blkt_inboard:
+        dr_blkt_inboard :
 
-        dr_blkt_outboard:
+        dr_blkt_outboard :
 
-        dz_shld_half:
+        dz_shld_half :
 
-        dr_shld_outboard:
+        dr_shld_outboard :
 
-        dz_shld_upper:
+        dz_shld_upper :
 
         """
-        r_1 = r_shld_inboard_inner + dr_shld_inboard
-        r_2 = (
-            dr_fw_inboard
-            + dr_fw_plasma_gap_inboard
-            + 2.0 * rminor
-            + dr_fw_plasma_gap_outboard
-            + dr_fw_outboard
+        return _dshaped_shield_volumes(
+            r_shld_inboard_inner,
+            dr_shld_inboard,
+            dr_fw_inboard,
+            dr_fw_plasma_gap_inboard,
+            rminor,
+            dr_fw_plasma_gap_outboard,
+            dr_fw_outboard,
+            dr_blkt_inboard,
+            dr_blkt_outboard,
+            dz_shld_half,
+            dr_shld_outboard,
+            dz_shld_upper,
         )
-
-        r_2 = dr_blkt_inboard + r_2 + dr_blkt_outboard
-
-        (
-            vol_shld_inboard,
-            vol_shld_outboard,
-            vol_shld_total,
-        ) = dshellvol(
-            rmajor=r_1,
-            rminor=r_2,
-            zminor=dz_shld_half,
-            drin=dr_shld_inboard,
-            drout=dr_shld_outboard,
-            dz=dz_shld_upper,
-        )
-
-        return vol_shld_inboard, vol_shld_outboard, vol_shld_total
 
     @staticmethod
     def calculate_dshaped_shield_areas(
@@ -283,45 +446,39 @@ class Shield(Model):
 
         Parameters
         ----------
-        r_shld_inboard_inner:
+        r_shld_inboard_inner :
 
-        dr_shld_inboard:
+        dr_shld_inboard :
 
-        dr_fw_inboard:
+        dr_fw_inboard :
 
-        dr_fw_plasma_gap_inboard:
+        dr_fw_plasma_gap_inboard :
 
-        rminor:
+        rminor :
 
-        dr_fw_plasma_gap_outboard:
+        dr_fw_plasma_gap_outboard :
 
-        dr_fw_outboard:
+        dr_fw_outboard :
 
-        dr_blkt_inboard:
+        dr_blkt_inboard :
 
-        dr_blkt_outboard:
+        dr_blkt_outboard :
 
-        dz_shld_half:
+        dz_shld_half :
 
         """
-        r_1 = r_shld_inboard_inner + dr_shld_inboard
-        r_2 = (
-            dr_fw_inboard
-            + dr_fw_plasma_gap_inboard
-            + 2.0 * rminor
-            + dr_fw_plasma_gap_outboard
-            + dr_fw_outboard
+        return _dshaped_shield_areas(
+            r_shld_inboard_inner,
+            dr_shld_inboard,
+            dr_fw_inboard,
+            dr_fw_plasma_gap_inboard,
+            rminor,
+            dr_fw_plasma_gap_outboard,
+            dr_fw_outboard,
+            dr_blkt_inboard,
+            dr_blkt_outboard,
+            dz_shld_half,
         )
-
-        r_2 = dr_blkt_inboard + r_2 + dr_blkt_outboard
-
-        (
-            a_shld_inboard_surface,
-            a_shld_outboard_surface,
-            a_shld_total_surface,
-        ) = dshellarea(rmajor=r_1, rminor=r_2, zminor=dz_shld_half)
-
-        return a_shld_inboard_surface, a_shld_outboard_surface, a_shld_total_surface
 
     @staticmethod
     def calculate_elliptical_shield_volumes(
@@ -339,50 +496,36 @@ class Shield(Model):
 
         Parameters
         ----------
-        r_shld_inboard_inner:
+        r_shld_inboard_inner :
 
-        r_shld_outboard_outer:
+        r_shld_outboard_outer :
 
-        rmajor:
+        rmajor :
 
-        triang:
+        triang :
 
-        dr_shld_inboard:
+        dr_shld_inboard :
 
-        rminor:
+        rminor :
 
-        dz_shld_half:
+        dz_shld_half :
 
-        dr_shld_outboard:
+        dr_shld_outboard :
 
-        dz_shld_upper:
+        dz_shld_upper :
 
         """
-        # Major radius to centre of inboard and outboard ellipses (m)
-        # (coincident in radius with top of plasma)
-        r_1 = rmajor - rminor * triang
-        r_2 = r_1 - r_shld_inboard_inner
-
-        r_2 -= dr_shld_inboard
-
-        r_3 = r_shld_outboard_outer - r_1
-        r_3 -= dr_shld_outboard
-
-        (
-            vol_shld_inboard,
-            vol_shld_outboard,
-            vol_shld_total,
-        ) = eshellvol(
-            rshell=r_1,
-            rmini=r_2,
-            rmino=r_3,
-            zminor=dz_shld_half,
-            drin=dr_shld_inboard,
-            drout=dr_shld_outboard,
-            dz=dz_shld_upper,
+        return _elliptical_shield_volumes(
+            r_shld_inboard_inner,
+            r_shld_outboard_outer,
+            rmajor,
+            triang,
+            dr_shld_inboard,
+            rminor,
+            dz_shld_half,
+            dr_shld_outboard,
+            dz_shld_upper,
         )
-
-        return vol_shld_inboard, vol_shld_outboard, vol_shld_total
 
     @staticmethod
     def calculate_elliptical_shield_areas(
@@ -399,40 +542,33 @@ class Shield(Model):
 
         Parameters
         ----------
-        r_shld_inboard_inner:
+        r_shld_inboard_inner :
 
-        r_shld_outboard_outer:
+        r_shld_outboard_outer :
 
-        rmajor:
+        rmajor :
 
-        triang:
+        triang :
 
-        dr_shld_inboard:
+        dr_shld_inboard :
 
-        rminor:
+        rminor :
 
-        dz_shld_half:
+        dz_shld_half :
 
-        dr_shld_outboard:
+        dr_shld_outboard :
 
         """
-        # Major radius to centre of inboard and outboard ellipses (m)
-        # (coincident in radius with top of plasma)
-        r_1 = rmajor - rminor * triang
-        r_2 = r_1 - r_shld_inboard_inner
-
-        r_2 -= dr_shld_inboard
-
-        r_3 = r_shld_outboard_outer - r_1
-        r_3 -= dr_shld_outboard
-
-        (
-            a_shld_inboard_surface,
-            a_shld_outboard_surface,
-            a_shld_total_surface,
-        ) = eshellarea(rshell=r_1, rmini=r_2, rmino=r_3, zminor=dz_shld_half)
-
-        return a_shld_inboard_surface, a_shld_outboard_surface, a_shld_total_surface
+        return _elliptical_shield_areas(
+            r_shld_inboard_inner,
+            r_shld_outboard_outer,
+            rmajor,
+            triang,
+            dr_shld_inboard,
+            rminor,
+            dz_shld_half,
+            dr_shld_outboard,
+        )
 
     def output_shld_areas_and_volumes(self):
         """Output shield areas and volumes to log."""

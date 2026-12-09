@@ -72,7 +72,7 @@ class DivgeomParam(NamedTuple):
             iprint=0,
             outfile=11,
             expected_divht=2.002443311884611,
-        ),
+        )
     ],
 )
 def test_divgeom(divgeomparam, monkeypatch, build):
@@ -392,8 +392,5 @@ def test_plasma_outboard_edge_toroidal_ripple_additional(param, build):
 def test_invalid_n_divertors_raises(build, monkeypatch):
     monkeypatch.setattr(build.data.divertor, "n_divertors", 3)
 
-    with pytest.raises(
-        ProcessValueError,
-        match="n_divertors = 3 is invalid",
-    ):
+    with pytest.raises(ProcessValueError, match="n_divertors = 3 is invalid"):
         build.calculate_vertical_build(output=False)

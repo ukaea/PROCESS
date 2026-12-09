@@ -589,11 +589,7 @@ def strain_summary(
     plt.plot(bound_radius, bound_radial_strain, "|", markersize=ms, color="dodgerblue")
     plt.plot(bound_radius, bound_toroidal_strain, "|", markersize=ms, color="orange")
     plt.plot(
-        bound_radius,
-        bound_vertical_strain,
-        "|",
-        markersize=ms,
-        color="mediumseagreen",
+        bound_radius, bound_vertical_strain, "|", markersize=ms, color="mediumseagreen"
     )
     plt.grid(True)
     plt.ylabel(r"$\epsilon$", fontsize=afs)

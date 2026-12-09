@@ -127,10 +127,7 @@ class SolverHandler:
         s_type = (
             "fsolve (evaluation)" if self.solver == "fsolve" else "VMCON (optimisation)"
         )
-        process_output.ocmmnt(
-            constants.NOUT,
-            f"PROCESS has performed a {s_type} run",
-        )
+        process_output.ocmmnt(constants.NOUT, f"PROCESS has performed a {s_type} run")
         ifail = self.solver.info
         if ifail != SolverOutputCondition.CONVERGED:
             process_output.ovarre(constants.NOUT, "Error flag", "(ifail)", ifail)
@@ -183,8 +180,7 @@ class SolverHandler:
             process_output.ovarre(constants.NOUT, d, var, v)
 
         process_output.ocmmnt(
-            constants.NOUT,
-            f"     {PROCESSRunMode(nums.i_process_run_mode).description}",
+            constants.NOUT, f"     {PROCESSRunMode(nums.i_process_run_mode).description}"
         )
 
         # Objective function output: none for fsolve

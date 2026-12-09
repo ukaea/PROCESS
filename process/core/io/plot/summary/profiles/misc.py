@@ -7,9 +7,7 @@ from typing import TYPE_CHECKING
 import numpy as np
 from scipy.interpolate import interp1d
 
-from process.data_structure.impurity_radiation_variables import (
-    IonSpecies,
-)
+from process.data_structure.impurity_radiation_variables import IonSpecies
 from process.models.geometry.plasma import plasma_geometry
 from process.models.physics.impurity_radiation import read_impurity_file
 
@@ -173,19 +171,11 @@ def interp1d_profile(profile, mfile: MFile, scan: int):
         bdry_z = np.concatenate(([bdry_z[0]], bdry_z, [bdry_z[-1]]))
     # Map theta to boundary r/z
     f_r = interp1d(
-        bdry_theta,
-        bdry_r,
-        kind="linear",
-        fill_value="extrapolate",
-        assume_sorted=True,
+        bdry_theta, bdry_r, kind="linear", fill_value="extrapolate", assume_sorted=True
     )
     # Map theta to boundary z
     f_z = interp1d(
-        bdry_theta,
-        bdry_z,
-        kind="linear",
-        fill_value="extrapolate",
-        assume_sorted=True,
+        bdry_theta, bdry_z, kind="linear", fill_value="extrapolate", assume_sorted=True
     )
     # For each (theta, rho), get boundary (R, Z), then scale by rho
     # Use the boundary center for scaling, not mean, to avoid vertical offset

@@ -20,10 +20,10 @@ def calculate_coils_mass(
     ----------
     a_tf_wp_with_insulation :
         Area of the toroidal field coil winding pack with insulation.
-    a_tf_wp_no_insulation:
+    a_tf_wp_no_insulation :
         Area of the toroidal field coil winding pack without insulation.
-    data: DataStructure
-        data structure object to provide model data
+    data : DataStructure
+        data structure object to provide model data.
     """
     #  Masses of conductor constituents
     casing(data)

@@ -39,22 +39,10 @@ def plot_info(axis: Axes, data, mfile: MFile, scan: int):
             if not data[i][0]:
                 axis.text(eqpos, -i, "\n", ha="left", va="center")
             elif data[i][0][0] == "#":
-                axis.text(
-                    -0.05,
-                    -i,
-                    f"{data[i][0][1:]}\n",
-                    ha="left",
-                    va="center",
-                )
+                axis.text(-0.05, -i, f"{data[i][0][1:]}\n", ha="left", va="center")
             elif data[i][0][0] == "!":
                 value = data[i][0][1:].replace('"', "")
-                axis.text(
-                    0.4,
-                    -i,
-                    f"-->  {value} {data[i][2]}",
-                    ha="left",
-                    va="center",
-                )
+                axis.text(0.4, -i, f"-->  {value} {data[i][2]}", ha="left", va="center")
             elif mfile.data[data[i][0]].exists:
                 dat = mfile.get(data[i][0], scan=scan)
                 if isinstance(dat, str):

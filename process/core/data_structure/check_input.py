@@ -79,7 +79,7 @@ def check_process(data, _inputs):
         data.numerics.ixc[: data.numerics.n_iteration_variables] == 140
     ).any():
         raise ProcessValidationError(
-            "Iteration variables 13 and 140 cannot be used simultaneously",
+            "Iteration variables 13 and 140 cannot be used simultaneously"
         )
 
     # An inboard TF coil must have a positive thickness. dr_tf_inboard is

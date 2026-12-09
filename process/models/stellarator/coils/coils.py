@@ -13,11 +13,10 @@ logger = logging.getLogger(__name__)
 
 
 def j_crit_cable_from_fraction(j_crit_sc, f_tf_conductor_copper, f_he):
-    """j_crit_cable = (
-       j_crit_sc * non-copper fraction of conductor * conductor fraction of cable
+    """Scale critical current density [A/m²] by the non-copper and non-void fractions."""
+    return superconductors.cable_critical_current_density(
+        j_crit_sc, f_tf_conductor_copper, f_he
     )
-    """
-    return j_crit_sc * (1.0 - f_tf_conductor_copper) * (1.0e0 - f_he)
 
 
 def jcrit_from_material(
@@ -59,11 +58,9 @@ def jcrit_from_material(
         if b_max > bc20m:
             j_crit_sc = 1.0e-9  # Set to a small nonzero value
         else:
-            (
-                j_crit_sc,
-                _bcrit,
-                _tcrit,
-            ) = superconductors.itersc(t_helium, b_max, strain, bc20m, tc0m)
+            (j_crit_sc, _bcrit, _tcrit) = superconductors.itersc(
+                t_helium, b_max, strain, bc20m, tc0m
+            )
 
         j_crit_cable = j_crit_cable_from_fraction(j_crit_sc, f_tf_conductor_copper, f_he)
 
@@ -98,11 +95,7 @@ def jcrit_from_material(
             j_crit_sc = 1.0e-9  # Set to a small nonzero value
         else:
             j_crit_sc, _tcrit = superconductors.jcrit_nbti(
-                t_helium,
-                b_max,
-                c0,
-                bc20m,
-                tc0m,
+                t_helium, b_max, c0, bc20m, tc0m
             )
             # I dont need tcrit here so dont use it.
 
@@ -127,11 +120,7 @@ def jcrit_from_material(
         #  superconductor - not the whole strand, which contains copper
 
         j_crit_sc, _bcrit, _tcrit = superconductors.western_superconducting_nb3sn(
-            t_helium,
-            b_max,
-            strain,
-            bc20m,
-            tc0m,
+            t_helium, b_max, strain, bc20m, tc0m
         )
         j_crit_cable = j_crit_cable_from_fraction(j_crit_sc, f_tf_conductor_copper, f_he)
 
@@ -189,20 +178,20 @@ def intersect(x1, y1, x2, y2, xin):
     Parameters
     ----------
     x1 :
-        x values for first curve
+        x values for first curve.
     y1 :
-        y values for first curve
+        y values for first curve.
     x2 :
-        x values for first curve
+        x values for first curve.
     y2 :
-        y values for first curve
+        y values for first curve.
     xin :
-        initial guess for intersection point
+        Initial guess for intersection point.
 
     Returns
     -------
     :
-        x value at point of intersection on exit
+        x value at point of intersection on exit.
 
     """
     x = xin
@@ -282,12 +271,7 @@ def intersect(x1, y1, x2, y2, xin):
 
 
 def bmax_from_awp(
-    wp_width_radial,
-    current,
-    n_tf_coils,
-    r_coil_major,
-    r_coil_minor,
-    data: DataStructure,
+    wp_width_radial, current, n_tf_coils, r_coil_major, r_coil_minor, data: DataStructure
 ):
     """Returns a fitted function for bmax for stellarators
 
@@ -307,8 +291,8 @@ def bmax_from_awp(
 
     r_coil_minor :
 
-    data: DataStructure
-        data structure object
+    data : DataStructure
+        data structure object.
     """
     return (
         2e-1  # this is mu x 1e6, to use current in MA

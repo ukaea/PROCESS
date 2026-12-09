@@ -259,9 +259,7 @@ class Scan:
 
         if self.data.scan.isweep > IPNSCNS:
             raise ProcessValueError(
-                "Illegal value of isweep",
-                isweep=self.data.scan.isweep,
-                IPNSCNS=IPNSCNS,
+                "Illegal value of isweep", isweep=self.data.scan.isweep, IPNSCNS=IPNSCNS
             )
 
         if self.data.scan.scan_dim == 2:
@@ -334,11 +332,7 @@ class Scan:
         iscan = 1
 
         # initialise array which will contain ifail values for each scan point
-        scan_2d_ifail_list = np.zeros(
-            (NOUTVARS, IPNSCNS),
-            dtype=np.float64,
-            order="F",
-        )
+        scan_2d_ifail_list = np.zeros((NOUTVARS, IPNSCNS), dtype=np.float64, order="F")
         for iscan_1 in range(1, self.data.scan.isweep + 1):
             for iscan_2 in range(1, self.data.scan.isweep_2 + 1):
                 self.scan_2d_write_point_header(iscan, iscan_1, iscan_2)
@@ -541,10 +535,7 @@ class Scan:
         """Scan 1d plotter"""
         if scan_data.first_call_1d:
             process_output.ovarre(
-                constants.MFILE,
-                "Number of scan points",
-                "(isweep)",
-                scan_data.isweep,
+                constants.MFILE, "Number of scan points", "(isweep)", scan_data.isweep
             )
 
             scan_data.first_call_1d = False

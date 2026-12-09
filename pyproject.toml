@@ -143,8 +143,10 @@ extend-exclude = ["env", ".env"]
 
 [tool.ruff.format]
 preview = true
+skip-magic-trailing-comma = true
 
 [tool.ruff.lint.isort]
+split-on-trailing-comma = false
 known-first-party = ["process"]
 
 [tool.ruff.lint.flake8-tidy-imports]

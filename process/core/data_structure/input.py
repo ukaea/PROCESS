@@ -8,9 +8,7 @@ from typing import TYPE_CHECKING, Any
 
 import numpy as np
 
-from process.core.exceptions import (
-    ProcessValueError,
-)
+from process.core.exceptions import ProcessValueError
 from process.core.solver.constraints import ConstraintManager
 from process.data_structure.impurity_radiation_variables import N_ION_SPECIES
 from process.data_structure.numerics import N_ITERATION_VARIABLES_MAX
@@ -610,9 +608,7 @@ INPUT_VARIABLES = {
     "maintenance_fwbs": InputVariable("costs", float, range=(0.0, 1.0)),
     "maintenance_gen": InputVariable("costs", float, range=(0.0, 1.0)),
     "max_gyrotron_frequency": InputVariable(
-        "stellarator",
-        float,
-        range=(1000000000.0, 100000000000000.0),
+        "stellarator", float, range=(1000000000.0, 100000000000000.0)
     ),
     "max_vv_stress": InputVariable("tfcoil", float, range=(100000.0, 500000000.0)),
     "maxpoloidalpower": InputVariable("pf_power", float, range=(0.0, 2000.0)),
@@ -720,9 +716,7 @@ INPUT_VARIABLES = {
     "reactor_roof_thk": InputVariable("buildings", float, range=(0.25, 25.0)),
     "reactor_wall_thk": InputVariable("buildings", float, range=(0.25, 25.0)),
     "dx_tf_hts_tape_rebco": InputVariable(
-        "superconducting_tfcoil",
-        float,
-        range=(1e-08, 0.0001),
+        "superconducting_tfcoil", float, range=(1e-08, 0.0001)
     ),
     "redun_vacp": InputVariable("costs", float, range=(0.0, 100.0)),
     "residual_sig_hoop": InputVariable("cs_fatigue", float, range=(0.0, 1000000000.0)),
@@ -1109,9 +1103,7 @@ INPUT_VARIABLES = {
     "i_tf_inside_cs": InputVariable("build", int, choices=[0, 1]),
     "i_ecrh_wave_mode": InputVariable("current_drive", int, choices=[0, 1]),
     "i_confinement_time": InputVariable(
-        "physics",
-        int,
-        choices=list(range(N_CONFINEMENT_SCALINGS)),
+        "physics", int, choices=list(range(N_CONFINEMENT_SCALINGS))
     ),
     "quench_model": InputVariable("tfcoil", str, choices=["exponential", "linear"]),
     "i_fw_coolant_type": InputVariable("fwbs", int, choices=[1, 2]),
@@ -1120,11 +1112,7 @@ INPUT_VARIABLES = {
     "i_pf_location": InputVariable("pf_coil", int, array=True),
     "n_pf_coils_in_group": InputVariable("pf_coil", int, array=True),
     "n_cs_current_filaments": InputVariable("pf_coil", int, array=True),
-    "n_pf_coil_groups": InputVariable(
-        "pf_coil",
-        int,
-        range=(0, N_PF_GROUPS_MAX),
-    ),
+    "n_pf_coil_groups": InputVariable("pf_coil", int, range=(0, N_PF_GROUPS_MAX)),
     "rref": InputVariable("pf_coil", float, array=True),
     "f_a_pf_coil_void": InputVariable("pf_coil", float, array=True),
     "zref": InputVariable("pf_coil", float, array=True),
@@ -1142,33 +1130,13 @@ INPUT_VARIABLES = {
     "v1matf": InputVariable("ife", float, array=True),
     "v2matf": InputVariable("ife", float, array=True),
     "v3matf": InputVariable("ife", float, array=True),
-    "isweep": InputVariable(
-        "scan",
-        int,
-        choices=range(IPNSCNS + 1),
-    ),
-    "nsweep": InputVariable(
-        "scan",
-        int,
-        choices=range(1, IPNSCNV + 1),
-    ),
-    "isweep_2": InputVariable(
-        "scan",
-        int,
-        choices=range(IPNSCNS + 1),
-    ),
-    "nsweep_2": InputVariable(
-        "scan",
-        int,
-        choices=range(1, IPNSCNV + 1),
-    ),
+    "isweep": InputVariable("scan", int, choices=range(IPNSCNS + 1)),
+    "nsweep": InputVariable("scan", int, choices=range(1, IPNSCNV + 1)),
+    "isweep_2": InputVariable("scan", int, choices=range(IPNSCNS + 1)),
+    "nsweep_2": InputVariable("scan", int, choices=range(1, IPNSCNV + 1)),
     "sweep": InputVariable("scan", float, array=True),
     "sweep_2": InputVariable("scan", float, array=True),
-    "impvardiv": InputVariable(
-        "reinke",
-        int,
-        choices=range(3, N_ION_SPECIES + 1),
-    ),
+    "impvardiv": InputVariable("reinke", int, choices=range(3, N_ION_SPECIES + 1)),
     "j_pf_coil_wp_peak": InputVariable("pf_coil", float, array=True),
     "ixc": InputVariable(
         None,
@@ -1187,9 +1155,7 @@ INPUT_VARIABLES = {
         array=True,
     ),
     "force_vmcon_inequality_satisfication": InputVariable(
-        "numerics",
-        int,
-        choices=(0, 1),
+        "numerics", int, choices=(0, 1)
     ),
     "force_vmcon_inequality_tolerance": InputVariable(
         "numerics", float, range=(0.0, 1e10)

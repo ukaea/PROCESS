@@ -36,7 +36,7 @@ class NcycleParam(NamedTuple):
             t_crack_radial=0.0026699999999999996,
             expected_n_cycle=1113.5875631615095,
             expected_t_crack_radial=0.0026699999999999996,
-        ),
+        )
     ],
 )
 def test_ncycle(ncycleparam, monkeypatch, cs_fatigue_python):

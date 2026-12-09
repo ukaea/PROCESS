@@ -126,24 +126,16 @@ def test_dcll_neutronics_and_power(dcllneutronicsandpowerparam, monkeypatch, dcl
         "f_p_blkt_multiplication",
     ]:
         monkeypatch.setattr(
-            dcll.data.fwbs,
-            field,
-            getattr(dcllneutronicsandpowerparam, field),
+            dcll.data.fwbs, field, getattr(dcllneutronicsandpowerparam, field)
         )
 
     monkeypatch.setattr(
         dcll.data.divertor, "n_divertors", dcllneutronicsandpowerparam.n_divertors
     )
 
-    for field in [
-        "p_neutron_total_mw",
-        "p_plasma_rad_mw",
-        "p_fw_alpha_mw",
-    ]:
+    for field in ["p_neutron_total_mw", "p_plasma_rad_mw", "p_fw_alpha_mw"]:
         monkeypatch.setattr(
-            dcll.data.physics,
-            field,
-            getattr(dcllneutronicsandpowerparam, field),
+            dcll.data.physics, field, getattr(dcllneutronicsandpowerparam, field)
         )
 
     dcll.dcll_neutronics_and_power(False)
@@ -477,10 +469,7 @@ def test_dcll_masses(dcllmassesparam, monkeypatch, dcll):
     :param monkeypatch: pytest fixture used to mock module/class variables
     :type monkeypatch: _pytest.monkeypatch.monkeypatch
     """
-    for field in [
-        "a_fw_inboard",
-        "a_fw_outboard",
-    ]:
+    for field in ["a_fw_inboard", "a_fw_outboard"]:
         monkeypatch.setattr(dcll.data.first_wall, field, getattr(dcllmassesparam, field))
 
     for field in [
@@ -494,10 +483,7 @@ def test_dcll_masses(dcllmassesparam, monkeypatch, dcll):
     ]:
         monkeypatch.setattr(dcll.data.build, field, getattr(dcllmassesparam, field))
 
-    for field in [
-        "a_plasma_surface",
-        "a_plasma_surface_outboard",
-    ]:
+    for field in ["a_plasma_surface", "a_plasma_surface_outboard"]:
         monkeypatch.setattr(dcll.data.physics, field, getattr(dcllmassesparam, field))
 
     for field in [

@@ -154,7 +154,7 @@ iteration variables should get varied"""
         if not isinstance(self.or_in_dat, Path) or not self.or_in_dat.is_file():
             raise FileNotFoundError(
                 f"Error: {self.or_in_dat} does not exist! "
-                "Create file or modify config file!",
+                "Create file or modify config file!"
             )
 
     def __iter__(self):
@@ -245,12 +245,7 @@ iteration variables should get varied"""
             with suppress(SameFileError):
                 copy(self._filename, self.wdir)
 
-        for file in (
-            "OUT.DAT",
-            "MFILE.DAT",
-            "README.txt",
-            "process.log",
-        ):
+        for file in ("OUT.DAT", "MFILE.DAT", "README.txt", "process.log"):
             Path(self.wdir, file).unlink(missing_ok=True)
         for f in self.wdir.glob("*.pdf"):
             f.unlink()
@@ -362,15 +357,11 @@ iteration variables should get varied"""
             if err.code != 0:
                 # Process has exited with a non-zero exit code.
                 # Catch this exception to allow execution to continue without exiting
-                logger.exception(
-                    "There was a problem with the PROCESS execution!",
-                )
+                logger.exception("There was a problem with the PROCESS execution!")
         except (KeyboardInterrupt, click.exceptions.Abort):
             raise KeyboardInterrupt from None
         except Exception:
-            logger.exception(
-                "There was a problem with the PROCESS execution!",
-            )
+            logger.exception("There was a problem with the PROCESS execution!")
 
         print("finished.")
 

@@ -42,12 +42,7 @@ def test_calculate_eich2013_sol_power_decay_length_exact():
 
 @pytest.mark.parametrize(
     ("b_plasma_toroidal_on_axis", "q_cyl", "p_plasma_separatrix_mw"),
-    [
-        (3.0, 2.0, 100.0),
-        (2.0, 1.0, 10.0),
-        (5.0, 4.0, 500.0),
-        (1.0, 3.0, 100.0),
-    ],
+    [(3.0, 2.0, 100.0), (2.0, 1.0, 10.0), (5.0, 4.0, 500.0), (1.0, 3.0, 100.0)],
 )
 def test_calculate_eich2011_jet_sol_power_decay_length(
     b_plasma_toroidal_on_axis, q_cyl, p_plasma_separatrix_mw
@@ -65,21 +60,14 @@ def test_calculate_eich2011_jet_sol_power_decay_length(
 def test_calculate_eich2011_jet_sol_power_decay_length_exact():
     """Test Eich 2011 JET SOL power decay length with exact value check."""
     result = ScrapeOffLayer.calculate_eich2011_jet_sol_power_decay_length(
-        b_plasma_toroidal_on_axis=1.0,
-        q_cyl=1.0,
-        p_plasma_separatrix_mw=100.0,
+        b_plasma_toroidal_on_axis=1.0, q_cyl=1.0, p_plasma_separatrix_mw=100.0
     )
     assert isinstance(result, float)
     assert pytest.approx(result) == 0.001333822502574273
 
 
 @pytest.mark.parametrize(
-    (
-        "b_plasma_toroidal_on_axis",
-        "q_cyl",
-        "p_plasma_separatrix_mw",
-        "rmajor",
-    ),
+    ("b_plasma_toroidal_on_axis", "q_cyl", "p_plasma_separatrix_mw", "rmajor"),
     [
         (3.0, 2.0, 100.0, 3.0),
         (2.0, 1.0, 10.0, 3.0),
@@ -119,12 +107,7 @@ def test_calculate_eich2011_jet_asdex_sol_power_decay_length_exact():
 
 @pytest.mark.parametrize(
     ("p_plasma_separatrix_mw", "b_plasma_surface_poloidal_average"),
-    [
-        (100.0, 0.5),
-        (10.0, 0.5),
-        (500.0, 0.5),
-        (100.0, 2.0),
-    ],
+    [(100.0, 0.5), (10.0, 0.5), (500.0, 0.5), (100.0, 2.0)],
 )
 def test_calculate_mast2014_sol_power_decay_length_1(
     p_plasma_separatrix_mw, b_plasma_surface_poloidal_average
@@ -141,8 +124,7 @@ def test_calculate_mast2014_sol_power_decay_length_1(
 def test_calculate_mast2014_sol_power_decay_length_1_exact():
     """Test MAST 2014 SOL power decay length 1 with exact value check."""
     result = ScrapeOffLayer.calculate_mast2014_sol_power_decay_length_1(
-        p_plasma_separatrix_mw=100.0,
-        b_plasma_surface_poloidal_average=0.5,
+        p_plasma_separatrix_mw=100.0, b_plasma_surface_poloidal_average=0.5
     )
     assert isinstance(result, float)
     assert pytest.approx(result) == 0.006753333858250275
@@ -150,20 +132,14 @@ def test_calculate_mast2014_sol_power_decay_length_1_exact():
 
 @pytest.mark.parametrize(
     ("p_plasma_separatrix_mw", "cur_plasma_ma"),
-    [
-        (100.0, 1.0),
-        (10.0, 1.0),
-        (500.0, 1.0),
-        (100.0, 3.0),
-    ],
+    [(100.0, 1.0), (10.0, 1.0), (500.0, 1.0), (100.0, 3.0)],
 )
 def test_calculate_mast2014_sol_power_decay_length_2(
     p_plasma_separatrix_mw, cur_plasma_ma
 ):
     """Test MAST 2014 SOL power decay length 2 with various parameters."""
     result = ScrapeOffLayer.calculate_mast2014_sol_power_decay_length_2(
-        p_plasma_separatrix_mw=p_plasma_separatrix_mw,
-        cur_plasma_ma=cur_plasma_ma,
+        p_plasma_separatrix_mw=p_plasma_separatrix_mw, cur_plasma_ma=cur_plasma_ma
     )
     assert isinstance(result, float)
     assert result > 0
@@ -172,8 +148,7 @@ def test_calculate_mast2014_sol_power_decay_length_2(
 def test_calculate_mast2014_sol_power_decay_length_2_exact():
     """Test MAST 2014 SOL power decay length 2 with exact value check."""
     result = ScrapeOffLayer.calculate_mast2014_sol_power_decay_length_2(
-        p_plasma_separatrix_mw=100.0,
-        cur_plasma_ma=1.0,
+        p_plasma_separatrix_mw=100.0, cur_plasma_ma=1.0
     )
     assert isinstance(result, float)
     assert pytest.approx(result) == 0.01258682517425542
@@ -192,14 +167,7 @@ def test_calculate_upstream_sol_outboard_parallel_area_exact():
     assert pytest.approx(result) == 0.006283185307179587
 
 
-@pytest.mark.parametrize(
-    "r",
-    [
-        8.001,
-        8.01,
-        8.1,
-    ],
-)
+@pytest.mark.parametrize("r", [8.001, 8.01, 8.1])
 def test_calculate_outboard_midplane_near_sol_radial_profile(r):
     """Test outboard midplane near SOL radial profile with various parameters."""
     result = ScrapeOffLayer.calculate_outboard_midplane_near_sol_radial_profile(
@@ -240,14 +208,7 @@ def test_calculate_outboard_midplane_near_sol_radial_profile_array():
     assert np.all(result > 0)
 
 
-@pytest.mark.parametrize(
-    "r",
-    [
-        8.001,
-        8.01,
-        8.1,
-    ],
-)
+@pytest.mark.parametrize("r", [8.001, 8.01, 8.1])
 def test_calculate_eich_target_heat_flux_profile(r):
     """Test Eich target heat flux profile with various parameters."""
     result = ScrapeOffLayer.calculate_eich_target_heat_flux_profile(

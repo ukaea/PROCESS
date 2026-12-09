@@ -13,10 +13,10 @@ def eurofer97_thermal_conductivity(temp: float, fw_th_conductivity: float) -> fl
 
     Parameters
     ----------
-    temp:
-        Property temperature in Kelvin (K).
-    fw_th_conductivity:
-        thermal conductivity of first wall material at 293 K (W/m/K)
+    temp :
+        Property temperature in Kelvin [K].
+    fw_th_conductivity :
+        Thermal conductivity of first wall material at 293 K [W/m/K].
 
     Returns
     -------
@@ -57,11 +57,11 @@ def calculate_tresca_stress(
 
     Parameters
     ----------
-    stress_x:
+    stress_x :
         First principal stress in Pa.
-    stress_y:
+    stress_y :
         Second principal stress in Pa.
-    stress_z:
+    stress_z :
         Third principal stress in Pa.
 
     Returns
@@ -71,10 +71,7 @@ def calculate_tresca_stress(
         maximum of |stress_x - stress_y|, |stress_y - stress_z|, |stress_x - stress_z|.
     """
     return np.maximum(
-        np.maximum(
-            np.abs(stress_x - stress_y),
-            np.abs(stress_y - stress_z),
-        ),
+        np.maximum(np.abs(stress_x - stress_y), np.abs(stress_y - stress_z)),
         np.abs(stress_x - stress_z),
     )
 
@@ -92,24 +89,24 @@ def calculate_von_mises_stress(
 
     Parameters
     ----------
-    stress_x:
+    stress_x :
         First principal stress in Pa.
-    stress_y:
+    stress_y :
         Second principal stress in Pa.
-    stress_z:
+    stress_z :
         Third principal stress in Pa.
-    stress_shear_xy:
+    stress_shear_xy :
         Shear stress in the xy-plane in Pa.
-    stress_shear_yz:
+    stress_shear_yz :
         Shear stress in the yz-plane in Pa.
-    stress_shear_zx:
+    stress_shear_zx :
         Shear stress in the zx-plane in Pa.
 
     Returns
     -------
     :
         Von Mises stress in Pa, defined as:
-        √(0.5 * ((sx - sy)² + (sy - sz)² + (sx - sz)²) + 6 * (τ_xy² + τ_yz² + τ_zx²))
+        √(0.5 * ((sx - sy)² + (sy - sz)² + (sx - sz)²) + 6 * (τ_xy² + τ_yz² + τ_zx²)).
 
     References
     ----------

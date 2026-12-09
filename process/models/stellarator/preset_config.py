@@ -217,17 +217,17 @@ def load_stellarator_config(istell: int, config_file: Path | None, data: DataStr
 
     Parameters
     ----------
-    istell:
+    istell :
         istell = 1: Helias5 machine
         istell = 2: Helias4 machine
         istell = 3: Helias3 machine
         istell = 4: w7x30 machine
         istell = 5: w7x50 machine
         istell = 6: Init from json
-    config_file:
+    config_file :
 
-    data: DataStructure
-        data structure object
+    data : DataStructure
+        data structure object.
 
     Raises
     ------
@@ -259,8 +259,4 @@ def load_stellarator_config(istell: int, config_file: Path | None, data: DataStr
         name_on_data_structure = f"stella_config_{variable_name.lower()}"
 
         if hasattr(data.stellarator_config, name_on_data_structure):
-            setattr(
-                data.stellarator_config,
-                name_on_data_structure,
-                variable_value,
-            )
+            setattr(data.stellarator_config, name_on_data_structure, variable_value)

@@ -50,18 +50,14 @@ class NeProfileParam(NamedTuple):
                 8.90714603e19,
                 4.00000000e19,
             ],
-        ),
+        )
     ],
     ids=["baseline_2018"],
 )
 def test_neprofile(
     neprofileparam: ProfileParam, monkeypatch, plasmaprofile: PlasmaProfile
 ):
-    monkeypatch.setattr(
-        plasmaprofile.data.physics,
-        "n_plasma_profile_elements",
-        10,
-    )
+    monkeypatch.setattr(plasmaprofile.data.physics, "n_plasma_profile_elements", 10)
     neprofile = plasmaprofile.neprofile
     neprofile.run()
     assert neprofile.profile_y == pytest.approx(neprofileparam.expected_neprofile)
@@ -70,11 +66,7 @@ def test_neprofile(
 def test_calculate_pedestal_profile_on_axis_density(
     monkeypatch, plasmaprofile: PlasmaProfile
 ):
-    monkeypatch.setattr(
-        plasmaprofile.data.physics,
-        "n_plasma_profile_elements",
-        10,
-    )
+    monkeypatch.setattr(plasmaprofile.data.physics, "n_plasma_profile_elements", 10)
     neprofile = plasmaprofile.neprofile
     radius_plasma_pedestal_density_norm = 0.94
     nped = 5.8300851381352219e19
@@ -96,9 +88,7 @@ def test_calculate_profile_shell_contributions():
     vol_plasma = 10.0
 
     contributions = calculate_profile_shell_contributions(
-        profile_x=profile_x,
-        profile_y=profile_y,
-        vol_plasma=vol_plasma,
+        profile_x=profile_x, profile_y=profile_y, vol_plasma=vol_plasma
     )
 
     assert contributions == pytest.approx(np.array([0, 5.0, 15.0, 20.0]))
@@ -137,7 +127,7 @@ class TeProfileParam(NamedTuple):
                 9.177492824141694,
                 1.0,
             ],
-        ),
+        )
     ],
     ids=["baseline_2018"],
 )
@@ -145,11 +135,7 @@ def test_teprofile(teprofileparam: ProfileParam, monkeypatch, plasmaprofile):
     monkeypatch.setattr(
         plasmaprofile.data.physics, "i_plasma_pedestal", teprofileparam.i_plasma_pedestal
     )
-    monkeypatch.setattr(
-        plasmaprofile.data.physics,
-        "n_plasma_profile_elements",
-        10,
-    )
+    monkeypatch.setattr(plasmaprofile.data.physics, "n_plasma_profile_elements", 10)
     teprofile = plasmaprofile.teprofile
     teprofile.run()
     assert teprofile.profile_y == pytest.approx(teprofileparam.expected_teprofile)

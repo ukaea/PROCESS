@@ -6,15 +6,10 @@ import matplotlib.pyplot as plt
 import numpy as np
 
 from process.core.io.plot.summary import read_imprad_data
-from process.data_structure.impurity_radiation_variables import (
-    IonSpecies,
-)
+from process.data_structure.impurity_radiation_variables import IonSpecies
 
 
-def plot_line_brem_loss_function_profile(
-    axis: plt.Axes,
-    impp: str,
-):
+def plot_line_brem_loss_function_profile(axis: plt.Axes, impp: str):
     """Function to plot Line and Bremsstrahlung loss function (L_z) profile.
 
     Parameters
@@ -28,15 +23,7 @@ def plot_line_brem_loss_function_profile(
     # read in the impurity data
     imp_data = read_imprad_data(_skiprows=2, data_path=impp)
 
-    line_styles = [
-        "-",
-        "--",
-        "-.",
-        ":",
-        (0, (5, 1)),
-        (0, (3, 1, 1, 1)),
-        (0, (1, 1)),
-    ]
+    line_styles = ["-", "--", "-.", ":", (0, (5, 1)), (0, (3, 1, 1, 1)), (0, (1, 1))]
 
     for index, (species, raw_species_data) in enumerate(
         zip(IonSpecies, imp_data, strict=True)

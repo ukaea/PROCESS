@@ -28,9 +28,7 @@ var_dicts = {
         latex=r"$B_\mathrm{T}$ [$T$]", description="Toroidal magnetic field", units="T"
     ),
     "dr_tf_inboard": VariableMetadata(
-        latex=r"$\Delta R_\mathrm{TF}$ [$m$]",
-        description="TF coil thickness",
-        units="m",
+        latex=r"$\Delta R_\mathrm{TF}$ [$m$]", description="TF coil thickness", units="m"
     ),
     "p_fusion_total_mw": VariableMetadata(
         latex=r"$P_\mathrm{fus}$ [$MW$]", description="Fusion power", units="MW"
@@ -182,9 +180,7 @@ var_dicts = {
         units="m",
     ),
     "dr_bore": VariableMetadata(
-        latex=r"$\Delta R_{\mathrm{dr_bore}}$[$m$]",
-        description="Bore radius",
-        units="m",
+        latex=r"$\Delta R_{\mathrm{dr_bore}}$[$m$]", description="Bore radius", units="m"
     ),
     "nd_plasma_electron_line": VariableMetadata(
         latex=r"$\bar{n}_{\mathrm{e}}$[$m^{-3}$]",
@@ -299,9 +295,7 @@ var_dicts = {
         units="m^2",
     ),
     "t_burn_min": VariableMetadata(
-        latex=r"$t_{\mathrm{burn.min}}$[$s$]",
-        description="Minimum burn time",
-        units="s",
+        latex=r"$t_{\mathrm{burn.min}}$[$s$]", description="Minimum burn time", units="s"
     ),
     "f_a_cs_turn_steel": VariableMetadata(
         latex=r"$f_{\mathrm{Steel}}^{\mathrm{CS}}$",
@@ -400,8 +394,6 @@ var_dicts = {
         units="s",
     ),
     "nd_plasma_electrons_vol_avg": VariableMetadata(
-        latex=r"$n_e$",
-        description="Volume-averaged electron density (/m3)",
-        units="m-3",
+        latex=r"$n_e$", description="Volume-averaged electron density (/m3)", units="m-3"
     ),
 }
