@@ -297,7 +297,7 @@ def _calculate_plasma_masses(
     f_nd_impurity_electron_array: np.ndarray,
     m_species_amu_array: np.ndarray,
 ) -> tuple[float, float, float, float, float, float, float, float, np.ndarray]:
-    """Calculate the plasma masses.
+    """Calculate the masses of the different ion species and electrons in the plasma.
 
     Parameters
     ----------
@@ -306,24 +306,24 @@ def _calculate_plasma_masses(
     m_ions_total_amu :
         Average mass of all ions [amu].
     nd_plasma_ions_total_vol_avg :
-        Total ion density [/m³].
+        Total ion density [m⁻³].
     nd_plasma_fuel_ions_vol_avg :
-        Fuel ion density [/m³].
+        Fuel ion density [m⁻³].
     nd_plasma_alphas_thermal_vol_avg :
-        Alpha ash density [/m³].
+        Alpha ash density [m⁻³].
     vol_plasma :
         Plasma volume  [m³].
     nd_plasma_electrons_vol_avg :
-        Volume averaged electron density (⟨nₑ⟩) [/m³].
+        Volume averaged electron density (⟨nₑ⟩) [m⁻³].
     f_plasma_fuel_deuterium :
-        Deuterium fraction of the fuel ions.
+        Deuterium fraction of the fuel ions [-].
     f_plasma_fuel_tritium :
-        Tritium fraction of the fuel ions.
+        Tritium fraction of the fuel ions [-].
     f_plasma_fuel_helium3 :
-        Helium-3 fraction of the fuel ions.
+        Helium-3 fraction of the fuel ions [-].
     f_nd_impurity_electron_array :
         Impurity number densities relative to the electron density, indexed by
-        ion species.
+        ion species [-].
     m_species_amu_array :
         Atomic masses of each ion species [amu], indexed by ion species.
 
@@ -405,20 +405,20 @@ def _calculate_plasma_particle_numbers(
     nd_plasma_electrons_vol_avg :
         Volume averaged electron density (⟨nₑ⟩) [/m³].
     nd_plasma_fuel_ions_vol_avg :
-        Fuel ion density [/m³].
+        Fuel ion density [m⁻³].
     nd_plasma_alphas_thermal_vol_avg :
-        Thermal alpha density [/m³].
+        Thermal alpha density [m⁻³].
     vol_plasma :
         Plasma volume [m³].
     f_plasma_fuel_deuterium :
-        Deuterium fraction of the fuel ions.
+        Deuterium fraction of the fuel ions [-].
     f_plasma_fuel_tritium :
-        Tritium fraction of the fuel ions.
+        Tritium fraction of the fuel ions [-].
     f_plasma_fuel_helium3 :
-        Helium-3 fraction of the fuel ions.
+        Helium-3 fraction of the fuel ions [-].
     f_nd_impurity_electrons :
         Impurity number densities relative to the electron density, indexed by
-        ion species.
+        ion species [-].
 
     Returns
     -------
