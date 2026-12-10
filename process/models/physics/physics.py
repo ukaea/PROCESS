@@ -6586,7 +6586,7 @@ class DetailedPhysics(Model):
                 self.data.physics.vel_plasma_alpha_thermal_vol_avg,
                 constants.ELECTRON_MASS,
                 constants.ALPHA_MASS,
-                1,
+                IonSpecies.HELIUM.full_ion_charge,
             )
         )
 
