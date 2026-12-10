@@ -347,7 +347,7 @@ def constraint_equation_3(constraint_registration, data):
 
     pden_ion_transport_loss_mw:
         ion transport power per volume (MW/m3)
-    pden_ion_electron_equilibration_mw:
+    pden_ion_electron_equilibration_vol_avg_mw:
         ion/electron equilibration power per volume (MW/m3)
     f_p_alpha_plasma_deposited:
         fraction of alpha power deposited in plasma
@@ -366,7 +366,7 @@ def constraint_equation_3(constraint_registration, data):
         return eq(
             (
                 data.physics.pden_ion_transport_loss_mw
-                + data.physics.pden_ion_electron_equilibration_mw
+                + data.physics.pden_ion_electron_equilibration_vol_avg_mw
             ),
             (
                 data.physics.f_p_alpha_plasma_deposited
@@ -380,7 +380,7 @@ def constraint_equation_3(constraint_registration, data):
     return eq(
         (
             data.physics.pden_ion_transport_loss_mw
-            + data.physics.pden_ion_electron_equilibration_mw
+            + data.physics.pden_ion_electron_equilibration_vol_avg_mw
         ),
         (data.physics.f_p_alpha_plasma_deposited * data.physics.f_pden_alpha_ions_mw),
         constraint_registration,
@@ -412,7 +412,7 @@ def constraint_equation_4(constraint_registration, data):
         fraction of alpha power deposited in plasma
     f_pden_alpha_electron_mw:
         alpha power per volume to electrons (MW/m3)
-    pden_ion_electron_equilibration_mw:
+    pden_ion_electron_equilibration_vol_avg_mw:
         ion/electron equilibration power per volume (MW/m3)
     p_hcd_injected_electrons_mw:
         auxiliary injected power to electrons (MW)
@@ -437,7 +437,7 @@ def constraint_equation_4(constraint_registration, data):
         pdenom = (
             data.physics.f_p_alpha_plasma_deposited
             * data.physics.f_pden_alpha_electron_mw
-            + data.physics.pden_ion_electron_equilibration_mw
+            + data.physics.pden_ion_electron_equilibration_vol_avg_mw
             + data.current_drive.p_hcd_injected_electrons_mw / data.physics.vol_plasma
         )
     else:
@@ -445,7 +445,7 @@ def constraint_equation_4(constraint_registration, data):
         pdenom = (
             data.physics.f_p_alpha_plasma_deposited
             * data.physics.f_pden_alpha_electron_mw
-            + data.physics.pden_ion_electron_equilibration_mw
+            + data.physics.pden_ion_electron_equilibration_vol_avg_mw
         )
 
     return eq(pnumerator, pdenom, constraint_registration)

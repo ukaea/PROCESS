@@ -146,7 +146,7 @@ def rether(
 
     Returns
     -------
-    pden_ion_electron_equilibration_mw :
+    pden_ion_electron_equilibration_vol_avg_mw :
         ion/electron equilibration power [MW/m3].
 
     """
@@ -1648,7 +1648,7 @@ class Physics(Model):
 
         # Calculate ion/electron equilibration power
 
-        self.data.physics.pden_ion_electron_equilibration_mw = rether(
+        self.data.physics.pden_ion_electron_equilibration_vol_avg_mw = rether(
             self.data.physics.alphan,
             self.data.physics.alphat,
             self.data.physics.nd_plasma_electrons_vol_avg,

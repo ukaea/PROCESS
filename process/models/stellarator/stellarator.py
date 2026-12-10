@@ -2603,7 +2603,7 @@ class Stellarator(Model):
 
         # Calculate ion/electron equilibration power
 
-        self.data.physics.pden_ion_electron_equilibration_mw = rether(
+        self.data.physics.pden_ion_electron_equilibration_vol_avg_mw = rether(
             self.data.physics.alphan,
             self.data.physics.alphat,
             self.data.physics.nd_plasma_electrons_vol_avg,
