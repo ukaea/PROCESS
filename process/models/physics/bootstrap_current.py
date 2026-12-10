@@ -988,7 +988,6 @@ class PlasmaBootstrapCurrent(Model):
     # Keep the original class API, including its Numba dispatchers.
     bootstrap_fraction_iter89 = staticmethod(bootstrap_fraction_iter89)
     bootstrap_fraction_wilson = staticmethod(bootstrap_fraction_wilson)
-    _nevins_integral = staticmethod(_nevins_integral)
     bootstrap_fraction_sakai = staticmethod(bootstrap_fraction_sakai)
     bootstrap_fraction_aries = staticmethod(bootstrap_fraction_aries)
     bootstrap_fraction_andrade = staticmethod(bootstrap_fraction_andrade)
@@ -1336,7 +1335,7 @@ class PlasmaBootstrapCurrent(Model):
         # Call integration routine using definite integral routine from scipy
 
         ainteg, _ = integrate.quad(
-            lambda y: self._nevins_integral(
+            lambda y: _nevins_integral(
                 y,
                 nd_plasma_electrons_vol_avg,
                 te,
@@ -2808,7 +2807,7 @@ class SauterBootstrapCurrent(Model):
         )
 
         # Calculate normalised electron collisionality
-        normalised_electron_collisionality = self._electron_collisionality_sauter(
+        normalised_electron_collisionality = _electron_collisionality_sauter(
             radial_elements=radial_elements,
             rmajor=rmajor,
             n_charge_plasma_effective=n_charge_plasma_effective_profile,
@@ -2819,7 +2818,7 @@ class SauterBootstrapCurrent(Model):
         )
 
         # Calculate normalised ion collisionality
-        normalised_ion_collisionality = self._ion_collisionality_sauter(
+        normalised_ion_collisionality = _ion_collisionality_sauter(
             radial_elements=radial_elements,
             rmajor=rmajor,
             inverse_q=inverse_q,

@@ -2403,24 +2403,24 @@ class CICCSuperconductingTFCoil(SuperconductingTFCoil):
         # ---------------------------------------------------
 
         d_sc_tf.n_tf_turn_superconducting_cables = (
-            self.calculate_cable_in_conduit_strand_count(
+            _calculate_cable_in_conduit_strand_count(
                 a_cable_space=d_sc_tf.a_tf_turn_cable_space_effective,
                 dia_superconductor_strand=d_sc_tf.dia_tf_turn_superconducting_cable,
             )
         )
 
         (d_sc_tf.len_tf_coil_superconductor, d_sc_tf.len_tf_superconductor_total) = (
-            self.calculate_cable_in_conduit_superconductor_length(
-                n_tf_coils=self.data.tfcoil.n_tf_coils,
-                n_tf_coil_turns=self.data.tfcoil.n_tf_coil_turns,
-                len_tf_coil=self.tf_coil_mass_lengths()[1],
-                n_tf_turn_superconducting_cables=d_sc_tf.n_tf_turn_superconducting_cables,
+            _tf_superconductor_lengths(
+                self.data.tfcoil.n_tf_coils,
+                self.data.tfcoil.n_tf_coil_turns,
+                self.tf_coil_mass_lengths()[1],
+                d_sc_tf.n_tf_turn_superconducting_cables,
             )
         )
 
     def _run_cicc_inboard_areas(self, d_sc_tf):
         """Run cicc inboard areas."""
-        inboard_areas_fractions = self.tf_cicc_inboard_areas_and_fractions(
+        inboard_areas_fractions = _tf_cicc_inboard_areas_and_fractions(
             n_tf_coil_turns=self.data.tfcoil.n_tf_coil_turns,
             dia_tf_turn_coolant_channel=self.data.tfcoil.dia_tf_turn_coolant_channel,
             a_tf_turn_cable_space_no_void=self.data.tfcoil.a_tf_turn_cable_space_no_void,
@@ -2794,65 +2794,6 @@ class CICCSuperconductingTFCoil(SuperconductingTFCoil):
             c_tf_turn,
             bc20m,
             tc0m,
-        )
-
-    @staticmethod
-    def calculate_cable_in_conduit_strand_count(
-        a_cable_space: float, dia_superconductor_strand: float
-    ) -> int:
-        """Calculates the maximum number of superconducting strands that can fit into
-        a cable-in-conduit conductor, based on the available cable space, strand
-        diameter, and desired void fraction.
-
-        Parameters
-        ----------
-        a_cable_space :
-            Total cross-sectional area available for the cable [m²].
-        dia_superconductor_strand :
-            Diameter of a single superconducting strand [m].
-
-        Returns
-        -------
-        int
-            The maximum number of strands that can fit in the available space,
-            accounting for the void fraction.
-        """
-        # Effective area available for strands (excluding voids)
-        return _calculate_cable_in_conduit_strand_count(
-            a_cable_space, dia_superconductor_strand
-        )
-
-    @staticmethod
-    def calculate_cable_in_conduit_superconductor_length(
-        n_tf_coils: int,
-        n_tf_coil_turns: int,
-        len_tf_coil: float,
-        n_tf_turn_superconducting_cables: int,
-    ) -> tuple[float, float]:
-        """Calculates the total length of superconducting material required for the
-        TF coils.
-
-        Parameters
-        ----------
-        n_tf_coils : int
-            Number of TF coils.
-        n_tf_coil_turns : int
-            Total number of turns in the TF coil winding pack.
-        len_tf_coil :
-            Length of a single TF coil [m].
-        n_tf_turn_superconducting_cables : int
-            Number of superconducting cables per turn
-            in the TF coil.
-
-        Returns
-        -------
-        tuple[float, float]
-            Tuple containing:
-            - Length of superconductor in one TF coil [m].
-            - Total length of superconductor in all TF coils [m].
-        """
-        return _tf_superconductor_lengths(
-            n_tf_coils, n_tf_coil_turns, len_tf_coil, n_tf_turn_superconducting_cables
         )
 
     @staticmethod
@@ -3441,7 +3382,7 @@ class CROCOSuperconductingTFCoil(SuperconductingTFCoil):
                     "Integer turn geometry not implemented for CroCo conductor."
                 )
 
-        croco_cable_space_geometry = self.tf_turn_croco_cable_space_properties(
+        croco_cable_space_geometry = _tf_turn_croco_cable_space_properties(
             dx_tf_turn_conduit_full_average=self.data.tfcoil.dx_tf_turn_conduit_full_average,
             dx_tf_turn_steel=self.data.tfcoil.dx_tf_turn_steel,
         )
@@ -3501,7 +3442,7 @@ class CROCOSuperconductingTFCoil(SuperconductingTFCoil):
 
     def _run_croco_inboard_areas(self, d_sc_tf):
         """Run croco inboard areas."""
-        inbaord_areas_fractions = self.tf_croco_inboard_areas_and_fractions(
+        inbaord_areas_fractions = _tf_croco_inboard_areas_and_fractions(
             a_tf_turn_cable_space_no_void=self.data.tfcoil.a_tf_turn_cable_space_no_void,
             n_tf_coil_turns=self.data.tfcoil.n_tf_coil_turns,
             f_a_tf_turn_cable_space_extra_void=self.data.tfcoil.f_a_tf_turn_cable_space_extra_void,
@@ -3914,29 +3855,6 @@ class CROCOSuperconductingTFCoil(SuperconductingTFCoil):
             cur_tf_turn,
             bc20m,
             tc0m,
-        )
-
-    @staticmethod
-    def tf_turn_croco_cable_space_properties(
-        dx_tf_turn_conduit_full_average: float, dx_tf_turn_steel: float
-    ) -> CroCoCableSpaceGeometry:
-        """Calculate the properties of the cable space in the TF turn for a CroCo
-        conductor.
-
-        Parameters
-        ----------
-        dx_tf_turn_conduit_full_average :
-            Thickness of the conductor in the TF turn [m].
-        dx_tf_turn_steel :
-            Thickness of the steel layer in the TF turn [m].
-
-        Returns
-        -------
-        :
-            Croco cable space geometry dataclass.
-        """
-        return _tf_turn_croco_cable_space_properties(
-            dx_tf_turn_conduit_full_average, dx_tf_turn_steel
         )
 
     @staticmethod
@@ -4356,19 +4274,17 @@ class STEPSuperconductingTFCoil(SuperconductingTFCoil):
             d_sc_tf.dx_tf_hts_tape_copper,
             d_sc_tf.dx_tf_hts_tape_hastelloy,
         )
-        d_sc_tf.n_tf_turn_superconducting_strands = (
-            self.calculate_stacked_tape_strand_count(
-                dx_tape_stack=d_sc_tf.dx_tf_turn_tape_stack,
-                dx_hts_tape=d_sc_tf.dx_tf_hts_tape_total,
-            )
+        d_sc_tf.n_tf_turn_superconducting_strands = _calculate_stacked_tape_strand_count(
+            dx_tape_stack=d_sc_tf.dx_tf_turn_tape_stack,
+            dx_hts_tape=d_sc_tf.dx_tf_hts_tape_total,
         )
 
         (d_sc_tf.len_tf_coil_superconductor, d_sc_tf.len_tf_superconductor_total) = (
-            self.calculate_tf_step_superconductor_length(
-                n_tf_coils=self.data.tfcoil.n_tf_coils,
-                n_tf_coil_turns=self.data.tfcoil.n_tf_coil_turns,
-                len_tf_coil=self.tf_coil_mass_lengths()[1],
-                n_tf_turn_superconducting_strands=d_sc_tf.n_tf_turn_superconducting_strands,
+            _tf_superconductor_lengths(
+                self.data.tfcoil.n_tf_coils,
+                self.data.tfcoil.n_tf_coil_turns,
+                self.tf_coil_mass_lengths()[1],
+                d_sc_tf.n_tf_turn_superconducting_strands,
             )
         )
 
@@ -4376,7 +4292,7 @@ class STEPSuperconductingTFCoil(SuperconductingTFCoil):
         """Calculate STEP inboard areas and fractions."""
         self.data.tfcoil.f_a_tf_turn_cable_space_extra_void = 0.0
 
-        inboard_areas_fractions = self.tf_step_inboard_areas_and_fractions(
+        inboard_areas_fractions = _tf_step_inboard_areas_and_fractions(
             dia_tf_turn_coolant_channel=self.data.tfcoil.dia_tf_turn_coolant_channel,
             n_tf_coil_turns=self.data.tfcoil.n_tf_coil_turns,
             a_tf_turn_tape_stack=d_sc_tf.a_tf_turn_tape_stack,
@@ -4862,35 +4778,6 @@ class STEPSuperconductingTFCoil(SuperconductingTFCoil):
             tc0m,
         )
 
-    @staticmethod
-    def calculate_stacked_tape_strand_count(
-        dx_tape_stack: float, dx_hts_tape: float
-    ) -> int:
-        """
-        Calculate how many HTS tapes can be placed in a vertical stacked tape conductor.
-        The function returns the maximum whole number of tapes that fit within the
-        available radial tape stack width by taking the floor of the ratio
-        dx_tape_stack / dx_hts_tape.
-
-        Parameters
-        ----------
-        dx_tape_stack :
-            Available height for the tape stack [m]. Must be >= 0.
-        dx_hts_tape :
-            Height of a single HTS tape [m]. Must be > 0.
-
-        Returns
-        -------
-        int
-            Maximum number of tapes that fit.
-
-        Raises
-        ------
-        ValueError
-            If dx_hts_tape <= 0 or dx_tape_stack < 0.
-        """
-        return _calculate_stacked_tape_strand_count(dx_tape_stack, dx_hts_tape)
-
     def tf_step_areas_and_masses(self) -> SuperconTFAreasAndMasses:
         """Calculate areas and masses of superconducting TF coil components."""
         d_sc_tf = self.data.superconducting_tfcoil
@@ -4931,39 +4818,6 @@ class STEPSuperconductingTFCoil(SuperconductingTFCoil):
             m_tf_wp_steel_conduit=0.0,  # No steel conduit in the STEP design it is
             # all copper stabiliser
             m_tf_coil_wp_turn_insulation=m_tf_coil_wp_turn_insulation,
-        )
-
-    @staticmethod
-    def calculate_tf_step_superconductor_length(
-        n_tf_coils: int,
-        n_tf_coil_turns: int,
-        len_tf_coil: float,
-        n_tf_turn_superconducting_strands: int,
-    ) -> float:
-        """Calculates the total length of superconducting material required for the
-        TF coils.
-
-        Parameters
-        ----------
-        n_tf_coils :
-            Number of TF coils.
-        n_tf_coil_turns :
-            Total number of turns in the TF coil winding pack.
-        len_tf_coil :
-            Length of a single TF coil [m].
-        n_tf_turn_superconducting_strands :
-            Number of superconducting tapes/strands
-            per turn in the TF coil.
-
-        Returns
-        -------
-        tuple[float, float]
-            Tuple containing:
-            - Length of superconductor in one TF coil [m].
-            - Total length of superconductor in all TF coils [m].
-        """
-        return _tf_superconductor_lengths(
-            n_tf_coils, n_tf_coil_turns, len_tf_coil, n_tf_turn_superconducting_strands
         )
 
     def output_step_turn_info(self) -> None:
@@ -5795,9 +5649,22 @@ def _temperature_margin(
 def _calculate_cable_in_conduit_strand_count(
     a_cable_space: float, dia_superconductor_strand: float
 ) -> int:
-    """Truncate the ratio of cable-space area to one circular strand's area.
+    """Calculates the maximum number of superconducting strands that can fit into
+    a cable-in-conduit conductor, based on the available cable space, strand
+    diameter, and desired void fraction.
 
-    This area-based count does not account for packing gaps.
+    Parameters
+    ----------
+    a_cable_space :
+        Total cross-sectional area available for the cable [m²].
+    dia_superconductor_strand :
+        Diameter of a single superconducting strand [m].
+
+    Returns
+    -------
+    :
+        The maximum number of strands that can fit in the available space,
+        accounting for the void fraction.
     """
     effective_area = a_cable_space
 
@@ -5814,18 +5681,27 @@ def _tf_superconductor_lengths(
     len_tf_coil: float,
     n_superconducting_elements_per_turn: int,
 ) -> tuple[float, float]:
-    """Return the TF superconductor length per coil and across all coils [m].
+    """Calculates the total length of superconducting material required for the
+    TF coils.
 
     Parameters
     ----------
     n_tf_coils :
         Number of TF coils.
     n_tf_coil_turns :
-        Number of turns in each TF coil.
+        Total number of turns in the TF coil winding pack.
     len_tf_coil :
-        Path length of one turn [m], including any caller-specific adjustment.
+        Length of a single TF coil [m].
     n_superconducting_elements_per_turn :
-        Resolved number of parallel cables or tapes per turn.
+        Number of superconducting cables per turn
+        in the TF coil.
+
+    Returns
+    -------
+    :
+        Length of superconductor in one TF coil [m].
+    :
+        Total length of superconductor in all TF coils [m].
     """
     len_tf_coil_superconductor = (
         n_tf_coil_turns * len_tf_coil * n_superconducting_elements_per_turn
@@ -6324,7 +6200,21 @@ def _croco_averaged_turn_dimensions(
 def _tf_turn_croco_cable_space_properties(
     dx_tf_turn_conduit_full_average: float, dx_tf_turn_steel: float
 ) -> CroCoCableSpaceGeometry:
-    """Calculate the properties of the cable space in the TF turn for a CroCo."""
+    """Calculate the properties of the cable space in the TF turn for a CroCo
+    conductor.
+
+    Parameters
+    ----------
+    dx_tf_turn_conduit_full_average :
+        Thickness of the conductor in the TF turn [m].
+    dx_tf_turn_steel :
+        Thickness of the steel layer in the TF turn [m].
+
+    Returns
+    -------
+    :
+        Croco cable space geometry dataclass.
+    """
     dia_tf_turn_croco_cable = (
         dx_tf_turn_conduit_full_average / 3.0e0 - dx_tf_turn_steel * (2.0e0 / 3.0e0)
     )
@@ -6552,12 +6442,28 @@ def _tf_step_inboard_areas_and_fractions(
 def _calculate_stacked_tape_strand_count(
     dx_tape_stack: float, dx_hts_tape: float
 ) -> int:
-    """Return the number of HTS tapes that fit in the tape stack.
+    """
+    Calculate how many HTS tapes can be placed in a vertical stacked tape conductor.
+    The function returns the maximum whole number of tapes that fit within the
+    available radial tape stack width by taking the floor of the ratio
+    dx_tape_stack / dx_hts_tape.
+
+    Parameters
+    ----------
+    dx_tape_stack :
+        Available height for the tape stack [m]. Must be >= 0.
+    dx_hts_tape :
+        Height of a single HTS tape [m]. Must be > 0.
+
+    Returns
+    -------
+    :
+        Maximum number of tapes that fit.
 
     Raises
     ------
     ValueError
-        If the tape width is not positive or the stack width is negative.
+        If dx_hts_tape <= 0 or dx_tape_stack < 0.
     """
     if dx_hts_tape <= 0:
         raise ValueError("dx_hts_tape must be greater than 0")

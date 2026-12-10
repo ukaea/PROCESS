@@ -375,13 +375,13 @@ class Divertor(Model):
             self.data.divertor.deg_div_poloidal_plasma
         )
 
-        self.data.fwbs.p_div_nuclear_heat_total_mw = self.incident_neutron_power(
+        self.data.fwbs.p_div_nuclear_heat_total_mw = _incident_neutron_power(
             p_plasma_neutron_mw=self.data.physics.p_plasma_neutron_mw,
             f_ster_div_single=self.data.fwbs.f_ster_div_single,
             n_divertors=self.data.divertor.n_divertors,
         )
 
-        self.data.fwbs.p_div_rad_total_mw = self.incident_radiation_power(
+        self.data.fwbs.p_div_rad_total_mw = _incident_radiation_power(
             p_plasma_rad_mw=self.data.physics.p_plasma_rad_mw,
             f_ster_div_single=self.data.fwbs.f_ster_div_single,
             n_divertors=self.data.divertor.n_divertors,
@@ -718,13 +718,13 @@ class LowerDivertor(Divertor):
         """Run the LowerDivertor routines"""
         super().run(output=output)
 
-        self.data.divertor.p_div_lower_nuclear_heat_mw = self.incident_neutron_power(
+        self.data.divertor.p_div_lower_nuclear_heat_mw = _incident_neutron_power(
             p_plasma_neutron_mw=self.data.physics.p_plasma_neutron_mw,
             f_ster_div_single=self.data.fwbs.f_ster_div_single,
             n_divertors=1,
         )
 
-        self.data.divertor.p_div_lower_rad_mw = self.incident_radiation_power(
+        self.data.divertor.p_div_lower_rad_mw = _incident_radiation_power(
             p_plasma_rad_mw=self.data.physics.p_plasma_rad_mw,
             f_ster_div_single=self.data.fwbs.f_ster_div_single,
             n_divertors=1,
@@ -738,13 +738,13 @@ class UpperDivertor(Divertor):
         """Run the UpperDivertor routine"""
         super().run(output=output)
 
-        self.data.divertor.p_div_upper_nuclear_heat_mw = self.incident_neutron_power(
+        self.data.divertor.p_div_upper_nuclear_heat_mw = _incident_neutron_power(
             p_plasma_neutron_mw=self.data.physics.p_plasma_neutron_mw,
             f_ster_div_single=self.data.fwbs.f_ster_div_single,
             n_divertors=1,
         )
 
-        self.data.divertor.p_div_upper_rad_mw = self.incident_radiation_power(
+        self.data.divertor.p_div_upper_rad_mw = _incident_radiation_power(
             p_plasma_rad_mw=self.data.physics.p_plasma_rad_mw,
             f_ster_div_single=self.data.fwbs.f_ster_div_single,
             n_divertors=1,

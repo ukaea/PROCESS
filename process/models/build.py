@@ -1869,7 +1869,7 @@ class Build(Model):
             )
         )
 
-        vbuild, vbuild_top_table = self.create_vbuild_table(
+        vbuild, vbuild_top_table = _create_vbuild_table(
             vbuild=vbuild,
             entry=[
                 (
@@ -1961,7 +1961,7 @@ class Build(Model):
         vbuild_table = [*vbuild_top_table]
         vbuild_table.append(("Midplane", 0.0, vbuild, ""))
 
-        vbuild, vbuild_bottom_table = self.create_vbuild_table(
+        vbuild, vbuild_bottom_table = _create_vbuild_table(
             vbuild=vbuild,
             entry=[
                 (
@@ -2039,25 +2039,6 @@ class Build(Model):
 
         # To calculate vertical offset between TF coil centre and plasma centre
         bld.dz_tf_plasma_centre_offset = _tf_plasma_centre_offset(vbuile1, vbuild)
-
-    @staticmethod
-    def create_vbuild_table(
-        vbuild: float, entry: list[tuple[str, float, str]], *, before=False
-    ):
-        """Write obuild entry
-
-        Parameters
-        ----------
-        vbuild :
-            Vertical build current point.
-        entry :
-            The new entries to be added to be vertical build.
-        before :
-            Whether to remove the variable value from the current entry before
-            or after recording the vertical build value.
-            Top half of the machine set to False, lower half set to True.
-        """
-        return _create_vbuild_table(vbuild, entry, before=before)
 
     def calculate_vertical_build(self, output: bool):
         """Determines the vertical build of the machine.

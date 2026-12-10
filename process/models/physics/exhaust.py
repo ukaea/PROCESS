@@ -242,38 +242,6 @@ class PlasmaExhaust(Model):
         self.output_brunner_divertor_power_splits()
 
     @staticmethod
-    def calculate_separatrix_power(
-        f_p_alpha_plasma_deposited: float,
-        p_alpha_total_mw: float,
-        p_non_alpha_charged_mw: float,
-        p_hcd_injected_total_mw: float,
-        p_plasma_ohmic_mw: float,
-        p_plasma_rad_mw: float,
-    ) -> float:
-        """Calculate the power crossing the separatrix (Pₛₑₚ) [MW].
-
-        Compatibility wrapper for `_separatrix_power`.
-        """
-        return _separatrix_power(
-            f_p_alpha_plasma_deposited,
-            p_alpha_total_mw,
-            p_non_alpha_charged_mw,
-            p_hcd_injected_total_mw,
-            p_plasma_ohmic_mw,
-            p_plasma_rad_mw,
-        )
-
-    @staticmethod
-    def calculate_psep_over_r_metric(
-        p_plasma_separatrix_mw: float, rmajor: float
-    ) -> float:
-        """Calculate Pₛₑₚ / R₀ [MW/m].
-
-        Compatibility wrapper for `_psep_over_r_metric`.
-        """
-        return _psep_over_r_metric(p_plasma_separatrix_mw, rmajor)
-
-    @staticmethod
     def calculate_eu_demo_re_attachment_metric(
         p_plasma_separatrix_mw: float,
         b_plasma_toroidal_on_axis: float,

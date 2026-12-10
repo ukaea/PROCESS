@@ -1523,8 +1523,9 @@ class ElectronCyclotron(Model):
             ecgam1, ecgam2, ecgam3, ecgam4, dlocal, self.data.physics.rmajor
         )
 
+    @staticmethod
     def eccdef(
-        self, tlocal: float, epsloc: float, zlocal: float, cosang: float, coulog: float
+        tlocal: float, epsloc: float, zlocal: float, cosang: float, coulog: float
     ) -> float:
         """Calculate Electron Cyclotron current drive efficiency.
 
@@ -1579,10 +1580,10 @@ class ElectronCyclotron(Model):
         #  form  (-1/2 + ix), with x a real number and i = sqrt(-1).
 
         lam = 1.0e0
-        palpha, palphap = self.legend(zlocal, lam)
+        palpha, palphap = _legend(zlocal, lam)
 
         lams = _ecrh_lams(epsloc)
-        palphas, _ = self.legend(zlocal, lams)
+        palphas, _ = _legend(zlocal, lams)
 
         return _eccdef_efficiency(
             tlocal, epsloc, zlocal, cosang, coulog, (palpha, palphap), palphas
@@ -1658,10 +1659,6 @@ class ElectronCyclotron(Model):
 
         return _ecrh_freethy_coupling(eta_cd, n_ecrh_harmonic, fc, fp, f_cutoff)
 
-    electron_cyclotron_fenstermacher = staticmethod(_electron_cyclotron_fenstermacher)
-
-    legend = staticmethod(_legend)
-
 
 class IonCyclotron:
     """Class to calculate Ion Cyclotron heating efficiency."""
@@ -1669,8 +1666,6 @@ class IonCyclotron:
     def __init__(self, plasma_profile: PlasmaProfile):
         self.outfile = constants.NOUT
         self.plasma_profile = plasma_profile
-
-    ion_cyclotron_ipdg89 = staticmethod(_ion_cyclotron_ipdg89)
 
 
 class ElectronBernstein:
@@ -1862,10 +1857,6 @@ class LowerHybrid(Model):
             self.data.physics.rminor,
         )
 
-    lower_hybrid_fenstermacher = staticmethod(_lower_hybrid_fenstermacher)
-
-    lower_hybrid_ehst = staticmethod(_lower_hybrid_ehst)
-
 
 class CurrentDrive(Model):
     """Model to calculate current drive power requirements."""
@@ -1943,13 +1934,13 @@ class CurrentDrive(Model):
             # models
             hcd_models = {
                 1: lambda: (
-                    self.lower_hybrid.lower_hybrid_fenstermacher(
+                    _lower_hybrid_fenstermacher(
                         ph.temp_plasma_electron_vol_avg_kev, ph.rmajor, dene20
                     )
                     * cd.feffcd
                 ),
                 2: lambda: (
-                    self.ion_cyclotron.ion_cyclotron_ipdg89(
+                    _ion_cyclotron_ipdg89(
                         temp_plasma_electron_density_weighted_kev=ph.temp_plasma_electron_density_weighted_kev,
                         zeff=ph.n_charge_plasma_effective_vol_avg,
                         rmajor=ph.rmajor,
@@ -1958,7 +1949,7 @@ class CurrentDrive(Model):
                     * cd.feffcd
                 ),
                 3: lambda: (
-                    self.electron_cyclotron.electron_cyclotron_fenstermacher(
+                    _electron_cyclotron_fenstermacher(
                         temp_plasma_electron_density_weighted_kev=ph.temp_plasma_electron_density_weighted_kev,
                         rmajor=ph.rmajor,
                         dene20=dene20,
@@ -1967,7 +1958,7 @@ class CurrentDrive(Model):
                     * cd.feffcd
                 ),
                 4: lambda: (
-                    self.lower_hybrid.lower_hybrid_ehst(
+                    _lower_hybrid_ehst(
                         te=ph.temp_plasma_electron_vol_avg_kev,
                         beta=ph.beta_total_vol_avg,
                         rmajor=ph.rmajor,
@@ -1982,7 +1973,7 @@ class CurrentDrive(Model):
                 8: lambda: self.neutral_beam.culnbi()[0] * cd.feffcd,
                 10: lambda: cd.eta_cd_norm_ecrh / (dene20 * ph.rmajor),
                 12: lambda: (
-                    self.electron_bernstein.electron_bernstein_freethy(
+                    _electron_bernstein_freethy(
                         te=ph.temp_plasma_electron_vol_avg_kev,
                         rmajor=ph.rmajor,
                         dene20=dene20,

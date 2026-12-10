@@ -463,11 +463,11 @@ def _pf_loss_busbar_j(
         Duration of pulse interval [s].
     n_pf_coil_groups :
         Number of PF coil groups/circuits.
-    pf_group_circuit_index : np.ndarray
+    pf_group_circuit_index :
         Mapping from PF group to representative circuit index.
-    c_pf_coil_turn : np.ndarray
+    c_pf_coil_turn :
         PF circuit current per turn at pulse times [A].
-    res_pf_bus : np.ndarray
+    res_pf_bus :
         PF busbar resistance for each circuit/group [ohm].
 
     Returns
@@ -1308,112 +1308,6 @@ class Power(Model):
         # Cryoplant loads
         self.calculate_cryo_loads()
 
-    @staticmethod
-    def _pf_loss_storage_j(
-        e_pf_delta_j: float, f_p_pf_energy_store_loss: float
-    ) -> float:
-        """
-        Energy storage loss over an interval [J]
-
-        Loss = f_p_pf_energy_store_loss * |ΔE_PF|
-        Ref: M. Kovari, "PF power supplies accounting 2, Issue #972"
-
-        Parameters
-        ----------
-        e_pf_delta_j :
-            Change in stored poloidal magnetic energy over interval [J].
-        f_p_pf_energy_store_loss :
-
-        Returns
-        -------
-        float
-            Energy storage electrical loss over interval [J].
-        """
-        return _pf_loss_storage_j(e_pf_delta_j, f_p_pf_energy_store_loss)
-
-    @staticmethod
-    def _pf_loss_power_supply_j(
-        idx_time_interval: int,
-        n_pf_cs_plasma_circuits: int,
-        c_pf_coil_turn: np.ndarray,
-        ind_pf_cs_plasma_mutual: np.ndarray,
-        f_p_pf_psu_loss: float,
-    ) -> float:
-        """
-        Power supply conversion loss over interval idx_time_interval
-        -> idx_time_interval+1 [J]
-        Implements: sum_i (k_ps/2) * | (I_i[n+1] + I_i[n])
-        * sum_j M_ij (I_j[n+1] - I_j[n]) |
-        Ref: M. Kovari, "PF power supplies accounting 2, Issue #972"
-
-        Parameters
-        ----------
-        idx_time_interval :
-            Index of time interval (n -> n+1).
-        n_pf_cs_plasma_circuits :
-        c_pf_coil_turn :
-            PF circuit current per turn at pulse times [A].
-        ind_pf_cs_plasma_mutual :
-            Mutual inductance matrix between PF circuits [H].
-        f_p_pf_psu_loss :
-            Fraction of inductive power flow lost in the PF power supplies/converters.
-
-        Returns
-        -------
-        :
-            Power supply electrical energy loss over interval [J].
-        """
-        return _pf_loss_power_supply_j(
-            idx_time_interval,
-            n_pf_cs_plasma_circuits,
-            c_pf_coil_turn,
-            ind_pf_cs_plasma_mutual,
-            f_p_pf_psu_loss,
-        )
-
-    @staticmethod
-    def _pf_loss_busbar_j(
-        idx_time_interval: int,
-        dt_pulse_phase_s: float,
-        n_pf_coil_groups: int,
-        pf_group_circuit_index: np.ndarray,
-        c_pf_coil_turn: np.ndarray,
-        res_pf_bus: np.ndarray,
-    ) -> float:
-        """
-        Busbar resistive loss over interval idx_time_interval -> idx_time_interval+1 [J]
-        Loss = Δt * sum_groups (I_mean^2 * R_bus)
-        Ref: M. Kovari, "PF power supplies accounting 2, Issue #972"
-
-        Parameters
-        ----------
-        idx_time_interval :
-            Index of time interval (n -> n+1).
-        dt_pulse_phase_s :
-            Duration of pulse interval [s].
-        n_pf_coil_groups :
-            Number of PF coil groups/circuits.
-        pf_group_circuit_index : np.ndarray
-            Mapping from PF group to representative circuit index.
-        c_pf_coil_turn : np.ndarray
-            PF circuit current per turn at pulse times [A].
-        res_pf_bus : np.ndarray
-            PF busbar resistance for each circuit/group [ohm].
-
-        Returns
-        -------
-        float
-            Busbar electrical energy loss over interval [J].
-        """
-        return _pf_loss_busbar_j(
-            idx_time_interval,
-            dt_pulse_phase_s,
-            n_pf_coil_groups,
-            pf_group_circuit_index,
-            c_pf_coil_turn,
-            res_pf_bus,
-        )
-
     def _pf_loss_interval_total_j(
         self,
         idx_time_interval: int,
@@ -1463,11 +1357,11 @@ class Power(Model):
             return 0.0e0
 
         e_pf_delta_j = _pf_interval_delta_j(poloidalenergy, idx_time_interval)
-        e_loss_pf_store_j = self._pf_loss_storage_j(
+        e_loss_pf_store_j = _pf_loss_storage_j(
             e_pf_delta_j=e_pf_delta_j, f_p_pf_energy_store_loss=f_p_pf_energy_store_loss
         )
 
-        e_loss_pf_psu_j = self._pf_loss_power_supply_j(
+        e_loss_pf_psu_j = _pf_loss_power_supply_j(
             idx_time_interval=idx_time_interval,
             n_pf_cs_plasma_circuits=n_pf_cs_plasma_circuits,
             c_pf_coil_turn=c_pf_coil_turn,
@@ -1475,7 +1369,7 @@ class Power(Model):
             f_p_pf_psu_loss=self.data.pf_power.f_p_pf_psu_loss,
         )
 
-        e_loss_pf_bus_j = self._pf_loss_busbar_j(
+        e_loss_pf_bus_j = _pf_loss_busbar_j(
             idx_time_interval=idx_time_interval,
             dt_pulse_phase_s=dt_pulse_phase_s,
             n_pf_coil_groups=n_pf_coil_groups,

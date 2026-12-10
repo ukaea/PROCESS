@@ -251,7 +251,7 @@ class TFCoil(Model):
             self.data.tfcoil.c_tf_total,
             self.data.superconducting_tfcoil.c_tf_coil,
             self.data.tfcoil.j_tf_coil_full_area,
-        ) = self.tf_current(
+        ) = _tf_current(
             n_tf_coils=self.data.tfcoil.n_tf_coils,
             b_plasma_toroidal_on_axis=self.data.physics.b_plasma_toroidal_on_axis,
             rmajor=self.data.physics.rmajor,
@@ -608,8 +608,8 @@ class TFCoil(Model):
             a_tf_inboard_total,
         )
 
+    @staticmethod
     def tf_coil_shape_inner(
-        self,
         i_tf_shape: int,
         itart: int,
         i_single_null: int,
@@ -698,9 +698,7 @@ class TFCoil(Model):
                     tfa[ii], tfb[ii], aa, bb = _arc_axes(
                         r_tf_arc, z_tf_arc, ii, dr_tf_inboard
                     )
-                    len_tf_coil = _add_quarter_arc(
-                        len_tf_coil, self.circumference(aa, bb)
-                    )
+                    len_tf_coil = _add_quarter_arc(len_tf_coil, _circumference(aa, bb))
 
             case TFCoilShapeModel.D_SHAPE if itart == 1:
                 # Centrepost with D-shaped
@@ -716,9 +714,7 @@ class TFCoil(Model):
                     tfa[ii], tfb[ii], aa, bb = _arc_axes(
                         r_tf_arc, z_tf_arc, ii, dr_tf_outboard
                     )
-                    len_tf_coil = _add_quarter_arc(
-                        len_tf_coil, self.circumference(aa, bb)
-                    )
+                    len_tf_coil = _add_quarter_arc(len_tf_coil, _circumference(aa, bb))
 
             case TFCoilShapeModel.PICTURE_FRAME:
                 # Picture frame coil

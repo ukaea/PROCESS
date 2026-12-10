@@ -18,7 +18,7 @@ from process.data_structure.physics_variables import (
     PlasmaIgnitionModel,
 )
 from process.data_structure.stellarator_variables import StellaratorModel
-from process.models.physics.plasma_geometry import PlasmaGeom
+from process.models.physics.plasma_geometry import iter_physics_basis_elongation
 
 logger = logging.getLogger(__name__)
 
@@ -381,7 +381,7 @@ class PlasmaConfinementTime(Model):
         # vol. 48, no. 9, pp. 099801099801, Aug. 2008,
         # doi: https://doi.org/10.1088/0029-5515/48/9/099801.
 
-        self.data.physics.kappa_ipb = PlasmaGeom.calculate_iter_physics_basis_elongation(
+        self.data.physics.kappa_ipb = iter_physics_basis_elongation(
             vol_plasma=vol_plasma, rmajor=rmajor, rminor=rminor
         )
 
@@ -401,7 +401,7 @@ class PlasmaConfinementTime(Model):
                 # Neo-Alcator(NA) OH scaling
                 case ConfinementTimeModel.NEO_ALCATOR:
                     # t_electron_energy_confinement is an input
-                    t_electron_confinement = self.neo_alcator_confinement_time(
+                    t_electron_confinement = _neo_alcator_confinement_time(
                         n20, rminor, rmajor, qstar
                     )
 
@@ -409,7 +409,7 @@ class PlasmaConfinementTime(Model):
 
                 # "Mirnov"-like scaling (H-mode)
                 case ConfinementTimeModel.MIRNOV:  # Mirnov scaling (H-mode)
-                    t_electron_confinement = self.mirnov_confinement_time(
+                    t_electron_confinement = _mirnov_confinement_time(
                         rminor, kappa95, cur_plasma_ma
                     )
 
@@ -417,7 +417,7 @@ class PlasmaConfinementTime(Model):
 
                 # Merezhkin-Mukhovatov (MM) OH/L-mode scaling
                 case ConfinementTimeModel.MEREZHKIN_MUHKOVATOV:
-                    t_electron_confinement = self.merezhkin_muhkovatov_confinement_time(
+                    t_electron_confinement = _merezhkin_muhkovatov_confinement_time(
                         rmajor,
                         rminor,
                         kappa95,
@@ -431,7 +431,7 @@ class PlasmaConfinementTime(Model):
 
                 # Shimomura (S) optimized H-mode scaling
                 case ConfinementTimeModel.SHIMOMURA:
-                    t_electron_confinement = self.shimomura_confinement_time(
+                    t_electron_confinement = _shimomura_confinement_time(
                         rmajor, rminor, b_plasma_toroidal_on_axis, kappa95, m_fuel_amu
                     )
 
@@ -439,7 +439,7 @@ class PlasmaConfinementTime(Model):
 
                 # Kaye-Goldston scaling (L-mode)
                 case ConfinementTimeModel.KAYE_GOLDSTON:
-                    t_electron_confinement = self.kaye_goldston_confinement_time(
+                    t_electron_confinement = _kaye_goldston_confinement_time(
                         cur_plasma_ma,
                         rmajor,
                         rminor,
@@ -454,7 +454,7 @@ class PlasmaConfinementTime(Model):
 
                 # ITER Power scaling - ITER 89-P (L-mode)
                 case ConfinementTimeModel.ITER_89P:
-                    t_electron_confinement = self.iter_89p_confinement_time(
+                    t_electron_confinement = _iter_89p_confinement_time(
                         cur_plasma_ma,
                         rmajor,
                         rminor,
@@ -469,7 +469,7 @@ class PlasmaConfinementTime(Model):
 
                 # ITER Offset linear scaling - ITER 89-O (L-mode)
                 case ConfinementTimeModel.ITER_89_0:
-                    t_electron_confinement = self.iter_89_0_confinement_time(
+                    t_electron_confinement = _iter_89_0_confinement_time(
                         cur_plasma_ma,
                         rmajor,
                         rminor,
@@ -484,7 +484,7 @@ class PlasmaConfinementTime(Model):
 
                 # Rebut-Lallia offset linear scaling (L-mode)
                 case ConfinementTimeModel.REBUT_LALLIA:
-                    t_electron_confinement = self.rebut_lallia_confinement_time(
+                    t_electron_confinement = _rebut_lallia_confinement_time(
                         rminor,
                         rmajor,
                         kappa,
@@ -500,7 +500,7 @@ class PlasmaConfinementTime(Model):
 
                 # Goldston scaling (L-mode)
                 case ConfinementTimeModel.GOLDSTON:  # Goldston scaling (L-mode)
-                    t_electron_confinement = self.goldston_confinement_time(
+                    t_electron_confinement = _goldston_confinement_time(
                         cur_plasma_ma,
                         rmajor,
                         rminor,
@@ -513,7 +513,7 @@ class PlasmaConfinementTime(Model):
 
                 # T-10 scaling (L-mode)
                 case ConfinementTimeModel.T_10:
-                    t_electron_confinement = self.t10_confinement_time(
+                    t_electron_confinement = _t10_confinement_time(
                         nd_plasma_electron_line_20,
                         rmajor,
                         qstar,
@@ -529,7 +529,7 @@ class PlasmaConfinementTime(Model):
 
                 # JAERI / Odajima-Shimomura L-mode scaling
                 case ConfinementTimeModel.JAERI:  # JAERI scaling
-                    t_electron_confinement = self.jaeri_confinement_time(
+                    t_electron_confinement = _jaeri_confinement_time(
                         kappa95,
                         rminor,
                         m_fuel_amu,
@@ -546,7 +546,7 @@ class PlasmaConfinementTime(Model):
 
                 # Kaye "big"  L-mode scaling (based only on big tokamak data)
                 case ConfinementTimeModel.KAYE_BIG:
-                    t_electron_confinement = self.kaye_big_confinement_time(
+                    t_electron_confinement = _kaye_big_confinement_time(
                         rmajor,
                         rminor,
                         b_plasma_toroidal_on_axis,
@@ -561,7 +561,7 @@ class PlasmaConfinementTime(Model):
 
                 # ITER H90-P H-mode scaling
                 case ConfinementTimeModel.ITER_H90_P:
-                    t_electron_confinement = self.iter_h90_p_confinement_time(
+                    t_electron_confinement = _iter_h90_p_confinement_time(
                         cur_plasma_ma,
                         rmajor,
                         rminor,
@@ -577,7 +577,7 @@ class PlasmaConfinementTime(Model):
                 # Minimum of ITER 89-P and ITER 89-O
                 case ConfinementTimeModel.MINIMUM_OF_ITER_89P_AND_ITER_89_0:
                     t_electron_confinement = _minimum_iter_89_confinement_time(
-                        self.iter_89p_confinement_time(
+                        _iter_89p_confinement_time(
                             cur_plasma_ma,
                             rmajor,
                             rminor,
@@ -587,7 +587,7 @@ class PlasmaConfinementTime(Model):
                             m_fuel_amu,
                             p_plasma_loss_mw,
                         ),
-                        self.iter_89_0_confinement_time(
+                        _iter_89_0_confinement_time(
                             cur_plasma_ma,
                             rmajor,
                             rminor,
@@ -603,7 +603,7 @@ class PlasmaConfinementTime(Model):
 
                 # Riedel scaling (L-mode)
                 case ConfinementTimeModel.RIEDEL_L:
-                    t_electron_confinement = self.riedel_l_confinement_time(
+                    t_electron_confinement = _riedel_l_confinement_time(
                         cur_plasma_ma,
                         rmajor,
                         rminor,
@@ -617,7 +617,7 @@ class PlasmaConfinementTime(Model):
 
                 # Christiansen et al scaling (L-mode)
                 case ConfinementTimeModel.CHRISTIANSEN:
-                    t_electron_confinement = self.christiansen_confinement_time(
+                    t_electron_confinement = _christiansen_confinement_time(
                         cur_plasma_ma,
                         rmajor,
                         rminor,
@@ -632,7 +632,7 @@ class PlasmaConfinementTime(Model):
 
                 # Lackner-Gottardi scaling (L-mode)
                 case ConfinementTimeModel.LACKNER_GOTTARDI:
-                    t_electron_confinement = self.lackner_gottardi_confinement_time(
+                    t_electron_confinement = _lackner_gottardi_confinement_time(
                         cur_plasma_ma,
                         rmajor,
                         rminor,
@@ -646,7 +646,7 @@ class PlasmaConfinementTime(Model):
 
                 # Neo-Kaye scaling (L-mode)
                 case ConfinementTimeModel.NEO_KAYE:
-                    t_electron_confinement = self.neo_kaye_confinement_time(
+                    t_electron_confinement = _neo_kaye_confinement_time(
                         cur_plasma_ma,
                         rmajor,
                         rminor,
@@ -660,7 +660,7 @@ class PlasmaConfinementTime(Model):
 
                 # Riedel scaling (H-mode)
                 case ConfinementTimeModel.RIEDEL_H:
-                    t_electron_confinement = self.riedel_h_confinement_time(
+                    t_electron_confinement = _riedel_h_confinement_time(
                         cur_plasma_ma,
                         rmajor,
                         rminor,
@@ -675,7 +675,7 @@ class PlasmaConfinementTime(Model):
 
                 # Amended version of ITER H90-P law
                 case ConfinementTimeModel.ITER_H90_P_AMENDED:
-                    t_electron_confinement = self.iter_h90_p_amended_confinement_time(
+                    t_electron_confinement = _iter_h90_p_amended_confinement_time(
                         cur_plasma_ma,
                         b_plasma_toroidal_on_axis,
                         m_fuel_amu,
@@ -688,7 +688,7 @@ class PlasmaConfinementTime(Model):
 
                 # Sudo et al. scaling (stellarators/heliotron)
                 case ConfinementTimeModel.SUDO_ET_AL:
-                    t_electron_confinement = self.sudo_et_al_confinement_time(
+                    t_electron_confinement = _sudo_et_al_confinement_time(
                         rmajor,
                         rminor,
                         nd_plasma_electron_line_20,
@@ -700,7 +700,7 @@ class PlasmaConfinementTime(Model):
 
                 # Gyro-reduced Bohm scaling
                 case ConfinementTimeModel.GYRO_REDUCED_BOHM:
-                    t_electron_confinement = self.gyro_reduced_bohm_confinement_time(
+                    t_electron_confinement = _gyro_reduced_bohm_confinement_time(
                         b_plasma_toroidal_on_axis,
                         nd_plasma_electron_line_20,
                         p_plasma_loss_mw,
@@ -713,7 +713,7 @@ class PlasmaConfinementTime(Model):
                 # Lackner-Gottardi stellarator scaling
                 case ConfinementTimeModel.LACKNER_GOTTARDI_STELLARATOR:
                     t_electron_confinement = (
-                        self.lackner_gottardi_stellarator_confinement_time(
+                        _lackner_gottardi_stellarator_confinement_time(
                             rmajor,
                             rminor,
                             nd_plasma_electron_line_20,
@@ -727,7 +727,7 @@ class PlasmaConfinementTime(Model):
 
                 # ITER_93 ELM-free H-mode scaling
                 case ConfinementTimeModel.ITER_93H:
-                    t_electron_confinement = self.iter_93h_confinement_time(
+                    t_electron_confinement = _iter_93h_confinement_time(
                         cur_plasma_ma,
                         b_plasma_toroidal_on_axis,
                         p_plasma_loss_mw,
@@ -742,7 +742,7 @@ class PlasmaConfinementTime(Model):
 
                 # ELM-free: ITERH-97P
                 case ConfinementTimeModel.ITER_H97P:
-                    t_electron_confinement = self.iter_h97p_confinement_time(
+                    t_electron_confinement = _iter_h97p_confinement_time(
                         cur_plasma_ma,
                         b_plasma_toroidal_on_axis,
                         p_plasma_loss_mw,
@@ -757,7 +757,7 @@ class PlasmaConfinementTime(Model):
 
                 # ELMy: ITERH-97P(y)
                 case ConfinementTimeModel.ITER_H97P_ELMY:
-                    t_electron_confinement = self.iter_h97p_elmy_confinement_time(
+                    t_electron_confinement = _iter_h97p_elmy_confinement_time(
                         cur_plasma_ma,
                         b_plasma_toroidal_on_axis,
                         p_plasma_loss_mw,
@@ -772,7 +772,7 @@ class PlasmaConfinementTime(Model):
 
                 # ITER-96P (= ITER-97L) L-mode scaling
                 case ConfinementTimeModel.ITER_96P:
-                    t_electron_confinement = self.iter_96p_confinement_time(
+                    t_electron_confinement = _iter_96p_confinement_time(
                         cur_plasma_ma,
                         b_plasma_toroidal_on_axis,
                         kappa95,
@@ -788,7 +788,7 @@ class PlasmaConfinementTime(Model):
                 # Valovic modified ELMy-H mode scaling
                 # WARNING: No reference found; this may not be its real name.
                 case ConfinementTimeModel.VALOVIC_ELMY:
-                    t_electron_confinement = self.valovic_elmy_confinement_time(
+                    t_electron_confinement = _valovic_elmy_confinement_time(
                         cur_plasma_ma,
                         b_plasma_toroidal_on_axis,
                         nd_plasma_electron_line_19,
@@ -804,7 +804,7 @@ class PlasmaConfinementTime(Model):
                 # Kaye PPPL Workshop April 1998 L-mode scaling
                 # WARNING: No reference found; this may not be its real name.
                 case ConfinementTimeModel.KAYE:
-                    t_electron_confinement = self.kaye_confinement_time(
+                    t_electron_confinement = _kaye_confinement_time(
                         cur_plasma_ma,
                         b_plasma_toroidal_on_axis,
                         kappa,
@@ -820,7 +820,7 @@ class PlasmaConfinementTime(Model):
                 # ITERH-PB98P(y), ELMy H-mode scaling
                 # WARNING: No reference found; this may not be its real name.
                 case ConfinementTimeModel.ITER_PB98P_Y:
-                    t_electron_confinement = self.iter_pb98py_confinement_time(
+                    t_electron_confinement = _iter_pb98py_confinement_time(
                         cur_plasma_ma,
                         b_plasma_toroidal_on_axis,
                         nd_plasma_electron_line_19,
@@ -835,7 +835,7 @@ class PlasmaConfinementTime(Model):
 
                 # IPB98(y), ELMy H-mode scaling
                 case ConfinementTimeModel.IPB98_Y:
-                    t_electron_confinement = self.iter_ipb98y_confinement_time(
+                    t_electron_confinement = _iter_ipb98y_confinement_time(
                         cur_plasma_ma,
                         b_plasma_toroidal_on_axis,
                         nd_plasma_electron_line_19,
@@ -850,7 +850,7 @@ class PlasmaConfinementTime(Model):
 
                 # IPB98(y,1), ELMy H-mode scaling
                 case ConfinementTimeModel.ITER_IPB98Y1:
-                    t_electron_confinement = self.iter_ipb98y1_confinement_time(
+                    t_electron_confinement = _iter_ipb98y1_confinement_time(
                         cur_plasma_ma,
                         b_plasma_toroidal_on_axis,
                         nd_plasma_electron_line_19,
@@ -865,7 +865,7 @@ class PlasmaConfinementTime(Model):
 
                 # IPB98(y,2), ELMy H-mode scaling
                 case ConfinementTimeModel.ITER_IPB98Y2:
-                    t_electron_confinement = self.iter_ipb98y2_confinement_time(
+                    t_electron_confinement = _iter_ipb98y2_confinement_time(
                         cur_plasma_ma,
                         b_plasma_toroidal_on_axis,
                         nd_plasma_electron_line_19,
@@ -880,7 +880,7 @@ class PlasmaConfinementTime(Model):
 
                 # IPB98(y,3), ELMy H-mode scaling
                 case ConfinementTimeModel.ITER_IPB98Y3:
-                    t_electron_confinement = self.iter_ipb98y3_confinement_time(
+                    t_electron_confinement = _iter_ipb98y3_confinement_time(
                         cur_plasma_ma,
                         b_plasma_toroidal_on_axis,
                         nd_plasma_electron_line_19,
@@ -895,7 +895,7 @@ class PlasmaConfinementTime(Model):
 
                 # IPB98(y,4), ELMy H-mode scaling
                 case ConfinementTimeModel.ITER_IPB98Y4:
-                    t_electron_confinement = self.iter_ipb98y4_confinement_time(
+                    t_electron_confinement = _iter_ipb98y4_confinement_time(
                         cur_plasma_ma,
                         b_plasma_toroidal_on_axis,
                         nd_plasma_electron_line_19,
@@ -912,7 +912,7 @@ class PlasmaConfinementTime(Model):
                 case ConfinementTimeModel.ISS95_STELLARATOR:
                     # dummy argument q95 is actual argument iotabar for stellarators
                     iotabar = q95
-                    t_electron_confinement = self.iss95_stellarator_confinement_time(
+                    t_electron_confinement = _iss95_stellarator_confinement_time(
                         rminor,
                         rmajor,
                         nd_plasma_electron_line_19,
@@ -927,7 +927,7 @@ class PlasmaConfinementTime(Model):
                 case ConfinementTimeModel.ISS04_STELLARATOR:
                     # dummy argument q95 is actual argument iotabar for stellarators
                     iotabar = q95
-                    t_electron_confinement = self.iss04_stellarator_confinement_time(
+                    t_electron_confinement = _iss04_stellarator_confinement_time(
                         rminor,
                         rmajor,
                         nd_plasma_electron_line_19,
@@ -940,7 +940,7 @@ class PlasmaConfinementTime(Model):
 
                 # DS03 beta-independent H-mode scaling
                 case ConfinementTimeModel.DS03:
-                    t_electron_confinement = self.ds03_confinement_time(
+                    t_electron_confinement = _ds03_confinement_time(
                         cur_plasma_ma,
                         b_plasma_toroidal_on_axis,
                         nd_plasma_electron_line_19,
@@ -955,7 +955,7 @@ class PlasmaConfinementTime(Model):
 
                 #  Murari "Non-power law" scaling
                 case ConfinementTimeModel.MURARI:
-                    t_electron_confinement = self.murari_confinement_time(
+                    t_electron_confinement = _murari_confinement_time(
                         cur_plasma_ma,
                         rmajor,
                         self.data.physics.kappa_ipb,
@@ -968,7 +968,7 @@ class PlasmaConfinementTime(Model):
 
                 # Petty08, beta independent dimensionless scaling
                 case ConfinementTimeModel.PETTY08:
-                    t_electron_confinement = self.petty08_confinement_time(
+                    t_electron_confinement = _petty08_confinement_time(
                         cur_plasma_ma,
                         b_plasma_toroidal_on_axis,
                         nd_plasma_electron_line_19,
@@ -982,7 +982,7 @@ class PlasmaConfinementTime(Model):
 
                 # Lang high density relevant confinement scaling
                 case ConfinementTimeModel.LANG_HIGH_DENSITY:
-                    t_electron_confinement = self.lang_high_density_confinement_time(
+                    t_electron_confinement = _lang_high_density_confinement_time(
                         plasma_current,
                         b_plasma_toroidal_on_axis,
                         nd_plasma_electron_line,
@@ -1000,7 +1000,7 @@ class PlasmaConfinementTime(Model):
 
                 # Hubbard 2017 I-mode confinement time scaling - nominal
                 case ConfinementTimeModel.HUBBARD_NOMINAL:
-                    t_electron_confinement = self.hubbard_nominal_confinement_time(
+                    t_electron_confinement = _hubbard_nominal_confinement_time(
                         cur_plasma_ma,
                         b_plasma_toroidal_on_axis,
                         nd_plasma_electron_line_20,
@@ -1011,7 +1011,7 @@ class PlasmaConfinementTime(Model):
 
                 # Hubbard 2017 I-mode confinement time scaling - lower
                 case ConfinementTimeModel.HUBBARD_LOWER:
-                    t_electron_confinement = self.hubbard_lower_confinement_time(
+                    t_electron_confinement = _hubbard_lower_confinement_time(
                         cur_plasma_ma,
                         b_plasma_toroidal_on_axis,
                         nd_plasma_electron_line_20,
@@ -1022,7 +1022,7 @@ class PlasmaConfinementTime(Model):
 
                 # Hubbard 2017 I-mode confinement time scaling - upper
                 case ConfinementTimeModel.HUBBARD_UPPER:
-                    t_electron_confinement = self.hubbard_upper_confinement_time(
+                    t_electron_confinement = _hubbard_upper_confinement_time(
                         cur_plasma_ma,
                         b_plasma_toroidal_on_axis,
                         nd_plasma_electron_line_20,
@@ -1033,7 +1033,7 @@ class PlasmaConfinementTime(Model):
 
                 # Menard NSTX, ELMy H-mode scaling
                 case ConfinementTimeModel.MENARD_NSTX:
-                    t_electron_confinement = self.menard_nstx_confinement_time(
+                    t_electron_confinement = _menard_nstx_confinement_time(
                         cur_plasma_ma,
                         b_plasma_toroidal_on_axis,
                         nd_plasma_electron_line_19,
@@ -1065,7 +1065,7 @@ class PlasmaConfinementTime(Model):
 
                 # NSTX gyro-Bohm (Buxton)
                 case ConfinementTimeModel.NSTX_GYRO_BOHM:
-                    t_electron_confinement = self.nstx_gyro_bohm_confinement_time(
+                    t_electron_confinement = _nstx_gyro_bohm_confinement_time(
                         cur_plasma_ma,
                         b_plasma_toroidal_on_axis,
                         p_plasma_loss_mw,
@@ -1077,7 +1077,7 @@ class PlasmaConfinementTime(Model):
 
                 # ITPA20 H-mode scaling
                 case ConfinementTimeModel.ITPA20:
-                    t_electron_confinement = self.itpa20_confinement_time(
+                    t_electron_confinement = _itpa20_confinement_time(
                         cur_plasma_ma,
                         b_plasma_toroidal_on_axis,
                         nd_plasma_electron_line_19,
@@ -1093,7 +1093,7 @@ class PlasmaConfinementTime(Model):
 
                 # ITPA20-IL confinement time scaling
                 case ConfinementTimeModel.ITPA20_IL:
-                    t_electron_confinement = self.itpa20_il_confinement_time(
+                    t_electron_confinement = _itpa20_il_confinement_time(
                         cur_plasma_ma,
                         b_plasma_toroidal_on_axis,
                         p_plasma_loss_mw,
@@ -1107,7 +1107,7 @@ class PlasmaConfinementTime(Model):
                 # ====================================================================
                 # NCST spherical tokamak L-mode confinement time scaling
                 case ConfinementTimeModel.NCST:
-                    t_electron_confinement = self.ncst_confinement_time(
+                    t_electron_confinement = _ncst_confinement_time(
                         cur_plasma_ma=cur_plasma_ma,
                         b_plasma_toroidal_on_axis=b_plasma_toroidal_on_axis,
                         p_plasma_loss_mw=p_plasma_loss_mw,
@@ -1118,7 +1118,7 @@ class PlasmaConfinementTime(Model):
 
                 # Paz-Soldan negative triangularity confinement time scaling
                 case ConfinementTimeModel.PAZ_SOLDAN_NT:
-                    t_electron_confinement = self.paz_soldan_nt_confinement_time(
+                    t_electron_confinement = _paz_soldan_nt_confinement_time(
                         cur_plasma_ma=cur_plasma_ma,
                         b_plasma_toroidal_on_axis=b_plasma_toroidal_on_axis,
                         p_plasma_loss_mw=p_plasma_loss_mw,

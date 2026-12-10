@@ -297,7 +297,7 @@ class CsFatigue(Model):
             )
         ):
             # find SIF max from SIF_a and SIF_c
-            k_a, k_c = self.surface_stress_intensity_factor(
+            k_a, k_c = _surface_stress_intensity_factor(
                 hoop_stress_MPa, dz_cs_turn_conduit, dr_cs_turn_conduit, a, c, pi_2_arr
             )
             k_max = _max_stress_intensity(k_a, k_c)

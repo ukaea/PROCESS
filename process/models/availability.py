@@ -2073,7 +2073,7 @@ class Availability(Model):
         u_unplanned_bop = self.calc_u_unplanned_bop(output)
 
         # Heating and current drive
-        u_unplanned_hcd = self.calc_u_unplanned_hcd()
+        u_unplanned_hcd = _unplanned_unavailability_hcd()
 
         # Vacuum systems
 
