@@ -97,6 +97,7 @@ from process.core.io.plot.summary.profiles.atomic import (
     plot_larmor_radius_profile,
     plot_mean_free_path_profile,
     plot_plasma_coloumb_logarithms,
+    plot_plasma_equilibration_time_profile,
     plot_resistivity_profile,
     plot_velocity_profile,
 )
@@ -498,7 +499,11 @@ def main_plot(
         _add_page("detailed_params").add_subplot(231), m_file, scan
     )
 
-    plot_resistivity_profile(pages["detailed_params"].add_subplot(232), m_file, scan)
+    plot_plasma_equilibration_time_profile(
+        pages["detailed_params"].add_subplot(232), m_file, scan
+    )
+
+    plot_resistivity_profile(pages["detailed_params"].add_subplot(233), m_file, scan)
 
     plot_detailed_plasma_parameters(
         pages["detailed_params"].add_subplot(233), mfile=m_file, scan=scan

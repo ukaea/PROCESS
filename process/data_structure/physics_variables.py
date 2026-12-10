@@ -1889,6 +1889,21 @@ class PhysicsData:
     t_plasma_electron_alpha_thermal_collision_vol_avg: float = 0.0
     """Volume averaged electron-alpha collision time in plasma (s)"""
 
+    t_plasma_electron_deuteron_equilibration_profile: list[float] = field(
+        default_factory=list
+    )
+    """Profile of electron-deuteron equilibration time in plasma (τ_eq) [s]"""
+
+    t_plasma_electron_triton_equilibration_profile: list[float] = field(
+        default_factory=list
+    )
+    """Profile of electron-triton equilibration time in plasma (τ_eq) [s]"""
+
+    t_plasma_electron_alpha_thermal_equilibration_profile: list[float] = field(
+        default_factory=list
+    )
+    """Profile of electron-thermal alphas equilibration time in plasma (τ_eq) [s]"""
+
     freq_plasma_electron_electron_collision_profile: list[float] = field(
         default_factory=list
     )

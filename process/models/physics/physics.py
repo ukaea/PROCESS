@@ -6847,6 +6847,57 @@ class DetailedPhysics(Model):
             temp_plasma_electron_kev=self.plasma_profile.teprofile.profile_y,
         )
 
+        # ================================
+        # Ion-electron equilibration times
+        # ================================
+
+        self.data.physics.t_plasma_electron_deuteron_equilibration_profile = self.calculate_electron_ion_equilibration_time(  # noqa: E501
+            temp_plasma_electron_kev=self.plasma_profile.teprofile.profile_y,
+            temp_plasma_ion_kev=self.plasma_profile.tiprofile.profile_y,
+            nd_plasma_ions=(
+                self.plasma_profile.neprofile.profile_y
+                * self.data.physics.f_plasma_fuel_deuterium
+                * (
+                    self.data.physics.nd_plasma_fuel_ions_vol_avg
+                    / self.data.physics.nd_plasma_electrons_vol_avg
+                )
+            ),
+            plasma_coulomb_log_electron_ion=self.data.physics.plasma_coulomb_log_electron_deuteron_profile,
+            m_ion=constants.DEUTERON_MASS,
+            n_charge_ion=IonSpecies.HYDROGEN.full_ion_charge,
+        )
+
+        self.data.physics.t_plasma_electron_triton_equilibration_profile = self.calculate_electron_ion_equilibration_time(  # noqa: E501
+            temp_plasma_electron_kev=self.plasma_profile.teprofile.profile_y,
+            temp_plasma_ion_kev=self.plasma_profile.tiprofile.profile_y,
+            nd_plasma_ions=(
+                self.plasma_profile.neprofile.profile_y
+                * self.data.physics.f_plasma_fuel_tritium
+                * (
+                    self.data.physics.nd_plasma_fuel_ions_vol_avg
+                    / self.data.physics.nd_plasma_electrons_vol_avg
+                )
+            ),
+            plasma_coulomb_log_electron_ion=self.data.physics.plasma_coulomb_log_electron_triton_profile,
+            m_ion=constants.TRITON_MASS,
+            n_charge_ion=IonSpecies.HYDROGEN.full_ion_charge,
+        )
+
+        self.data.physics.t_plasma_electron_alpha_thermal_equilibration_profile = self.calculate_electron_ion_equilibration_time(  # noqa: E501
+            temp_plasma_electron_kev=self.plasma_profile.teprofile.profile_y,
+            temp_plasma_ion_kev=self.plasma_profile.tiprofile.profile_y,
+            nd_plasma_ions=(
+                self.plasma_profile.neprofile.profile_y
+                * (
+                    self.data.physics.nd_plasma_alphas_thermal_vol_avg
+                    / self.data.physics.nd_plasma_electrons_vol_avg
+                )
+            ),
+            plasma_coulomb_log_electron_ion=self.data.physics.plasma_coulomb_log_electron_alpha_thermal_profile,
+            m_ion=constants.ALPHA_MASS,
+            n_charge_ion=IonSpecies.HELIUM.full_ion_charge,
+        )
+
     @staticmethod
     @nb.njit(cache=True)
     def calculate_debye_length(
@@ -7565,6 +7616,40 @@ class DetailedPhysics(Model):
                 f"Electron-alpha Spitzer slowing down time at point {i}",
                 f"(t_plasma_electron_alpha_spitzer_slow_profile{i})",
                 self.data.physics.t_plasma_electron_alpha_spitzer_slow_profile[i],
+            )
+
+        po.osubhd(self.outfile, "Equilibration Times:")
+
+        for i in range(
+            len(self.data.physics.t_plasma_electron_deuteron_equilibration_profile)
+        ):
+            po.ovarre(
+                self.mfile,
+                f"Electron-deuteron equilibration time at point {i}",
+                f"(t_plasma_electron_deuteron_equilibration_profile{i})",
+                self.data.physics.t_plasma_electron_deuteron_equilibration_profile[i],
+            )
+
+        for i in range(
+            len(self.data.physics.t_plasma_electron_triton_equilibration_profile)
+        ):
+            po.ovarre(
+                self.mfile,
+                f"Electron-triton equilibration time at point {i}",
+                f"(t_plasma_electron_triton_equilibration_profile{i})",
+                self.data.physics.t_plasma_electron_triton_equilibration_profile[i],
+            )
+
+        for i in range(
+            len(self.data.physics.t_plasma_electron_alpha_thermal_equilibration_profile)
+        ):
+            po.ovarre(
+                self.mfile,
+                f"Electron-alpha equilibration time at point {i}",
+                f"(t_plasma_electron_alpha_thermal_equilibration_profile{i})",
+                self.data.physics.t_plasma_electron_alpha_thermal_equilibration_profile[
+                    i
+                ],
             )
 
         po.osubhd(self.outfile, "Resistivities:")
