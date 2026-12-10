@@ -15,6 +15,8 @@ from process.models.engineering.ivc_functions import dshellvol, eshellvol
 
 logger = logging.getLogger(__name__)
 
+_INITIAL_GOVERNING_SPECIES = 1
+
 
 def _steady_pump_count(fuelling, pump_throughput):
     """Calculate the steady-state pump count."""
@@ -47,22 +49,70 @@ def _fuel_gas_load(fuelling, fuel_mass, atomic_mass):
     return 2.0e0 * fuelling * fuel_mass * atomic_mass
 
 
+def _mean_first_wall_gap(gap_inboard: float, gap_outboard: float) -> float:
+    """Calculate the average radial gap from plasma to first wall (m)."""
+    return 0.5e0 * (gap_inboard + gap_outboard)
+
+
+def _radius_inside_layer(outer_radius: float, radial_thickness: float) -> float:
+    """Subtract a layer or gap from an outer radius (m)."""
+    return outer_radius - radial_thickness
+
+
+def _rounded_pump_count(pump_count: float) -> int:
+    """Round the legacy high-vacuum pump count to an integer."""
+    return math.floor(pump_count + 0.5e0)
+
+
 def _dwell_pumping_speed(volume, tpump, pend, pstart):
     """Calculate the pump-down speed between burns (m³/s)."""
     return volume / tpump * math.log(pend / pstart)
 
 
-def _duct_area_limit(ntf, r0, aw, ritf, thcsh):
-    """Calculate available duct area and equivalent diameter."""
+def _duct_area_check(
+    ntf: int, r0: float, aw: float, ritf: float, thcsh: float, aperture_area: float
+) -> tuple[bool, float]:
+    """Check inter-coil area and calculate its equivalent diameter (m)."""
     theta = math.pi / ntf
     a1max = (r0 + aw - ritf - thcsh / math.tan(theta)) ** 2 * math.tan(theta)
     d1max = math.sqrt(4.0 * a1max / math.pi)
-    return a1max, d1max
+    return aperture_area < a1max, d1max
 
 
 def _newton_relative_change(diameter, next_diameter):
     """Calculate the relative Newton diameter change."""
     return abs((diameter - next_diameter) / diameter)
+
+
+def _newton_converged(relative_change: float) -> bool:
+    """Check whether the Newton diameter change is within tolerance."""
+    return relative_change <= 0.01
+
+
+def _legacy_pump_preparation(
+    pfusmw: float,
+    n_tf_coils: float,
+    gasld: float,
+    qtorus: float,
+    thshldi: float,
+    ndiv: int,
+) -> tuple[float, int, float, float, int]:
+    """Calculate fusion power (W), TF count, D-T feed, coil shielding and ducts."""
+    pfus = pfusmw * 1.0e6
+    ntf = int(n_tf_coils)
+
+    # D-T feed rate (kg/s): fuelling load plus the NBI load in D2/s times kg/D2.
+    frate = gasld + qtorus * 6.64e-27
+
+    # Shielding (m) between duct and TF coils, scaled from inboard shield.
+    thcsh = thshldi / 3.0e0
+    nduct = ntf * ndiv
+    return pfus, ntf, frate, thcsh, nduct
+
+
+def _dwell_with_precharge(dwell: float, precharge: float) -> float:
+    """Calculate the combined dwell and coil-precharge time (s)."""
+    return dwell + precharge
 
 
 def _base_pumping_load(plasma_sarea, aw, dsol, outgrat_fw, base_pressure):
@@ -89,19 +139,67 @@ def _fuel_pumping_loads(pfus, frate, pressure):
     return fhe, helium_speed, fuel_speed
 
 
-def _duct_candidate(nduct, sp_i, pumpn, cmax, xmult_i, xmult_max):
-    """Calculate the net pumping speed available for one gas species."""
-    return nduct / (1.0e0 / sp_i / pumpn + 1.0e0 / cmax * xmult_i / xmult_max)
+def _duct_lengths(thshldo: float, thtf: float) -> tuple[float, float, float, float]:
+    """Calculate the passage, duct sections and total duct length (m)."""
+    l1 = thshldo + thtf  # Length of passage from divertor to ducts (m)
+    l2 = thshldo + 4.0e0  # Length of ducts from divertor passage to elbow (m)
+    l3 = 2.0e0  # Length of ducts from elbow to hi-vac pumps (m)
+    return l1, l2, l3, l1 + l2 + l3
 
 
-def _duct_requirements(s_i, nduct, sp_i, pumpn):
-    """Calculate the per-duct pump count and required conductance."""
-    ccc = 2.0e0 * s_i / nduct
-    pumpn1 = 1.0e0 / (sp_i * (nduct / s_i - 1.0e0 / ccc))
-    pumpn2 = 1.01e0 * s_i / (sp_i * nduct)
-    pumpn = max(pumpn, pumpn1, pumpn2)
-    ceff = 1.0e0 / (nduct / s_i - 1.0e0 / (sp_i * pumpn))
-    return pumpn, ceff
+def _next_duct_candidate(
+    previous_species: int,
+    nduct: int,
+    pumpn: float,
+    cmax: float,
+    s: list[float],
+    sp: list[float],
+    xmult: list[float],
+) -> tuple[int, float, float] | None:
+    """Find the next gas species that needs a duct solve.
+
+    ``s``, ``sp`` and ``xmult`` each hold four values in gas-species order:
+    required speeds, pump speeds and conductance multipliers, respectively.
+    Return the next species index, per-duct pump count and required
+    conductance, or ``None`` if the remaining species are already served.
+    ``previous_species`` is the last solved index, or -1 before any solve.
+    """
+    governing_species = (
+        _INITIAL_GOVERNING_SPECIES if previous_species == -1 else previous_species
+    )
+    xmult_max = xmult[governing_species]
+    for i in range(previous_species + 1, 4):
+        sp_i = sp[i]
+        xmult_i = xmult[i]
+        available_speed = nduct / (
+            1.0e0 / sp_i / pumpn + 1.0e0 / cmax * xmult_i / xmult_max
+        )
+        s_i = s[i]
+        if available_speed > s_i:
+            continue
+
+        ccc = 2.0e0 * s_i / nduct
+        pumpn1 = 1.0e0 / (sp_i * (nduct / s_i - 1.0e0 / ccc))
+        pumpn2 = 1.01e0 * s_i / (sp_i * nduct)
+        next_pumpn = max(pumpn, pumpn1, pumpn2)
+        conductance = 1.0e0 / (nduct / s_i - 1.0e0 / (sp_i * next_pumpn))
+        return i, next_pumpn, conductance
+    return None
+
+
+def _pump_count_with_regeneration(pump_count: float) -> float:
+    """Calculate the installed count including pumps reserved for regeneration."""
+    return pump_count * 2.0e0
+
+
+def _reduced_duct_conductance(conductance: float) -> float:
+    """Reduce duct conductance for the next area-limit retry."""
+    return conductance * 0.9
+
+
+def _duct_conductance_too_low(conductance: float, required_speed: float) -> bool:
+    """Check whether conductance has reached the retry floor."""
+    return conductance <= (1.1 * required_speed)
 
 
 def _provided_pumping_speeds(ceff1, xmult_max, xmult, sp, pumpn):
@@ -109,6 +207,28 @@ def _provided_pumping_speeds(ceff1, xmult_max, xmult, sp, pumpn):
     return [
         1 / (1 / (ceff1 * xmult_max / xmult[i]) + 1 / sp[i] / pumpn) for i in range(4)
     ]
+
+
+def _installed_duct_performance(
+    pumpn: float,
+    nduct: int,
+    d: np.ndarray,
+    ceff: np.ndarray,
+    imax: int,
+    xmult: list[float],
+    sp: list[float],
+) -> tuple[float, float, list[float]]:
+    """Calculate total pump count, outlet diameter (m) and net gas speeds (m³/s).
+
+    ``d`` and ``ceff`` contain the four passage diameters and conductances.
+    ``imax`` indexes the gas that governs duct sizing. The returned speeds
+    follow the existing N₂, D-T, He and D-T gas order.
+    """
+    total_pumpn = pumpn * nduct
+    dout = d[imax] * 1.2e0
+    ceff1 = ceff[imax] * nduct
+    snet = _provided_pumping_speeds(ceff1, xmult[imax], xmult, sp, total_pumpn)
+    return total_pumpn, dout, snet
 
 
 def _duct_costing(l1, ltot, diameter, thdsh, densh, fsolid):
@@ -284,16 +404,20 @@ class Vacuum(Model):
                     phy.p_fusion_total_mw,
                     phy.rmajor,
                     phy.rminor,
-                    0.5e0
-                    * (bld.dr_fw_plasma_gap_inboard + bld.dr_fw_plasma_gap_outboard),
+                    _mean_first_wall_gap(
+                        bld.dr_fw_plasma_gap_inboard, bld.dr_fw_plasma_gap_outboard
+                    ),
                     phy.a_plasma_surface,
                     phy.vol_plasma,
                     bld.dr_shld_outboard,
                     bld.dr_shld_inboard,
                     bld.dr_tf_inboard,
-                    bld.r_shld_inboard_inner
-                    - bld.dr_shld_vv_gap_inboard
-                    - bld.dr_vv_inboard,
+                    _radius_inside_layer(
+                        _radius_inside_layer(
+                            bld.r_shld_inboard_inner, bld.dr_shld_vv_gap_inboard
+                        ),
+                        bld.dr_vv_inboard,
+                    ),
                     self.data.tfcoil.n_tf_coils,
                     self.data.times.t_plant_pulse_dwell,
                     phy.nd_plasma_electrons_vol_avg,
@@ -303,7 +427,7 @@ class Vacuum(Model):
                     output=output,
                 )
                 # MDK pumpn is real: convert to integer by rounding.
-                vp.n_vac_pumps_high = math.floor(pumpn + 0.5e0)
+                vp.n_vac_pumps_high = _rounded_pump_count(pumpn)
             case "simple":
                 vp.n_iter_vacuum_pumps = self.vacuum_simple(output=output)
             case _:
@@ -477,26 +601,17 @@ class Vacuum(Model):
         #              speed of 2.0 m^3/s (1.95 for N2, 1.8 for He, 1.8 for DT)
         #    i_vacuum_pump_type = 1 for compound cryopump with nominal speed of 10 m^3/s
         #              (9.0 for N2, 5.0 for He and 25. for DT)
-        pfus = pfusmw * 1.0e6  # Fusion power (W)
-        ntf = int(n_tf_coils)
-
-        #  Feed rate (gas load) of D-T into chamber (pellets + gas puffing +
-        #     NBI + ...) = load from fueller + load from NBI
-        #  frate (kg/s) = gasld (kg/s) + qtorus (D2/s) * 6.64e-27 (kg/D2)
-        frate = gasld + qtorus * 6.64e-27
+        pfus, ntf, frate, thcsh, nduct = _legacy_pump_preparation(
+            pfusmw, n_tf_coils, gasld, qtorus, thshldi, ndiv
+        )
 
         #  Set duct shield thickness to zero for no biological shielding
         #  instead of thshldo/3.0e0
         thdsh = 0.0e0
 
-        #  Shielding (m) between duct and TF coils is scaled from inboard shield
-        #  thickness
-        thcsh = thshldi / 3.0e0
-
         #  Multiplier to convert conductance from gas species i to nitrogen
-        xmult = [1.0e0, 0.423e0, 0.378e0, 0.423e0]
         # nitrogen, D-T, helium, D-T again
-        nduct = ntf * ndiv
+        xmult = [1.0e0, 0.423e0, 0.378e0, 0.423e0]
 
         #  Speed of high-vacuum pumps (m^3/s)
         # nitrogen, DT, helium, DT again
@@ -548,8 +663,8 @@ class Vacuum(Model):
             case 1:
                 tpump = self.data.times.t_plant_pulse_coil_precharge
             case 2:
-                tpump = (
-                    t_plant_pulse_dwell + self.data.times.t_plant_pulse_coil_precharge
+                tpump = _dwell_with_precharge(
+                    t_plant_pulse_dwell, self.data.times.t_plant_pulse_coil_precharge
                 )
             case _:
                 tpump = t_plant_pulse_dwell
@@ -573,14 +688,11 @@ class Vacuum(Model):
         s.extend((helium_speed, fuel_speed))
 
         #  Calculate conductance of a single duct
-        imax = 1
+        imax = _INITIAL_GOVERNING_SPECIES
         cmax = 0.01e0
         pumpn = 1.0e0
 
-        l1 = thshldo + thtf  # Length of passage from divertor to ducts (m)
-        l2 = thshldo + 4.0e0  # Length of ducts from divertor passage to elbow (m)
-        l3 = 2.0e0  # Length of ducts from elbow to hi-vac pumps (m)
-        ltot = l1 + l2 + l3
+        l1, l2, l3, ltot = _duct_lengths(thshldo, thtf)
 
         # ceff and d require initialising too small positive values; they're not
         # always overwritten in the following loop and can cause div by 0 errors
@@ -588,32 +700,23 @@ class Vacuum(Model):
         ceff = np.full(4, 1e-6)
         d = np.full(4, 1e-6)
 
-        for i in range(4):
-            sss = _duct_candidate(nduct, sp[i], pumpn, cmax, xmult[i], xmult[imax])
-            if sss > s[i]:
-                continue
+        i = -1
+        while i < 3:
+            candidate = _next_duct_candidate(i, nduct, pumpn, cmax, s, sp, xmult)
+            if candidate is None:
+                break
+
+            i, pumpn, conductance = candidate
             imax = i
-
-            pumpn, ceff[i] = _duct_requirements(s[i], nduct, sp[i], pumpn)
-
+            ceff[i] = conductance
             ceff, nflag, d1max = self._newton_method_duct_diameter(
                 d, i, s, xmult, l1, l2, l3, ntf, r0, aw, ritf, thcsh, ceff
             )
             cmax = ceff[i]
 
-        pumpn *= nduct
-
-        #  d[imax]= diameter of passage from divertor to pumping ducts (m)
-        #  dout    = diameter of ducts from passage to hi-vac pumps (m)
-        dout = d[imax] * 1.2e0
-
-        #  Net pumping speeds provided by vacuum pumping system
-        #  snet(1) - net pump speed (N2) provided (m^3/s)
-        #  snet(2) - net pump speed (D-T) provided (m^3/s)
-        #  snet(3) - net pump speed (He) provided (m^3/s)
-        #  snet(4) - snet(2)
-        ceff1 = ceff[imax] * nduct
-        snet = _provided_pumping_speeds(ceff1, xmult[imax], xmult, sp, pumpn)
+        pumpn, dout, snet = _installed_duct_performance(
+            pumpn, nduct, d, ceff, imax, xmult, sp
+        )
 
         #  If cryopumps are used then an additional pump is required
         #  for continuous operation with regeneration.
@@ -621,7 +724,7 @@ class Vacuum(Model):
             VacuumPumpType(self.data.vacuum.i_vacuum_pump_type)
             == VacuumPumpType.COMPOUND_CRYOPUMP
         ):
-            pumpn *= 2.0e0
+            pumpn = _pump_count_with_regeneration(pumpn)
 
         #  Information for costing routine
         dlscalc, mvdsh = _duct_costing(l1, ltot, d[imax], thdsh, densh, fsolid)
@@ -669,7 +772,7 @@ class Vacuum(Model):
                 dnew, a1 = _newton_duct_step(d[i], l1, l2, l3, xmult[i], ceff[i])
                 dd = _newton_relative_change(d[i], dnew)
                 d[i] = dnew
-                if dd <= 0.01:
+                if _newton_converged(dd):
                     break
 
             else:
@@ -681,12 +784,12 @@ class Vacuum(Model):
                 )
 
             # Area between adjacent TF coils available for pump ducts.
-            a1max, d1max = _duct_area_limit(ntf, r0, aw, ritf, thcsh)
-            if a1 < a1max:
+            aperture_fits, d1max = _duct_area_check(ntf, r0, aw, ritf, thcsh, a1)
+            if aperture_fits:
                 break
 
-            ceff[i] *= 0.9
-            if ceff[i] <= (1.1 * s[i]):
+            ceff[i] = _reduced_duct_conductance(ceff[i])
+            if _duct_conductance_too_low(ceff[i], s[i]):
                 #  Ducts are not big enough. Flag and continue.
                 nflag = 1
                 break
