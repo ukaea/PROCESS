@@ -1673,6 +1673,11 @@ class Physics(Model):
             plasma_coulomb_log_electron_ion=self.data.physics.dlamie,
         )
 
+        self.data.physics.p_ion_electron_equilibration_mw = (
+            self.data.physics.pden_ion_electron_equilibration_vol_avg_mw
+            * self.data.physics.vol_plasma
+        )
+
         # Calculate radiation power
 
         self.plasma_radiation.run()

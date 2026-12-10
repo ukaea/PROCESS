@@ -1360,6 +1360,9 @@ class PhysicsData:
     pden_ion_electron_equilibration_vol_avg_mw: float = 0.0
     """Ion/electron volume averaged equilibration power per volume [MW/m³]"""
 
+    p_ion_electron_equilibration_mw: float = 0.0
+    """Total ion/electron equilibration power [MW]"""
+
     pden_ion_electron_equilibration_profile_mw: float = 0.0
     """Ion/electron equilibration power profile per volume [MW/m³]"""
 
