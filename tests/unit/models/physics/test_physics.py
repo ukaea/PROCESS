@@ -20,6 +20,7 @@ from process.models.physics.physics import (
     PlasmaInductance,
     _calculate_electron_ion_equilibration_time,
     calculate_cylindrical_safety_factor,
+    calculate_ion_electron_equilibration_power_density,
     ps_fraction_scene,
     res_diff_time,
     rether,
@@ -3709,6 +3710,36 @@ def test_calculate_electron_ion_equilibration_time():
     )
 
     assert result == pytest.approx(0.3717870576939467, rel=1e-10)
+
+
+@pytest.mark.parametrize(
+    ("density", "electron_temp", "ion_temp", "time", "expected"),
+    [
+        (1e20, 10.0, 5.0, 0.5, 240326.4951),
+        (1e20, 5.0, 10.0, 0.5, -240326.4951),
+        (1e20, 5.0, 5.0, 0.5, 0.0),
+        (2e20, 10.0, 5.0, 2.0, 120163.24755),
+    ],
+)
+def test_ion_electron_equilibration_power_density(
+    density, electron_temp, ion_temp, time, expected
+):
+    result = calculate_ion_electron_equilibration_power_density(
+        density, electron_temp, ion_temp, time
+    )
+
+    assert result == pytest.approx(expected)
+
+
+def test_ion_electron_equilibration_power_density_profile():
+    result = calculate_ion_electron_equilibration_power_density(
+        nd_electrons=np.array([1e20, 2e20, 1e20]),
+        temp_plasma_electron_kev=np.array([10.0, 5.0, 5.0]),
+        temp_plasma_ion_kev=np.array([5.0, 10.0, 5.0]),
+        t_plasma_ion_electron_equilibration=np.array([0.5, 1.0, 1.0]),
+    )
+
+    assert result == pytest.approx([240326.4951, -240326.4951, 0.0])
 
 
 @pytest.mark.parametrize(

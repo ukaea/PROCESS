@@ -6037,6 +6037,44 @@ def _calculate_electron_ion_equilibration_time(
     )
 
 
+@nb.jit(nopython=True, cache=True)
+def calculate_ion_electron_equilibration_power_density(
+    nd_electrons: float | np.ndarray,
+    temp_plasma_electron_kev: float | np.ndarray,
+    temp_plasma_ion_kev: float | np.ndarray,
+    t_plasma_ion_electron_equilibration: float | np.ndarray,
+) -> float | np.ndarray:
+    """Routine to find the equilibration power density between the
+    ions and electrons (Pₑᵢ) in the plasma.
+
+    Parameters
+    ----------
+    nd_electrons :
+        Electron density [m⁻³].
+    temp_plasma_electron_kev :
+        Electron temperature [keV].
+    temp_plasma_ion_kev :
+        Ion temperature [keV].
+    t_plasma_ion_electron_equilibration :
+        Ion-electron equilibration time [s].
+
+    Returns
+    -------
+    :
+        Ion/electron equilibration power density (Pₑᵢ) [W/m³].
+
+    """
+    return (
+        (3 / 2)
+        * nd_electrons
+        * constants.KILOELECTRON_VOLT
+        * (
+            (temp_plasma_electron_kev - temp_plasma_ion_kev)
+            / t_plasma_ion_electron_equilibration
+        )
+    )
+
+
 @nb.njit(cache=True)
 def _calculate_electron_ion_collision_time(
     temp_plasma_electron_kev: float | np.ndarray,

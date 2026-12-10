@@ -179,6 +179,26 @@ $$
 \tau_{\text{ei}} = \frac{3(4\pi\epsilon_0)^2m_{\text{i}} m_{\text{e}}}{8\sqrt{2\pi}n_{\text{i}} e^4 Z_{\text{i}}^2 \ln\Lambda_{\text{ei}}}\left(\frac{eT_{\text{e}}}{m_{\text{e}}}+\frac{eT_{\text{i}}}{m_{\text{i}}}\right)^\frac{3}{2}
 $$
 
+--------------------
+
+### Electron-ion equilibration power density | `calculate_ion_electron_equilibration_power_density()`
+
+For one ion species, the helper calculates the energy transferred from electrons
+to ions per unit volume and time:
+
+$$
+p_{e\rightarrow i} =
+\frac{3}{2}n_e \frac{(T_e-T_i) C_{\text{keV}}}{\tau_{ei}}
+\quad [\mathrm{W\,m^{-3}}],
+$$
+
+where $n_e$ is the electron density in $\text{m}^{-3}$, $T_e$ and $T_i$ are numerical
+values in keV, and $C_{\text{keV}}$ is the conversion from keV to joules.
+$\tau_{ei}$ is the electron-temperature relaxation time in seconds for that ion
+species, as calculated by `calculate_electron_ion_equilibration_time()`. It is
+defined by $dT_e/dt=(T_i-T_e)/\tau_{ei}$ when considering this exchange alone;
+it is not, in general, the relaxation time of the temperature difference when
+both species evolve.
 
 --------------------
 
