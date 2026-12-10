@@ -16,7 +16,12 @@ from process.core.exceptions import ProcessValueError
 from process.core.model import Model
 from process.data_structure.physics_variables import PlasmaIgnitionModel
 from process.models.engineering.pumping import CoolantType
-from process.models.physics.physics import Physics, rether
+from process.models.physics.physics import (
+    Physics,
+    _calculate_total_electron_heating_power,
+    _calculate_total_ion_heating_power,
+    rether,
+)
 from process.models.physics.physics import (
     _normalized_gyroradius as _stellarator_rho_star,
 )
@@ -2856,6 +2861,25 @@ class Stellarator(Model):
                 p_plasma_ohmic_mw=self.data.physics.p_plasma_ohmic_mw,
                 p_hcd_injected_total_mw=self.data.current_drive.p_hcd_injected_total_mw,
             )
+        )
+        self.data.physics.p_plasma_heating_ions_mw = _calculate_total_ion_heating_power(
+            f_p_alpha_plasma_deposited=self.data.physics.f_p_alpha_plasma_deposited,
+            p_alpha_total_mw=self.data.physics.p_alpha_total_mw,
+            p_non_alpha_charged_mw=self.data.physics.p_non_alpha_charged_mw,
+            f_p_alpha_ions=self.data.physics.f_p_alpha_ions,
+            p_hcd_injected_ions_mw=self.data.current_drive.p_hcd_injected_ions_mw,
+            p_electron_ion_equilibration_mw=(
+                -self.data.physics.pden_ion_electron_equilibration_vol_avg_mw
+                * self.data.physics.vol_plasma
+            ),
+        )
+        self.data.physics.p_plasma_heating_electrons_mw = _calculate_total_electron_heating_power(  # noqa: E501
+            f_p_alpha_plasma_deposited=self.data.physics.f_p_alpha_plasma_deposited,
+            p_alpha_total_mw=self.data.physics.p_alpha_total_mw,
+            p_non_alpha_charged_mw=self.data.physics.p_non_alpha_charged_mw,
+            f_p_alpha_electrons=self.data.physics.f_p_alpha_electrons,
+            p_hcd_injected_electrons_mw=self.data.current_drive.p_hcd_injected_electrons_mw,
+            p_plasma_ohmic_mw=self.data.physics.p_plasma_ohmic_mw,
         )
         self.data.physics.f_p_plasma_separatrix_rad = (
             self.physics.exhaust.calculate_radiation_fraction(

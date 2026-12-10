@@ -549,6 +549,12 @@ class PhysicsData:
     p_plasma_heating_total_mw: float = 0.0
     """Total heating power given to the plasma (Pₕₑₐₜ) [MW]"""
 
+    p_plasma_heating_ions_mw: float = 0.0
+    """Net ion heating power, including ion-electron exchange [MW]"""
+
+    p_plasma_heating_electrons_mw: float = 0.0
+    """Electron heating power, excluding ion-electron exchange [MW]"""
+
     t_energy_confinement_beta: float = 0.0
     """[s]"""
 

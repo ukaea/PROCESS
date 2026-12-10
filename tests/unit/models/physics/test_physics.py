@@ -19,6 +19,8 @@ from process.models.physics.physics import (
     PlasmaBeta,
     PlasmaInductance,
     _calculate_electron_ion_equilibration_time,
+    _calculate_total_electron_heating_power,
+    _calculate_total_ion_heating_power,
     calculate_cylindrical_safety_factor,
     calculate_total_ion_electron_equilibration_power_density,
     ps_fraction_scene,
@@ -83,6 +85,25 @@ def test_calculate_total_plasma_heating_power():
     )
 
     assert p_plasma_heating_total_mw == pytest.approx(25.0)
+
+
+@pytest.mark.parametrize(
+    ("equilibration_power", "expected_ions", "expected_electrons"),
+    [(4.0, 8.6, 20.4), (-4.0, 0.6, 20.4), (-10.0, -5.4, 20.4)],
+)
+def test_calculate_ion_and_electron_heating_power(
+    equilibration_power, expected_ions, expected_electrons
+):
+    ions = _calculate_total_ion_heating_power(
+        0.25, 40.0, 3.0, 0.2, 2.0, equilibration_power
+    )
+    electrons = _calculate_total_electron_heating_power(0.25, 40.0, 3.0, 0.8, 5.0, 5.0)
+    assert ions == pytest.approx(expected_ions)
+    assert electrons == pytest.approx(expected_electrons)
+    assert ions + electrons == pytest.approx(
+        Physics.calculate_total_plasma_heating_power(0.25, 40.0, 3.0, 5.0, 7.0)
+        + equilibration_power
+    )
 
 
 class BootstrapFractionIter89Param(NamedTuple):
