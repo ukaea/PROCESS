@@ -5976,6 +5976,68 @@ def _calculate_electron_electron_collision_time(
 
 
 @nb.njit(cache=True)
+def _calculate_electron_ion_equilibration_time(
+    temp_plasma_electron_kev: float | np.ndarray,
+    temp_plasma_ion_kev: float | np.ndarray,
+    nd_plasma_ions: float | np.ndarray,
+    plasma_coulomb_log_electron_ion: float | np.ndarray,
+    m_ion: float,
+    n_charge_ion: float = 1.0,
+) -> float | np.ndarray:
+    """
+    Calculate the Landau-Spitzer electron-ion equilibration time (τ_eq).
+
+    Parameters
+    ----------
+    temp_plasma_electron_kev :
+        Electron temperature [keV].
+    temp_plasma_ion_kev :
+        Ion temperature [keV].
+    nd_plasma_ions :
+        Ion density [m⁻³].
+    plasma_coulomb_log_electron_ion :
+        Coulomb logarithm for electron-ion collisions (Λₑᵢ) [-].
+    m_ion :
+        Ion mass [kg].
+    n_charge_ion :
+        Charge number [Z] of the ion. Default is 1.0.
+
+    Returns
+    -------
+    :
+        Equilibration time (τ_eq) [s].
+
+    Notes
+    -----
+    - Uses the classical, weakly coupled, Maxwellian expression for one ion species.
+    - The equilibration time is the characteristic time for energy exchange between
+    electrons and ions in a plasma, leading to thermal equilibrium.
+    - It is the characteristic timescale required for two different particle species
+    to share heat and reach thermal equilibrium.
+    """
+    return (
+        3
+        * (4 * np.pi * constants.EPSILON0) ** 2.0
+        * m_ion
+        * (constants.ELECTRON_MASS)
+        * (
+            (
+                (temp_plasma_electron_kev * constants.KILOELECTRON_VOLT)
+                / constants.ELECTRON_MASS
+            )
+            + ((temp_plasma_ion_kev * constants.KILOELECTRON_VOLT) / m_ion)
+        )
+        ** 1.5
+    ) / (
+        (8 * np.sqrt(2 * np.pi))
+        * nd_plasma_ions
+        * n_charge_ion**2
+        * plasma_coulomb_log_electron_ion
+        * constants.ELECTRON_CHARGE**4
+    )
+
+
+@nb.njit(cache=True)
 def _calculate_electron_ion_collision_time(
     temp_plasma_electron_kev: float | np.ndarray,
     nd_plasma_ions: float | np.ndarray,
@@ -6895,6 +6957,26 @@ class DetailedPhysics(Model):
             temp_plasma_electron_kev,
             nd_plasma_electrons,
             plasma_coulomb_log_electron_electron,
+        )
+
+    @staticmethod
+    @nb.njit(cache=True)
+    def calculate_electron_ion_equilibration_time(
+        temp_plasma_electron_kev: float | np.ndarray,
+        temp_plasma_ion_kev: float | np.ndarray,
+        nd_plasma_ions: float | np.ndarray,
+        plasma_coulomb_log_electron_ion: float | np.ndarray,
+        m_ion: float,
+        n_charge_ion: float = 1.0,
+    ) -> float | np.ndarray:
+        """Forward to :func:`_calculate_electron_ion_equilibration_time`."""
+        return _calculate_electron_ion_equilibration_time(
+            temp_plasma_electron_kev=temp_plasma_electron_kev,
+            temp_plasma_ion_kev=temp_plasma_ion_kev,
+            nd_plasma_ions=nd_plasma_ions,
+            plasma_coulomb_log_electron_ion=plasma_coulomb_log_electron_ion,
+            m_ion=m_ion,
+            n_charge_ion=n_charge_ion,
         )
 
     @staticmethod

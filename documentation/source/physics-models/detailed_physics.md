@@ -143,6 +143,21 @@ $$
 $$
 --------------------
 
+### Electron-ion equilibration time | `calculate_electron_ion_equilibration_time()`
+
+The equation below uses temperatures as numerical values in eV; $e$ is the
+elementary charge, so $eT$ is the thermal energy in joules. The function accepts
+both temperatures in keV and converts them to joules. This expression is for a
+single ion species; for an ion mixture, combine the individual species' energy
+exchange rates.
+
+$$
+\tau_{\text{ei}} = \frac{3(4\pi\epsilon_0)^2m_{\text{i}} m_{\text{e}}}{8\sqrt{2\pi}n_{\text{i}} e^4 Z_{\text{i}}^2 \ln\Lambda_{\text{ei}}}\left(\frac{eT_{\text{e}}}{m_{\text{e}}}+\frac{eT_{\text{i}}}{m_{\text{i}}}\right)^\frac{3}{2}
+$$
+
+
+--------------------
+
 ### Spitzer ion slowing down time | `calculate_spitzer_ion_slowing_down_time()`
 
 For $T_\text{e}$ in eV

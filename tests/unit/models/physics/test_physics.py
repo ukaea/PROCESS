@@ -18,6 +18,7 @@ from process.models.physics.physics import (
     Physics,
     PlasmaBeta,
     PlasmaInductance,
+    _calculate_electron_ion_equilibration_time,
     calculate_cylindrical_safety_factor,
     ps_fraction_scene,
     res_diff_time,
@@ -3694,6 +3695,20 @@ def test_calculate_plasma_energy_from_beta():
         beta=beta, b_field=b_field, vol_plasma=vol_plasma
     )
     assert result == pytest.approx(335299676.2083403, rel=0.01)
+
+
+def test_calculate_electron_ion_equilibration_time():
+    """Test the electron-ion equilibration time against the SI formula."""
+    result = _calculate_electron_ion_equilibration_time(
+        temp_plasma_electron_kev=10.0,
+        temp_plasma_ion_kev=10.0,
+        nd_plasma_ions=1e20,
+        plasma_coulomb_log_electron_ion=17.0,
+        m_ion=2 * constants.PROTON_MASS,
+        n_charge_ion=1.0,
+    )
+
+    assert result == pytest.approx(0.3717870576939467, rel=1e-10)
 
 
 @pytest.mark.parametrize(
