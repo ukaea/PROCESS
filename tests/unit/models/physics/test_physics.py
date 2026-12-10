@@ -20,7 +20,7 @@ from process.models.physics.physics import (
     PlasmaInductance,
     _calculate_electron_ion_equilibration_time,
     calculate_cylindrical_safety_factor,
-    calculate_ion_electron_equilibration_power_density,
+    calculate_total_ion_electron_equilibration_power_density,
     ps_fraction_scene,
     res_diff_time,
     rether,
@@ -3724,22 +3724,65 @@ def test_calculate_electron_ion_equilibration_time():
 def test_ion_electron_equilibration_power_density(
     density, electron_temp, ion_temp, time, expected
 ):
-    result = calculate_ion_electron_equilibration_power_density(
-        density, electron_temp, ion_temp, time
+    result = DetailedPhysics.calculate_ion_electron_equilibration_power_density(
+        nd_plasma_electrons=density,
+        temp_plasma_electron_kev=electron_temp,
+        temp_plasma_ion_kev=ion_temp,
+        t_plasma_ion_electron_equilibration=time,
     )
 
     assert result == pytest.approx(expected)
 
 
 def test_ion_electron_equilibration_power_density_profile():
-    result = calculate_ion_electron_equilibration_power_density(
-        nd_electrons=np.array([1e20, 2e20, 1e20]),
+    result = DetailedPhysics.calculate_ion_electron_equilibration_power_density(
+        nd_plasma_electrons=np.array([1e20, 2e20, 1e20]),
         temp_plasma_electron_kev=np.array([10.0, 5.0, 5.0]),
         temp_plasma_ion_kev=np.array([5.0, 10.0, 5.0]),
         t_plasma_ion_electron_equilibration=np.array([0.5, 1.0, 1.0]),
     )
 
     assert result == pytest.approx([240326.4951, -240326.4951, 0.0])
+
+
+@pytest.mark.parametrize(
+    ("deuterons", "tritons", "alphas", "expected"),
+    [
+        (4e19, 4e19, 1e19, 0.11232336205051228),
+        (0.0, 0.0, 1e19, 0.026038908253363597),
+        (0.0, 0.0, 0.0, 0.0),
+    ],
+)
+def test_total_ion_electron_equilibration_power_density(
+    deuterons, tritons, alphas, expected
+):
+    result = calculate_total_ion_electron_equilibration_power_density(
+        nd_electrons=1e20,
+        temp_plasma_electron_kev=10.0,
+        temp_plasma_ion_kev=12.0,
+        nd_deuterons=deuterons,
+        nd_tritons=tritons,
+        nd_thermal_alphas=alphas,
+        plasma_coulomb_log_electron_ion=17.0,
+    )
+    assert result == pytest.approx(expected)
+
+
+def test_total_ion_electron_equilibration_power_density_sign_and_invalid_density():
+    kwargs = {
+        "nd_electrons": 1e20,
+        "temp_plasma_electron_kev": 12.0,
+        "temp_plasma_ion_kev": 10.0,
+        "nd_deuterons": 4e19,
+        "nd_tritons": 4e19,
+        "nd_thermal_alphas": 1e19,
+        "plasma_coulomb_log_electron_ion": 17.0,
+    }
+    assert calculate_total_ion_electron_equilibration_power_density(**kwargs) < 0
+
+    kwargs["nd_thermal_alphas"] = -1.0
+    with pytest.raises(ProcessValueError, match="Ion densities"):
+        calculate_total_ion_electron_equilibration_power_density(**kwargs)
 
 
 @pytest.mark.parametrize(

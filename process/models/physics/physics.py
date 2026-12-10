@@ -1648,14 +1648,29 @@ class Physics(Model):
 
         # Calculate ion/electron equilibration power
 
-        self.data.physics.pden_ion_electron_equilibration_vol_avg_mw = rether(
-            self.data.physics.alphan,
-            self.data.physics.alphat,
-            self.data.physics.nd_plasma_electrons_vol_avg,
-            self.data.physics.dlamie,
-            self.data.physics.temp_plasma_electron_vol_avg_kev,
-            self.data.physics.temp_plasma_ion_vol_avg_kev,
-            self.data.physics.n_charge_plasma_effective_mass_weighted_vol_avg,
+        # self.data.physics.pden_ion_electron_equilibration_vol_avg_mw = rether(
+        #     self.data.physics.alphan,
+        #     self.data.physics.alphat,
+        #     self.data.physics.nd_plasma_electrons_vol_avg,
+        #     self.data.physics.dlamie,
+        #     self.data.physics.temp_plasma_electron_vol_avg_kev,
+        #     self.data.physics.temp_plasma_ion_vol_avg_kev,
+        #     self.data.physics.n_charge_plasma_effective_mass_weighted_vol_avg,
+        # )
+        self.data.physics.pden_ion_electron_equilibration_vol_avg_mw = calculate_total_ion_electron_equilibration_power_density(  # noqa: E501
+            nd_electrons=self.data.physics.nd_plasma_electrons_vol_avg,
+            temp_plasma_electron_kev=self.data.physics.temp_plasma_electron_vol_avg_kev,
+            temp_plasma_ion_kev=self.data.physics.temp_plasma_ion_vol_avg_kev,
+            nd_deuterons=(
+                self.data.physics.nd_plasma_fuel_ions_vol_avg
+                * self.data.physics.f_plasma_fuel_deuterium
+            ),
+            nd_tritons=(
+                self.data.physics.nd_plasma_fuel_ions_vol_avg
+                * self.data.physics.f_plasma_fuel_tritium
+            ),
+            nd_thermal_alphas=self.data.physics.nd_plasma_alphas_thermal_vol_avg,
+            plasma_coulomb_log_electron_ion=self.data.physics.dlamie,
         )
 
         # Calculate radiation power
@@ -6073,6 +6088,100 @@ def _calculate_ion_electron_equilibration_power_density(
             / t_plasma_ion_electron_equilibration
         )
     )
+
+
+def calculate_total_ion_electron_equilibration_power_density(
+    nd_electrons: float,
+    temp_plasma_electron_kev: float,
+    temp_plasma_ion_kev: float,
+    nd_deuterons: float,
+    nd_tritons: float,
+    nd_thermal_alphas: float,
+    plasma_coulomb_log_electron_ion: float,
+) -> float:
+    """Calculate D, T and thermal-alpha equilibration power density.
+
+    Densities are in m^-3, temperatures are in keV, and the Coulomb logarithm
+    is dimensionless. All three species use the supplied Coulomb logarithm and
+    ion temperature. A species with zero density contributes zero.
+
+    Returns the power density in MW/m^3, positive for energy transfer from ions
+    to electrons, matching the sign convention of :func:`rether`. Evaluating
+    this function at volume-averaged inputs is not a volume average of the
+    local power density. Impurities and other ion species are not included.
+
+    Parameters
+    ----------
+    nd_electrons :
+        Electron density [m⁻³].
+    temp_plasma_electron_kev :
+        Electron temperature [keV].
+    temp_plasma_ion_kev :
+        Ion temperature [keV].
+    nd_deuterons :
+        Deuteron density [m⁻³].
+    nd_tritons :
+        Triton density [m⁻³].
+    nd_thermal_alphas :
+        Thermal alpha density [m⁻³].
+    plasma_coulomb_log_electron_ion :
+        Coulomb logarithm for electron-ion interactions.
+
+    Returns
+    -------
+    float
+        Total ion-electron equilibration power density [MW/m³].
+
+    Raises
+    ------
+    ProcessValueError
+        If any of the input densities or temperatures are invalid.
+
+    """
+    if not math.isfinite(nd_electrons) or nd_electrons <= 0:
+        raise ProcessValueError("Electron density must be finite and positive.")
+    if (
+        not math.isfinite(temp_plasma_electron_kev)
+        or temp_plasma_electron_kev <= 0
+        or not math.isfinite(temp_plasma_ion_kev)
+        or temp_plasma_ion_kev < 0
+    ):
+        raise ProcessValueError(
+            "Electron temperature must be positive and ion temperature non-negative."
+        )
+    if (
+        not math.isfinite(plasma_coulomb_log_electron_ion)
+        or plasma_coulomb_log_electron_ion <= 0
+    ):
+        raise ProcessValueError("Coulomb logarithm must be finite and positive.")
+
+    species = (
+        (nd_deuterons, constants.DEUTERON_MASS, 1.0),
+        (nd_tritons, constants.TRITON_MASS, 1.0),
+        (nd_thermal_alphas, constants.ALPHA_MASS, 2.0),
+    )
+    total_power_density = 0.0
+    for density, mass, charge in species:
+        if not math.isfinite(density) or density < 0:
+            raise ProcessValueError("Ion densities must be finite and non-negative.")
+        if density == 0:
+            continue
+        equilibration_time = _calculate_electron_ion_equilibration_time(
+            temp_plasma_electron_kev,
+            temp_plasma_ion_kev,
+            density,
+            plasma_coulomb_log_electron_ion,
+            mass,
+            charge,
+        )
+        total_power_density -= _calculate_ion_electron_equilibration_power_density(
+            nd_electrons,
+            temp_plasma_electron_kev,
+            temp_plasma_ion_kev,
+            equilibration_time,
+        )
+
+    return total_power_density / 1e6
 
 
 @nb.njit(cache=True)
