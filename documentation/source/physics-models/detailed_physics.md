@@ -4,6 +4,30 @@ It can sometimes be useful to calculate rough values for key plasma parameters t
 
 ## Detailed Plasma Physics | `DetailedPhysics()`
 
+!!! warning "Quantities calculated from volume-averaged inputs"
+
+    Many `DetailedPhysics` outputs named `*_vol_avg` are evaluated using
+    volume-averaged temperatures and densities, rather than by averaging the
+    resulting profiles. The Coulomb logarithms passed to subsequent calculations
+    are also evaluated at these average inputs; they are not volume averages of
+    the Coulomb logarithm profiles. Some calculations additionally use the
+    on-axis magnetic field. Because the formulas are nonlinear, these outputs
+    generally differ from the volume averages of the corresponding local values.
+
+    The relative difference depends on the profiles and quantity; no general
+    uncertainty or error bound is established. For illustration, consider 200
+    evenly spaced points in normalised radius $\rho$, with
+    $T_e=T_i=(1+2\rho)$ keV, $n_e=(1+2\rho)10^{19}$ m$^{-3}$, and
+    $n_D=0.5n_e$. For electron-deuteron equilibration, evaluating the formula at
+    volume-averaged inputs gives 0.3649 s, while volume-averaging the local
+    equilibration-time profile gives 0.3629 s: a difference of -0.56% relative
+    to the average-input value. This illustrative difference is not a general
+    uncertainty estimate. `DetailedPhysics` currently calculates equilibration
+    time profiles, not their volume averages.
+
+    To determine the averaging difference for a particular case, calculate the
+    complete local quantity profile and integrate it with
+    `calculate_vol_avg_of_profile()`.
 
 ------------------
 
