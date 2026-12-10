@@ -860,8 +860,10 @@ def _alpha_energy_partition(
     pc :
         Resolved dimensionless profile factor [-].
     """
-    f_alpha_electron = 0.88155 * np.exp(-temp_plasma_electron_vol_avg_kev * pc / 67.4036)
-    return f_alpha_electron, 1.0 - f_alpha_electron
+    f_p_alpha_electrons = 0.88155 * np.exp(
+        -temp_plasma_electron_vol_avg_kev * pc / 67.4036
+    )
+    return f_p_alpha_electrons, 1.0 - f_p_alpha_electrons
 
 
 def _average_fuel_mass(
@@ -1633,8 +1635,8 @@ class Physics(Model):
             self.data.physics.p_charged_particle_mw,
             self.data.physics.p_fusion_total_mw,
         ) = reactions.set_fusion_powers(
-            self.data.physics.f_alpha_electron,
-            self.data.physics.f_alpha_ion,
+            self.data.physics.f_p_alpha_electrons,
+            self.data.physics.f_p_alpha_ions,
             self.data.physics.p_beam_alpha_mw,
             self.data.physics.pden_non_alpha_charged_mw,
             self.data.physics.pden_plasma_neutron_vol_avg_mw,
@@ -2284,7 +2286,7 @@ class Physics(Model):
         else:
             pc = self.data.physics.f_temp_plasma_electron_density_vol_avg
 
-        self.data.physics.f_alpha_electron, self.data.physics.f_alpha_ion = (
+        self.data.physics.f_p_alpha_electrons, self.data.physics.f_p_alpha_ions = (
             _alpha_energy_partition(
                 self.data.physics.temp_plasma_electron_vol_avg_kev, pc
             )
@@ -2634,15 +2636,15 @@ class Physics(Model):
         po.ovarre(
             self.outfile,
             "Fraction of alpha power to electrons",
-            "(f_alpha_electron)",
-            self.data.physics.f_alpha_electron,
+            "(f_p_alpha_electrons)",
+            self.data.physics.f_p_alpha_electrons,
             "OP ",
         )
         po.ovarre(
             self.outfile,
             "Fraction of alpha power to ions",
-            "(f_alpha_ion)",
-            self.data.physics.f_alpha_ion,
+            "(f_p_alpha_ions)",
+            self.data.physics.f_p_alpha_ions,
             "OP ",
         )
         # Ion and electron transpor are now output belowin power accounting
