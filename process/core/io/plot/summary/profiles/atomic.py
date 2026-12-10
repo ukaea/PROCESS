@@ -729,6 +729,63 @@ def plot_plasma_equilibration_time_profile(
     axis.legend()
 
 
+def plot_plasma_equilibration_power_density_profile(
+    axis: Axes, mfile_data: MFile, scan: int
+) -> None:
+    """Plot the plasma equilibration power density on the given axis."""
+    pden_electron_deuteron_equilibration_profile_mw = [
+        mfile_data.data[f"pden_electron_deuteron_equilibration_profile_mw{i}"].get_scan(
+            scan
+        )
+        for i in range(int(mfile_data.data["n_plasma_profile_elements"].get_scan(scan)))
+    ]
+
+    pden_electron_triton_equilibration_profile_mw = [
+        mfile_data.data[f"pden_electron_triton_equilibration_profile_mw{i}"].get_scan(
+            scan
+        )
+        for i in range(int(mfile_data.data["n_plasma_profile_elements"].get_scan(scan)))
+    ]
+
+    pden_electron_alpha_thermal_equilibration_profile_mw = [
+        mfile_data.data[
+            f"pden_electron_alpha_thermal_equilibration_profile_mw{i}"
+        ].get_scan(scan)
+        for i in range(int(mfile_data.data["n_plasma_profile_elements"].get_scan(scan)))
+    ]
+
+    axis.plot(
+        np.linspace(0, 1, len(pden_electron_deuteron_equilibration_profile_mw)),
+        pden_electron_deuteron_equilibration_profile_mw,
+        color="pink",
+        linestyle="-",
+        label=r"$P_{e-D,eq}$",
+    )
+
+    axis.plot(
+        np.linspace(0, 1, len(pden_electron_triton_equilibration_profile_mw)),
+        pden_electron_triton_equilibration_profile_mw,
+        color="green",
+        linestyle="-",
+        label=r"$P_{e-T,eq}$",
+    )
+
+    axis.plot(
+        np.linspace(0, 1, len(pden_electron_alpha_thermal_equilibration_profile_mw)),
+        pden_electron_alpha_thermal_equilibration_profile_mw,
+        color="red",
+        linestyle="-",
+        label=r"$P_{e-\alpha,thermal,eq}$",
+    )
+
+    axis.set_yscale("log")
+    axis.set_ylabel("Equilibration Power Density [MW/m^3]")
+    axis.set_xlabel("$\\rho \\ [r/a]$")
+    axis.grid(True, which="both", linestyle="--", alpha=0.5)
+    axis.minorticks_on()
+    axis.legend()
+
+
 def plot_resistivity_profile(axis: Axes, mfile_data: MFile, scan: int) -> None:
     """Plot the plasma resistivity on the given axis."""
     res_plasma_fuel_spitzer_profile = [

@@ -6038,7 +6038,7 @@ def _calculate_electron_ion_equilibration_time(
 
 
 @nb.jit(nopython=True, cache=True)
-def calculate_ion_electron_equilibration_power_density(
+def _calculate_ion_electron_equilibration_power_density(
     nd_electrons: float | np.ndarray,
     temp_plasma_electron_kev: float | np.ndarray,
     temp_plasma_ion_kev: float | np.ndarray,
@@ -6936,6 +6936,46 @@ class DetailedPhysics(Model):
             n_charge_ion=IonSpecies.HELIUM.full_ion_charge,
         )
 
+        # ==========================================
+        # Ion-electron equilibration power densities
+        # ==========================================
+
+        self.data.physics.pden_electron_deuteron_equilibration_profile_mw = (
+            self.calculate_ion_electron_equilibration_power_density(
+                temp_plasma_ion_kev=self.plasma_profile.tiprofile.profile_y,
+                temp_plasma_electron_kev=self.plasma_profile.teprofile.profile_y,
+                nd_plasma_electrons=self.plasma_profile.neprofile.profile_y,
+                t_plasma_ion_electron_equilibration=self.data.physics.t_plasma_electron_deuteron_equilibration_profile,
+            )
+            / 1.0e6
+        )
+
+        self.data.physics.pden_electron_triton_equilibration_profile_mw = (
+            self.calculate_ion_electron_equilibration_power_density(
+                temp_plasma_ion_kev=self.plasma_profile.tiprofile.profile_y,
+                temp_plasma_electron_kev=self.plasma_profile.teprofile.profile_y,
+                nd_plasma_electrons=self.plasma_profile.neprofile.profile_y,
+                t_plasma_ion_electron_equilibration=self.data.physics.t_plasma_electron_triton_equilibration_profile,
+            )
+            / 1.0e6
+        )
+
+        self.data.physics.pden_electron_alpha_thermal_equilibration_profile_mw = (
+            self.calculate_ion_electron_equilibration_power_density(
+                temp_plasma_ion_kev=self.plasma_profile.tiprofile.profile_y,
+                temp_plasma_electron_kev=self.plasma_profile.teprofile.profile_y,
+                nd_plasma_electrons=self.plasma_profile.neprofile.profile_y,
+                t_plasma_ion_electron_equilibration=self.data.physics.t_plasma_electron_alpha_thermal_equilibration_profile,
+            )
+            / 1.0e6
+        )
+
+        self.data.physics.pden_ion_electron_equilibration_profile_mw = (
+            self.data.physics.pden_electron_deuteron_equilibration_profile_mw
+            + self.data.physics.pden_electron_triton_equilibration_profile_mw
+            + self.data.physics.pden_electron_alpha_thermal_equilibration_profile_mw
+        )
+
     @staticmethod
     @nb.njit(cache=True)
     def calculate_debye_length(
@@ -7066,6 +7106,22 @@ class DetailedPhysics(Model):
             plasma_coulomb_log_electron_ion=plasma_coulomb_log_electron_ion,
             m_ion=m_ion,
             n_charge_ion=n_charge_ion,
+        )
+
+    @staticmethod
+    @nb.njit(cache=True)
+    def calculate_ion_electron_equilibration_power_density(
+        temp_plasma_ion_kev: float | np.ndarray,
+        temp_plasma_electron_kev: float | np.ndarray,
+        nd_plasma_electrons: float | np.ndarray,
+        t_plasma_ion_electron_equilibration: float | np.ndarray,
+    ) -> float | np.ndarray:
+        """Forward to :func:`_calculate_ion_electron_equilibration_power_density`."""
+        return _calculate_ion_electron_equilibration_power_density(
+            nd_electrons=nd_plasma_electrons,
+            temp_plasma_electron_kev=temp_plasma_electron_kev,
+            temp_plasma_ion_kev=temp_plasma_ion_kev,
+            t_plasma_ion_electron_equilibration=t_plasma_ion_electron_equilibration,
         )
 
     @staticmethod
@@ -7688,6 +7744,50 @@ class DetailedPhysics(Model):
                 self.data.physics.t_plasma_electron_alpha_thermal_equilibration_profile[
                     i
                 ],
+            )
+
+        po.osubhd(self.outfile, "Equilibration Power Densities:")
+
+        for i in range(
+            len(self.data.physics.pden_electron_deuteron_equilibration_profile_mw)
+        ):
+            po.ovarre(
+                self.mfile,
+                f"Electron-deuteron equilibration power density at point {i}",
+                f"(pden_electron_deuteron_equilibration_profile_mw{i})",
+                self.data.physics.pden_electron_deuteron_equilibration_profile_mw[i],
+            )
+
+        for i in range(
+            len(self.data.physics.pden_electron_triton_equilibration_profile_mw)
+        ):
+            po.ovarre(
+                self.mfile,
+                f"Electron-triton equilibration power density at point {i}",
+                f"(pden_electron_triton_equilibration_profile_mw{i})",
+                self.data.physics.pden_electron_triton_equilibration_profile_mw[i],
+            )
+
+        for i in range(
+            len(self.data.physics.pden_electron_alpha_thermal_equilibration_profile_mw)
+        ):
+            po.ovarre(
+                self.mfile,
+                f"Electron-alpha equilibration power density at point {i}",
+                f"(pden_electron_alpha_thermal_equilibration_profile_mw{i})",
+                self.data.physics.pden_electron_alpha_thermal_equilibration_profile_mw[
+                    i
+                ],
+            )
+
+        for i in range(
+            len(self.data.physics.pden_ion_electron_equilibration_profile_mw)
+        ):
+            po.ovarre(
+                self.mfile,
+                f"Ion-electron equilibration power density at point {i}",
+                f"(pden_ion_electron_equilibration_profile_mw{i})",
+                self.data.physics.pden_ion_electron_equilibration_profile_mw[i],
             )
 
         po.osubhd(self.outfile, "Resistivities:")

@@ -1360,6 +1360,27 @@ class PhysicsData:
     pden_ion_electron_equilibration_vol_avg_mw: float = 0.0
     """Ion/electron volume averaged equilibration power per volume [MW/m³]"""
 
+    pden_ion_electron_equilibration_profile_mw: float = 0.0
+    """Ion/electron equilibration power profile per volume [MW/m³]"""
+
+    pden_electron_deuteron_equilibration_vol_avg_mw: float = 0.0
+    """Electron->deuteron volume averaged equilibration power per volume [MW/m³]"""
+
+    pden_electron_deuteron_equilibration_profile_mw: float = 0.0
+    """Electron->deuteron equilibration power profile per volume [MW/m³]"""
+
+    pden_electron_triton_equilibration_vol_avg_mw: float = 0.0
+    """Electron->triton volume averaged equilibration power per volume [MW/m³]"""
+
+    pden_electron_triton_equilibration_profile_mw: float = 0.0
+    """Electron->triton equilibration power profile per volume [MW/m³]"""
+
+    pden_electron_alpha_thermal_equilibration_vol_avg_mw: float = 0.0
+    """Electron->alpha thermal volume averaged equilibration power per volume [MW/m³]"""
+
+    pden_electron_alpha_thermal_equilibration_profile_mw: float = 0.0
+    """Electron->alpha thermal equilibration power profile per volume [MW/m³]"""
+
     plasma_current: float = 0.0
     """Plasma current (Iₚ) [A]"""
 
