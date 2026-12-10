@@ -672,7 +672,7 @@ class Vacuum(Model):
         tpump = (
             self.data.times.t_plant_pulse_coil_precharge
             if t_plant_pulse_dwell == 0
-            else t_plant_pulse_dwell
+            else tpump
         )
 
         s.append(_dwell_pumping_speed(volume, tpump, pend, pstart))
