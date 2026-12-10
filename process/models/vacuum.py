@@ -593,10 +593,10 @@ class Vacuum(Model):
                 continue
             imax = i
 
-            pumpn, ceff[i] = _duct_requirements(s[i], nduct, sp[i], pumpn)
+            pumpn, ceff_i = _duct_requirements(s[i], nduct, sp[i], pumpn)
 
-            ceff, nflag, d1max = self._newton_method_duct_diameter(
-                d, i, s, xmult, l1, l2, l3, ntf, r0, aw, ritf, thcsh, ceff
+            d[i], ceff[i], nflag, d1max = self._newton_method_duct_diameter(
+                d[i], s[i], xmult[i], l1, l2, l3, ntf, r0, aw, ritf, thcsh, ceff_i
             )
             cmax = ceff[i]
 
@@ -654,7 +654,7 @@ class Vacuum(Model):
         return pumpn, nduct, dlscalc, mvdsh, dimax
 
     def _newton_method_duct_diameter(
-        self, d, i, s, xmult, l1, l2, l3, ntf, r0, aw, ritf, thcsh, ceff
+        self, d_i, s_i, xmult_i, l1, l2, l3, ntf, r0, aw, ritf, thcsh, ceff_i
     ):
         nflag = 0  # Control option if ducts are too small in x-sectional area
         #  = 1 if problem is identified in output, but run continues
@@ -663,11 +663,11 @@ class Vacuum(Model):
         #  Newton's method solution for duct diameter
 
         while True:
-            d[i] = 1.0e0
+            d_i = type(d_i)(1.0e0)
             for _ in range(100):
-                dnew, a1 = self._newton_function(d[i], l1, l2, l3, xmult[i], ceff[i])
-                dd = _newton_relative_change(d[i], dnew)
-                d[i] = dnew
+                dnew, a1 = self._newton_function(d_i, l1, l2, l3, xmult_i, ceff_i)
+                dd = _newton_relative_change(d_i, dnew)
+                d_i = dnew
                 if dd <= 0.01:
                     break
 
@@ -684,12 +684,12 @@ class Vacuum(Model):
             if a1 < a1max:
                 break
 
-            ceff[i] *= 0.9
-            if ceff[i] <= (1.1 * s[i]):
+            ceff_i *= 0.9
+            if ceff_i <= (1.1 * s_i):
                 #  Ducts are not big enough. Flag and continue.
                 nflag = 1
                 break
-        return ceff, nflag, d1max
+        return d_i, ceff_i, nflag, d1max
 
     @staticmethod
     def _newton_function(d_i, l1, l2, l3, xmult_i, ceff_i):
