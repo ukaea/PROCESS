@@ -52,6 +52,19 @@ def _dwell_pumping_speed(volume, tpump, pend, pstart):
     return volume / tpump * math.log(pend / pstart)
 
 
+def _pumping_time(i_vac_pump_dwell, t_plant_pulse_dwell, t_precharge):
+    """Calculate the allowable pumping time between burns (s)."""
+    match i_vac_pump_dwell:
+        case 1:
+            tpump = t_precharge
+        case 2:
+            tpump = t_plant_pulse_dwell + t_precharge
+        case _:
+            tpump = t_plant_pulse_dwell
+    tpump = t_precharge if t_plant_pulse_dwell == 0 else t_plant_pulse_dwell
+    return tpump  # noqa: RET504
+
+
 def _duct_area_limit(ntf, r0, aw, ritf, thcsh):
     """Calculate available duct area and equivalent diameter."""
     theta = math.pi / ntf
@@ -570,19 +583,10 @@ class Vacuum(Model):
             == VacuumPumpType.TURBOMOLECULAR
             else [9.0, 25.0, 5.0, 25.0]
         )
-        match self.data.vacuum.i_vac_pump_dwell:
-            case 1:
-                tpump = self.data.times.t_plant_pulse_coil_precharge
-            case 2:
-                tpump = (
-                    t_plant_pulse_dwell + self.data.times.t_plant_pulse_coil_precharge
-                )
-            case _:
-                tpump = t_plant_pulse_dwell
-        tpump = (
-            self.data.times.t_plant_pulse_coil_precharge
-            if t_plant_pulse_dwell == 0
-            else t_plant_pulse_dwell
+        tpump = _pumping_time(
+            self.data.vacuum.i_vac_pump_dwell,
+            t_plant_pulse_dwell,
+            self.data.times.t_plant_pulse_coil_precharge,
         )
         pump_multiplier = (
             2.0
