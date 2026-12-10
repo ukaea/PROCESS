@@ -229,6 +229,152 @@ def _newton_duct_step(d_i, l1, l2, l3, xmult_i, ceff_i) -> tuple[float, float]:
     return d_i - y / dy, a1
 
 
+def _newton_method_duct_diameter(
+    d_i: float,
+    s_i: float,
+    xmult_i: float,
+    l1: float,
+    l2: float,
+    l3: float,
+    ntf: int,
+    r0: float,
+    aw: float,
+    ritf: float,
+    thcsh: float,
+    ceff_i: float,
+) -> tuple[float, float, int, float, bool]:
+    """Calculate a duct diameter using Newton's method."""
+    nflag = 0
+    converged = True
+
+    while True:
+        d_i = type(d_i)(1.0e0)
+        for _ in range(100):
+            dnew, a1 = _newton_duct_step(d_i, l1, l2, l3, xmult_i, ceff_i)
+            dd = _newton_relative_change(d_i, dnew)
+            d_i = dnew
+            if dd <= 0.01:
+                break
+        else:
+            # Logger statement used to be here.
+            converged = False
+
+        a1max, d1max = _duct_area_limit(ntf, r0, aw, ritf, thcsh)
+        if a1 < a1max:
+            break
+
+        ceff_i *= 0.9
+        if ceff_i <= (1.1 * s_i):
+            nflag = 1
+            break
+    return d_i, ceff_i, nflag, d1max, converged
+
+
+def vacuum(  # noqa: PLR0917
+    pfusmw,
+    r0,
+    aw,
+    dsol,
+    plasma_sarea,
+    plasma_vol,
+    thshldo,
+    thshldi,
+    thtf,
+    ritf,
+    n_tf_coils,
+    nplasma,
+    ndiv,
+    qtorus,
+    gasld,
+    sp,
+    outgrat_fw,
+    pres_vv_chamber_base,
+    pres_div_chamber_burn,
+    temp_vv_chamber_gas_burn_end,
+    tpump,
+    pump_multiplier,
+):
+    """Calculate the vacuum pumping-system parameters."""
+    k = 1.38e-23
+    densh = 7900.0e0
+    fsolid = 0.9e0
+    pfus = pfusmw * 1.0e6
+    ntf = int(n_tf_coils)
+    frate = gasld + qtorus * 6.64e-27
+    thdsh = 0.0e0
+    thcsh = thshldi / 3.0e0
+    xmult = [1.0e0, 0.423e0, 0.378e0, 0.423e0]
+    nduct = ntf * ndiv
+
+    ogas, base_speed = _base_pumping_load(
+        plasma_sarea, aw, dsol, outgrat_fw, pres_vv_chamber_base
+    )
+    pend, pstart, volume = _burn_pumping_load(
+        nplasma, k, temp_vv_chamber_gas_burn_end, plasma_vol, aw, dsol
+    )
+    s = [base_speed, _dwell_pumping_speed(volume, tpump, pend, pstart)]
+    fhe, helium_speed, fuel_speed = _fuel_pumping_loads(
+        pfus, frate, pres_div_chamber_burn
+    )
+    s.extend((helium_speed, fuel_speed))
+
+    imax = 1
+    cmax = 0.01e0
+    pumpn = 1.0e0
+    l1 = thshldo + thtf
+    l2 = thshldo + 4.0e0
+    l3 = 2.0e0
+    ltot = l1 + l2 + l3
+    ceff = np.full(4, 1e-6)
+    d = np.full(4, 1e-6)
+    converged = True
+
+    for i in range(4):
+        sss = _duct_candidate(nduct, sp[i], pumpn, cmax, xmult[i], xmult[imax])
+        if sss > s[i]:
+            continue
+        imax = i
+        pumpn, ceff_i = _duct_requirements(s[i], nduct, sp[i], pumpn)
+        d[i], ceff[i], nflag, d1max, duct_converged = _newton_method_duct_diameter(
+            d[i], s[i], xmult[i], l1, l2, l3, ntf, r0, aw, ritf, thcsh, ceff_i
+        )
+        converged = converged and duct_converged
+        cmax = ceff[i]
+
+    pumpn *= nduct
+    dout = d[imax] * 1.2e0
+    ceff1 = ceff[imax] * nduct
+    snet = _provided_pumping_speeds(ceff1, xmult[imax], xmult, sp, pumpn)
+    pumpn *= pump_multiplier
+    dlscalc, mvdsh = _duct_costing(l1, ltot, d[imax], thdsh, densh, fsolid)
+    dimax = d[imax]
+    return (
+        pumpn,
+        nduct,
+        dlscalc,
+        mvdsh,
+        dimax,
+        converged,
+        (
+            ogas,
+            s,
+            snet,
+            volume,
+            pend,
+            pstart,
+            fhe,
+            frate,
+            nflag,
+            d1max,
+            imax,
+            l1,
+            l2,
+            l3,
+            dout,
+        ),
+    )
+
+
 class Vacuum(Model):
     """Module containing vacuum system routines
 
@@ -417,132 +563,13 @@ class Vacuum(Model):
         gasld,
         output,
     ):
-        """Routine to calculate the parameters of the vacuum system
-
-        Parameters
-        ----------
-        pfusmw : float
-            Fusion power [MW].
-        r0 : float
-            Major radius [m].
-        aw : float
-            Minor radius [m].
-        dsol :
-            Scrape-off layer average width [m].
-        plasma_sarea :
-            Plasma surface area [m2].
-        plasma_vol :
-            Plasma volume [m3].
-        thshldo :
-            Outboard shield thickness [m].
-        thshldi :
-            Inboard shield thickness [m].
-        thtf :
-            TF coil thickness [m].
-        ritf :
-            Radius of inboard TF leg point nearest plasma [m].
-        n_tf_coils :
-            Number of TF coils.
-        t_plant_pulse_dwell :
-            Dwell time between pulses [s].
-        nplasma :
-            Plasma density [m**-3].
-        ndiv :
-            Number of divertors with pumping (single null = 1, double null = 2 if
-            pumping provided at both locations).
-        qtorus :
-            Gas load  from NBI [deuterons/second].
-        gasld :
-            Total D-T gas load [kg/s].
-        output :
-            Indicate whether output should be written to the output file, or not.
-
-
-        Returns
-        -------
-        :
-            Pumpn (`float`) - Number of high vacuum pumps
-            - nduct (`int`) - Number of ducts
-            - dlscalc (`float`) - Duct-length equivalent for costing purposes [m]
-            - mvdsh (`float`) - Mass of a single vacuum duct shield [kg]
-            - dimax (`float`) -  Diameter of passage from divertor to pumping ducts [m]
-        """
-        k = 1.38e-23  # Boltzmann's constant (J/K)
-        densh = 7900.0e0  # Density of shielding material (kg/m2)
-        fsolid = 0.9e0  # Fraction of duct shielding that is solid material
-
-        #  Pump type;
-        #    i_vacuum_pump_type = 0 for turbomolecular pump (mag. bearing) with a nominal
-        #              speed of 2.0 m^3/s (1.95 for N2, 1.8 for He, 1.8 for DT)
-        #    i_vacuum_pump_type = 1 for compound cryopump with nominal speed of 10 m^3/s
-        #              (9.0 for N2, 5.0 for He and 25. for DT)
-        pfus = pfusmw * 1.0e6  # Fusion power (W)
-        ntf = int(n_tf_coils)
-
-        #  Feed rate (gas load) of D-T into chamber (pellets + gas puffing +
-        #     NBI + ...) = load from fueller + load from NBI
-        #  frate (kg/s) = gasld (kg/s) + qtorus (D2/s) * 6.64e-27 (kg/D2)
-        frate = gasld + qtorus * 6.64e-27
-
-        #  Set duct shield thickness to zero for no biological shielding
-        #  instead of thshldo/3.0e0
-        thdsh = 0.0e0
-
-        #  Shielding (m) between duct and TF coils is scaled from inboard shield
-        #  thickness
-        thcsh = thshldi / 3.0e0
-
-        #  Multiplier to convert conductance from gas species i to nitrogen
-        xmult = [1.0e0, 0.423e0, 0.378e0, 0.423e0]
-        # nitrogen, D-T, helium, D-T again
-        nduct = ntf * ndiv
-
-        #  Speed of high-vacuum pumps (m^3/s)
-        # nitrogen, DT, helium, DT again
+        """Calculate the vacuum-system parameters with the pure kernel."""
         sp = (
             [1.95, 1.8, 1.8, 1.8]
             if VacuumPumpType(self.data.vacuum.i_vacuum_pump_type)
             == VacuumPumpType.TURBOMOLECULAR
             else [9.0, 25.0, 5.0, 25.0]
         )
-
-        #  Calculate required pumping speeds
-        s = []
-
-        #  Initial pumpdown based on outgassing
-        #  s(1) = net pump speed (N2) required for pumpdown to base pressure (m^3/s)
-        #  area = vacuum chamber/fw area (m^2)  ;  outgassing area = 10 x area
-        #  outgrat_fw = outgassing rate (effective for N2) of plasma chamber surface
-        #  (Pa-m/s)
-        #  pres_vv_chamber_base = base pressure (Pa)
-
-        #  Old method: area = 4.0e0 * pi*pi * r0 * aw
-        #  * sqrt(0.5e0*(1.0e0 + kappa*kappa))
-        ogas, base_speed = _base_pumping_load(
-            plasma_sarea,
-            aw,
-            dsol,
-            self.data.vacuum.outgrat_fw,
-            self.data.vacuum.pres_vv_chamber_base,
-        )
-        s.append(base_speed)
-
-        #  Pumpdown between burns
-        #  s(2) = net pump speed (DT) required for pumpdown between burns (m^3/s)
-        #  temp_vv_chamber_gas_burn_end = temperature of neutral gas in chamber (K)
-        #  t_plant_pulse_dwell = dwell time between burns (s)
-
-        # pressure in plasma chamber after burn (Pa)
-        pend, pstart, volume = _burn_pumping_load(
-            nplasma,
-            k,
-            self.data.vacuum.temp_vv_chamber_gas_burn_end,
-            plasma_vol,
-            aw,
-            dsol,
-        )
-
-        #  dwell pumping options
         match self.data.vacuum.i_vac_pump_dwell:
             case 1:
                 tpump = self.data.times.t_plant_pulse_coil_precharge
@@ -552,82 +579,66 @@ class Vacuum(Model):
                 )
             case _:
                 tpump = t_plant_pulse_dwell
-
         tpump = (
             self.data.times.t_plant_pulse_coil_precharge
             if t_plant_pulse_dwell == 0
             else t_plant_pulse_dwell
         )
-
-        s.append(_dwell_pumping_speed(volume, tpump, pend, pstart))
-
-        #  Helium ash removal
-        #  s(3) = net pump speed (He) required for helium ash removal (m^3/s)
-        #  source = alpha production rate (pa - m^3/s)
-        #  fhe = fraction of neutral gas in divertor chamber that is helium
-        #  pres_div_chamber_burn = pressure in divertor chamber during burn (Pa)
-        fhe, helium_speed, fuel_speed = _fuel_pumping_loads(
-            pfus, frate, self.data.vacuum.pres_div_chamber_burn
-        )
-        s.extend((helium_speed, fuel_speed))
-
-        #  Calculate conductance of a single duct
-        imax = 1
-        cmax = 0.01e0
-        pumpn = 1.0e0
-
-        l1 = thshldo + thtf  # Length of passage from divertor to ducts (m)
-        l2 = thshldo + 4.0e0  # Length of ducts from divertor passage to elbow (m)
-        l3 = 2.0e0  # Length of ducts from elbow to hi-vac pumps (m)
-        ltot = l1 + l2 + l3
-
-        # ceff and d require initialising too small positive values; they're not
-        # always overwritten in the following loop and can cause div by 0 errors
-        # otherwise
-        ceff = np.full(4, 1e-6)
-        d = np.full(4, 1e-6)
-
-        for i in range(4):
-            sss = _duct_candidate(nduct, sp[i], pumpn, cmax, xmult[i], xmult[imax])
-            if sss > s[i]:
-                continue
-            imax = i
-
-            pumpn, ceff_i = _duct_requirements(s[i], nduct, sp[i], pumpn)
-
-            d[i], ceff[i], nflag, d1max = self._newton_method_duct_diameter(
-                d[i], s[i], xmult[i], l1, l2, l3, ntf, r0, aw, ritf, thcsh, ceff_i
-            )
-            cmax = ceff[i]
-
-        pumpn *= nduct
-
-        #  d[imax]= diameter of passage from divertor to pumping ducts (m)
-        #  dout    = diameter of ducts from passage to hi-vac pumps (m)
-        dout = d[imax] * 1.2e0
-
-        #  Net pumping speeds provided by vacuum pumping system
-        #  snet(1) - net pump speed (N2) provided (m^3/s)
-        #  snet(2) - net pump speed (D-T) provided (m^3/s)
-        #  snet(3) - net pump speed (He) provided (m^3/s)
-        #  snet(4) - snet(2)
-        ceff1 = ceff[imax] * nduct
-        snet = _provided_pumping_speeds(ceff1, xmult[imax], xmult, sp, pumpn)
-
-        #  If cryopumps are used then an additional pump is required
-        #  for continuous operation with regeneration.
-        if (
-            VacuumPumpType(self.data.vacuum.i_vacuum_pump_type)
+        pump_multiplier = (
+            2.0
+            if VacuumPumpType(self.data.vacuum.i_vacuum_pump_type)
             == VacuumPumpType.COMPOUND_CRYOPUMP
-        ):
-            pumpn *= 2.0e0
-
-        #  Information for costing routine
-        dlscalc, mvdsh = _duct_costing(l1, ltot, d[imax], thdsh, densh, fsolid)
-
-        dimax = d[imax]
-
+            else 1.0
+        )
+        (pumpn, nduct, dlscalc, mvdsh, dimax, converged, output_values) = vacuum(
+            pfusmw,
+            r0,
+            aw,
+            dsol,
+            plasma_sarea,
+            plasma_vol,
+            thshldo,
+            thshldi,
+            thtf,
+            ritf,
+            n_tf_coils,
+            nplasma,
+            ndiv,
+            qtorus,
+            gasld,
+            sp,
+            self.data.vacuum.outgrat_fw,
+            self.data.vacuum.pres_vv_chamber_base,
+            self.data.vacuum.pres_div_chamber_burn,
+            self.data.vacuum.temp_vv_chamber_gas_burn_end,
+            tpump,
+            pump_multiplier,
+        )
+        if not converged:
+            logger.error(
+                "Newton's method not converging; check "
+                "p_fusion_total_mw and temp_plasma_electron_vol_avg_kev: "
+                f"{self.data.physics.p_fusion_total_mw=}, "
+                f"{self.data.physics.temp_plasma_electron_vol_avg_kev=}"
+            )
         if output:
+            (
+                ogas,
+                s,
+                snet,
+                volume,
+                pend,
+                pstart,
+                fhe,
+                frate,
+                nflag,
+                d1max,
+                imax,
+                l1,
+                l2,
+                l3,
+                dout,
+            ) = output_values
             self._write_to_outfile(
                 ogas,
                 s,
@@ -650,45 +661,21 @@ class Vacuum(Model):
                 dout,
                 pumpn,
             )
-
         return pumpn, nduct, dlscalc, mvdsh, dimax
 
     def _newton_method_duct_diameter(
         self, d_i, s_i, xmult_i, l1, l2, l3, ntf, r0, aw, ritf, thcsh, ceff_i
     ):
-        nflag = 0  # Control option if ducts are too small in x-sectional area
-        #  = 1 if problem is identified in output, but run continues
-        #  = 0 otherwise
-
-        #  Newton's method solution for duct diameter
-
-        while True:
-            d_i = type(d_i)(1.0e0)
-            for _ in range(100):
-                dnew, a1 = self._newton_function(d_i, l1, l2, l3, xmult_i, ceff_i)
-                dd = _newton_relative_change(d_i, dnew)
-                d_i = dnew
-                if dd <= 0.01:
-                    break
-
-            else:
-                logger.error(
-                    "Newton's method not converging; check "
-                    "p_fusion_total_mw and temp_plasma_electron_vol_avg_kev: "
-                    f"{self.data.physics.p_fusion_total_mw=}, "
-                    f"{self.data.physics.temp_plasma_electron_vol_avg_kev=}"
-                )
-
-            # Area between adjacent TF coils available for pump ducts.
-            a1max, d1max = _duct_area_limit(ntf, r0, aw, ritf, thcsh)
-            if a1 < a1max:
-                break
-
-            ceff_i *= 0.9
-            if ceff_i <= (1.1 * s_i):
-                #  Ducts are not big enough. Flag and continue.
-                nflag = 1
-                break
+        d_i, ceff_i, nflag, d1max, converged = _newton_method_duct_diameter(
+            d_i, s_i, xmult_i, l1, l2, l3, ntf, r0, aw, ritf, thcsh, ceff_i
+        )
+        if not converged:
+            logger.error(
+                "Newton's method not converging; check "
+                "p_fusion_total_mw and temp_plasma_electron_vol_avg_kev: "
+                f"{self.data.physics.p_fusion_total_mw=}, "
+                f"{self.data.physics.temp_plasma_electron_vol_avg_kev=}"
+            )
         return d_i, ceff_i, nflag, d1max
 
     @staticmethod
