@@ -1593,7 +1593,7 @@ class CCFE_HCPB(OutboardBlanket, InboardBlanket):
             # Rem : This calculation considered the shield flaring
             #       while the MCNP based neutronics considers a
             #       cylinder
-            f_geom_cp = self.st_cp_angle_fraction(
+            f_geom_cp = _st_cp_angle_fraction(
                 h_sh_max_r,
                 self.data.build.r_sh_inboard_out,
                 r_sh_inboard_out_top,

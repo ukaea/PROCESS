@@ -182,7 +182,10 @@ def _double_null_areas(
 def _channel_counts(
     a_fw_inboard: float, a_fw_outboard: float, len_fw_channel: float, dx_fw_module: float
 ) -> tuple[int, int]:
-    """Return truncated counts of inboard and outboard channels."""
+    """Return truncated inboard and outboard first-wall channel counts.
+
+    The wall areas are in m²; the channel length and module width are in m.
+    """
     n_fw_inboard_channels = a_fw_inboard / (len_fw_channel * dx_fw_module)
     n_fw_outboard_channels = a_fw_outboard / (len_fw_channel * dx_fw_module)
     return int(n_fw_inboard_channels), int(n_fw_outboard_channels)
@@ -339,7 +342,7 @@ class FirstWall(Model):
                 self.data.first_wall.a_fw_inboard_full_coverage,
                 self.data.first_wall.a_fw_outboard_full_coverage,
                 self.data.first_wall.a_fw_total_full_coverage,
-            ) = self.calculate_dshaped_first_wall_areas(
+            ) = _dshaped_areas(
                 rmajor=self.data.physics.rmajor,
                 rminor=self.data.physics.rminor,
                 dz_fw_half=self.data.fwbs.dz_fw_half,
@@ -352,7 +355,7 @@ class FirstWall(Model):
                 self.data.first_wall.a_fw_inboard_full_coverage,
                 self.data.first_wall.a_fw_outboard_full_coverage,
                 self.data.first_wall.a_fw_total_full_coverage,
-            ) = self.calculate_elliptical_first_wall_areas(
+            ) = _elliptical_areas(
                 rmajor=self.data.physics.rmajor,
                 rminor=self.data.physics.rminor,
                 triang=self.data.physics.triang,
@@ -381,7 +384,7 @@ class FirstWall(Model):
         (
             self.data.blanket.n_fw_inboard_channels,
             self.data.blanket.n_fw_outboard_channels,
-        ) = self.calculate_total_fw_channels(
+        ) = _channel_counts(
             self.data.first_wall.a_fw_inboard,
             self.data.first_wall.a_fw_outboard,
             self.data.fwbs.len_fw_channel,
@@ -474,58 +477,6 @@ class FirstWall(Model):
             (z_plasma_xpoint_upper, dz_fw_plasma_gap),
             n_divertors,
             (dr_fw_inboard, dr_fw_outboard),
-        )
-
-    @staticmethod
-    def calculate_dshaped_first_wall_areas(
-        rmajor: float,
-        rminor: float,
-        dz_fw_half: float,
-        dr_fw_plasma_gap_inboard: float,
-        dr_fw_plasma_gap_outboard: float,
-    ) -> tuple[float, float, float]:
-        """Calculate d-shaped first wall areas"""
-        return _dshaped_areas(
-            rmajor,
-            rminor,
-            dz_fw_half,
-            dr_fw_plasma_gap_inboard,
-            dr_fw_plasma_gap_outboard,
-        )
-
-    @staticmethod
-    def calculate_elliptical_first_wall_areas(
-        rmajor: float,
-        rminor: float,
-        triang: float,
-        dz_fw_half: float,
-        dr_fw_plasma_gap_inboard: float,
-        dr_fw_plasma_gap_outboard: float,
-    ) -> tuple[float, float, float]:
-        """Calculate the first wall areas for an elliptical cross-section.
-
-        Parameters
-        ----------
-        rmajor :
-
-        rminor :
-
-        triang :
-
-        dz_fw_half :
-
-        dr_fw_plasma_gap_inboard :
-
-        dr_fw_plasma_gap_outboard :
-
-        """
-        return _elliptical_areas(
-            rmajor,
-            rminor,
-            triang,
-            dz_fw_half,
-            dr_fw_plasma_gap_inboard,
-            dr_fw_plasma_gap_outboard,
         )
 
     @staticmethod
@@ -823,34 +774,6 @@ class FirstWall(Model):
             den_fw_coolant_average,
             mflow_fw_coolant,
         )
-
-    @staticmethod
-    def calculate_total_fw_channels(
-        a_fw_inboard: float,
-        a_fw_outboard: float,
-        len_fw_channel: float,
-        dx_fw_module: float,
-    ) -> tuple[int, int]:
-        """Calculate the total number of first wall channels for inboard and outboard
-        sections.
-
-        Parameters
-        ----------
-        a_fw_inboard :
-            Area of the inboard first wall section [m^2].
-        a_fw_outboard :
-            Area of the outboard first wall section [m^2].
-        len_fw_channel :
-            Length of each first wall channel [m].
-        dx_fw_module :
-            Toroidal width of each first wall module [m].
-
-        Returns
-        -------
-        tuple
-            Number of inboard and outboard first wall channels.
-        """
-        return _channel_counts(a_fw_inboard, a_fw_outboard, len_fw_channel, dx_fw_module)
 
     def output_fw_geometry(self):
         """Outputs the first wall geometry details to the output file."""

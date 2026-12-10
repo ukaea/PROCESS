@@ -182,17 +182,18 @@ def _dshaped_vessel_volumes(
 
 
 def _elliptical_vessel_volumes(
-    plasma_geometry,
+    rmajor,
+    rminor,
+    triang,
     r_shld_inboard_inner,
     r_shld_outboard_outer,
     dz_vv_half,
     dr_vv_inboard,
     dr_vv_outboard,
-    vertical_thicknesses,
+    dz_vv_upper,
+    dz_vv_lower,
 ):
     """Calculate inboard, outboard and total elliptical vessel volumes (m³)."""
-    rmajor, rminor, triang = plasma_geometry
-    dz_vv_upper, dz_vv_lower = vertical_thicknesses
     r_1 = rmajor - rminor * triang
     r_2 = r_1 - r_shld_inboard_inner
     r_3 = r_shld_outboard_outer - r_1
@@ -665,7 +666,7 @@ class Vacuum(Model):
         while True:
             d[i] = 1.0e0
             for _ in range(100):
-                dnew, a1 = self._newton_function(d[i], l1, l2, l3, xmult[i], ceff[i])
+                dnew, a1 = _newton_duct_step(d[i], l1, l2, l3, xmult[i], ceff[i])
                 dd = _newton_relative_change(d[i], dnew)
                 d[i] = dnew
                 if dd <= 0.01:
@@ -690,10 +691,6 @@ class Vacuum(Model):
                 nflag = 1
                 break
         return ceff, nflag, d1max
-
-    @staticmethod
-    def _newton_function(d_i, l1, l2, l3, xmult_i, ceff_i):
-        return _newton_duct_step(d_i, l1, l2, l3, xmult_i, ceff_i)
 
     def _write_to_outfile(  # noqa: PLR0917
         self,
@@ -916,7 +913,7 @@ class VacuumVessel(Model):
                 self.data.blanket.vol_vv_inboard,
                 self.data.blanket.vol_vv_outboard,
                 self.data.fwbs.vol_vv,
-            ) = self.calculate_dshaped_vessel_volumes(
+            ) = _dshaped_vessel_volumes(
                 r_shld_inboard_inner=self.data.build.r_shld_inboard_inner,
                 r_shld_outboard_outer=self.data.build.r_shld_outboard_outer,
                 dz_vv_half=self.data.blanket.dz_vv_half,
@@ -930,17 +927,17 @@ class VacuumVessel(Model):
                 self.data.blanket.vol_vv_inboard,
                 self.data.blanket.vol_vv_outboard,
                 self.data.fwbs.vol_vv,
-            ) = self.calculate_elliptical_vessel_volumes(
-                rmajor=self.data.physics.rmajor,
-                rminor=self.data.physics.rminor,
-                triang=self.data.physics.triang,
-                r_shld_inboard_inner=self.data.build.r_shld_inboard_inner,
-                r_shld_outboard_outer=self.data.build.r_shld_outboard_outer,
-                dz_vv_half=self.data.blanket.dz_vv_half,
-                dr_vv_inboard=self.data.build.dr_vv_inboard,
-                dr_vv_outboard=self.data.build.dr_vv_outboard,
-                dz_vv_upper=self.data.build.dz_vv_upper,
-                dz_vv_lower=self.data.build.dz_vv_lower,
+            ) = _elliptical_vessel_volumes(
+                self.data.physics.rmajor,
+                self.data.physics.rminor,
+                self.data.physics.triang,
+                self.data.build.r_shld_inboard_inner,
+                self.data.build.r_shld_outboard_outer,
+                self.data.blanket.dz_vv_half,
+                self.data.build.dr_vv_inboard,
+                self.data.build.dr_vv_outboard,
+                self.data.build.dz_vv_upper,
+                self.data.build.dz_vv_lower,
             )
 
         # Apply vacuum vessel coverage factor
@@ -1086,13 +1083,16 @@ class VacuumVessel(Model):
 
         """
         return _elliptical_vessel_volumes(
-            (rmajor, rminor, triang),
+            rmajor,
+            rminor,
+            triang,
             r_shld_inboard_inner,
             r_shld_outboard_outer,
             dz_vv_half,
             dr_vv_inboard,
             dr_vv_outboard,
-            (dz_vv_upper, dz_vv_lower),
+            dz_vv_upper,
+            dz_vv_lower,
         )
 
     def output(self):

@@ -948,7 +948,7 @@ class ResistiveTFCoil(TFCoil):
                 self.data.superconducting_tfcoil.vol_ins_cp,
                 self.data.superconducting_tfcoil.vol_case_cp,
                 self.data.superconducting_tfcoil.vol_gr_ins_cp,
-            ) = self.cpost(
+            ) = _cpost(
                 self.data.build.r_tf_inboard_in,
                 self.data.build.r_tf_inboard_out,
                 self.data.build.r_cp_top,

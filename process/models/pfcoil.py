@@ -269,7 +269,7 @@ class PFCoil(Model):
         # Set up call to MHD scaling routine for coil currents.
         # First break up Central Solenoid solenoid into 'filaments'
 
-        cs_geometry = self.cs_coil.calculate_cs_geometry(
+        cs_geometry = _cs_geometry(
             z_tf_inside_half=self.data.build.z_tf_inside_half,
             f_z_cs_tf_internal=self.data.pf_coil.f_z_cs_tf_internal,
             dr_cs=self.data.build.dr_cs,
@@ -329,7 +329,7 @@ class PFCoil(Model):
                 self.data.pf_coil.r_pf_cs_current_filaments,
                 self.data.pf_coil.z_pf_cs_current_filaments,
                 self.data.pf_coil.c_pf_cs_current_filaments,
-            ) = self.cs_coil.place_cs_filaments(
+            ) = _cs_filaments(
                 n_cs_current_filaments=self.data.pf_coil.n_cs_current_filaments,
                 r_cs_middle=self.data.pf_coil.r_cs_middle,
                 z_cs_inside_half=self.data.pf_coil.dz_cs_full / 2,
@@ -1526,8 +1526,8 @@ class PFCoil(Model):
             )
         return (r_pf_coil_middle_group_array, z_pf_coil_middle_group_array)
 
+    @staticmethod
     def efc(
-        self,
         npts: int,
         rpts: np.ndarray,
         zpts: np.ndarray,
@@ -1622,7 +1622,7 @@ class PFCoil(Model):
         )
 
         # Solve matrix equation
-        cur_pf_group_equilibrium = self.solv(
+        cur_pf_group_equilibrium = _solve_pf_group_currents(
             N_PF_GROUPS_MAX, n_pf_coil_groups, nrws, gmat, bvec
         )
 
@@ -2034,7 +2034,7 @@ class PFCoil(Model):
             )  # radial winding thickness
             pf_d.ind_pf_cs_plasma_mutual[
                 pf_d.n_cs_pf_coils - 1, pf_d.n_cs_pf_coils - 1
-            ] = self.selfinductance(
+            ] = _pf_self_inductance(
                 a, b, c, pf_d.n_pf_coil_turns[pf_d.n_cs_pf_coils - 1]
             )
 
@@ -3181,6 +3181,398 @@ class CSEUDEMOTurnGeometry:
     """Vertical thickness of CS turn conduit (m)"""
 
 
+def _cs_geometry(
+    z_tf_inside_half: float, f_z_cs_tf_internal: float, dr_cs: float, dr_cs_bore: float
+) -> CSGeometry:
+    """Calculate CS winding dimensions (m) and aspect ratios from the TF bore."""
+    # Central Solenoid mean radius
+    r_cs_middle = dr_cs_bore + (0.5e0 * dr_cs)
+
+    # Scale the CS height relative to TF bore height
+    dz_cs_half = z_tf_inside_half * f_z_cs_tf_internal
+
+    dz_cs_full = 2.0e0 * dz_cs_half  # Full height of CS coil
+
+    # Z coordinates of CS coil edges
+    z_cs_coil_upper = dz_cs_half
+    z_cs_coil_lower = -z_cs_coil_upper
+
+    # (R,Z) coordinates of coil centre
+    r_cs_coil_middle = r_cs_middle
+    z_cs_coil_middle = 0.0e0
+
+    # Radius of outer edge
+    r_cs_coil_outer = r_cs_middle + 0.5e0 * dr_cs
+
+    # Radius of inner edge
+    r_cs_coil_inner = r_cs_coil_outer - dr_cs
+
+    # Ratio of outer to inner radius of the CS coil, also known as (alpha)
+    f_r_cs_outer_inner = r_cs_coil_outer / r_cs_coil_inner
+
+    # Ratio of the solenoid half height to its inner radius, also known as β (beta)
+    f_len_cs_upper_inner = dz_cs_half / r_cs_coil_inner
+
+    # Full radial thickness of CS coil
+    dr_cs_full = 2 * r_cs_coil_outer
+
+    return CSGeometry(
+        z_cs_coil_upper=z_cs_coil_upper,
+        z_cs_coil_lower=z_cs_coil_lower,
+        r_cs_coil_middle=r_cs_coil_middle,
+        r_cs_middle=r_cs_middle,
+        z_cs_coil_middle=z_cs_coil_middle,
+        r_cs_coil_outer=r_cs_coil_outer,
+        r_cs_coil_inner=r_cs_coil_inner,
+        dz_cs_full=dz_cs_full,
+        dr_cs_full=dr_cs_full,
+        f_r_cs_outer_inner=f_r_cs_outer_inner,
+        f_len_cs_upper_inner=f_len_cs_upper_inner,
+    )
+
+
+def _cs_turn_dimensions(
+    a_cs_turn: float,
+    f_dr_dz_cs_turn: float,
+    radius_cs_turn_corners: float,
+    f_a_cs_turn_steel: float,
+) -> tuple[float, float, float, float, float, bool]:
+    """Return EU DEMO turn dimensions (m) and whether the radial wall was clamped.
+
+    The geometry follows R. Wesche et al., Fusion Engineering and Design 124
+    (2017), doi:10.1016/j.fusengdes.2017.04.052.
+    """
+    # Vertical height and radial width of CS turn conduit/turn
+    dz_cs_turn = (a_cs_turn / f_dr_dz_cs_turn) ** 0.5
+    dr_cs_turn = f_dr_dz_cs_turn * dz_cs_turn
+
+    # Calculate radius of cable space in CS turn
+    radius_cs_turn_cable_space = -((dr_cs_turn - dz_cs_turn) / np.pi) + math.sqrt(
+        (((dr_cs_turn - dz_cs_turn) / np.pi) ** 2)
+        + (
+            (
+                (dr_cs_turn * dz_cs_turn)
+                - (4 - np.pi) * (radius_cs_turn_corners**2)
+                - (a_cs_turn * f_a_cs_turn_steel)
+            )
+            / np.pi
+        )
+    )
+
+    # The vertical and radial walls have equal thickness before the radial clamp.
+    dz_cs_turn_conduit = (dz_cs_turn / 2) - radius_cs_turn_cable_space
+    if dz_cs_turn_conduit < 1.0e-3:
+        dr_cs_turn_conduit = 1.0e-3
+        clamped = True
+    else:
+        dr_cs_turn_conduit = dz_cs_turn_conduit
+        clamped = False
+
+    return (
+        dz_cs_turn,
+        dr_cs_turn,
+        radius_cs_turn_cable_space,
+        dr_cs_turn_conduit,
+        dz_cs_turn_conduit,
+        clamped,
+    )
+
+
+def _cs_filaments(
+    n_cs_current_filaments: int,
+    r_cs_middle: float,
+    z_cs_inside_half: float,
+    c_cs_flat_top_end: float,
+    f_j_cs_start_pulse_end_flat_top: float,
+    n_cs_current_filaments_total: int,
+) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """Return symmetric CS filament radii, heights (m) and currents (A)."""
+    r_pf_cs_current_filaments = np.zeros(NFIXMX)
+    z_pf_cs_current_filaments = np.zeros(NFIXMX)
+    c_pf_cs_current_filaments = np.zeros(NFIXMX)
+
+    for filament in range(n_cs_current_filaments):
+        # Set the R coordinate of the filaments
+        r_pf_cs_current_filaments[filament] = r_cs_middle
+        r_pf_cs_current_filaments[filament + n_cs_current_filaments] = (
+            r_pf_cs_current_filaments[filament]
+        )
+
+        # Set the Z coordinate of the filaments
+        z_pf_cs_current_filaments[filament] = (
+            z_cs_inside_half / n_cs_current_filaments * ((filament + 1) - 0.5e0)
+        )
+        z_pf_cs_current_filaments[
+            filament + n_cs_current_filaments
+        ] = -z_pf_cs_current_filaments[filament]
+
+        # Assign currents to the filaments
+        c_pf_cs_current_filaments[filament] = (
+            -c_cs_flat_top_end
+            / n_cs_current_filaments_total
+            * f_j_cs_start_pulse_end_flat_top
+        )
+        c_pf_cs_current_filaments[filament + n_cs_current_filaments] = (
+            c_pf_cs_current_filaments[filament]
+        )
+
+    return (
+        r_pf_cs_current_filaments,
+        z_pf_cs_current_filaments,
+        c_pf_cs_current_filaments,
+    )
+
+
+def _cs_field_ratios(
+    r_cs_inner: float, r_cs_outer: float, dz_cs_half: float
+) -> tuple[float, float]:
+    """Return solenoid aspect ratios in beta, alpha evaluation order."""
+    return dz_cs_half / r_cs_inner, r_cs_outer / r_cs_inner
+
+
+def _cs_bore_field(
+    j_cs: float, r_cs_inner: float, r_cs_outer: float, dz_cs_half: float
+) -> float:
+    """Calculates the magnetic field at the centre of the bore of a solenoid of
+    circular winding and rectangular cross-section.
+
+    Parameters
+    ----------
+    j_cs :
+        Overall current density [A/m²].
+    r_cs_inner :
+        Solenoid inner radius [m].
+    r_cs_outer :
+        Solenoid outer radius [m].
+    dz_cs_half :
+           Solenoid half height [m].
+
+    Returns
+    -------
+    :
+           Magnetic field at the centre of the bore of the solenoid [T].
+
+    References
+    ----------
+    [1] "Superconducting Magnets", Clarendon Press, Oxford, N.Y., 1983,
+    ISBN 13: 9780198548102
+    """
+    beta, alpha = _cs_field_ratios(r_cs_inner, r_cs_outer, dz_cs_half)
+    return (
+        j_cs
+        * constants.RMU0
+        * dz_cs_half
+        * math.log(
+            (alpha + math.sqrt(alpha**2 + beta**2)) / (1.0 + math.sqrt(1.0 + beta**2))
+        )
+    )
+
+
+def _cs_field_fit_outside_range(alpha: float, beta: float) -> bool:
+    """Check the empirical peak-to-bore field fit's validity bounds."""
+    return not 1.003 <= alpha <= 2.0 or not 1.002 <= beta <= 5.0
+
+
+@numba.njit(cache=True, fastmath=True, inline="always")
+def _cs_peak_to_bore_ratio(alpha: float, beta: float) -> float:
+    """
+    Calculate the ratio of the peak magnetic field in the central solenoid to the
+    magnetic field at the bore of the solenoid.
+
+    Parameters
+    ----------
+    alpha :
+        Ratio of the outer radius to the inner radius of the solenoid.
+    beta :
+        Ratio of the coil half-height to the inner radius of the solenoid.
+
+    Returns
+    -------
+    :
+        Peak field amplification factor [dimensionless].
+
+    Notes
+    -----
+    This is for a single turn solenoid with uniform current density and no iron.
+    The peak field occurs at the inner radius of the solenoid, at the mid-plane of
+    the coil, where this ratio was calculated.
+
+    Fit calculated from unit-current data generated in BLUEMIRA for the ranges:
+    - 1.003 <= alpha <= 2.0
+    - 1.002 <= beta <= 5.0
+
+    Mean abs error  : 1.477160e-05
+    RMSE            : 3.339339e-05
+    Max abs error   : 5.057283e-04
+    Mean rel error  : 0.00137%
+    95% rel error   : 0.00551%
+    Max rel error   : 0.04351%
+
+    The inner radius of the solenoid has no effect.
+
+    Returned values >= 1.0
+    """
+    x = np.log(alpha)
+    y = np.log(beta)
+
+    x2 = x * x
+    xy = x * y
+    y2 = y * y
+
+    numerator = (
+        -1.8215253355640215
+        + 0.8172065397313144 * x
+        - 1.8719840795517062 * y
+        - 0.5424659742753115 * x2
+        + 1.307057139143707 * xy
+        - 0.2306157233611135 * y2
+    )
+
+    denominator = (
+        1.0
+        - 0.2785300863750654 * x
+        - 0.20588086220909704 * y
+        + 0.056237528552774516 * x2
+        - 0.02478308475047297 * xy
+        + 0.04818225222124836 * y2
+    )
+
+    fraction = numerator / denominator
+
+    return 1.0 + np.exp(fraction)
+
+
+def _cs_peak_field(peak_ratio: float, b_cs_bore_centre: float) -> float:
+    """Apply the peak-to-bore amplification to the centre field (T)."""
+    return peak_ratio * b_cs_bore_centre
+
+
+def _cs_peak_current_ma(
+    j_pulse_start: float, j_flat_top_end: float, area: float
+) -> float:
+    """Return the peak CS current in MA-turns using the signed density comparison."""
+    if j_pulse_start > j_flat_top_end:
+        return 1.0e0 * 1.0e-6 * j_pulse_start * area
+    return -1.0e0 * 1.0e-6 * j_flat_top_end * area
+
+
+def _cs_winding_turn_count(peak_current_ma: float, turn_current: float) -> float:
+    """Calculate the CS turn count from the peak current and specified turn current."""
+    return 1.0e6 * abs(peak_current_ma) / turn_current
+
+
+def _winding_turn_area(winding_area: float, turns: float) -> float:
+    """Return the poloidal area (m²) per winding turn."""
+    return winding_area / turns
+
+
+def _cs_peak_flat_top_field(external_vertical: float, self_field: float) -> float:
+    """Return the net inner CS field magnitude at flat-top end (T)."""
+    return abs(external_vertical - self_field)
+
+
+def _cs_peak_pulse_start_field(self_field: float, external_vertical: float) -> float:
+    """Return the net inner CS field magnitude at pulse start (T)."""
+    return abs(self_field + external_vertical)
+
+
+def _cs_stress_profile_positions(half_height: float) -> np.ndarray:
+    """Return the vertical sample positions (m) for CS fatigue calculations."""
+    return np.linspace(
+        -half_height, half_height, num=N_CS_STRESS_PROFILE_POINTS, endpoint=True
+    )
+
+
+def _cs_profile_stress_value(stress: float) -> float:
+    """Replace the endpoint NaN stresses by zero for the CS fatigue profile."""
+    return 0.0 if np.isnan(stress) else stress
+
+
+def _cs_steel_cross_section(steel_fraction: float, poloidal_area: float) -> float:
+    """Return the CS steel cross section (m²)."""
+    return steel_fraction * poloidal_area
+
+
+def _cs_equivalent_casing_thickness(steel_area: float, half_height: float) -> float:
+    """Return the thickness (m) if the CS reinforcement were in two cylinders."""
+    return 0.25e0 * steel_area / half_height
+
+
+def _pf_steel_mass(area: float, radius: float, density: float) -> float:
+    """Return winding reinforcement mass (kg)."""
+    return area * 2.0e0 * np.pi * radius * density
+
+
+def _cs_cable_space(coil_area: float, steel_area: float) -> float:
+    """Return the CS area (m²) not occupied by steel."""
+    return coil_area - steel_area
+
+
+def _cs_cable_space_correction(cable_space: float) -> float | None:
+    """Return the issue #97 smooth positive-area correction (m²), if needed."""
+    da = 0.0001e0  # 1 cm²
+    if cable_space < da:
+        return da * da / (2.0e0 * da - cable_space)
+    return None
+
+
+def _cs_conductor_area(cable_space: float, void_fraction: float) -> float:
+    """Return the CS conductor area excluding voids (m²)."""
+    return cable_space * (1.0e0 - void_fraction)
+
+
+def _cs_void_area(cable_space: float, void_fraction: float) -> float:
+    """Return the CS cable void area (m²)."""
+    return cable_space * void_fraction
+
+
+def _cs_conductor_volume(
+    cable_space: float, void_fraction: float, radius: float
+) -> float:
+    """Return the non-void CS conductor volume (m³)."""
+    return _cs_conductor_area(cable_space, void_fraction) * 2.0e0 * np.pi * radius
+
+
+def _cs_conductor_mass(volume: float, density: float) -> float:
+    """Return CS conductor mass (kg)."""
+    return volume * density
+
+
+def _cs_winding_peak_density(peak_current_ma: float, cable_space: float) -> float:
+    """Return the peak CS winding current density (A/m²)."""
+    return (abs(peak_current_ma) / cable_space) * 1.0e6
+
+
+def _strand_critical_density(j_critical: float, copper_fraction: float) -> float:
+    """Return the strand critical current density (A/m²) used in costing."""
+    return j_critical * (1 - copper_fraction)
+
+
+def _cs_coil_critical_density(
+    j_critical: float, cable_space: float, coil_area: float
+) -> float:
+    """Return the CS critical density (A/m²) referred to the full winding area."""
+    return j_critical * cable_space / coil_area
+
+
+def _cs_resistive_power(
+    radius: float,
+    resistivity: float,
+    area: float,
+    void_fraction: float,
+    peak_current_ma: float,
+) -> float:
+    """Return the resistive CS winding power at flat top (W)."""
+    return (
+        2.0e0
+        * np.pi
+        * radius
+        * resistivity
+        / (area * (1.0e0 - void_fraction))
+        * (1.0e6 * peak_current_ma) ** 2
+    )
+
+
 class CSCoil(Model):
     """Calculate central solenoid coil system parameters."""
 
@@ -3343,88 +3735,9 @@ class CSCoil(Model):
             dz_cs_turn_conduit=dz_cs_turn_conduit,
         )
 
-    @staticmethod
-    def place_cs_filaments(
-        n_cs_current_filaments: int,
-        r_cs_middle: float,
-        z_cs_inside_half: float,
-        c_cs_flat_top_end: float,
-        f_j_cs_start_pulse_end_flat_top: float,
-        n_cs_current_filaments_total: int,
-    ) -> tuple[list[float], list[float], list[float]]:
-        """Places central solenoid (CS) filaments and assigns their
-        positions and currents.
-
-        This function calculates the radial (R) and vertical (Z) positions,
-        as well as the current values, for a set of CS filaments based on
-        the provided parameters.
-        Each filament is placed symmetrically about the midplane,
-        and currents are assigned according to the flat-top end current
-        and scaling factors.
-
-        Parameters
-        ----------
-        n_cs_current_filaments :
-            Number of CS current filaments to place (per side).
-        r_cs_middle :
-            Radial coordinate of the middle of the CS.
-        z_cs_inside_half :
-            Half-height of the CS in the vertical (Z) direction.
-        c_cs_flat_top_end :
-            Flat-top end current for the CS.
-        f_j_cs_start_pulse_end_flat_top :
-            Scaling factor for the CS current at the start of the pulse and flat-top end.
-        n_cs_current_filaments_total :
-            Number of flux loops or scaling factor for current distribution.
-
-        Returns
-        -------
-        :
-            - r_pf_cs_current_filaments:
-                Radial positions of the CS filaments.
-            - z_pf_cs_current_filaments:
-                Vertical positions of the CS filaments.
-            - c_pf_cs_current_filaments:
-                Current values assigned to each CS filament.
-        """
-        r_pf_cs_current_filaments = np.zeros(NFIXMX)
-        z_pf_cs_current_filaments = np.zeros(NFIXMX)
-        c_pf_cs_current_filaments = np.zeros(NFIXMX)
-
-        for filament in range(n_cs_current_filaments):
-            # Set the R coordinate of the filaments
-            r_pf_cs_current_filaments[filament] = r_cs_middle
-            r_pf_cs_current_filaments[filament + n_cs_current_filaments] = (
-                r_pf_cs_current_filaments[filament]
-            )
-
-            # Set the Z cordinate of the filaments
-            z_pf_cs_current_filaments[filament] = (
-                z_cs_inside_half / n_cs_current_filaments * ((filament + 1) - 0.5e0)
-            )
-            z_pf_cs_current_filaments[
-                filament + n_cs_current_filaments
-            ] = -z_pf_cs_current_filaments[filament]
-
-            # Assign currents to the filaments
-            c_pf_cs_current_filaments[filament] = (
-                -c_cs_flat_top_end
-                / n_cs_current_filaments_total
-                * f_j_cs_start_pulse_end_flat_top
-            )
-            c_pf_cs_current_filaments[filament + n_cs_current_filaments] = (
-                c_pf_cs_current_filaments[filament]
-            )
-
-        return (
-            r_pf_cs_current_filaments,
-            z_pf_cs_current_filaments,
-            c_pf_cs_current_filaments,
-        )
-
     def ohcalc(self):
         """Routine to perform calculations for the Central Solenoid."""
-        cs_geometry = self.calculate_cs_geometry(
+        cs_geometry = _cs_geometry(
             z_tf_inside_half=self.data.build.z_tf_inside_half,
             f_z_cs_tf_internal=self.data.pf_coil.f_z_cs_tf_internal,
             dr_cs=self.data.build.dr_cs,
@@ -3603,7 +3916,7 @@ class CSCoil(Model):
             # Superconducting coil
 
             # New calculation from M. N. Wilson for hoop stress
-            self.data.pf_coil.stress_hoop_cs_inner = self.calculate_cs_hoop_stress(
+            self.data.pf_coil.stress_hoop_cs_inner = _cs_hoop_stress(
                 r_stress_point=self.data.pf_coil.r_pf_coil_inner[
                     self.data.pf_coil.n_cs_pf_coils - 1
                 ],
@@ -3622,7 +3935,7 @@ class CSCoil(Model):
             (
                 self.data.pf_coil.stress_z_cs_self_peak_midplane,
                 self.data.pf_coil.forc_z_cs_self_peak_midplane,
-            ) = self.calculate_cs_self_peak_midplane_axial_stress(
+            ) = _cs_self_peak_midplane_stress(
                 r_cs_outer=self.data.pf_coil.r_pf_coil_outer[
                     self.data.pf_coil.n_cs_pf_coils - 1
                 ],
@@ -3636,15 +3949,8 @@ class CSCoil(Model):
 
             # Create vertical profile of the self-axial stress in the CS coil,
             # for fatigue calculations
-            for i, position in enumerate(
-                np.linspace(
-                    -self.data.pf_coil.z_cs_upper,
-                    self.data.pf_coil.z_cs_upper,
-                    num=N_CS_STRESS_PROFILE_POINTS,
-                    endpoint=True,
-                )
-            ):
-                stress_value, _ = self.calculate_cs_self_axial_stress(
+            for i, position in enumerate(_cs_stress_profile_positions(pf.z_cs_upper)):
+                stress_value, _ = _cs_self_axial_stress(
                     z_stress_point=position,
                     r_cs_outer=self.data.pf_coil.r_pf_coil_outer[
                         self.data.pf_coil.n_cs_pf_coils - 1
@@ -3663,7 +3969,7 @@ class CSCoil(Model):
                     0.0 if np.isnan(stress_value) else stress_value
                 )
 
-            self.data.pf_coil.stress_radial_cs_peak = self.calculate_cs_radial_stress(
+            self.data.pf_coil.stress_radial_cs_peak = _cs_radial_stress(
                 r_stress_point=self.data.pf_coil.r_cs_middle,
                 r_cs_inner=self.data.pf_coil.r_cs_inner,
                 r_cs_outer=self.data.pf_coil.r_cs_outer,
@@ -3673,7 +3979,7 @@ class CSCoil(Model):
             )
 
             # In reality this is practially 0
-            self.data.pf_coil.stress_radial_cs_inner = self.calculate_cs_radial_stress(
+            self.data.pf_coil.stress_radial_cs_inner = _cs_radial_stress(
                 r_stress_point=self.data.pf_coil.r_cs_inner,
                 r_cs_inner=self.data.pf_coil.r_cs_inner,
                 r_cs_outer=self.data.pf_coil.r_cs_outer,
@@ -3900,48 +4206,8 @@ class CSCoil(Model):
         self.calculate_cs_self_midplane_axial_stress_time_profile()
 
     @staticmethod
-    def calculate_cs_bore_magnetic_field(
-        j_cs: float, r_cs_inner: float, r_cs_outer: float, dz_cs_half: float
-    ) -> float:
-        """Calculates the magnetic field at the centre of the bore of a solenoid of
-        circular winding and rectangular cross-section.
-
-        Parameters
-        ----------
-        j_cs :
-            Overall current density [A/m²].
-        r_cs_inner :
-            Solenoid inner radius [m].
-        r_cs_outer :
-            Solenoid outer radius [m].
-        dz_cs_half :
-            Solenoid half height [m].
-
-        Returns
-        -------
-        :
-            Magnetic field at the centre of the bore of the solenoid [T].
-
-        References
-        ----------
-        [1] "Superconducting Magnets", Clarendon Press, Oxford, N.Y., 1983,
-        ISBN 13: 9780198548102
-        """
-        beta = dz_cs_half / r_cs_inner
-        alpha = r_cs_outer / r_cs_inner
-
-        return (
-            j_cs
-            * constants.RMU0
-            * dz_cs_half
-            * math.log(
-                (alpha + math.sqrt(alpha**2 + beta**2))
-                / (1.0 + math.sqrt(1.0 + beta**2))
-            )
-        )
-
     def calculate_cs_self_peak_magnetic_field(
-        self, j_cs: float, r_cs_inner: float, r_cs_outer: float, dz_cs_half: float
+        j_cs: float, r_cs_inner: float, r_cs_outer: float, dz_cs_half: float
     ) -> float:
         """Calculates the maximum field of a solenoid of circular winding and
         rectangular cross-section.
@@ -3966,7 +4232,7 @@ class CSCoil(Model):
         alpha = r_cs_outer / r_cs_inner
 
         # Field at the centre of the bore R=0, Z=0 of the solenoid
-        b_cs_bore_centre = self.calculate_cs_bore_magnetic_field(
+        b_cs_bore_centre = _cs_bore_field(
             j_cs=j_cs,
             r_cs_inner=r_cs_inner,
             r_cs_outer=r_cs_outer,
@@ -3979,80 +4245,9 @@ class CSCoil(Model):
                 f"1.003 <= {alpha=} <= 2.0, 1.002 <= {beta=} <= 5.0"
             )
 
-        peak_ratio = self.calculate_cs_peak_to_bore_self_field_ratio(
-            alpha=alpha, beta=beta
-        )
+        peak_ratio = _cs_peak_to_bore_ratio(alpha=alpha, beta=beta)
 
         return peak_ratio * b_cs_bore_centre
-
-    @staticmethod
-    @numba.njit(cache=True, fastmath=True, inline="always")
-    def calculate_cs_peak_to_bore_self_field_ratio(alpha: float, beta: float) -> float:
-        """
-        Calculate the ratio of the peak magnetic field in the central solenoid to the
-        magnetic field at the bore of the solenoid.
-
-        Parameters
-        ----------
-        alpha :
-            Ratio of the outer radius to the inner radius of the solenoid.
-        beta :
-            Ratio of the coil half-height to the inner radius of the solenoid.
-
-        Returns
-        -------
-        k : float
-            Peak field amplification factor [dimensionless].
-
-        Notes
-        -----
-        This is for a single turn solenoid with uniform current density and no iron.
-        The peak field occurs at the inner radius of the solenoid, at the mid-plane of
-        the coil, where this ratio was calculated.
-
-        Fit calculated from unit-current data generated in BLUEMIRA for the ranges:
-        - 1.003 <= alpha <= 2.0
-        - 1.002 <= beta <= 5.0
-
-        Mean abs error  : 1.477160e-05
-        RMSE            : 3.339339e-05
-        Max abs error   : 5.057283e-04
-        Mean rel error  : 0.00137%
-        95% rel error   : 0.00551%
-        Max rel error   : 0.04351%
-
-        The inner radius of the solenoid has no effect.
-
-        Returned values >= 1.0
-        """
-        x = np.log(alpha)
-        y = np.log(beta)
-
-        x2 = x * x
-        xy = x * y
-        y2 = y * y
-
-        numerator = (
-            -1.8215253355640215
-            + 0.8172065397313144 * x
-            - 1.8719840795517062 * y
-            - 0.5424659742753115 * x2
-            + 1.307057139143707 * xy
-            - 0.2306157233611135 * y2
-        )
-
-        denominator = (
-            1.0
-            - 0.2785300863750654 * x
-            - 0.20588086220909704 * y
-            + 0.056237528552774516 * x2
-            - 0.02478308475047297 * xy
-            + 0.04818225222124836 * y2
-        )
-
-        fraction = numerator / denominator
-
-        return 1.0 + np.exp(fraction)
 
     def output_cs_structure(self) -> None:
         """Outputs the central solenoid structure parameters to the output file."""
@@ -4342,134 +4537,13 @@ class CSCoil(Model):
             -(constants.RMU0 / 2.0e0) * (c_cs_peak / (2.0e0 * dz_cs_half)) ** 2
         )
 
-        # term 2
-        ekb2_1 = ellipk(kb2)
-        ekb2_2 = ellipe(kb2)
-        axial_term_2 = (
-            2.0e0
-            * dz_cs_half
-            * (math.sqrt(4.0e0 * r_cs_outer**2 + dz_cs_half**2))
-            * (ekb2_1 - ekb2_2)
-        )
-
-        # term 3
-        ek2b2_1 = ellipk(k2b2)
-        ek2b2_2 = ellipe(k2b2)
-        axial_term_3 = (
-            2.0e0
-            * dz_cs_half
-            * (math.sqrt(4.0e0 * r_cs_outer**2 + 4.0e0 * dz_cs_half**2))
-            * (ek2b2_1 - ek2b2_2)
-        )
-
-        # calculate axial force [N]
-        forc_z_cs_self_peak_midplane = axial_term_1 * (axial_term_2 - axial_term_3)
-
-        # Calculate unsmeared axial stress
-        # Average axial stress at the interface of each half of the coil
-        s_axial = forc_z_cs_self_peak_midplane / (0.5 * a_cs_toroidal)
-
-        return s_axial, forc_z_cs_self_peak_midplane
-
-    @staticmethod
-    def calculate_cs_self_axial_stress(
-        z_stress_point: float,
-        r_cs_outer: float,
-        dz_cs_half: float,
-        cur_cs: float,
-        a_cs_toroidal: float,
-    ) -> tuple[float, float]:
-        """Calculate axial stress and axial force for the central solenoid.
-
-        Parameters
-        ----------
-        z_stress_point :
-            Vertical position where the stress is evaluated [m].
-        r_cs_outer :
-            Outer radius of the central solenoid [m].
-        dz_cs_half :
-            Half-height of the central solenoid [m].
-        cur_cs :
-            CS coil current [A].
-        a_cs_toroidal :
-            Total top-down toroidal area of the CS [m²].
-
-        Returns
-        -------
-        :
-            A tuple containing the unsmeared axial stress and the axial force.
-                The first element is the unsmeared axial stress in MPa.
-                The second element is the axial force in newtons (N).
-
-        Notes
-        -----
-        The axial force is computed using elliptic-integral based terms and the
-        unsmeared axial stress is obtained by dividing the axial force by
-        the effective steel area associated with the CS turns.
-
-        References
-        ----------
-        [1] Case Studies in Superconducting Magnets. Boston, MA: Springer US, 2009.
-            doi: https://doi.org/10.1007/b112047.
-        """
-        # k2b term for elliptical integrals
-        # k2b2 = SQRT((4.0e0*b**2)/(4.0e0*b**2 + 4.0e0*hl**2))
-        k2b2 = (4.0e0 * r_cs_outer**2) / (4.0e0 * r_cs_outer**2 + 4.0e0 * dz_cs_half**2)
-
-        # k
-        kb_minus_2 = (4.0e0 * r_cs_outer**2) / (
-            4.0e0 * r_cs_outer**2 + (dz_cs_half - z_stress_point) ** 2
-        )
-        kb_plus_2 = (4.0e0 * r_cs_outer**2) / (
-            4.0e0 * r_cs_outer**2 + (dz_cs_half + z_stress_point) ** 2
-        )
-
-        # term 1
-        axial_term_1 = -(constants.RMU0 / 2.0e0) * (cur_cs / (2.0e0 * dz_cs_half)) ** 2
-
-        # term 2
-        ekb2_1 = ellipk(kb_minus_2)
-        ekb2_2 = ellipe(kb_minus_2)
-        axial_term_2 = (
-            (dz_cs_half - z_stress_point)
-            * (math.sqrt(4.0e0 * r_cs_outer**2 + (dz_cs_half - z_stress_point) ** 2))
-            * (ekb2_1 - ekb2_2)
-        )
-
-        # term 3
-        ek2b2_1 = ellipk(kb_plus_2)
-        ek2b2_2 = ellipe(kb_plus_2)
-        axial_term_3 = (
-            (dz_cs_half + z_stress_point)
-            * (math.sqrt(4.0e0 * r_cs_outer**2 + (dz_cs_half + z_stress_point) ** 2))
-            * (ek2b2_1 - ek2b2_2)
-        )
-
-        # Term 4
-        ek2b2_1 = ellipk(k2b2)
-        ek2b2_2 = ellipe(k2b2)
-        axial_term_4 = (
-            (2 * dz_cs_half)
-            * (math.sqrt(4.0e0 * r_cs_outer**2 + 4.0e0 * dz_cs_half**2))
-            * (ek2b2_1 - ek2b2_2)
-        )
-
-        # calculate axial force [N]
-        forc_z_cs_self = axial_term_1 * (axial_term_2 + axial_term_3 - axial_term_4)
-
-        # Calculate unsmeared axial stress
-        # Average axial stress at the interface of each half of the coil
-        s_axial = forc_z_cs_self / (0.5 * a_cs_toroidal)
-
-        return s_axial, forc_z_cs_self
-
     def calculate_cs_self_midplane_axial_stress_time_profile(self) -> None:
         """
         Calculate profile for axial stress and axial force for the central solenoid.
         """
         for time in range(6):
             (self.data.pf_coil.stress_z_cs_self_midplane_profile[time], _) = (
-                self.calculate_cs_self_peak_midplane_axial_stress(
+                _cs_self_peak_midplane_stress(
                     r_cs_outer=self.data.pf_coil.r_pf_coil_outer[
                         self.data.pf_coil.n_cs_pf_coils - 1
                     ],
@@ -4649,7 +4723,214 @@ class CSCoil(Model):
         if np.isclose(hp_term_4, 0.0):
             hp_term_4 = 0.0
 
-        return hp_term_1 * hp_term_2 - hp_term_3 * hp_term_4
+    # Assume a zero field at the outer radius, as for an infinite solenoid.
+    b_cs_outer = 0.0e0
+    k = ((alpha * b_cs_inner - b_cs_outer) * j_cs * r_cs_inner) / (alpha - 1.0e0)
+    m = ((b_cs_inner - b_cs_outer) * j_cs * r_cs_inner) / (alpha - 1.0e0)
+    return alpha, epsilon, k, m
+
+
+def _cs_hoop_stress(
+    r_stress_point: float | np.ndarray,
+    r_cs_inner: float,
+    r_cs_outer: float,
+    j_cs: float,
+    b_cs_inner: float,
+    f_poisson_cs_structure: float,
+    f_a_cs_turn_steel: float,
+) -> float | np.ndarray:
+    """Return turn steel hoop stress (Pa); see Wilson, Superconducting Magnets."""
+    alpha, epsilon, k, m = _cs_winding_stress_terms(
+        r_stress_point, r_cs_inner, r_cs_outer, j_cs, b_cs_inner
+    )
+    hp_term_1 = k * ((2.0e0 + f_poisson_cs_structure) / (3.0e0 * (alpha + 1.0e0)))
+    hp_term_2 = (
+        alpha**2
+        + alpha
+        + 1.0e0
+        + alpha**2 / epsilon**2
+        - epsilon
+        * (
+            ((1.0e0 + 2.0e0 * f_poisson_cs_structure) * (alpha + 1.0e0))
+            / (2.0e0 + f_poisson_cs_structure)
+        )
+    )
+    hp_term_3 = m * ((3.0e0 + f_poisson_cs_structure) / (8.0e0))
+    hp_term_4 = (
+        alpha**2
+        + 1.0e0
+        + alpha**2 / epsilon**2
+        - epsilon**2
+        * ((1.0e0 + 3.0e0 * f_poisson_cs_structure) / (3.0e0 + f_poisson_cs_structure))
+    )
+    s_hoop_nom = hp_term_1 * hp_term_2 - hp_term_3 * hp_term_4
+    return s_hoop_nom / f_a_cs_turn_steel
+
+
+def _cs_radial_stress(
+    r_stress_point: float | np.ndarray,
+    r_cs_inner: float,
+    r_cs_outer: float,
+    j_cs: float,
+    b_cs_inner: float,
+    f_poisson_cs_structure: float,
+) -> float | np.ndarray:
+    """Return CS radial stress (Pa); see Wilson, Superconducting Magnets."""
+    alpha, epsilon, k, m = _cs_winding_stress_terms(
+        r_stress_point, r_cs_inner, r_cs_outer, j_cs, b_cs_inner
+    )
+    hp_term_1 = k * ((2.0e0 + f_poisson_cs_structure) / (3.0e0 * (alpha + 1.0e0)))
+    hp_term_2 = (
+        alpha**2 + alpha + 1.0e0 - (alpha**2 / epsilon**2) - epsilon * (alpha + 1.0e0)
+    )
+    if np.isclose(hp_term_2, 0.0):
+        hp_term_2 = 0.0
+
+    hp_term_3 = m * ((3.0e0 + f_poisson_cs_structure) / (8.0e0))
+    hp_term_4 = alpha**2 + 1.0e0 - alpha**2 / epsilon**2 - epsilon**2
+    if np.isclose(hp_term_4, 0.0):
+        hp_term_4 = 0.0
+
+    return hp_term_1 * hp_term_2 - hp_term_3 * hp_term_4
+
+
+def _cs_self_peak_midplane_stress(
+    r_cs_outer: float, dz_cs_half: float, c_cs_peak: float, a_cs_toroidal: float
+) -> tuple[float, float]:
+    """Return unsmeared CS midplane axial stress (Pa) and force (N).
+
+    See Case Studies in Superconducting Magnets, doi:10.1007/b112047.
+    """
+    # Elliptic integral parameters for a half winding and the full winding.
+    kb2 = (4.0e0 * r_cs_outer**2) / (4.0e0 * r_cs_outer**2 + dz_cs_half**2)
+    k2b2 = (4.0e0 * r_cs_outer**2) / (4.0e0 * r_cs_outer**2 + 4.0e0 * dz_cs_half**2)
+    axial_term_1 = -(constants.RMU0 / 2.0e0) * (c_cs_peak / (2.0e0 * dz_cs_half)) ** 2
+    ekb2_1 = ellipk(kb2)
+    ekb2_2 = ellipe(kb2)
+    axial_term_2 = (
+        2.0e0
+        * dz_cs_half
+        * math.sqrt(4.0e0 * r_cs_outer**2 + dz_cs_half**2)
+        * (ekb2_1 - ekb2_2)
+    )
+    ek2b2_1 = ellipk(k2b2)
+    ek2b2_2 = ellipe(k2b2)
+    axial_term_3 = (
+        2.0e0
+        * dz_cs_half
+        * math.sqrt(4.0e0 * r_cs_outer**2 + 4.0e0 * dz_cs_half**2)
+        * (ek2b2_1 - ek2b2_2)
+    )
+    force = axial_term_1 * (axial_term_2 - axial_term_3)
+    return force / (0.5 * a_cs_toroidal), force
+
+
+def _cs_self_axial_stress(
+    z_stress_point: float,
+    r_cs_outer: float,
+    dz_cs_half: float,
+    cur_cs: float,
+    a_cs_toroidal: float,
+) -> tuple[float, float]:
+    """Calculate axial stress and axial force for the central solenoid.
+
+    Parameters
+    ----------
+    z_stress_point :
+        Vertical position where the stress is evaluated [m].
+    r_cs_outer :
+        Outer radius of the central solenoid [m].
+    dz_cs_half :
+        Half-height of the central solenoid [m].
+    cur_cs :
+        CS coil current [A].
+    a_cs_toroidal :
+        Total top-down toroidal area of the CS [m²].
+
+    Returns
+    -------
+    :
+        A tuple containing the unsmeared axial stress and the axial force.
+            The first element is the unsmeared axial stress in MPa.
+            The second element is the axial force in newtons (N).
+
+    Notes
+    -----
+    The axial force is computed using elliptic-integral based terms and the
+    unsmeared axial stress is obtained by dividing the axial force by
+    the effective steel area associated with the CS turns.
+
+    References
+    ----------
+    [1] Case Studies in Superconducting Magnets. Boston, MA: Springer US, 2009.
+        doi: https://doi.org/10.1007/b112047.
+    """
+    # Elliptic integral parameters for the full winding and the two partitions.
+    k2b2 = (4.0e0 * r_cs_outer**2) / (4.0e0 * r_cs_outer**2 + 4.0e0 * dz_cs_half**2)
+    kb_minus_2 = (4.0e0 * r_cs_outer**2) / (
+        4.0e0 * r_cs_outer**2 + (dz_cs_half - z_stress_point) ** 2
+    )
+    kb_plus_2 = (4.0e0 * r_cs_outer**2) / (
+        4.0e0 * r_cs_outer**2 + (dz_cs_half + z_stress_point) ** 2
+    )
+    axial_term_1 = -(constants.RMU0 / 2.0e0) * (cur_cs / (2.0e0 * dz_cs_half)) ** 2
+    ekb2_1 = ellipk(kb_minus_2)
+    ekb2_2 = ellipe(kb_minus_2)
+    axial_term_2 = (
+        (dz_cs_half - z_stress_point)
+        * math.sqrt(4.0e0 * r_cs_outer**2 + (dz_cs_half - z_stress_point) ** 2)
+        * (ekb2_1 - ekb2_2)
+    )
+    ek2b2_1 = ellipk(kb_plus_2)
+    ek2b2_2 = ellipe(kb_plus_2)
+    axial_term_3 = (
+        (dz_cs_half + z_stress_point)
+        * math.sqrt(4.0e0 * r_cs_outer**2 + (dz_cs_half + z_stress_point) ** 2)
+        * (ek2b2_1 - ek2b2_2)
+    )
+    ek2b2_1 = ellipk(k2b2)
+    ek2b2_2 = ellipe(k2b2)
+    axial_term_4 = (
+        (2 * dz_cs_half)
+        * math.sqrt(4.0e0 * r_cs_outer**2 + 4.0e0 * dz_cs_half**2)
+        * (ek2b2_1 - ek2b2_2)
+    )
+    force = axial_term_1 * (axial_term_2 + axial_term_3 - axial_term_4)
+    return force / (0.5 * a_cs_toroidal), force
+
+
+def _pf_matches_peak_current(current: float, peak_current: float) -> bool:
+    """Check if the sampled and peak currents agree within the legacy tolerance."""
+    return abs(current - peak_current) < 1.0e-12
+
+
+def _cs_peak_filament_current(
+    waveform: float, j_flat_top: float, orientation: float, area: float, count: int
+) -> float:
+    """Return the current (A) in one of the CS filaments at peak PF field."""
+    return waveform * j_flat_top * orientation * area / count
+
+
+def _cs_current_orientation(j_pulse_start: float, j_flat_top_end: float) -> float:
+    """Return the sign used for the CS current at peak PF field."""
+    return 1.0 if j_pulse_start > j_flat_top_end else -1.0
+
+
+def _pf_lyle_filament_height(z_middle: float, height: float, offset: float) -> float:
+    """Position a Lyle filament (m) at a signed fraction of winding height."""
+    if offset < 0:
+        return z_middle - height * -offset
+    return z_middle + height * offset
+
+
+def _pf_filament_current(peak_current_ma: float, waveform: float, scale: float) -> float:
+    """Convert a weighted fraction of the coil peak current (MA) to amperes."""
+    return peak_current_ma * waveform * scale
+
+
+def _pf_transverse_field_magnitude(radial_field: float, vertical_field: float) -> float:
+    """Return the radial-vertical magnetic-field magnitude (T)."""
+    return math.sqrt(radial_field**2 + vertical_field**2)
 
 
 def peak_b_field_at_pf_coil(
