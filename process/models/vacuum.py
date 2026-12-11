@@ -695,25 +695,6 @@ class Vacuum(Model):
             )
         return pumpn, nduct, dlscalc, mvdsh, dimax
 
-    def _newton_method_duct_diameter(
-        self, d_i, s_i, xmult_i, l1, l2, l3, ntf, r0, aw, ritf, thcsh, ceff_i
-    ):
-        d_i, ceff_i, nflag, d1max, converged = _newton_method_duct_diameter(
-            d_i, s_i, xmult_i, l1, l2, l3, ntf, r0, aw, ritf, thcsh, ceff_i
-        )
-        if not converged:
-            logger.error(
-                "Newton's method not converging; check "
-                "p_fusion_total_mw and temp_plasma_electron_vol_avg_kev: "
-                f"{self.data.physics.p_fusion_total_mw=}, "
-                f"{self.data.physics.temp_plasma_electron_vol_avg_kev=}"
-            )
-        return d_i, ceff_i, nflag, d1max
-
-    @staticmethod
-    def _newton_function(d_i, l1, l2, l3, xmult_i, ceff_i):
-        return _newton_duct_step(d_i, l1, l2, l3, xmult_i, ceff_i)
-
     def _write_to_outfile(  # noqa: PLR0917
         self,
         ogas,
