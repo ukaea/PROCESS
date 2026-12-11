@@ -260,6 +260,9 @@ class Pulse(Model):
         if self.data.pulse.i_pulsed_plant == 1:
             self.tohswg(output=output)
 
+            if output and self.data.numerics.active_constraints[40]:
+                self._output_ramp_up_time()
+
             #  Burn time calculation
 
             self.data.times.t_plant_pulse_burn = self.calculate_burn_time(
@@ -268,19 +271,11 @@ class Pulse(Model):
                 t_plant_pulse_fusion_ramp=self.data.times.t_plant_pulse_fusion_ramp,
             )
 
-    def tohswg(self, output: bool):
+    def tohswg(self):
         """Calculate the plasma current ramp-up time for a pulsed reactor.
 
         Work File Notes: F/MPE/MOD/CAG/PROCESS/PULSE/0013 and F/PL/PJK/PROCESS/CODE/050.
-
-        Parameters
-        ----------
-        output :
-            Indicate whether output should be written to the output file, or not.
         """
-        if self.data.pulse.i_pulsed_plant != 1:
-            return
-
         # CS current per turn at the beginning of pulse and start of flat-top (A/turn).
         ioht1 = self.data.pf_coil.c_pf_coil_turn[self.data.pf_coil.n_cs_pf_coils - 1, 1]
         ioht2 = self.data.pf_coil.c_pf_coil_turn[self.data.pf_coil.n_cs_pf_coils - 1, 2]
@@ -325,9 +320,6 @@ class Pulse(Model):
         self.data.constraints.t_current_ramp_up_min = _tohswg_kernel(
             ramp_numerator, ioht2, series_resistance, v, m, ipdot
         )
-
-        if output == 1 and self.data.numerics.active_constraints[40]:
-            self._output_ramp_up_time()
 
     def _output_ramp_up_time(self) -> None:
         """Write the central solenoid ramp-up record."""
