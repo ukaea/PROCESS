@@ -303,6 +303,89 @@ def _coolant_outlet_flow(
     return mass_flux, mass_flux / outlet_density
 
 
+def calculate_first_wall_coolant_conditions(
+    a_fw_channel: float,
+    nuclear_heat_per_area: float,
+    pflux_fw_rad: float,
+    inlet_density: float,
+    outlet_density: float,
+    inlet_heat_capacity: float,
+    outlet_heat_capacity: float,
+    dx_fw_module: float,
+    len_fw_channel: float,
+    temp_fw_coolant_out: float,
+    temp_fw_coolant_in: float,
+    temp_fw_peak: float,
+) -> tuple[float, float, float, float, float, float, float]:
+    """Calculate first-wall coolant conditions and the wall material temperature [K]."""
+    den_fw_coolant_average = _mean(inlet_density, outlet_density)
+    heatcap_fw_coolant_average = _mean(inlet_heat_capacity, outlet_heat_capacity)
+    load, mflow_fw_coolant = _channel_heat_balance(
+        nuclear_heat_per_area,
+        pflux_fw_rad,
+        dx_fw_module,
+        len_fw_channel,
+        heatcap_fw_coolant_average,
+        temp_fw_coolant_out,
+        temp_fw_coolant_in,
+    )
+    mflux_fw_coolant, vel_fw_coolant_average = _coolant_outlet_flow(
+        mflow_fw_coolant, a_fw_channel, outlet_density
+    )
+    temp_k = _mean(temp_fw_coolant_out, temp_fw_peak)
+    return (
+        den_fw_coolant_average,
+        heatcap_fw_coolant_average,
+        load,
+        mflow_fw_coolant,
+        mflux_fw_coolant,
+        vel_fw_coolant_average,
+        temp_k,
+    )
+
+
+def calculate_first_wall_peak_temperature(
+    temp_k: float,
+    fw_th_conductivity: float,
+    mflux_fw_coolant: float,
+    outlet_coolant_properties: tuple[float, float, float, float],
+    radius_fw_channel: float,
+    roughness_fw_channel: float,
+    heat_loads: tuple[float, float, float],
+    channel_geometry: tuple[float, float, float, float],
+    f_fw_peak: float,
+    temp_fw_coolant_out: float,
+) -> tuple[float, float, float, float, float, float]:
+    """Calculate first-wall thermal properties and peak temperature [K]."""
+    (
+        outlet_density,
+        outlet_heat_capacity,
+        outlet_viscosity,
+        outlet_thermal_conductivity,
+    ) = outlet_coolant_properties
+    tkfw = eurofer97_thermal_conductivity(
+        temp=temp_k, fw_th_conductivity=fw_th_conductivity
+    )
+    hcoeff = gnielinski_heat_transfer_coefficient(
+        mflux_coolant=mflux_fw_coolant,
+        den_coolant=outlet_density,
+        radius_channel=radius_fw_channel,
+        heatcap_coolant=outlet_heat_capacity,
+        visc_coolant=outlet_viscosity,
+        thermcond_coolant=outlet_thermal_conductivity,
+        roughness_channel=roughness_fw_channel,
+    )
+    deltat_solid_1D, deltat_solid, deltat_coolant, tpeakfw = _wall_temperature(
+        heat_loads=heat_loads,
+        channel_geometry=channel_geometry,
+        f_fw_peak=f_fw_peak,
+        tkfw=tkfw,
+        hcoeff=hcoeff,
+        temp_out=temp_fw_coolant_out,
+    )
+    return tkfw, hcoeff, deltat_solid_1D, deltat_solid, deltat_coolant, tpeakfw
+
+
 def _wall_temperature(
     heat_loads: tuple[float, float, float],
     channel_geometry: tuple[float, float, float, float],
@@ -545,28 +628,28 @@ class FirstWall(Model):
             pressure=self.data.fwbs.pres_fw_coolant,
         )
 
-        den_fw_coolant_average = _mean(
-            inlet_coolant_properties.density, outlet_coolant_properties.density
-        )
-        heatcap_fw_coolant_average = _mean(
-            inlet_coolant_properties.specific_heat_const_p,
-            outlet_coolant_properties.specific_heat_const_p,
-        )
-        load, mflow_fw_coolant = _channel_heat_balance(
+        (
+            den_fw_coolant_average,
+            heatcap_fw_coolant_average,
+            load,
+            mflow_fw_coolant,
+            mflux_fw_coolant,
+            vel_fw_coolant_average,
+            temp_k,
+        ) = calculate_first_wall_coolant_conditions(
+            a_fw_channel,
             nuclear_heat_per_area,
             pflux_fw_rad,
+            inlet_coolant_properties.density,
+            outlet_coolant_properties.density,
+            inlet_coolant_properties.specific_heat_const_p,
+            outlet_coolant_properties.specific_heat_const_p,
             self.data.fwbs.dx_fw_module,
             self.data.fwbs.len_fw_channel,
-            heatcap_fw_coolant_average,
             self.data.fwbs.temp_fw_coolant_out,
             self.data.fwbs.temp_fw_coolant_in,
+            self.data.fwbs.temp_fw_peak,
         )
-        mflux_fw_coolant, vel_fw_coolant_average = _coolant_outlet_flow(
-            mflow_fw_coolant, a_fw_channel, outlet_coolant_properties.density
-        )
-
-        # Wall material mean uses the previous peak estimate under the armour.
-        temp_k = _mean(self.data.fwbs.temp_fw_coolant_out, self.data.fwbs.temp_fw_peak)
 
         # Print debug info if temperature too low/high or NaN/Inf
         if np.isnan(temp_k):
@@ -576,34 +659,29 @@ class FirstWall(Model):
                 "First wall temperature (temp_k) out of range [100-1500] K: %s", temp_k
             )
 
-        # Thermal conductivity of first wall material (W/m.K)
-        tkfw = eurofer97_thermal_conductivity(
-            temp=temp_k, fw_th_conductivity=self.data.fwbs.fw_th_conductivity
-        )
-
-        # Heat transfer coefficient (W m^-2 K^-1)
-        hcoeff = gnielinski_heat_transfer_coefficient(
-            mflux_coolant=mflux_fw_coolant,
-            den_coolant=outlet_coolant_properties.density,
-            radius_channel=radius_fw_channel,
-            heatcap_coolant=outlet_coolant_properties.specific_heat_const_p,
-            visc_coolant=outlet_coolant_properties.viscosity,
-            thermcond_coolant=outlet_coolant_properties.thermal_conductivity,
-            roughness_channel=self.data.fwbs.roughness_fw_channel,
-        )
-
-        deltat_solid_1D, deltat_solid, deltat_coolant, tpeakfw = _wall_temperature(
-            f_fw_peak=self.data.fwbs.f_fw_peak,
-            heat_loads=(pden_fw_nuclear, pflux_fw_rad, load),
-            channel_geometry=(
-                self.data.fwbs.dx_fw_module,
+        (tkfw, hcoeff, deltat_solid_1D, deltat_solid, deltat_coolant, tpeakfw) = (
+            calculate_first_wall_peak_temperature(
+                temp_k,
+                self.data.fwbs.fw_th_conductivity,
+                mflux_fw_coolant,
+                (
+                    outlet_coolant_properties.density,
+                    outlet_coolant_properties.specific_heat_const_p,
+                    outlet_coolant_properties.viscosity,
+                    outlet_coolant_properties.thermal_conductivity,
+                ),
                 radius_fw_channel,
-                dr_fw,
-                self.data.fwbs.dr_fw_wall,
-            ),
-            tkfw=tkfw,
-            hcoeff=hcoeff,
-            temp_out=self.data.fwbs.temp_fw_coolant_out,
+                self.data.fwbs.roughness_fw_channel,
+                (pden_fw_nuclear, pflux_fw_rad, load),
+                (
+                    self.data.fwbs.dx_fw_module,
+                    radius_fw_channel,
+                    dr_fw,
+                    self.data.fwbs.dr_fw_wall,
+                ),
+                self.data.fwbs.f_fw_peak,
+                self.data.fwbs.temp_fw_coolant_out,
+            )
         )
 
         if output:
