@@ -18,6 +18,7 @@ from process.core.exceptions import ProcessValueError
 from process.core.model import Model
 from process.data_structure.impurity_radiation_variables import N_ION_SPECIES, IonSpecies
 from process.data_structure.physics_variables import (
+    ConfinementRadiationLossModel,
     CurrentProfileIndexModel,
     PlasmaIgnitionModel,
 )
@@ -1036,14 +1037,12 @@ def _mcdonald_beta(
     )
 
 
-def _p_loss_mw(
-    f_p_beam_orbit_loss: float, p_beam_shine_through_mw: float, p_fw_alpha_mw: float
-) -> float:
-    """Add the beam orbit-loss fraction, shine-through power, and wall alpha power.
+def _p_loss_mw(f_p_beam_orbit_loss: float, p_beam_shine_through_mw: float) -> float:
+    """Add the beam orbit-loss fraction and shine-through power.
 
     The current expression mixes a dimensionless fraction with powers in MW.
     """
-    return f_p_beam_orbit_loss + p_beam_shine_through_mw + p_fw_alpha_mw
+    return f_p_beam_orbit_loss + p_beam_shine_through_mw
 
 
 def _p_plasma_out(
@@ -1051,21 +1050,6 @@ def _p_plasma_out(
 ) -> float:
     """Add separatrix power, the loss term, and plasma radiation power."""
     return p_plasma_separatrix_mw + p_loss_mw + p_plasma_rad_mw
-
-
-def _p_plasma_in(
-    p_alpha_total_mw: float,
-    p_non_alpha_charged_mw: float,
-    p_hcd_injected_total_mw: float,
-    p_plasma_ohmic_mw: float,
-) -> float:
-    """Sum alpha, other charged fusion-product, injected, and Ohmic powers [MW]."""
-    return (
-        p_alpha_total_mw
-        + p_non_alpha_charged_mw
-        + p_hcd_injected_total_mw
-        + p_plasma_ohmic_mw
-    )
 
 
 def _p_reactor_in(
@@ -2597,6 +2581,207 @@ class Physics(Model):
             )
         self.data.impurity_radiation.n_charge_impurity_profile = charge_profiles
 
+    def output_plasma_power_balance(self):
+        """Output the global, ion and electron plasma power balances.
+
+        Imbalances are heating minus losses [MW]. Positive equilibration power
+        transfers energy from electrons to ions. All values are reported as
+        held by the model.
+        """
+        physics = self.data.physics
+
+        # Global balance across the separatrix
+        p_loss_mw = _p_loss_mw(
+            self.data.current_drive.f_p_beam_orbit_loss,
+            self.data.current_drive.p_beam_shine_through_mw,
+        )
+        p_plasma_out = _p_plasma_out(
+            physics.p_plasma_separatrix_mw, p_loss_mw, physics.p_plasma_rad_mw
+        )
+        # Heating is already net of the escaped alpha power
+        p_plasma_in = physics.p_plasma_heating_total_mw
+        p_plasma_imbalance_mw = _power_imbalance(p_plasma_in, p_plasma_out)
+
+        po.oshead(self.outfile, "Plasma Separatrix Balance")
+
+        def header(title: str) -> None:
+            po.ocmmnt(self.outfile, title)
+            po.ocmmnt(self.outfile, "----------------------------")
+            po.oblnkl(self.outfile)
+
+        def value(description: str, name: str, number: float, flag: str = "OP ") -> None:
+            po.ovarre(self.outfile, description, f"({name})", number, flag)
+
+        po.ocmmnt(self.outfile, "IN")
+        po.ocmmnt(self.outfile, "----------------------------")
+        po.oblnkl(self.outfile)
+        value("Alpha power [MW]", "p_alpha_total_mw", physics.p_alpha_total_mw)
+        value(
+            "Fraction of alpha power deposited in plasma",
+            "f_p_alpha_plasma_deposited",
+            physics.f_p_alpha_plasma_deposited,
+            "IP",
+        )
+        value(
+            "Power from p, 3He, T products of DD and/or D-He3 fusion [MW]",
+            "p_non_alpha_charged_mw",
+            physics.p_non_alpha_charged_mw,
+        )
+        value(
+            "Injected power [MW]",
+            "p_hcd_injected_total_mw",
+            self.data.current_drive.p_hcd_injected_total_mw,
+        )
+        value("Ohmic heating [MW]", "p_plasma_ohmic_mw", physics.p_plasma_ohmic_mw)
+        po.oblnkl(self.outfile)
+        value("TOTAL [MW]", "p_plasma_heating_total_mw", p_plasma_in)
+        po.oblnkl(self.outfile)
+        header("OUT")
+        value(
+            "Net power transported by electrons [MW]",
+            "p_electron_transport_loss_mw",
+            physics.p_electron_transport_loss_mw,
+        )
+        value(
+            "Net power transported by ions [MW]",
+            "p_ion_transport_loss_mw",
+            physics.p_ion_transport_loss_mw,
+        )
+        value("Power lost by beam ions [MW]", "p_loss_mw", p_loss_mw)
+        value(
+            "Total radiation loss, including net loss by synchrotron radiation [MW]",
+            "p_plasma_rad_mw",
+            physics.p_plasma_rad_mw,
+        )
+        po.oblnkl(self.outfile)
+        value("TOTAL [MW]", "p_plasma_out", p_plasma_out)
+        po.oblnkl(self.outfile)
+        po.ocmmnt(self.outfile, "----------------------------")
+        po.oblnkl(self.outfile)
+        value(
+            "Plasma power imbalance [MW]", "p_plasma_imbalance_mw", p_plasma_imbalance_mw
+        )
+        if abs(p_plasma_imbalance_mw) > 0.1:
+            logger.error("Plasma power imbalance > 0.1 MW")
+
+        # Ion balance
+        p_ion_in = physics.p_plasma_heating_ions_mw
+        p_ion_out = physics.p_ion_transport_loss_mw
+        p_ion_imbalance_mw = _power_imbalance(p_ion_in, p_ion_out)
+
+        po.oshead(self.outfile, "Ion power balance")
+        header("IN")
+        value(
+            "Fraction of alpha power to ions", "f_p_alpha_ions", physics.f_p_alpha_ions
+        )
+        value(
+            "Alpha heating of ions [MW]",
+            "p_alpha_heating_ions_mw",
+            physics.p_alpha_heating_ions_mw,
+        )
+        value(
+            "Non-alpha charged particle heating [MW]",
+            "p_non_alpha_charged_mw",
+            physics.p_non_alpha_charged_mw,
+        )
+        value(
+            "Injected power to ions [MW]",
+            "p_hcd_injected_ions_mw",
+            self.data.current_drive.p_hcd_injected_ions_mw,
+        )
+        value(
+            "Electron-to-ion equilibration power [MW]",
+            "p_ion_electron_equilibration_mw",
+            physics.p_ion_electron_equilibration_mw,
+        )
+        po.oblnkl(self.outfile)
+        value("TOTAL [MW]", "p_plasma_heating_ions_mw", p_ion_in)
+        po.oblnkl(self.outfile)
+        header("OUT")
+        value(
+            "Net power transported by ions [MW]",
+            "p_ion_transport_loss_mw",
+            physics.p_ion_transport_loss_mw,
+        )
+        po.oblnkl(self.outfile)
+        value("TOTAL [MW]", "p_ion_out", p_ion_out)
+        po.oblnkl(self.outfile)
+        po.ocmmnt(self.outfile, "----------------------------")
+        po.oblnkl(self.outfile)
+        value("Ion power imbalance [MW]", "p_ion_imbalance_mw", p_ion_imbalance_mw)
+
+        # Electron balance
+        p_electron_in = physics.p_plasma_heating_electrons_mw
+        match ConfinementRadiationLossModel(physics.i_rad_loss):
+            case ConfinementRadiationLossModel.FULL_RADIATION:
+                p_electron_rad_name = "p_plasma_rad_mw"
+                p_electron_rad_mw = physics.p_plasma_rad_mw
+            case ConfinementRadiationLossModel.REDUCED_CORE_ONLY:
+                p_electron_rad_name = "p_plasma_core_rad_reduced_mw"
+                p_electron_rad_mw = physics.p_plasma_core_rad_reduced_mw
+            case _:
+                p_electron_rad_name = "p_plasma_rad_mw"
+                p_electron_rad_mw = 0.0
+        p_electron_out = (
+            physics.p_electron_transport_loss_mw
+            + physics.p_ion_electron_equilibration_mw
+            + p_electron_rad_mw
+        )
+        p_electron_imbalance_mw = _power_imbalance(p_electron_in, p_electron_out)
+
+        po.oshead(self.outfile, "Electron power balance")
+        header("IN")
+        value(
+            "Fraction of alpha power to electrons",
+            "f_p_alpha_electrons",
+            physics.f_p_alpha_electrons,
+        )
+        value(
+            "Alpha heating of electrons [MW]",
+            "p_alpha_heating_electrons_mw",
+            physics.p_alpha_heating_electrons_mw,
+        )
+        value(
+            "Non-alpha charged particle heating [MW]",
+            "p_non_alpha_charged_mw",
+            physics.p_non_alpha_charged_mw,
+        )
+        value(
+            "Injected power to electrons [MW]",
+            "p_hcd_injected_electrons_mw",
+            self.data.current_drive.p_hcd_injected_electrons_mw,
+        )
+        value("Ohmic heating [MW]", "p_plasma_ohmic_mw", physics.p_plasma_ohmic_mw)
+        po.oblnkl(self.outfile)
+        value("TOTAL [MW]", "p_plasma_heating_electrons_mw", p_electron_in)
+        po.oblnkl(self.outfile)
+        header("OUT")
+        value(
+            "Net power transported by electrons [MW]",
+            "p_electron_transport_loss_mw",
+            physics.p_electron_transport_loss_mw,
+        )
+        value(
+            "Electron-to-ion equilibration power [MW]",
+            "p_ion_electron_equilibration_mw",
+            physics.p_ion_electron_equilibration_mw,
+        )
+        value(
+            "Radiation loss in electron balance [MW]",
+            p_electron_rad_name,
+            p_electron_rad_mw,
+        )
+        po.oblnkl(self.outfile)
+        value("TOTAL [MW]", "p_electron_out", p_electron_out)
+        po.oblnkl(self.outfile)
+        po.ocmmnt(self.outfile, "----------------------------")
+        po.oblnkl(self.outfile)
+        value(
+            "Electron power imbalance [MW]",
+            "p_electron_imbalance_mw",
+            p_electron_imbalance_mw,
+        )
+
     def outplas(self):
         """Subroutine to output the plasma physics information
         self.outfile : input integer : Fortran output unit identifier
@@ -2653,71 +2838,6 @@ class Physics(Model):
 
         self.plasma_radiation.output()
 
-        po.oblnkl(self.outfile)
-        po.ovarre(
-            self.outfile,
-            "Total heating power given to the plasma (Pₕₑₐₜ) [MW]",
-            "(p_plasma_heating_total_mw)",
-            self.data.physics.p_plasma_heating_total_mw,
-            "OP ",
-        )
-        po.ovarre(
-            self.outfile,
-            "Net ion heating power including equilibration [MW]",
-            "(p_plasma_heating_ions_mw)",
-            self.data.physics.p_plasma_heating_ions_mw,
-            "OP ",
-        )
-        po.ovarre(
-            self.outfile,
-            "Electron heating power excluding equilibration [MW]",
-            "(p_plasma_heating_electrons_mw)",
-            self.data.physics.p_plasma_heating_electrons_mw,
-            "OP ",
-        )
-        po.ovarre(
-            self.outfile,
-            "Ohmic heating power (MW)",
-            "(p_plasma_ohmic_mw)",
-            self.data.physics.p_plasma_ohmic_mw,
-            "OP ",
-        )
-        po.ovarre(
-            self.outfile,
-            "Fraction of alpha power deposited in plasma",
-            "(f_p_alpha_plasma_deposited)",
-            self.data.physics.f_p_alpha_plasma_deposited,
-            "IP",
-        )
-        po.ovarre(
-            self.outfile,
-            "Fraction of alpha power to electrons",
-            "(f_p_alpha_electrons)",
-            self.data.physics.f_p_alpha_electrons,
-            "OP ",
-        )
-        po.ovarre(
-            self.outfile,
-            "Fraction of alpha power to ions",
-            "(f_p_alpha_ions)",
-            self.data.physics.f_p_alpha_ions,
-            "OP ",
-        )
-        # Ion and electron transpor are now output belowin power accounting
-        po.ovarre(
-            self.outfile,
-            "Injection power to ions (MW)",
-            "(p_hcd_injected_ions_mw)",
-            self.data.current_drive.p_hcd_injected_ions_mw,
-            "OP ",
-        )
-        po.ovarre(
-            self.outfile,
-            "Injection power to electrons (MW)",
-            "(p_hcd_injected_electrons_mw)",
-            self.data.current_drive.p_hcd_injected_electrons_mw,
-            "OP ",
-        )
         if (
             PlasmaIgnitionModel(self.data.physics.i_plasma_ignited)
             == PlasmaIgnitionModel.IGNITED
@@ -2725,100 +2845,12 @@ class Physics(Model):
             po.ocmmnt(self.outfile, "  (Injected power only used for start-up phase)")
 
         # Global power imbalance output #4233
-        po.oheadr(self.outfile, "Power accounting")
+        po.oheadr(self.outfile, "Plasma Power Balance")
         po.ocmmnt(
             self.outfile,
             "See Figure in https://ukaea.github.io/PROCESS/physics-models/plasma_power_balance",
         )
-        p_loss_mw = _p_loss_mw(
-            self.data.current_drive.f_p_beam_orbit_loss,
-            self.data.current_drive.p_beam_shine_through_mw,
-            self.data.physics.p_fw_alpha_mw,
-        )
-        p_plasma_out = _p_plasma_out(
-            self.data.physics.p_plasma_separatrix_mw,
-            p_loss_mw,
-            self.data.physics.p_plasma_rad_mw,
-        )
-
-        p_plasma_in = _p_plasma_in(
-            self.data.physics.p_alpha_total_mw,
-            self.data.physics.p_non_alpha_charged_mw,
-            self.data.current_drive.p_hcd_injected_total_mw,
-            self.data.physics.p_plasma_ohmic_mw,
-        )
-        p_plasma_imbalance_mw = _power_imbalance(p_plasma_in, p_plasma_out)
-        po.oshead(self.outfile, "Plasma power balance across separatrix")
-        po.ocmmnt(self.outfile, "IN")
-        po.ovarre(
-            self.outfile,
-            "Alpha power (MW)",
-            "(p_alpha_total_mw)",
-            self.data.physics.p_alpha_total_mw,
-            "OP ",
-        )
-        po.ovarre(
-            self.outfile,
-            "Power from p, 3He, T products of DD and/or D-He3 fusion (MW)",
-            "(p_non_alpha_charged_mw)",
-            self.data.physics.p_non_alpha_charged_mw,
-            "OP ",
-        )
-        po.ovarre(
-            self.outfile,
-            "Injected power (MW)",
-            "(p_hcd_injected_total_mw)",
-            self.data.current_drive.p_hcd_injected_total_mw,
-            "OP ",
-        )
-        po.ovarre(
-            self.outfile,
-            "Ohmic heating (MW)",
-            "(p_plasma_ohmic_mw)",
-            self.data.physics.p_plasma_ohmic_mw,
-            "OP ",
-        )
-        po.ovarre(self.outfile, "TOTAL (MW)", "(p_plasma_in)", p_plasma_in, "OP ")
-        po.oblnkl(self.outfile)
-        po.ocmmnt(self.outfile, "OUT")
-        po.ovarre(
-            self.outfile,
-            "Net power transported by electrons (MW)",
-            "(p_electron_transport_loss_mw)",
-            self.data.physics.p_electron_transport_loss_mw,
-            "OP ",
-        )
-        po.ovarre(
-            self.outfile,
-            "Net power transported by ions (MW)",
-            "(p_ion_transport_loss_mw)",
-            self.data.physics.p_ion_transport_loss_mw,
-            "OP ",
-        )
-        po.ovarre(
-            self.outfile,
-            "Power lost by beam ions and unthermalised alphas (MW)",
-            "(p_loss_mw)",
-            p_loss_mw,
-            "OP ",
-        )
-        po.ovarre(
-            self.outfile,
-            "Total radiation loss, including net loss by synchrotron radiation (MW)",
-            "(p_plasma_rad_mw)",
-            self.data.physics.p_plasma_rad_mw,
-            "OP ",
-        )
-        po.ovarre(self.outfile, "TOTAL (MW)", "(p_plasma_out)", p_plasma_out, "OP ")
-        po.ovarre(
-            self.outfile,
-            "Plasma power imbalance (MW)",
-            "(p_plasma_imbalance_mw)",
-            p_plasma_imbalance_mw,
-            "OP ",
-        )
-        if abs(p_plasma_imbalance_mw) > 0.1:
-            logger.error("Plasma power imbalance > 0.1 MW")
+        self.output_plasma_power_balance()
 
         po.oshead(self.outfile, "Power balance for reactor")
         p_reactor_in = _p_reactor_in(
