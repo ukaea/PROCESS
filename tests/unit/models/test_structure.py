@@ -3,22 +3,12 @@
 import pytest
 
 from process.data_structure.pfcoil_variables import PFConductorModel
-from process.models.structure import Structure
-
-
-@pytest.fixture
-def structure():
-    """Provides Structure object for testing.
-
-    :returns: initialised Structure object
-    :rtype: process.structure.Structure
-    """
-    return Structure()
+from process.models.structure import structure
 
 
 class TestStructure:
     @staticmethod
-    def test_structure(structure):
+    def test_structure():
         """Tests the structure subroutine"""
 
         expected_fncmass = 310716.52923547616
@@ -27,7 +17,7 @@ class TestStructure:
         expected_coldmass = 48937690.168336436
         expected_gsm = 1685092.6111564008
 
-        fncmass, aintmass, clgsmass, coldmass, gsm = structure.structure(
+        (fncmass, aintmass, clgsmass, coldmass, gsm), *_ = structure(
             ai=17721306.969367817,
             r0=8.8901,
             a=2.8677741935483869,
@@ -45,7 +35,6 @@ class TestStructure:
             blmass=3501027.3252278985,
             m_fw_blkt_div_coolant_total=1199.6389920083477,
             dewmass=16426726.727684354,
-            output=False,
         )
 
         assert fncmass == pytest.approx(expected_fncmass)
