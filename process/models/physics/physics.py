@@ -913,7 +913,9 @@ def _impurity_mass_density(
 
 
 def _light_ion_mass_weighted_charge(
-    fuel_mix: tuple[float, float, float],
+    f_plasma_fuel_deuterium: float,
+    f_plasma_fuel_tritium: float,
+    f_plasma_fuel_helium3: float,
     nd_plasma_fuel_ions_vol_avg: float,
     nd_plasma_alphas_thermal_vol_avg: float,
     nd_plasma_protons_vol_avg: float,
@@ -921,11 +923,7 @@ def _light_ion_mass_weighted_charge(
     nd_beam_ions: float,
     nd_plasma_electrons_vol_avg: float,
 ) -> float:
-    """Return the light-ion contribution to mass-weighted effective charge.
-
-    fuel_mix: D, T and helium-3 particle fractions.
-    """
-    f_plasma_fuel_deuterium, f_plasma_fuel_tritium, f_plasma_fuel_helium3 = fuel_mix
+    """Return the light-ion contribution to mass-weighted effective charge."""
     return (
         f_plasma_fuel_deuterium * nd_plasma_fuel_ions_vol_avg / constants.M_DEUTERON_AMU
         + f_plasma_fuel_tritium * nd_plasma_fuel_ions_vol_avg / constants.M_TRITON_AMU
@@ -949,17 +947,16 @@ def _impurity_mass_weighted_charge(
 
 def _normalized_collisionality(
     dlamie: float,
-    geometry: tuple[float, float, float, float],
+    vol_plasma: float,
+    rmajor: float,
+    eps: float,
+    kappa: float,
     b_plasma_toroidal_on_axis: float,
     nd_plasma_electron_line: float,
     e_plasma_beta: float,
     plasma_current: float,
 ) -> float:
-    """Return dimensionless plasma collisionality.
-
-    geometry: Plasma volume (m³), major radius (m), inverse aspect ratio and elongation.
-    """
-    vol_plasma, rmajor, eps, kappa = geometry
+    """Return dimensionless plasma collisionality from named plasma parameters."""
     return (
         1
         / constants.RMU0
@@ -1083,15 +1080,12 @@ def _p_electric_demand(
     p_pf_electric_supplies_mw: float,
     p_hcd_electric_total_mw: float,
     p_coolant_pump_elec_total_mw: float,
-    auxiliary_loads: tuple[float, float, float, float],
+    vachtmw: float,
+    p_cryo_plant_electric_mw: float,
+    p_tritium_plant_electric_mw: float,
+    fachtmw: float,
 ) -> float:
-    """Return p electric demand (MW).
-
-    auxiliary_loads: Vacuum, cryogenic, tritium and facility loads (MW).
-    """
-    vachtmw, p_cryo_plant_electric_mw, p_tritium_plant_electric_mw, fachtmw = (
-        auxiliary_loads
-    )
+    """Return total electric demand [MW] in the original addition order."""
     return (
         p_plant_electric_net_mw
         + p_tf_electric_supplies_mw
@@ -2316,11 +2310,9 @@ class Physics(Model):
         # Σ(Z²ᵢnᵢ) / mᵢ
         self.data.physics.n_charge_plasma_effective_mass_weighted_vol_avg = (
             _light_ion_mass_weighted_charge(
-                (
-                    self.data.physics.f_plasma_fuel_deuterium,
-                    self.data.physics.f_plasma_fuel_tritium,
-                    self.data.physics.f_plasma_fuel_helium3,
-                ),
+                self.data.physics.f_plasma_fuel_deuterium,
+                self.data.physics.f_plasma_fuel_tritium,
+                self.data.physics.f_plasma_fuel_helium3,
                 self.data.physics.nd_plasma_fuel_ions_vol_avg,
                 self.data.physics.nd_plasma_alphas_thermal_vol_avg,
                 self.data.physics.nd_plasma_protons_vol_avg,
@@ -2538,12 +2530,10 @@ class Physics(Model):
         # Dimensionless plasma parameters. See reference below.
         self.data.physics.nu_star = _normalized_collisionality(
             self.data.physics.dlamie,
-            (
-                self.data.physics.vol_plasma,
-                self.data.physics.rmajor,
-                self.data.physics.eps,
-                self.data.physics.kappa,
-            ),
+            self.data.physics.vol_plasma,
+            self.data.physics.rmajor,
+            self.data.physics.eps,
+            self.data.physics.kappa,
             self.data.physics.b_plasma_toroidal_on_axis,
             self.data.physics.nd_plasma_electron_line,
             self.data.physics.e_plasma_beta,
@@ -2862,12 +2852,10 @@ class Physics(Model):
             self.data.pf_coil.p_pf_electric_supplies_mw,
             self.data.heat_transport.p_hcd_electric_total_mw,
             self.data.heat_transport.p_coolant_pump_elec_total_mw,
-            (
-                self.data.heat_transport.vachtmw,
-                self.data.heat_transport.p_cryo_plant_electric_mw,
-                self.data.heat_transport.p_tritium_plant_electric_mw,
-                self.data.heat_transport.fachtmw,
-            ),
+            self.data.heat_transport.vachtmw,
+            self.data.heat_transport.p_cryo_plant_electric_mw,
+            self.data.heat_transport.p_tritium_plant_electric_mw,
+            self.data.heat_transport.fachtmw,
         )
         p_electric_imbalance = _power_imbalance(
             self.data.heat_transport.p_plant_electric_gross_mw, p_electric_demand
@@ -4400,9 +4388,8 @@ def _calculate_volt_second_requirements(
 ) -> tuple[float, float, float, float, float, float, float, float]:
     """Return internal flux, total inductance, five fluxes, and loop voltage.
 
-    Fluxes are in Wb, inductance in H, and voltage in V. geometry is
-    (eps, kappa, rmajor in m), current_fractions is (inductive, Ejima),
-    and timing is (fusion ramp, burn), both in seconds.
+    Fluxes are in Wb, inductance in H, and voltage in V. The major
+    radius is in metres; the fusion ramp and burn times are in seconds.
 
     See Ejima et al. (1982), doi:10.1088/0029-5515/22/10/006, and Jardin
     et al. (1994), doi:10.1088/0029-5515/34/8/i07.

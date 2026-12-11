@@ -990,12 +990,13 @@ def _eccdef_efficiency(
     zlocal: float,
     cosang: float,
     coulog: float,
-    legend_lam: tuple[float, float],
+    palpha: float,
+    palphap: float,
     palphas: float,
 ) -> float:
     """Normalised ECCD efficiency at one poloidal angle [A/W m^-2], given the
-    Legendre function value and derivative at lambda = 1 (legend_lam) and the
-    value at lambda_s (palphas).
+    Legendre function value and derivative at lambda = 1 (palpha and palphap)
+    and the value at lambda_s (palphas).
 
     Raises
     ------
@@ -1006,7 +1007,6 @@ def _eccdef_efficiency(
     f = 16.0e0 * (tlocal / mcsq) ** 2
     fp = 16.0e0 * tlocal / mcsq
 
-    palpha, palphap = legend_lam
     lam = 1.0e0
     lams = _ecrh_lams(epsloc)
 
@@ -1586,7 +1586,7 @@ class ElectronCyclotron(Model):
         palphas, _ = _legend(zlocal, lams)
 
         return _eccdef_efficiency(
-            tlocal, epsloc, zlocal, cosang, coulog, (palpha, palphap), palphas
+            tlocal, epsloc, zlocal, cosang, coulog, palpha, palphap, palphas
         )
 
     @staticmethod
@@ -2439,10 +2439,6 @@ class CurrentDrive(Model):
             # Reset injected power to zero for ignited plasma (fudge)
             if PlasmaIgnitionModel(ph.i_plasma_ignited) == PlasmaIgnitionModel.IGNITED:
                 ht.p_hcd_electric_total_mw = 0.0e0
-
-    calculate_normalised_current_drive_efficiency = staticmethod(
-        _calculate_normalised_current_drive_efficiency
-    )
 
     calculate_dimensionless_current_drive_efficiency = staticmethod(
         _calculate_dimensionless_current_drive_efficiency
