@@ -258,18 +258,29 @@ class Pulse(Model):
             Indicate whether output should be written to the output file, or not.
         """
         if self.data.pulse.i_pulsed_plant == 1:
-            self.tohswg(output=output)
+            self.tohswg()
 
             if output and self.data.numerics.active_constraints[40]:
                 self._output_ramp_up_time()
 
             #  Burn time calculation
 
-            self.data.times.t_plant_pulse_burn = self.calculate_burn_time(
+            self.data.times.t_plant_pulse_burn = _burn_time(
                 vs_cs_pf_total_burn=self.data.pf_coil.vs_cs_pf_total_burn,
                 v_plasma_loop_burn=self.data.physics.v_plasma_loop_burn,
                 t_plant_pulse_fusion_ramp=self.data.times.t_plant_pulse_fusion_ramp,
             )
+            if self.data.times.t_plant_pulse_burn < 0.0e0:
+                logger.error(
+                    "Negative burn time available; reduce t_plant_pulse_fusion_ramp or "
+                    "raise PF coil V-s capability. t_plant_pulse_burn=%s, "
+                    "vs_cs_pf_total_burn=%s, v_plasma_loop_burn=%s, "
+                    "t_plant_pulse_fusion_ramp=%s",
+                    self.data.times.t_plant_pulse_burn,
+                    self.data.pf_coil.vs_cs_pf_total_burn,
+                    self.data.physics.v_plasma_loop_burn,
+                    self.data.times.t_plant_pulse_fusion_ramp,
+                )
 
     def tohswg(self):
         """Calculate the plasma current ramp-up time for a pulsed reactor.
@@ -330,48 +341,3 @@ class Pulse(Model):
             "(t_current_ramp_up_min)",
             self.data.constraints.t_current_ramp_up_min,
         )
-
-    @staticmethod
-    def calculate_burn_time(
-        vs_cs_pf_total_burn: float,
-        v_plasma_loop_burn: float,
-        t_plant_pulse_fusion_ramp: float,
-    ) -> float:
-        """Calculate the burn time for a pulsed reactor.
-
-        This routine computes the burn time for a pulsed reactor scenario,
-        based on the total Vs available in the CS and PF coils and the
-        plasma loop voltage during burn. It also checks for negative burn time
-        and reports an error if encountered.
-
-        Parameters
-        ----------
-        vs_cs_pf_total_burn :
-            Total volt-seconds in CS and PF coils available for burn [V·s].
-        v_plasma_loop_burn :
-            Plasma loop voltage during burn [V].
-        t_plant_pulse_fusion_ramp :
-            Time for fusion ramp [s].
-
-        Returns
-        -------
-        :
-            Calculated burn time [s].
-        """
-        t_plant_pulse_burn = _burn_time(
-            vs_cs_pf_total_burn, v_plasma_loop_burn, t_plant_pulse_fusion_ramp
-        )
-
-        if t_plant_pulse_burn < 0.0e0:
-            logger.error(
-                "Negative burn time available; reduce t_plant_pulse_fusion_ramp or "
-                "raise PF coil V-s capability. t_plant_pulse_burn=%s, "
-                "vs_cs_pf_total_burn=%s, v_plasma_loop_burn=%s, "
-                "t_plant_pulse_fusion_ramp=%s",
-                t_plant_pulse_burn,
-                vs_cs_pf_total_burn,
-                v_plasma_loop_burn,
-                t_plant_pulse_fusion_ramp,
-            )
-
-        return t_plant_pulse_burn
