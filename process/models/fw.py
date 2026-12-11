@@ -58,14 +58,16 @@ def _half_height(z_top: float, z_bottom: float) -> float:
     return 0.5e0 * (z_top + z_bottom)
 
 
-def _resolve_half_height(
+def calculate_first_wall_half_height(
     z_plasma_xpoint_lower: float,
     dz_xpoint_divertor: float,
     dz_divertor: float,
     dz_blkt_upper: float,
-    upper_geometry: tuple[float, float],
+    z_plasma_xpoint_upper: float,
+    dz_fw_plasma_gap: float,
     n_divertors: int,
-    wall_thicknesses: tuple[float, float],
+    dr_fw_inboard: float,
+    dr_fw_outboard: float,
 ) -> float:
     """Average the upper and lower first-wall extents to obtain the half-height [m].
 
@@ -76,13 +78,18 @@ def _resolve_half_height(
         dz_xpoint_divertor,
         dz_divertor,
         dz_blkt_upper,
-        *wall_thicknesses,
+        dr_fw_inboard,
+        dr_fw_outboard,
     )
-    z_top = z_bottom if n_divertors == 2 else _top_height(*upper_geometry)
+    z_top = (
+        z_bottom
+        if n_divertors == 2
+        else _top_height(z_plasma_xpoint_upper, dz_fw_plasma_gap)
+    )
     return _half_height(z_top, z_bottom)
 
 
-def _dshaped_areas(
+def calculate_dshaped_first_wall_areas(
     rmajor: float,
     rminor: float,
     dz_fw_half: float,
@@ -97,7 +104,7 @@ def _dshaped_areas(
     return dshellarea(rmajor=r1, rminor=r2, zminor=dz_fw_half)
 
 
-def _elliptical_areas(
+def calculate_elliptical_first_wall_areas(
     rmajor: float,
     rminor: float,
     triang: float,
@@ -127,7 +134,7 @@ def _covered_areas(
     return a_fw_inboard, a_fw_outboard, a_fw_inboard + a_fw_outboard
 
 
-def _resolve_coverage(
+def apply_first_wall_coverage_factors(
     n_divertors: int,
     f_ster_div_single: float,
     f_a_fw_outboard_hcd: float,
@@ -135,6 +142,24 @@ def _resolve_coverage(
     a_fw_outboard_full_coverage: float,
 ) -> tuple[float, float, float]:
     """Resolve divertor coverage and validate the resulting areas.
+
+    Parameters
+    ----------
+    n_divertors : int
+        Number of divertors (1 or 2).
+    f_ster_div_single : float
+        Fractional area of first wall sterically blocked by single divertor.
+    f_a_fw_outboard_hcd : float
+        Fractional area of outboard first wall covered by high heat flux components.
+    a_fw_inboard_full_coverage : float
+        First wall inboard area assuming 100% coverage [m^2].
+    a_fw_outboard_full_coverage : float
+        First wall outboard area assuming 100% coverage [m^2].
+
+    Returns
+    -------
+    tuple[float, float, float]
+        Contains first wall inboard area, outboard area, and total area [m^2].
 
     Raises
     ------
@@ -179,10 +204,28 @@ def _double_null_areas(
     return a_fw_inboard, a_fw_outboard, a_fw_inboard + a_fw_outboard
 
 
-def _channel_counts(
+def calculate_total_fw_channels(
     a_fw_inboard: float, a_fw_outboard: float, len_fw_channel: float, dx_fw_module: float
 ) -> tuple[int, int]:
-    """Return truncated counts of inboard and outboard channels."""
+    """Calculate the total number of first wall channels for inboard and outboard
+    sections.
+
+    Parameters
+    ----------
+    a_fw_inboard :
+        Area of the inboard first wall section [m^2].
+    a_fw_outboard :
+        Area of the outboard first wall section [m^2].
+    len_fw_channel :
+        Length of each first wall channel [m].
+    dx_fw_module :
+        Toroidal width of each first wall module [m].
+
+    Returns
+    -------
+    tuple
+        Number of inboard and outboard first wall channels.
+    """
     n_fw_inboard_channels = a_fw_inboard / (len_fw_channel * dx_fw_module)
     n_fw_outboard_channels = a_fw_outboard / (len_fw_channel * dx_fw_module)
     return int(n_fw_inboard_channels), int(n_fw_outboard_channels)
@@ -322,20 +365,16 @@ class FirstWall(Model):
 
     def run(self):
         """Run the first wall model routines"""
-        self.data.fwbs.dz_fw_half = _resolve_half_height(
+        self.data.fwbs.dz_fw_half = calculate_first_wall_half_height(
             z_plasma_xpoint_lower=self.data.build.z_plasma_xpoint_lower,
             dz_xpoint_divertor=self.data.build.dz_xpoint_divertor,
             dz_divertor=self.data.divertor.dz_divertor,
             dz_blkt_upper=self.data.build.dz_blkt_upper,
-            upper_geometry=(
-                self.data.build.z_plasma_xpoint_upper,
-                self.data.build.dz_fw_plasma_gap,
-            ),
+            z_plasma_xpoint_upper=self.data.build.z_plasma_xpoint_upper,
+            dz_fw_plasma_gap=self.data.build.dz_fw_plasma_gap,
             n_divertors=self.data.divertor.n_divertors,
-            wall_thicknesses=(
-                self.data.build.dr_fw_inboard,
-                self.data.build.dr_fw_outboard,
-            ),
+            dr_fw_inboard=self.data.build.dr_fw_inboard,
+            dr_fw_outboard=self.data.build.dr_fw_outboard,
         )
 
         if (
@@ -346,7 +385,7 @@ class FirstWall(Model):
                 self.data.first_wall.a_fw_inboard_full_coverage,
                 self.data.first_wall.a_fw_outboard_full_coverage,
                 self.data.first_wall.a_fw_total_full_coverage,
-            ) = _dshaped_areas(
+            ) = calculate_dshaped_first_wall_areas(
                 rmajor=self.data.physics.rmajor,
                 rminor=self.data.physics.rminor,
                 dz_fw_half=self.data.fwbs.dz_fw_half,
@@ -359,7 +398,7 @@ class FirstWall(Model):
                 self.data.first_wall.a_fw_inboard_full_coverage,
                 self.data.first_wall.a_fw_outboard_full_coverage,
                 self.data.first_wall.a_fw_total_full_coverage,
-            ) = _elliptical_areas(
+            ) = calculate_elliptical_first_wall_areas(
                 rmajor=self.data.physics.rmajor,
                 rminor=self.data.physics.rminor,
                 triang=self.data.physics.triang,
@@ -372,7 +411,7 @@ class FirstWall(Model):
             self.data.first_wall.a_fw_inboard,
             self.data.first_wall.a_fw_outboard,
             self.data.first_wall.a_fw_total,
-        ) = _resolve_coverage(
+        ) = apply_first_wall_coverage_factors(
             n_divertors=self.data.divertor.n_divertors,
             f_ster_div_single=self.data.fwbs.f_ster_div_single,
             f_a_fw_outboard_hcd=self.data.fwbs.f_a_fw_outboard_hcd,
@@ -383,7 +422,7 @@ class FirstWall(Model):
         (
             self.data.blanket.n_fw_inboard_channels,
             self.data.blanket.n_fw_outboard_channels,
-        ) = _channel_counts(
+        ) = calculate_total_fw_channels(
             self.data.first_wall.a_fw_inboard,
             self.data.first_wall.a_fw_outboard,
             self.data.fwbs.len_fw_channel,
@@ -433,145 +472,6 @@ class FirstWall(Model):
         self.data.physics.p_fw_alpha_mw = _escaped_alpha_power(
             self.data.physics.p_alpha_total_mw,
             self.data.physics.f_p_alpha_plasma_deposited,
-        )
-
-    @staticmethod
-    def calculate_first_wall_half_height(
-        z_plasma_xpoint_lower: float,
-        dz_xpoint_divertor: float,
-        dz_divertor: float,
-        dz_blkt_upper: float,
-        z_plasma_xpoint_upper: float,
-        dz_fw_plasma_gap: float,
-        n_divertors: int,
-        dr_fw_inboard: float,
-        dr_fw_outboard: float,
-    ) -> float:
-        """Calculate the half-height of the first wall.
-
-        Parameters
-        ----------
-        z_plasma_xpoint_lower :
-
-        dz_xpoint_divertor :
-
-        dz_divertor :
-
-        dz_blkt_upper :
-
-        z_plasma_xpoint_upper :
-
-        dz_fw_plasma_gap :
-
-        n_divertors :
-
-        dr_fw_inboard :
-
-        dr_fw_outboard :
-
-        """
-        return _resolve_half_height(
-            z_plasma_xpoint_lower,
-            dz_xpoint_divertor,
-            dz_divertor,
-            dz_blkt_upper,
-            (z_plasma_xpoint_upper, dz_fw_plasma_gap),
-            n_divertors,
-            (dr_fw_inboard, dr_fw_outboard),
-        )
-
-    @staticmethod
-    def calculate_dshaped_first_wall_areas(
-        rmajor: float,
-        rminor: float,
-        dz_fw_half: float,
-        dr_fw_plasma_gap_inboard: float,
-        dr_fw_plasma_gap_outboard: float,
-    ) -> tuple[float, float, float]:
-        """Calculate d-shaped first wall areas"""
-        return _dshaped_areas(
-            rmajor,
-            rminor,
-            dz_fw_half,
-            dr_fw_plasma_gap_inboard,
-            dr_fw_plasma_gap_outboard,
-        )
-
-    @staticmethod
-    def calculate_elliptical_first_wall_areas(
-        rmajor: float,
-        rminor: float,
-        triang: float,
-        dz_fw_half: float,
-        dr_fw_plasma_gap_inboard: float,
-        dr_fw_plasma_gap_outboard: float,
-    ) -> tuple[float, float, float]:
-        """Calculate the first wall areas for an elliptical cross-section.
-
-        Parameters
-        ----------
-        rmajor :
-
-        rminor :
-
-        triang :
-
-        dz_fw_half :
-
-        dr_fw_plasma_gap_inboard :
-
-        dr_fw_plasma_gap_outboard :
-
-        """
-        return _elliptical_areas(
-            rmajor,
-            rminor,
-            triang,
-            dz_fw_half,
-            dr_fw_plasma_gap_inboard,
-            dr_fw_plasma_gap_outboard,
-        )
-
-    @staticmethod
-    def apply_first_wall_coverage_factors(
-        n_divertors: int,
-        f_ster_div_single: float,
-        f_a_fw_outboard_hcd: float,
-        a_fw_inboard_full_coverage: float,
-        a_fw_outboard_full_coverage: float,
-    ) -> tuple[float, float, float]:
-        """Apply first wall coverage factors to calculate actual first wall areas.
-
-        Parameters
-        ----------
-        n_divertors : int
-            Number of divertors (1 or 2).
-        f_ster_div_single : float
-            Fractional area of first wall sterically blocked by single divertor.
-        f_a_fw_outboard_hcd : float
-            Fractional area of outboard first wall covered by high heat flux components.
-        a_fw_inboard_full_coverage : float
-            First wall inboard area assuming 100% coverage [m^2].
-        a_fw_outboard_full_coverage : float
-            First wall outboard area assuming 100% coverage [m^2].
-
-        Returns
-        -------
-        tuple[float, float, float]
-            Contains first wall inboard area, outboard area, and total area [m^2].
-
-        Raises
-        ------
-        ProcessValueError
-            If fhole+f_ster_div_single+f_a_fw_outboard_hcd is too high
-            for a credible outboard wall area
-        """
-        return _resolve_coverage(
-            n_divertors,
-            f_ster_div_single,
-            f_a_fw_outboard_hcd,
-            a_fw_inboard_full_coverage,
-            a_fw_outboard_full_coverage,
         )
 
     def fw_temp(
@@ -820,34 +720,6 @@ class FirstWall(Model):
             den_fw_coolant_average,
             mflow_fw_coolant,
         )
-
-    @staticmethod
-    def calculate_total_fw_channels(
-        a_fw_inboard: float,
-        a_fw_outboard: float,
-        len_fw_channel: float,
-        dx_fw_module: float,
-    ) -> tuple[int, int]:
-        """Calculate the total number of first wall channels for inboard and outboard
-        sections.
-
-        Parameters
-        ----------
-        a_fw_inboard :
-            Area of the inboard first wall section [m^2].
-        a_fw_outboard :
-            Area of the outboard first wall section [m^2].
-        len_fw_channel :
-            Length of each first wall channel [m].
-        dx_fw_module :
-            Toroidal width of each first wall module [m].
-
-        Returns
-        -------
-        tuple
-            Number of inboard and outboard first wall channels.
-        """
-        return _channel_counts(a_fw_inboard, a_fw_outboard, len_fw_channel, dx_fw_module)
 
     def output_fw_geometry(self):
         """Outputs the first wall geometry details to the output file."""
