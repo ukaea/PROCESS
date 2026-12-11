@@ -188,9 +188,12 @@ def _channel_counts(
     return int(n_fw_inboard_channels), int(n_fw_outboard_channels)
 
 
-def _wall_thickness(radius_fw_channel: float, dr_fw_wall: float) -> float:
-    """Return the radial wall thickness around a coolant channel (m)."""
-    return 2 * radius_fw_channel + 2 * dr_fw_wall
+def _wall_thicknesses(
+    radius_fw_channel: float, dr_fw_wall: float
+) -> tuple[float, float]:
+    """Return the inboard and outboard radial first-wall thicknesses (m)."""
+    dr_fw = 2 * radius_fw_channel + 2 * dr_fw_wall
+    return dr_fw, dr_fw
 
 
 def _scaled_flux(factor: float, flux: float) -> float:
@@ -319,16 +322,20 @@ class FirstWall(Model):
 
     def run(self):
         """Run the first wall model routines"""
-        self.data.fwbs.dz_fw_half = self.calculate_first_wall_half_height(
+        self.data.fwbs.dz_fw_half = _resolve_half_height(
             z_plasma_xpoint_lower=self.data.build.z_plasma_xpoint_lower,
             dz_xpoint_divertor=self.data.build.dz_xpoint_divertor,
             dz_divertor=self.data.divertor.dz_divertor,
             dz_blkt_upper=self.data.build.dz_blkt_upper,
-            z_plasma_xpoint_upper=self.data.build.z_plasma_xpoint_upper,
-            dz_fw_plasma_gap=self.data.build.dz_fw_plasma_gap,
+            upper_geometry=(
+                self.data.build.z_plasma_xpoint_upper,
+                self.data.build.dz_fw_plasma_gap,
+            ),
             n_divertors=self.data.divertor.n_divertors,
-            dr_fw_inboard=self.data.build.dr_fw_inboard,
-            dr_fw_outboard=self.data.build.dr_fw_outboard,
+            wall_thicknesses=(
+                self.data.build.dr_fw_inboard,
+                self.data.build.dr_fw_outboard,
+            ),
         )
 
         if (
@@ -339,7 +346,7 @@ class FirstWall(Model):
                 self.data.first_wall.a_fw_inboard_full_coverage,
                 self.data.first_wall.a_fw_outboard_full_coverage,
                 self.data.first_wall.a_fw_total_full_coverage,
-            ) = self.calculate_dshaped_first_wall_areas(
+            ) = _dshaped_areas(
                 rmajor=self.data.physics.rmajor,
                 rminor=self.data.physics.rminor,
                 dz_fw_half=self.data.fwbs.dz_fw_half,
@@ -352,7 +359,7 @@ class FirstWall(Model):
                 self.data.first_wall.a_fw_inboard_full_coverage,
                 self.data.first_wall.a_fw_outboard_full_coverage,
                 self.data.first_wall.a_fw_total_full_coverage,
-            ) = self.calculate_elliptical_first_wall_areas(
+            ) = _elliptical_areas(
                 rmajor=self.data.physics.rmajor,
                 rminor=self.data.physics.rminor,
                 triang=self.data.physics.triang,
@@ -361,16 +368,11 @@ class FirstWall(Model):
                 dr_fw_plasma_gap_outboard=self.data.build.dr_fw_plasma_gap_outboard,
             )
 
-        self._set_covered_geometry()
-        self._set_surface_loads()
-
-    def _set_covered_geometry(self):
-        """Commit covered areas, channel counts, thicknesses and pipe bends."""
         (
             self.data.first_wall.a_fw_inboard,
             self.data.first_wall.a_fw_outboard,
             self.data.first_wall.a_fw_total,
-        ) = self.apply_first_wall_coverage_factors(
+        ) = _resolve_coverage(
             n_divertors=self.data.divertor.n_divertors,
             f_ster_div_single=self.data.fwbs.f_ster_div_single,
             f_a_fw_outboard_hcd=self.data.fwbs.f_a_fw_outboard_hcd,
@@ -381,14 +383,18 @@ class FirstWall(Model):
         (
             self.data.blanket.n_fw_inboard_channels,
             self.data.blanket.n_fw_outboard_channels,
-        ) = self.calculate_total_fw_channels(
+        ) = _channel_counts(
             self.data.first_wall.a_fw_inboard,
             self.data.first_wall.a_fw_outboard,
             self.data.fwbs.len_fw_channel,
             self.data.fwbs.dx_fw_module,
         )
 
-        self.set_fw_geometry()
+        (self.data.build.dr_fw_inboard, self.data.build.dr_fw_outboard) = (
+            _wall_thicknesses(
+                self.data.fwbs.radius_fw_channel, self.data.fwbs.dr_fw_wall
+            )
+        )
 
         (
             self.data.fwbs.radius_fw_channel_90_bend,
@@ -399,8 +405,6 @@ class FirstWall(Model):
             b_bz_liq=self.data.fwbs.b_bz_liq,
         )
 
-    def _set_surface_loads(self):
-        """Set surface loads in neutron, radiation, constraint and alpha order."""
         if self.data.physics.i_pflux_fw_neutron == 1:
             self.data.physics.pflux_fw_neutron_mw = _scaled_flux(
                 self.data.physics.ffwal,
@@ -569,13 +573,6 @@ class FirstWall(Model):
             a_fw_inboard_full_coverage,
             a_fw_outboard_full_coverage,
         )
-
-    def set_fw_geometry(self):
-        """Set dr_fw_inboard and dr_fw_outboard"""
-        self.data.build.dr_fw_inboard = _wall_thickness(
-            self.data.fwbs.radius_fw_channel, self.data.fwbs.dr_fw_wall
-        )
-        self.data.build.dr_fw_outboard = self.data.build.dr_fw_inboard
 
     def fw_temp(
         self,
