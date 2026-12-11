@@ -78,6 +78,110 @@ def _gravity_total(gsm1: float, gsm2: float, gsm3: float) -> float:
     return gsm1 + gsm2 + gsm3
 
 
+def total_weight_pf(
+    m_pf_coil_conductor_total: float, m_pf_coil_structure_total: float
+) -> float:
+    """Calculate total PF coil conductor and structure mass in kg."""
+    return m_pf_coil_conductor_total + m_pf_coil_structure_total
+
+
+def structure(
+    ai: float,
+    r0: float,
+    a: float,
+    akappa: float,
+    b0: float,
+    i_tf_sup: int,
+    i_pf_conductor: int,
+    tf_h_width: float,
+    tfhmax: float,
+    shldmass: float,
+    dvrtmass: float,
+    pfmass: float,
+    tfmass: float,
+    m_fw_total: float,
+    blmass: float,
+    m_fw_blkt_div_coolant_total: float,
+    dewmass: float,
+) -> tuple[
+    tuple[float, float, float, float, float], tuple[float, float, float], np.bool
+]:
+    """Calculate support structure masses using the ITER rules.
+
+    Parameters
+    ----------
+    ai :
+        Plasma current (max design value) [A].
+    r0 :
+        Plasma major radius [m].
+    a :
+        Plasma minor radius [m].
+    akappa :
+        Plasma elongation.
+    b0 :
+        Axial B-field [T].
+    i_tf_sup :
+        Switch denoting whether TF coils are superconducting.
+    i_pf_conductor :
+        Switch denoting whether PF & CS coils are resistive.
+    tf_h_width :
+        TF coil horizontal dr_bore [m].
+    tfhmax :
+        TF coil max height [m].
+    shldmass :
+        Total mass of shield [kg].
+    dvrtmass :
+        Total mass of divertor and assoc. structure [kg].
+    pfmass :
+        Total mass of PF coils plus cases [kg].
+    tfmass :
+        Total mass of TF coils plus cases [kg].
+    blmass :
+        Blanket mass [kg].
+    m_fw_total :
+        First wall mass [kg].
+    m_fw_blkt_div_coolant_total :
+        Total water coolant mass [kg].
+    dewmass :
+        Vacuum vessel + cryostat mass [kg].
+
+    Returns
+    -------
+    :
+        - Mass data
+            - fncmass (`float`) mass of outer pf coil support fence [kg]
+            - aintmass (`float`) mass of intercoil support [kg]
+            - clgsmass (`float`) coil gravity support mass [kg]
+            - coldmass (`float`) total mass of cryogenic temp. stuff [kg]
+            - gsm (`float`) gravity support for magnets, and shield/blanket [kg]
+        - gsm breakdown
+    """
+    fncmass, aintmass = _fence_and_intercoil_mass(ai, r0, a, akappa, b0, tf_h_width)
+    if np.isinf(aintmass):
+        logger.error("aintmass is inf. Kludging to 1e10.")
+        aintmass = 1e10
+
+    #  Total mass of coils plus support plus vacuum vessel + cryostat
+    coilmass = _coil_mass(tfmass, pfmass, aintmass, dewmass)
+
+    #  Total mass of cooled components
+    coldmass = 0.0e0
+    if i_tf_sup == 1:
+        coldmass = _cold_tf_mass(coldmass, tfmass, aintmass, dewmass)
+    if i_pf_conductor != PFConductorModel.RESISTIVE:
+        coldmass += pfmass
+
+    clgsmass = _coil_gravity_mass(coilmass, r0)
+    ws1, gsm1 = _torus_leg_mass(
+        m_fw_blkt_div_coolant_total, m_fw_total, blmass, shldmass, dvrtmass
+    )
+    gsm2, gsm3 = _ring_support_masses(
+        ws1, tfmass, pfmass, aintmass, clgsmass, r0, tfhmax
+    )
+    gsm = _gravity_total(gsm1, gsm2, gsm3)
+    return ((fncmass, aintmass, clgsmass, coldmass, gsm), (gsm1, gsm2, gsm3))
+
+
 class Structure(Model):
     """Class containing support structure calculations
 
@@ -103,19 +207,21 @@ class Structure(Model):
         output :
             Indicate whether output should be written to the output file, or not.
         """
-        # Total weight of the PF coil conductor and its structure
-        total_weight_pf = (
-            self.data.pf_coil.m_pf_coil_conductor_total
-            + self.data.pf_coil.m_pf_coil_structure_total
+        total_weight_pf_mass = total_weight_pf(
+            self.data.pf_coil.m_pf_coil_conductor_total,
+            self.data.pf_coil.m_pf_coil_structure_total,
         )
 
         (
-            self.data.structure.fncmass,
-            self.data.structure.aintmass,
-            self.data.structure.clgsmass,
-            self.data.structure.coldmass,
-            self.data.structure.gsmass,
-        ) = self.structure(
+            (
+                self.data.structure.fncmass,
+                self.data.structure.aintmass,
+                self.data.structure.clgsmass,
+                self.data.structure.coldmass,
+                self.data.structure.gsmass,
+            ),
+            (gsm1, gsm2, gsm3),
+        ) = structure(
             self.data.physics.plasma_current,
             self.data.physics.rmajor,
             self.data.physics.rminor,
@@ -129,115 +235,13 @@ class Structure(Model):
             self.data.build.z_tf_inside_half,
             self.data.fwbs.whtshld,
             self.data.divertor.m_div_plate,
-            total_weight_pf,
+            total_weight_pf_mass,
             self.data.tfcoil.m_tf_coils_total,
             self.data.fwbs.m_fw_total,
             self.data.fwbs.m_blkt_total,
             self.data.fwbs.m_fw_blkt_div_coolant_total,
             self.data.fwbs.dewmkg,
-            output=output,
         )
-
-    def structure(
-        self,
-        ai: float,
-        r0: float,
-        a: float,
-        akappa: float,
-        b0: float,
-        i_tf_sup: int,
-        i_pf_conductor: int,
-        tf_h_width: float,
-        tfhmax: float,
-        shldmass: float,
-        dvrtmass: float,
-        pfmass: float,
-        tfmass: float,
-        m_fw_total: float,
-        blmass: float,
-        m_fw_blkt_div_coolant_total: float,
-        dewmass: float,
-        *,
-        output: bool,
-    ) -> tuple[float, float, float, float, float]:
-        """Method to calculate mass of support structure
-
-        Programmed to match the ITER (i.e. B. Spears) rules.
-
-        Parameters
-        ----------
-        ai :
-            Plasma current (max design value) [A].
-        r0 :
-            Plasma major radius [m].
-        a :
-            Plasma minor radius [m].
-        akappa :
-            Plasma elongation.
-        b0 :
-            Axial B-field [T].
-        i_tf_sup :
-            Switch denoting whether TF coils are superconducting.
-        i_pf_conductor :
-            Switch denoting whether PF & CS coils are resistive.
-        tf_h_width :
-            TF coil horizontal dr_bore [m].
-        tfhmax :
-            TF coil max height [m].
-        shldmass :
-            Total mass of shield [kg].
-        dvrtmass :
-            Total mass of divertor and assoc. structure [kg].
-        pfmass :
-            Total mass of PF coils plus cases [kg].
-        tfmass :
-            Total mass of TF coils plus cases [kg].
-        blmass :
-            Blanket mass [kg].
-        m_fw_total :
-            First wall mass [kg].
-        m_fw_blkt_div_coolant_total :
-            Total water coolant mass [kg].
-        dewmass :
-            Vacuum vessel + cryostat mass [kg].
-        output :
-            Indicate whether output should be written to the output file, or not.
-
-
-        Returns
-        -------
-        :
-            Fncmass (`float`) mass of outer pf coil support fence [kg]
-            - aintmass (`float`) mass of intercoil support [kg]
-            - clgsmass (`float`) coil gravity support mass [kg]
-            - coldmass (`float`) total mass of cryogenic temp. stuff [kg]
-            - gsm (`float`) gravity support for magnets, and shield/blanket [kg]
-        """
-        fncmass, aintmass = _fence_and_intercoil_mass(ai, r0, a, akappa, b0, tf_h_width)
-        if np.isinf(aintmass):
-            logger.error("aintmass is inf. Kludging to 1e10.")
-            aintmass = 1e10
-
-        #  Total mass of coils plus support plus vacuum vessel + cryostat
-        coilmass = _coil_mass(tfmass, pfmass, aintmass, dewmass)
-
-        #  Total mass of cooled components
-        coldmass = 0.0e0
-        if i_tf_sup == 1:
-            coldmass = _cold_tf_mass(coldmass, tfmass, aintmass, dewmass)
-        if i_pf_conductor != PFConductorModel.RESISTIVE:
-            coldmass += pfmass
-
-        clgsmass = _coil_gravity_mass(coilmass, r0)
-        ws1, gsm1 = _torus_leg_mass(
-            m_fw_blkt_div_coolant_total, m_fw_total, blmass, shldmass, dvrtmass
-        )
-        gsm2, gsm3 = _ring_support_masses(
-            ws1, tfmass, pfmass, aintmass, clgsmass, r0, tfhmax
-        )
-        gsm = _gravity_total(gsm1, gsm2, gsm3)
-
-        #  Output section
 
         if output:
             po.oheadr(self.outfile, "Support Structure")
@@ -245,32 +249,30 @@ class Structure(Model):
                 self.outfile,
                 "Outer PF coil fence mass (kg)",
                 "(fncmass)",
-                fncmass,
+                self.data.structure.fncmass,
                 "OP ",
             )
             po.ovarre(
                 self.outfile,
                 "Intercoil support structure mass (kg)",
                 "(aintmass)",
-                aintmass,
+                self.data.structure.aintmass,
                 "OP ",
             )
             po.ovarre(
                 self.outfile,
                 "Mass of cooled components (kg)",
                 "(coldmass)",
-                coldmass,
+                self.data.structure.coldmass,
                 "OP ",
             )
             po.ovarre(
                 self.outfile,
                 "Gravity support structure mass (kg)",
                 "(clgsmass)",
-                clgsmass,
+                self.data.structure.clgsmass,
                 "OP ",
             )
             po.ovarre(self.outfile, "Torus leg support mass (kg)", "(gsm1)", gsm1, "OP ")
             po.ovarre(self.outfile, "Ring beam mass (kg)", "(gsm2)", gsm2, "OP ")
             po.ovarre(self.outfile, "Ring legs mass (kg)", "(gsm3)", gsm3, "OP ")
-
-        return fncmass, aintmass, clgsmass, coldmass, gsm
