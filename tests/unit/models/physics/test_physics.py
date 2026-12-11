@@ -94,10 +94,8 @@ def test_calculate_total_plasma_heating_power():
 def test_calculate_ion_and_electron_heating_power(
     equilibration_power, expected_ions, expected_electrons
 ):
-    ions = _calculate_total_ion_heating_power(
-        0.25, 40.0, 3.0, 0.2, 2.0, equilibration_power
-    )
-    electrons = _calculate_total_electron_heating_power(0.25, 40.0, 3.0, 0.8, 5.0, 5.0)
+    ions = _calculate_total_ion_heating_power(2.0, 0.6, 2.0, equilibration_power)
+    electrons = _calculate_total_electron_heating_power(8.0, 2.4, 5.0, 5.0)
     assert ions == pytest.approx(expected_ions)
     assert electrons == pytest.approx(expected_electrons)
     assert ions + electrons == pytest.approx(
@@ -3769,8 +3767,10 @@ def test_ion_electron_equilibration_power_density_profile():
 @pytest.mark.parametrize(
     ("deuterons", "tritons", "alphas", "expected"),
     [
-        (4e19, 4e19, 1e19, 0.11232336205051228),
-        (0.0, 0.0, 1e19, 0.026038908253363597),
+        (4e19, 4e19, 1e19, -0.11232336205051228),
+        (4e19, 0.0, 0.0, -0.051734156262965646),
+        (0.0, 4e19, 0.0, -0.03455029753418304),
+        (0.0, 0.0, 1e19, -0.026038908253363597),
         (0.0, 0.0, 0.0, 0.0),
     ],
 )
@@ -3799,7 +3799,12 @@ def test_total_ion_electron_equilibration_power_density_sign_and_invalid_density
         "nd_thermal_alphas": 1e19,
         "plasma_coulomb_log_electron_ion": 17.0,
     }
-    assert calculate_total_ion_electron_equilibration_power_density(**kwargs) < 0
+    assert calculate_total_ion_electron_equilibration_power_density(**kwargs) > 0
+
+    kwargs["temp_plasma_ion_kev"] = 12.0
+    assert calculate_total_ion_electron_equilibration_power_density(
+        **kwargs
+    ) == pytest.approx(0.0)
 
     kwargs["nd_thermal_alphas"] = -1.0
     with pytest.raises(ProcessValueError, match="Ion densities"):

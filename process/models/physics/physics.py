@@ -2030,7 +2030,7 @@ class Physics(Model):
             p_alpha_heating_ions_mw=self.data.physics.p_alpha_heating_ions_mw,
             p_non_alpha_charged_mw=self.data.physics.p_non_alpha_charged_mw,
             p_hcd_injected_ions_mw=self.data.current_drive.p_hcd_injected_ions_mw,
-            p_electron_ion_equilibration_mw=-self.data.physics.p_ion_electron_equilibration_mw,
+            p_electron_ion_equilibration_mw=self.data.physics.p_ion_electron_equilibration_mw,
         )
         self.data.physics.p_plasma_heating_electrons_mw = _calculate_total_electron_heating_power(  # noqa: E501
             p_alpha_heating_electrons_mw=self.data.physics.p_alpha_heating_electrons_mw,
@@ -6139,7 +6139,8 @@ def _calculate_ion_electron_equilibration_power_density(
     Returns
     -------
     :
-        Ion/electron equilibration power density (Pₑᵢ) [W/m³].
+        Electron-to-ion equilibration power density (Pₑᵢ) [W/m³]; positive when
+        electrons heat ions.
 
     """
     return (
@@ -6168,8 +6169,8 @@ def calculate_total_ion_electron_equilibration_power_density(
     is dimensionless. All three species use the supplied Coulomb logarithm and
     ion temperature. A species with zero density contributes zero.
 
-    Returns the power density in MW/m^3, positive for energy transfer from ions
-    to electrons, matching the sign convention of :func:`rether`. Evaluating
+    Returns the power density in MW/m^3, positive for energy transfer from electrons
+    to ions (opposite to the sign convention of :func:`rether`). Evaluating
     this function at volume-averaged inputs is not a volume average of the
     local power density. Impurities and other ion species are not included.
 
@@ -6237,7 +6238,7 @@ def calculate_total_ion_electron_equilibration_power_density(
             mass,
             charge,
         )
-        total_power_density -= _calculate_ion_electron_equilibration_power_density(
+        total_power_density += _calculate_ion_electron_equilibration_power_density(
             nd_electrons,
             temp_plasma_electron_kev,
             temp_plasma_ion_kev,

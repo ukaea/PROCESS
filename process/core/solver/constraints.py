@@ -338,117 +338,76 @@ def constraint_equation_2(constraint_registration, data):
     return eq(p_plasma_loss, p_plasma_heating, constraint_registration)
 
 
-@ConstraintManager.register_constraint(3, "MW/m³", "=")
+@ConstraintManager.register_constraint(3, "MW", "=")
 def constraint_equation_3(constraint_registration, data):
-    """Global power balance equation for ions
-    i_plasma_ignited: switch for ignition assumption
-    - 0 do not assume plasma ignition;
-    - 1 assume ignited (but include auxiliary power in costs)
-
-    pden_ion_transport_loss_mw:
-        ion transport power per volume (MW/m3)
-    pden_ion_electron_equilibration_vol_avg_mw:
-        ion/electron equilibration power per volume (MW/m3)
-    f_p_alpha_plasma_deposited:
-        fraction of alpha power deposited in plasma
-    f_pden_alpha_ions_mw:
-        alpha power per volume to ions (MW/m3)
-    p_hcd_injected_ions_mw:
-        auxiliary injected power to ions (MW)
-    vol_plasma:
-        plasma volume (m3)
     """
-    # No assume plasma ignition:
-    if (
-        PlasmaIgnitionModel(data.physics.i_plasma_ignited)
-        == PlasmaIgnitionModel.NON_IGNITED
-    ):
-        return eq(
-            (
-                data.physics.pden_ion_transport_loss_mw
-                + data.physics.pden_ion_electron_equilibration_vol_avg_mw
-            ),
-            (
-                data.physics.f_p_alpha_plasma_deposited
-                * data.physics.f_pden_alpha_ions_mw
-                + data.current_drive.p_hcd_injected_ions_mw / data.physics.vol_plasma
-            ),
-            constraint_registration,
-        )
+    Global plasma ion power balance equation [MW]. Ion heating includes
+    electron-to-ion equilibration, positive when electrons heat ions.
 
-    # Plasma ignited
-    return eq(
-        (
-            data.physics.pden_ion_transport_loss_mw
-            + data.physics.pden_ion_electron_equilibration_vol_avg_mw
-        ),
-        (data.physics.f_p_alpha_plasma_deposited * data.physics.f_pden_alpha_ions_mw),
-        constraint_registration,
-    )
+    Raises
+    ------
+    ValueError
+        If an unknown PlasmaIgnitionModel is encountered
+    """
+    p_plasma_ion_loss = data.physics.p_ion_transport_loss_mw
+
+    match PlasmaIgnitionModel(data.physics.i_plasma_ignited):
+        case PlasmaIgnitionModel.NON_IGNITED:
+            p_plasma_ion_heating = data.physics.p_plasma_heating_ions_mw
+        case PlasmaIgnitionModel.IGNITED:
+            p_plasma_ion_heating = (
+                data.physics.p_plasma_heating_ions_mw
+                - data.current_drive.p_hcd_injected_ions_mw
+            )
+        case _:
+            raise ValueError(
+                f"Unknown PlasmaIgnitionModel: {data.physics.i_plasma_ignited}"
+            )
+
+    return eq(p_plasma_ion_loss, p_plasma_ion_heating, constraint_registration)
 
 
-@ConstraintManager.register_constraint(4, "MW/m³", "=")
+@ConstraintManager.register_constraint(4, "MW", "=")
 def constraint_equation_4(constraint_registration, data):
-    """Global power balance equation for electrons
-
-    i_rad_loss: switch for radiation loss term usage in power balance
-    - 0 total power lost is scaling power plus radiation
-        (needed for i_plasma_pedestal=2,3)
-    - 1 total power lost is scaling power plus core radiation only
-    - 2 total power lost is scaling power only, with no additional
-        allowance for radiation. This is not recommended for power plant models.
-
-    i_plasma_ignited: switch for ignition assumption:
-    - 0 do not assume plasma ignition;
-    - 1 assume ignited (but include auxiliary power in costs)
-
-    pden_electron_transport_loss_mw:
-        electron transport power per volume (MW/m3)
-    pden_plasma_rad_vol_avg_mw:
-        total radiation power per volume (MW/m3)
-    pden_plasma_core_rad_reduced_vol_avg_mw:
-        total core radiation power per volume (MW/m3)
-    f_p_alpha_plasma_deposited:
-        fraction of alpha power deposited in plasma
-    f_pden_alpha_electron_mw:
-        alpha power per volume to electrons (MW/m3)
-    pden_ion_electron_equilibration_vol_avg_mw:
-        ion/electron equilibration power per volume (MW/m3)
-    p_hcd_injected_electrons_mw:
-        auxiliary injected power to electrons (MW)
-    vol_plasma: plasma volume (m3)
     """
-    # pscaling: total transport power per volume (MW/m3)
+    Global plasma electron power balance equation [MW]. Electron losses include
+    electron-to-ion equilibration, positive when electrons heat ions.
 
-    pscaling = data.physics.pden_electron_transport_loss_mw
-    # Total power lost is scaling power plus radiation:
-    if data.physics.i_rad_loss == 0:
-        pnumerator = pscaling + data.physics.pden_plasma_rad_vol_avg_mw
-    elif data.physics.i_rad_loss == 1:
-        pnumerator = pscaling + data.physics.pden_plasma_core_rad_reduced_vol_avg_mw
-    else:
-        pnumerator = pscaling
+    Raises
+    ------
+    ValueError
+        If an unknown ConfinementRadiationLossModel
+    """
+    p_plasma_electron_loss = (
+        data.physics.p_electron_transport_loss_mw
+        + data.physics.p_ion_electron_equilibration_mw
+    )
+    match ConfinementRadiationLossModel(data.physics.i_rad_loss):
+        case ConfinementRadiationLossModel.FULL_RADIATION:
+            p_plasma_electron_loss += data.physics.p_plasma_rad_mw
+        case ConfinementRadiationLossModel.REDUCED_CORE_ONLY:
+            p_plasma_electron_loss += data.physics.p_plasma_core_rad_reduced_mw
+        case ConfinementRadiationLossModel.NO_RADIATION:
+            p_plasma_electron_loss += 0
+        case _:
+            raise ValueError(
+                f"Unknown ConfinementRadiationLossModel: {data.physics.i_rad_loss}"
+            )
 
-    # if plasma not ignited include injected power
-    if (
-        PlasmaIgnitionModel(data.physics.i_plasma_ignited)
-        == PlasmaIgnitionModel.NON_IGNITED
-    ):
-        pdenom = (
-            data.physics.f_p_alpha_plasma_deposited
-            * data.physics.f_pden_alpha_electron_mw
-            + data.physics.pden_ion_electron_equilibration_vol_avg_mw
-            + data.current_drive.p_hcd_injected_electrons_mw / data.physics.vol_plasma
-        )
-    else:
-        # if plasma ignited
-        pdenom = (
-            data.physics.f_p_alpha_plasma_deposited
-            * data.physics.f_pden_alpha_electron_mw
-            + data.physics.pden_ion_electron_equilibration_vol_avg_mw
-        )
+    match PlasmaIgnitionModel(data.physics.i_plasma_ignited):
+        case PlasmaIgnitionModel.NON_IGNITED:
+            p_plasma_electron_heating = data.physics.p_plasma_heating_electrons_mw
+        case PlasmaIgnitionModel.IGNITED:
+            p_plasma_electron_heating = (
+                data.physics.p_plasma_heating_electrons_mw
+                - data.current_drive.p_hcd_injected_electrons_mw
+            )
+        case _:
+            raise ValueError(
+                f"Unknown PlasmaIgnitionModel: {data.physics.i_plasma_ignited}"
+            )
 
-    return eq(pnumerator, pdenom, constraint_registration)
+    return eq(p_plasma_electron_loss, p_plasma_electron_heating, constraint_registration)
 
 
 @ConstraintManager.register_constraint(5, "/m³", "<=", scale=1e-20)

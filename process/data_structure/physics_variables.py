@@ -1370,13 +1370,13 @@ class PhysicsData:
     """Nominal mean radiation load on inside surface of reactor (MW/m2)"""
 
     pden_ion_electron_equilibration_vol_avg_mw: float = 0.0
-    """Ion/electron volume averaged equilibration power per volume [MW/m³]"""
+    """Ion/electron equilibration power density [MW/m³], positive from electrons to ions"""
 
     p_ion_electron_equilibration_mw: float = 0.0
-    """Total ion/electron equilibration power [MW]"""
+    """Ion/electron equilibration power [MW], positive from electrons to ions"""
 
     pden_ion_electron_equilibration_profile_mw: float = 0.0
-    """Ion/electron equilibration power profile per volume [MW/m³]"""
+    """Ion/electron equilibration power profile [MW/m³], positive from electrons to ions"""
 
     pden_electron_deuteron_equilibration_vol_avg_mw: float = 0.0
     """Electron->deuteron volume averaged equilibration power per volume [MW/m³]"""
