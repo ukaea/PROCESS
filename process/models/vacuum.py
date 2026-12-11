@@ -42,6 +42,31 @@ def _overall_pump_count(steady, pumpdown):
     return max(steady, pumpdown)
 
 
+def vacuum_simple(
+    fuelling,
+    pump_throughput,
+    pump_speed,
+    port_fraction,
+    impedance_fraction,
+    plasma_area,
+    n_tf_coils,
+    outgasfactor,
+    base_pressure,
+    dwell,
+    outgasindex,
+):
+    """Calculate the simple vacuum-pumping model."""
+    n_iter_vacuum_pumps = _steady_pump_count(fuelling, pump_throughput)
+    pumpspeed = _simple_pump_speed(
+        pump_speed, port_fraction, impedance_fraction, plasma_area, n_tf_coils
+    )
+    npumpdown = _pumpdown_count(
+        plasma_area, outgasfactor, base_pressure, dwell, outgasindex, pumpspeed
+    )
+    npump = _overall_pump_count(n_iter_vacuum_pumps, npumpdown)
+    return n_iter_vacuum_pumps, npumpdown, npump
+
+
 def _fuel_gas_load(fuelling, fuel_mass, atomic_mass):
     """Calculate the total fuel gas load (kg/s)."""
     return 2.0e0 * fuelling * fuel_mass * atomic_mass
@@ -287,7 +312,8 @@ def vacuum(  # noqa: PLR0917
     pfusmw,
     r0,
     aw,
-    dsol,
+    dr_fw_plasma_gap_inboard,
+    dr_fw_plasma_gap_outboard,
     plasma_sarea,
     plasma_vol,
     thshldo,
@@ -299,15 +325,17 @@ def vacuum(  # noqa: PLR0917
     ndiv,
     qtorus,
     gasld,
-    sp,
+    i_vacuum_pump_type,
+    i_vac_pump_dwell,
+    t_plant_pulse_dwell,
+    t_precharge,
     outgrat_fw,
     pres_vv_chamber_base,
     pres_div_chamber_burn,
     temp_vv_chamber_gas_burn_end,
-    tpump,
-    pump_multiplier,
 ):
     """Calculate the vacuum pumping-system parameters."""
+    dsol = 0.5e0 * (dr_fw_plasma_gap_inboard + dr_fw_plasma_gap_outboard)
     k = 1.38e-23
     densh = 7900.0e0
     fsolid = 0.9e0
@@ -318,6 +346,17 @@ def vacuum(  # noqa: PLR0917
     thcsh = thshldi / 3.0e0
     xmult = [1.0e0, 0.423e0, 0.378e0, 0.423e0]
     nduct = ntf * ndiv
+    sp = (
+        [1.95, 1.8, 1.8, 1.8]
+        if VacuumPumpType(i_vacuum_pump_type) == VacuumPumpType.TURBOMOLECULAR
+        else [9.0, 25.0, 5.0, 25.0]
+    )
+    tpump = _pumping_time(i_vac_pump_dwell, t_plant_pulse_dwell, t_precharge)
+    pump_multiplier = (
+        2.0
+        if VacuumPumpType(i_vacuum_pump_type) == VacuumPumpType.COMPOUND_CRYOPUMP
+        else 1.0
+    )
 
     ogas, base_speed = _base_pumping_load(
         plasma_sarea, aw, dsol, outgrat_fw, pres_vv_chamber_base
@@ -383,6 +422,7 @@ def vacuum(  # noqa: PLR0917
             l1,
             l2,
             l3,
+            tpump,
             dout,
         ),
     )
@@ -442,8 +482,8 @@ class Vacuum(Model):
                     phy.p_fusion_total_mw,
                     phy.rmajor,
                     phy.rminor,
-                    0.5e0
-                    * (bld.dr_fw_plasma_gap_inboard + bld.dr_fw_plasma_gap_outboard),
+                    bld.dr_fw_plasma_gap_inboard,
+                    bld.dr_fw_plasma_gap_outboard,
                     phy.a_plasma_surface,
                     phy.vol_plasma,
                     bld.dr_shld_outboard,
@@ -463,50 +503,51 @@ class Vacuum(Model):
                 # MDK pumpn is real: convert to integer by rounding.
                 vp.n_vac_pumps_high = math.floor(pumpn + 0.5e0)
             case "simple":
-                vp.n_iter_vacuum_pumps = self.vacuum_simple(output=output)
+                n_iter_vacuum_pumps, npumpdown, vp.n_iter_vacuum_pumps = vacuum_simple(
+                    self.data.physics.molflow_plasma_fuelling,
+                    self.data.vacuum.molflow_vac_pumps,
+                    self.data.vacuum.volflow_vac_pumps_max,
+                    self.data.vacuum.f_a_vac_pump_port_plasma_surface,
+                    self.data.vacuum.f_volflow_vac_pumps_impedance,
+                    self.data.physics.a_plasma_surface,
+                    self.data.tfcoil.n_tf_coils,
+                    self.data.vacuum.outgasfactor,
+                    self.data.vacuum.pres_vv_chamber_base,
+                    self.data.times.t_plant_pulse_dwell,
+                    self.data.vacuum.outgasindex,
+                )
+                if output:
+                    self._vacuum_simple_output(
+                        n_iter_vacuum_pumps, npumpdown, vp.n_iter_vacuum_pumps
+                    )
             case _:
                 ProcessValueError(
                     f"i_vacuum_pumping is invalid: {self.data.vacuum.i_vacuum_pumping}"
                 )
 
-    def vacuum_simple(self, output) -> float:
+    def vacuum_simple(self, output=False) -> float:
         """Simple model of vacuum pumping system
-
-        Parameters
-        ----------
-        output :
-            Indicate whether output should be written to the output file, or not.
 
         Returns
         -------
         npump :
             Number of pumps for pumpdown and steady-state.
         """
-        # One ITER cryopump has a throughput of 50 Pa m3/s (issue #304).
-        n_iter_vacuum_pumps = _steady_pump_count(
-            self.data.physics.molflow_plasma_fuelling, self.data.vacuum.molflow_vac_pumps
-        )
-        pumpspeed = _simple_pump_speed(
+        n_iter_vacuum_pumps, npumpdown, npump = vacuum_simple(
+            self.data.physics.molflow_plasma_fuelling,
+            self.data.vacuum.molflow_vac_pumps,
             self.data.vacuum.volflow_vac_pumps_max,
             self.data.vacuum.f_a_vac_pump_port_plasma_surface,
             self.data.vacuum.f_volflow_vac_pumps_impedance,
             self.data.physics.a_plasma_surface,
             self.data.tfcoil.n_tf_coils,
-        )
-        npumpdown = _pumpdown_count(
-            self.data.physics.a_plasma_surface,
             self.data.vacuum.outgasfactor,
             self.data.vacuum.pres_vv_chamber_base,
             self.data.times.t_plant_pulse_dwell,
             self.data.vacuum.outgasindex,
-            pumpspeed,
         )
-        npump = _overall_pump_count(n_iter_vacuum_pumps, npumpdown)
-
-        #  Output section
         if output:
             self._vacuum_simple_output(n_iter_vacuum_pumps, npumpdown, npump)
-
         return npump
 
     def _vacuum_simple_output(self, n_iter_vacuum_pumps, npumpdown, npump):
@@ -556,12 +597,13 @@ class Vacuum(Model):
             self.outfile, "Number of pumps required overall", "(npump)", npump, "OP "
         )
 
-    def vacuum(
+    def vacuum(  # noqa: PLR0917
         self,
         pfusmw,
         r0,
         aw,
-        dsol,
+        dr_fw_plasma_gap_inboard,
+        dr_fw_plasma_gap_outboard,
         plasma_sarea,
         plasma_vol,
         thshldo,
@@ -577,28 +619,12 @@ class Vacuum(Model):
         output,
     ):
         """Calculate the vacuum-system parameters with the pure kernel."""
-        sp = (
-            [1.95, 1.8, 1.8, 1.8]
-            if VacuumPumpType(self.data.vacuum.i_vacuum_pump_type)
-            == VacuumPumpType.TURBOMOLECULAR
-            else [9.0, 25.0, 5.0, 25.0]
-        )
-        tpump = _pumping_time(
-            self.data.vacuum.i_vac_pump_dwell,
-            t_plant_pulse_dwell,
-            self.data.times.t_plant_pulse_coil_precharge,
-        )
-        pump_multiplier = (
-            2.0
-            if VacuumPumpType(self.data.vacuum.i_vacuum_pump_type)
-            == VacuumPumpType.COMPOUND_CRYOPUMP
-            else 1.0
-        )
         (pumpn, nduct, dlscalc, mvdsh, dimax, converged, output_values) = vacuum(
             pfusmw,
             r0,
             aw,
-            dsol,
+            dr_fw_plasma_gap_inboard,
+            dr_fw_plasma_gap_outboard,
             plasma_sarea,
             plasma_vol,
             thshldo,
@@ -610,13 +636,14 @@ class Vacuum(Model):
             ndiv,
             qtorus,
             gasld,
-            sp,
+            self.data.vacuum.i_vacuum_pump_type,
+            self.data.vacuum.i_vac_pump_dwell,
+            t_plant_pulse_dwell,
+            self.data.times.t_plant_pulse_coil_precharge,
             self.data.vacuum.outgrat_fw,
             self.data.vacuum.pres_vv_chamber_base,
             self.data.vacuum.pres_div_chamber_burn,
             self.data.vacuum.temp_vv_chamber_gas_burn_end,
-            tpump,
-            pump_multiplier,
         )
         if not converged:
             logger.error(
@@ -641,6 +668,7 @@ class Vacuum(Model):
                 l1,
                 l2,
                 l3,
+                tpump,
                 dout,
             ) = output_values
             self._write_to_outfile(
