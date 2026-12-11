@@ -386,34 +386,28 @@ def _calculate_total_plasma_heating_power(
 
 
 def _calculate_total_ion_heating_power(
-    f_p_alpha_plasma_deposited: float,
-    p_alpha_total_mw: float,
+    p_alpha_heating_ions_mw: float,
     p_non_alpha_charged_mw: float,
-    f_p_alpha_ions: float,
     p_hcd_injected_ions_mw: float,
     p_electron_ion_equilibration_mw: float,
 ) -> float:
     """Return ion heating [MW]; positive equilibration transfers power to ions."""
     return (
-        (f_p_alpha_plasma_deposited * p_alpha_total_mw + p_non_alpha_charged_mw)
-        * f_p_alpha_ions
+        (p_alpha_heating_ions_mw + p_non_alpha_charged_mw)
         + p_hcd_injected_ions_mw
         + p_electron_ion_equilibration_mw
     )
 
 
 def _calculate_total_electron_heating_power(
-    f_p_alpha_plasma_deposited: float,
-    p_alpha_total_mw: float,
+    p_alpha_heating_electrons_mw: float,
     p_non_alpha_charged_mw: float,
-    f_p_alpha_electrons: float,
     p_hcd_injected_electrons_mw: float,
     p_plasma_ohmic_mw: float,
 ) -> float:
     """Return electron heating [MW], excluding ion-electron equilibration."""
     return (
-        (f_p_alpha_plasma_deposited * p_alpha_total_mw + p_non_alpha_charged_mw)
-        * f_p_alpha_electrons
+        (p_alpha_heating_electrons_mw + p_non_alpha_charged_mw)
         + p_hcd_injected_electrons_mw
         + p_plasma_ohmic_mw
     )
@@ -1668,6 +1662,8 @@ class Physics(Model):
             self.data.physics.f_pden_alpha_ions_mw,
             self.data.physics.p_charged_particle_mw,
             self.data.physics.p_fusion_total_mw,
+            self.data.physics.p_alpha_heating_electrons_mw,
+            self.data.physics.p_alpha_heating_ions_mw,
         ) = reactions.set_fusion_powers(
             self.data.physics.f_p_alpha_electrons,
             self.data.physics.f_p_alpha_ions,
@@ -2031,18 +2027,14 @@ class Physics(Model):
             )
         )
         self.data.physics.p_plasma_heating_ions_mw = _calculate_total_ion_heating_power(
-            f_p_alpha_plasma_deposited=self.data.physics.f_p_alpha_plasma_deposited,
-            p_alpha_total_mw=self.data.physics.p_alpha_total_mw,
+            p_alpha_heating_ions_mw=self.data.physics.p_alpha_heating_ions_mw,
             p_non_alpha_charged_mw=self.data.physics.p_non_alpha_charged_mw,
-            f_p_alpha_ions=self.data.physics.f_p_alpha_ions,
             p_hcd_injected_ions_mw=self.data.current_drive.p_hcd_injected_ions_mw,
             p_electron_ion_equilibration_mw=-self.data.physics.p_ion_electron_equilibration_mw,
         )
         self.data.physics.p_plasma_heating_electrons_mw = _calculate_total_electron_heating_power(  # noqa: E501
-            f_p_alpha_plasma_deposited=self.data.physics.f_p_alpha_plasma_deposited,
-            p_alpha_total_mw=self.data.physics.p_alpha_total_mw,
+            p_alpha_heating_electrons_mw=self.data.physics.p_alpha_heating_electrons_mw,
             p_non_alpha_charged_mw=self.data.physics.p_non_alpha_charged_mw,
-            f_p_alpha_electrons=self.data.physics.f_p_alpha_electrons,
             p_hcd_injected_electrons_mw=self.data.current_drive.p_hcd_injected_electrons_mw,
             p_plasma_ohmic_mw=self.data.physics.p_plasma_ohmic_mw,
         )

@@ -908,6 +908,12 @@ class PhysicsData:
     f_p_alpha_ions: float = 0.0
     """Fraction of total coupled fast alpha power to the ions [-]"""
 
+    p_alpha_heating_electrons_mw: float = 0.0
+    """Alpha power heating to electrons [MW]"""
+
+    p_alpha_heating_ions_mw: float = 0.0
+    """Alpha power heating to ions [MW]"""
+
     f_plasma_fuel_deuterium: float = 0.5
     """Plasma deuterium fuel fraction"""
 
