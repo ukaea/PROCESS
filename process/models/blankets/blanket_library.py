@@ -138,26 +138,18 @@ def _coverage_adjusted_blanket_surfaces_volumes(
 
 
 def _dshaped_shell_radii(
-    inboard_build: tuple[float, float, float],
-    first_wall_build: tuple[float, float, float, float],
+    r_shld_inboard_inner: float,
+    dr_shld_inboard: float,
+    dr_blkt_inboard: float,
+    dr_fw_inboard: float,
+    dr_fw_plasma_gap_inboard: float,
     rminor: float,
+    dr_fw_plasma_gap_outboard: float,
+    dr_fw_outboard: float,
 ) -> tuple[float, float]:
-    """Return the major radius and horizontal width of the D-shaped shell [m].
-
-    ``inboard_build`` contains the shield inner radius, shield thickness and
-    blanket thickness, in that order [m]. ``first_wall_build`` contains the
-    inboard wall thickness, inboard gap, outboard gap and outboard wall
-    thickness [m]. ``rminor`` is the plasma minor radius [m].
-    """
-    r1, dr_shld_inboard, dr_blkt_inboard = inboard_build
-    (
-        dr_fw_inboard,
-        dr_fw_plasma_gap_inboard,
-        dr_fw_plasma_gap_outboard,
-        dr_fw_outboard,
-    ) = first_wall_build
+    """Return the major radius and horizontal width of the D-shaped shell [m]."""
     # Major radius to the outer edge of the inboard blanket.
-    r1 = r1 + dr_shld_inboard + dr_blkt_inboard
+    r1 = r_shld_inboard_inner + dr_shld_inboard + dr_blkt_inboard
     # Horizontal distance between inside edges of the shell.
     r2 = (
         dr_fw_inboard
@@ -170,56 +162,76 @@ def _dshaped_shell_radii(
 
 
 def _dshaped_blanket_areas(
-    inboard_build: tuple[float, float, float],
-    first_wall_build: tuple[float, float, float, float],
+    r_shld_inboard_inner: float,
+    dr_shld_inboard: float,
+    dr_blkt_inboard: float,
+    dr_fw_inboard: float,
+    dr_fw_plasma_gap_inboard: float,
     rminor: float,
+    dr_fw_plasma_gap_outboard: float,
+    dr_fw_outboard: float,
     dz_blkt_half: float,
 ) -> tuple[float, float, float]:
-    """Return inboard, outboard and total D-shaped blanket areas [m²].
-
-    Input lengths are in metres; see `_dshaped_shell_radii` for the build tuples.
-    """
-    r1, r2 = _dshaped_shell_radii(inboard_build, first_wall_build, rminor)
+    """Return inboard, outboard and total D-shaped blanket areas [m²]."""
+    r1, r2 = _dshaped_shell_radii(
+        r_shld_inboard_inner,
+        dr_shld_inboard,
+        dr_blkt_inboard,
+        dr_fw_inboard,
+        dr_fw_plasma_gap_inboard,
+        rminor,
+        dr_fw_plasma_gap_outboard,
+        dr_fw_outboard,
+    )
     return dshellarea(rmajor=r1, rminor=r2, zminor=dz_blkt_half)
 
 
 def _dshaped_blanket_volumes(
-    inboard_build: tuple[float, float, float],
-    first_wall_build: tuple[float, float, float, float],
+    r_shld_inboard_inner: float,
+    dr_shld_inboard: float,
+    dr_blkt_inboard: float,
+    dr_fw_inboard: float,
+    dr_fw_plasma_gap_inboard: float,
     rminor: float,
+    dr_fw_plasma_gap_outboard: float,
+    dr_fw_outboard: float,
     dz_blkt_half: float,
     dr_blkt_outboard: float,
     dz_blkt_upper: float,
 ) -> tuple[float, float, float]:
-    """Return inboard, outboard and total D-shaped blanket volumes [m³].
-
-    Input lengths are in metres; see `_dshaped_shell_radii` for the build tuples.
-    """
-    r1, r2 = _dshaped_shell_radii(inboard_build, first_wall_build, rminor)
+    """Return inboard, outboard and total D-shaped blanket volumes [m³]."""
+    r1, r2 = _dshaped_shell_radii(
+        r_shld_inboard_inner,
+        dr_shld_inboard,
+        dr_blkt_inboard,
+        dr_fw_inboard,
+        dr_fw_plasma_gap_inboard,
+        rminor,
+        dr_fw_plasma_gap_outboard,
+        dr_fw_outboard,
+    )
     return dshellvol(
         rmajor=r1,
         rminor=r2,
         zminor=dz_blkt_half,
-        drin=inboard_build[2],
+        drin=dr_blkt_inboard,
         drout=dr_blkt_outboard,
         dz=dz_blkt_upper,
     )
 
 
 def _elliptical_shell_radii(
-    plasma_geometry: tuple[float, float, float],
-    inboard_build: tuple[float, float, float],
-    outboard_build: tuple[float, float, float],
+    rmajor: float,
+    rminor: float,
+    triang: float,
+    r_shld_inboard_inner: float,
+    dr_shld_inboard: float,
+    dr_blkt_inboard: float,
+    r_shld_outboard_outer: float,
+    dr_shld_outboard: float,
+    dr_blkt_outboard: float,
 ) -> tuple[float, float, float]:
-    """Return the shell centre radius and inboard/outboard widths [m].
-
-    ``plasma_geometry`` gives the major radius, minor radius and triangularity.
-    The build tuples give the shield inner/outer radius, shield thickness and
-    blanket thickness on the respective sides [m].
-    """
-    rmajor, rminor, triang = plasma_geometry
-    r_shld_inboard_inner, dr_shld_inboard, dr_blkt_inboard = inboard_build
-    r_shld_outboard_outer, dr_shld_outboard, dr_blkt_outboard = outboard_build
+    """Return the shell centre radius and inboard/outboard widths [m]."""
     # The centre of the two ellipses coincides in radius with the plasma top.
     r1 = rmajor - rminor * triang
     r2 = r1 - r_shld_inboard_inner
@@ -230,32 +242,64 @@ def _elliptical_shell_radii(
 
 
 def _elliptical_blanket_areas(
-    plasma_geometry: tuple[float, float, float],
-    inboard_build: tuple[float, float, float],
-    outboard_build: tuple[float, float, float],
+    rmajor: float,
+    rminor: float,
+    triang: float,
+    r_shld_inboard_inner: float,
+    dr_shld_inboard: float,
+    dr_blkt_inboard: float,
+    r_shld_outboard_outer: float,
+    dr_shld_outboard: float,
+    dr_blkt_outboard: float,
     dz_blkt_half: float,
 ) -> tuple[float, float, float]:
     """Return full-coverage inboard, outboard and total elliptical areas [m²]."""
-    r1, r2, r3 = _elliptical_shell_radii(plasma_geometry, inboard_build, outboard_build)
+    r1, r2, r3 = _elliptical_shell_radii(
+        rmajor,
+        rminor,
+        triang,
+        r_shld_inboard_inner,
+        dr_shld_inboard,
+        dr_blkt_inboard,
+        r_shld_outboard_outer,
+        dr_shld_outboard,
+        dr_blkt_outboard,
+    )
     return eshellarea(r1, r2, r3, dz_blkt_half)
 
 
 def _elliptical_blanket_volumes(
-    plasma_geometry: tuple[float, float, float],
-    inboard_build: tuple[float, float, float],
-    outboard_build: tuple[float, float, float],
+    rmajor: float,
+    rminor: float,
+    triang: float,
+    r_shld_inboard_inner: float,
+    dr_shld_inboard: float,
+    dr_blkt_inboard: float,
+    r_shld_outboard_outer: float,
+    dr_shld_outboard: float,
+    dr_blkt_outboard: float,
     dz_blkt_half: float,
     dz_blkt_upper: float,
 ) -> tuple[float, float, float]:
     """Return full-coverage inboard, outboard and total elliptical volumes [m³]."""
-    r1, r2, r3 = _elliptical_shell_radii(plasma_geometry, inboard_build, outboard_build)
+    r1, r2, r3 = _elliptical_shell_radii(
+        rmajor,
+        rminor,
+        triang,
+        r_shld_inboard_inner,
+        dr_shld_inboard,
+        dr_blkt_inboard,
+        r_shld_outboard_outer,
+        dr_shld_outboard,
+        dr_blkt_outboard,
+    )
     return eshellvol(
         rshell=r1,
         rmini=r2,
         rmino=r3,
         zminor=dz_blkt_half,
-        drin=inboard_build[2],
-        drout=outboard_build[2],
+        drin=dr_blkt_inboard,
+        drout=dr_blkt_outboard,
         dz=dz_blkt_upper,
     )
 
@@ -335,7 +379,27 @@ def _outboard_plasma_angle(
     dr_fw_plasma_gap_outboard: float,
     dr_fw_outboard: float,
 ) -> float:
-    """Return the angle subtended by the outboard blanket [degrees]."""
+    """Calculate the poloidal angle subtended by the outboard blanket at the
+    plasma mid-plane.
+
+    Parameters
+    ----------
+    rminor :
+        Plasma minor radius [m].
+    dr_blkt_outboard :
+        Radial thickness of outboard blanket [m].
+    dz_blkt_half :
+        Vertical half-height of outboard blanket [m].
+    dr_fw_plasma_gap_outboard :
+        Outboard first wall to plasma gap [m].
+    dr_fw_outboard :
+        Radial thickness of outboard first wall [m].
+
+    Returns
+    -------
+    :
+        Poloidal angle subtended by outboard blanket at plasma mid-plane [degrees].
+    """
     return np.degrees(
         2.0
         * np.arctan(
@@ -897,14 +961,14 @@ class BlanketLibrary(Model):
             and total blanket surface area [m²].
         """
         return _dshaped_blanket_areas(
-            (r_shld_inboard_inner, dr_shld_inboard, dr_blkt_inboard),
-            (
-                dr_fw_inboard,
-                dr_fw_plasma_gap_inboard,
-                dr_fw_plasma_gap_outboard,
-                dr_fw_outboard,
-            ),
+            r_shld_inboard_inner,
+            dr_shld_inboard,
+            dr_blkt_inboard,
+            dr_fw_inboard,
+            dr_fw_plasma_gap_inboard,
             rminor,
+            dr_fw_plasma_gap_outboard,
+            dr_fw_outboard,
             dz_blkt_half,
         )
 
@@ -956,14 +1020,14 @@ class BlanketLibrary(Model):
             and total blanket volume [m³].
         """
         return _dshaped_blanket_volumes(
-            (r_shld_inboard_inner, dr_shld_inboard, dr_blkt_inboard),
-            (
-                dr_fw_inboard,
-                dr_fw_plasma_gap_inboard,
-                dr_fw_plasma_gap_outboard,
-                dr_fw_outboard,
-            ),
+            r_shld_inboard_inner,
+            dr_shld_inboard,
+            dr_blkt_inboard,
+            dr_fw_inboard,
+            dr_fw_plasma_gap_inboard,
             rminor,
+            dr_fw_plasma_gap_outboard,
+            dr_fw_outboard,
             dz_blkt_half,
             dr_blkt_outboard,
             dz_blkt_upper,
@@ -1015,9 +1079,15 @@ class BlanketLibrary(Model):
             and total blanket surface area [m²].
         """
         return _elliptical_blanket_areas(
-            (rmajor, rminor, triang),
-            (r_shld_inboard_inner, dr_shld_inboard, dr_blkt_inboard),
-            (r_shld_outboard_outer, dr_shld_outboard, dr_blkt_outboard),
+            rmajor,
+            rminor,
+            triang,
+            r_shld_inboard_inner,
+            dr_shld_inboard,
+            dr_blkt_inboard,
+            r_shld_outboard_outer,
+            dr_shld_outboard,
+            dr_blkt_outboard,
             dz_blkt_half,
         )
 
@@ -1069,9 +1139,15 @@ class BlanketLibrary(Model):
             and total blanket volume [m³].
         """
         return _elliptical_blanket_volumes(
-            (rmajor, rminor, triang),
-            (r_shld_inboard_inner, dr_shld_inboard, dr_blkt_inboard),
-            (r_shld_outboard_outer, dr_shld_outboard, dr_blkt_outboard),
+            rmajor,
+            rminor,
+            triang,
+            r_shld_inboard_inner,
+            dr_shld_inboard,
+            dr_blkt_inboard,
+            r_shld_outboard_outer,
+            dr_shld_outboard,
+            dr_blkt_outboard,
             dz_blkt_half,
             dz_blkt_upper,
         )
@@ -4065,43 +4141,6 @@ class OutboardBlanket(BlanketLibrary):
         """
         return _poloidal_angle_fraction(
             self.data.blanket.deg_blkt_outboard_poloidal_plasma
-        )
-
-    @staticmethod
-    def calculate_blkt_outboard_poloidal_plasma_angle(
-        rminor: float,
-        dr_blkt_outboard: float,
-        dz_blkt_half: float,
-        dr_fw_plasma_gap_outboard: float,
-        dr_fw_outboard: float,
-    ) -> float:
-        """Calculate the poloidal angle subtended by the outboard blanket at the
-        plasma mid-plane.
-
-        Parameters
-        ----------
-        rminor :
-            Plasma minor radius [m].
-        dr_blkt_outboard :
-            Radial thickness of outboard blanket [m].
-        dz_blkt_half :
-            Vertical half-height of outboard blanket [m].
-        dr_fw_plasma_gap_outboard :
-            Outboard first wall to plasma gap [m].
-        dr_fw_outboard :
-            Radial thickness of outboard first wall [m].
-
-        Returns
-        -------
-        deg_blkt_outboard_poloidal_plasma :
-            Poloidal angle subtended by outboard blanket at plasma mid-plane [degrees].
-        """
-        return _outboard_plasma_angle(
-            rminor,
-            dr_blkt_outboard,
-            dz_blkt_half,
-            dr_fw_plasma_gap_outboard,
-            dr_fw_outboard,
         )
 
     @staticmethod
