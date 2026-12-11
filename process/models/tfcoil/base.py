@@ -251,7 +251,7 @@ class TFCoil(Model):
             self.data.tfcoil.c_tf_total,
             self.data.superconducting_tfcoil.c_tf_coil,
             self.data.tfcoil.j_tf_coil_full_area,
-        ) = self.tf_current(
+        ) = _tf_current(
             n_tf_coils=self.data.tfcoil.n_tf_coils,
             b_plasma_toroidal_on_axis=self.data.physics.b_plasma_toroidal_on_axis,
             rmajor=self.data.physics.rmajor,
@@ -608,8 +608,8 @@ class TFCoil(Model):
             a_tf_inboard_total,
         )
 
+    @staticmethod
     def tf_coil_shape_inner(
-        self,
         i_tf_shape: int,
         itart: int,
         i_single_null: int,
@@ -698,9 +698,7 @@ class TFCoil(Model):
                     tfa[ii], tfb[ii], aa, bb = _arc_axes(
                         r_tf_arc, z_tf_arc, ii, dr_tf_inboard
                     )
-                    len_tf_coil = _add_quarter_arc(
-                        len_tf_coil, self.circumference(aa, bb)
-                    )
+                    len_tf_coil = _add_quarter_arc(len_tf_coil, _circumference(aa, bb))
 
             case TFCoilShapeModel.D_SHAPE if itart == 1:
                 # Centrepost with D-shaped
@@ -716,9 +714,7 @@ class TFCoil(Model):
                     tfa[ii], tfb[ii], aa, bb = _arc_axes(
                         r_tf_arc, z_tf_arc, ii, dr_tf_outboard
                     )
-                    len_tf_coil = _add_quarter_arc(
-                        len_tf_coil, self.circumference(aa, bb)
-                    )
+                    len_tf_coil = _add_quarter_arc(len_tf_coil, _circumference(aa, bb))
 
             case TFCoilShapeModel.PICTURE_FRAME:
                 # Picture frame coil
@@ -910,10 +906,7 @@ class TFCoil(Model):
             case 1:
                 if self.data.tfcoil.i_tf_sup == TFConductorModel.SUPERCONDUCTING:
                     po.ocmmnt(self.outfile, "  -> Steel casing")
-                elif (
-                    abs(self.data.tfcoil.eyoung_res_tf_buck - 205.0e9)
-                    < np.finfo(float(self.data.tfcoil.eyoung_res_tf_buck)).eps
-                ):
+                elif _is_steel_bucking_modulus(self.data.tfcoil.eyoung_res_tf_buck):
                     po.ocmmnt(self.outfile, "  -> Steel bucking cylinder")
                 else:
                     po.ocmmnt(self.outfile, "  -> Bucking cylinder")
@@ -1165,7 +1158,9 @@ class TFCoil(Model):
                 self.outfile,
                 "Distance from the midplane to the top of the centrepost (m)",
                 "(z_tf_inside_half + dr_tf_outboard)",
-                self.data.build.z_tf_inside_half + self.data.build.dr_tf_outboard,
+                _centerpost_top_height(
+                    self.data.build.z_tf_inside_half, self.data.build.dr_tf_outboard
+                ),
             )
 
         po.oblnkl(self.outfile)
@@ -1662,7 +1657,7 @@ class TFCoil(Model):
                 self.outfile,
                 "Resistive heating (MW)",
                 "(p_cp_resistive/1.0e6)",
-                self.data.tfcoil.p_cp_resistive / 1.0e6,
+                _power_in_megawatts(self.data.tfcoil.p_cp_resistive),
             )
             po.ovarre(
                 self.outfile,
@@ -1670,7 +1665,12 @@ class TFCoil(Model):
                 "(pnuc_cp_tf)",
                 self.data.fwbs.pnuc_cp_tf,
             )
-            po.ovarre(self.outfile, "Total heating (MW)", "(ptot/1.0e6)", ptot / 1.0e6)
+            po.ovarre(
+                self.outfile,
+                "Total heating (MW)",
+                "(ptot/1.0e6)",
+                _power_in_megawatts(ptot),
+            )
 
             po.osubhd(self.outfile, "Temperatures :")
             po.ovarre(
@@ -2409,22 +2409,29 @@ class TFCoil(Model):
                 # [EDIT: eyoung_cond is for the TF coil, not the CS coil]
 
                 # Get transverse properties
-                (eyoung_trans[0], _, poisson_trans[0]) = eyoung_parallel(
+                eyoung_trans[0], poisson_trans[0] = _cs_transverse_modulus(
                     eyoung_steel,
                     f_a_cs_turn_steel,
                     poisson_steel,
                     eyoung_cond_axial,
-                    1e0 - f_a_cs_turn_steel,
                     poisson_cond_axial,
                 )
 
                 # Smear the three concentric conductor, steel and insulation members.
                 eyoung_axial[0], poisson_axial[0], eyoung_cs_stiffest_leg = (
                     _cs_axial_modulus(
-                        (eyoung_member_array, poisson_member_array, l_member_array),
-                        (eyoung_cond_trans, poisson_cond_trans, t_cable_oh),
-                        (eyoung_steel, poisson_steel, t_cond_oh),
-                        (eyoung_ins, poisson_ins, dx_tf_turn_insulation),
+                        eyoung_member_array,
+                        poisson_member_array,
+                        l_member_array,
+                        eyoung_cond_trans,
+                        poisson_cond_trans,
+                        t_cable_oh,
+                        eyoung_steel,
+                        poisson_steel,
+                        t_cond_oh,
+                        eyoung_ins,
+                        poisson_ins,
+                        dx_tf_turn_insulation,
                     )
                 )
 
@@ -2512,16 +2519,18 @@ class TFCoil(Model):
             eyoung_wp_trans, poisson_wp_trans, eyoung_wp_stiffest_leg = (
                 _wp_transverse_modulus(
                     n_tf_wp_stress_layers,
-                    (eyoung_cond_trans, poisson_cond_trans),
-                    (eyoung_copper, poisson_copper),
-                    (eyoung_steel, poisson_steel),
-                    (eyoung_ins, poisson_ins),
-                    (
-                        dia_tf_turn_coolant_channel,
-                        t_cable_eyng,
-                        dx_tf_turn_steel,
-                        t_ins_eff,
-                    ),
+                    eyoung_cond_trans,
+                    poisson_cond_trans,
+                    eyoung_copper,
+                    poisson_copper,
+                    eyoung_steel,
+                    poisson_steel,
+                    eyoung_ins,
+                    poisson_ins,
+                    dia_tf_turn_coolant_channel,
+                    t_cable_eyng,
+                    dx_tf_turn_steel,
+                    t_ins_eff,
                     f_a_tf_turn_cable_copper,
                 )
             )
@@ -2534,25 +2543,29 @@ class TFCoil(Model):
                 poisson_steel,
             )
 
-            (
-                eyoung_wp_axial,
-                poisson_wp_axial,
-                eyoung_wp_axial_eff,
-                poisson_wp_axial_eff,
-            ) = _wp_axial_modulus(
+            eyoung_wp_axial, a_wp_working, poisson_wp_axial = _wp_axial_modulus(
                 n_tf_wp_stress_layers,
-                (eyoung_steel, poisson_steel),
-                (eyoung_ins, poisson_ins),
-                (eyoung_copper, poisson_copper),
-                (eyoung_cond_axial, poisson_cond_axial),
-                (
-                    a_tf_wp_steel,
-                    a_tf_coil_inboard_insulation,
-                    a_tf_wp_conductor,
-                    a_tf_wp_with_insulation,
-                    a_wp_steel_eff,
-                ),
+                eyoung_steel,
+                poisson_steel,
+                eyoung_ins,
+                poisson_ins,
+                eyoung_copper,
+                poisson_copper,
+                eyoung_cond_axial,
+                poisson_cond_axial,
+                a_tf_wp_steel,
+                a_tf_coil_inboard_insulation,
+                a_tf_wp_conductor,
+                a_tf_wp_with_insulation,
                 f_a_tf_turn_cable_copper,
+            )
+            eyoung_wp_axial_eff, _, poisson_wp_axial_eff = eyoung_parallel(
+                eyoung_steel,
+                a_wp_steel_eff - a_tf_wp_steel,
+                poisson_steel,
+                eyoung_wp_axial,
+                a_wp_working,
+                poisson_wp_axial,
             )
 
         # Resistive coil
@@ -2573,12 +2586,15 @@ class TFCoil(Model):
             poisson_wp_trans_eff = np.double(poisson_cond)
             poisson_wp_trans = np.double(poisson_cond)
 
+            a_wp_eff = (
+                r_tf_wp_inboard_outer**2 - r_tf_wp_inboard_inner**2
+            ) * rad_tf_coil_inboard_toroidal_half
             eyoung_wp_axial, poisson_wp_axial = _resistive_wp_axial_modulus(
-                (eyoung_cond, poisson_cond),
-                (eyoung_ins, poisson_ins),
-                r_tf_wp_inboard_outer,
-                r_tf_wp_inboard_inner,
-                rad_tf_coil_inboard_toroidal_half,
+                eyoung_cond,
+                poisson_cond,
+                eyoung_ins,
+                poisson_ins,
+                a_wp_eff,
                 a_tf_coil_inboard_insulation,
                 fcoolcp,
             )
@@ -2600,17 +2616,27 @@ class TFCoil(Model):
             poisson_axial,
             f_tf_stress_front_case,
         ) = _stress_front_layers(
-            (jeff, radtf, eyoung_trans, eyoung_axial, poisson_trans, poisson_axial),
-            (n_tf_layer, n_tf_bucking, n_tf_graded_layers),
-            (r_wp_inner_eff, r_wp_outer_eff, c_tf_total),
-            (
-                eyoung_wp_trans_eff,
-                eyoung_wp_axial_eff,
-                poisson_wp_trans_eff,
-                poisson_wp_axial_eff,
-            ),
-            (eyoung_steel, poisson_steel),
-            (dr_tf_plasma_case, a_tf_plasma_case, rad_tf_coil_inboard_toroidal_half),
+            jeff,
+            radtf,
+            eyoung_trans,
+            eyoung_axial,
+            poisson_trans,
+            poisson_axial,
+            n_tf_layer,
+            n_tf_bucking,
+            n_tf_graded_layers,
+            r_wp_inner_eff,
+            r_wp_outer_eff,
+            c_tf_total,
+            eyoung_wp_trans_eff,
+            eyoung_wp_axial_eff,
+            poisson_wp_trans_eff,
+            poisson_wp_axial_eff,
+            eyoung_steel,
+            poisson_steel,
+            dr_tf_plasma_case,
+            a_tf_plasma_case,
+            rad_tf_coil_inboard_toroidal_half,
         )
 
         # ---
@@ -2645,18 +2671,18 @@ class TFCoil(Model):
             sig_tf_z[:] = _vertical_plane_stress(
                 vforce, a_tf_coil_inboard_case, a_tf_turn_steel, n_tf_coil_turns
             )
-            strain_z_tf_inboard_wp, casestr, insstrain = _plane_stress_strains(
-                sig_tf_z,
+            strain_z_tf_inboard_wp = _plane_stress_axial_strain(
+                sig_tf_z, n_tf_bucking, eyoung_wp_axial_eff
+            )
+            casestr = _plane_stress_axial_strain(
+                sig_tf_z, n_tf_bucking - 1, eyoung_steel
+            )
+            insstrain = _plane_stress_insulator_strain(
                 sig_tf_r,
-                n_tf_bucking,
                 n_radial_array,
-                (
-                    eyoung_wp_axial_eff,
-                    eyoung_steel,
-                    eyoung_wp_stiffest_leg,
-                    eyoung_wp_trans_eff,
-                    eyoung_ins,
-                ),
+                eyoung_wp_stiffest_leg,
+                eyoung_wp_trans_eff,
+                eyoung_ins,
             )
         # ---
 
@@ -2717,7 +2743,10 @@ class TFCoil(Model):
                 sig_tf_t,
                 sig_tf_z,
                 n_radial_array,
-                (eyoung_cs_stiffest_leg, eyoung_axial[0], eyoung_steel, eyoung_trans[0]),
+                eyoung_cs_stiffest_leg,
+                eyoung_axial[0],
+                eyoung_steel,
+                eyoung_trans[0],
             )
 
         # ---
@@ -2772,10 +2801,18 @@ class TFCoil(Model):
             fac_sig_r = 1.0e0
 
         sig_tf_r, sig_tf_t, sig_tf_z, sig_tf_wp_av_z = _unsmear_winding_stress(
-            (sig_tf_r, sig_tf_t, sig_tf_z),
+            sig_tf_r,
+            sig_tf_t,
+            sig_tf_z,
             sig_tf_wp_av_z,
-            (n_tf_bucking, n_tf_graded_layers, n_tf_layer, n_radial_array),
-            (fac_sig_r, fac_sig_t, fac_sig_z, fac_sig_z_wp_av),
+            n_tf_bucking,
+            n_tf_graded_layers,
+            n_tf_layer,
+            n_radial_array,
+            fac_sig_r,
+            fac_sig_t,
+            fac_sig_z,
+            fac_sig_z_wp_av,
             f_tf_stress_front_case,
         )
         # ---
@@ -2806,12 +2843,13 @@ class TFCoil(Model):
         # ---
         if i_tf_sup == 1:
             sig_tf_vmises, s_shear_cea_tf_cond = _winding_yield_corrections(
-                (sig_tf_r, sig_tf_t, sig_tf_z),
+                sig_tf_r,
+                sig_tf_t,
+                sig_tf_z,
                 sig_tf_vmises,
                 s_shear_cea_tf_cond,
-                n_tf_bucking,
-                n_tf_layer,
-                n_radial_array,
+                n_tf_bucking * n_radial_array,
+                n_tf_layer * n_radial_array,
             )
 
         # ---
@@ -2893,7 +2931,7 @@ class TFCoil(Model):
         """
 
         def table_format_arrays(a, mult=1, delim="\t\t"):
-            return delim.join([str(i * mult) for i in a])
+            return delim.join([str(_scale_report_quantity(i, mult)) for i in a])
 
         # Stress output section
         po.oheadr(self.outfile, "TF coils ")
@@ -3045,14 +3083,14 @@ class TFCoil(Model):
             self.outfile,
             "WP transverse modulus (GPa)",
             "(eyoung_wp_trans*1.0d-9)",
-            tf_stress.eyoung_wp.trans * 1.0e-9,
+            _scale_report_quantity(tf_stress.eyoung_wp.trans, 1.0e-9),
             "OP ",
         )
         po.ovarre(
             self.outfile,
             "WP vertical modulus (GPa)",
             "(eyoung_wp_axial*1.0d-9)",
-            tf_stress.eyoung_wp.axial * 1.0e-9,
+            _scale_report_quantity(tf_stress.eyoung_wp.axial, 1.0e-9),
             "OP ",
         )
         po.ovarre(
@@ -3118,19 +3156,28 @@ class TFCoil(Model):
         sig_file_data = {
             "Points per layers": tf_stress.n_radial_array,
             "Radius (m)": tf_stress.radial_array,
-            "Radial stress (MPa)": tf_stress.sig_tf.r * 1e-6,
-            "Toroidal stress (MPa)": tf_stress.sig_tf.t * 1e-6,
-            "Vertical stress (MPa)": tf_stress.sig_tf.z * 1e-6,
-            "Radial smear stress (MPa)": tf_stress.sig_tf_smeared.r * 1e-6,
-            "Toroidal smear stress (MPa)": tf_stress.sig_tf_smeared.t * 1e-6,
-            "Vertical smear stress (MPa)": tf_stress.sig_tf_smeared.z * 1e-6,
-            "Von-Mises stress (MPa)": tf_stress.sig_tf_vmises * 1e-6,
-            "CEA Tresca stress (MPa)": (
-                tf_stress.s_shear_cea_tf_cond * 1e-6
-                if self.data.tfcoil.i_tf_sup == TFConductorModel.SUPERCONDUCTING
-                else tf_stress.s_shear_tf * 1e-6
+            "Radial stress (MPa)": _scale_report_quantity(tf_stress.sig_tf.r, 1e-6),
+            "Toroidal stress (MPa)": _scale_report_quantity(tf_stress.sig_tf.t, 1e-6),
+            "Vertical stress (MPa)": _scale_report_quantity(tf_stress.sig_tf.z, 1e-6),
+            "Radial smear stress (MPa)": _scale_report_quantity(
+                tf_stress.sig_tf_smeared.r, 1e-6
             ),
-            "rad. displacement (mm)": tf_stress.deflect * 1e3,
+            "Toroidal smear stress (MPa)": _scale_report_quantity(
+                tf_stress.sig_tf_smeared.t, 1e-6
+            ),
+            "Vertical smear stress (MPa)": _scale_report_quantity(
+                tf_stress.sig_tf_smeared.z, 1e-6
+            ),
+            "Von-Mises stress (MPa)": _scale_report_quantity(
+                tf_stress.sig_tf_vmises, 1e-6
+            ),
+            "CEA Tresca stress (MPa)": _scale_report_quantity(
+                tf_stress.s_shear_cea_tf_cond
+                if self.data.tfcoil.i_tf_sup == TFConductorModel.SUPERCONDUCTING
+                else tf_stress.s_shear_tf,
+                1e-6,
+            ),
+            "rad. displacement (mm)": _scale_report_quantity(tf_stress.deflect, 1e3),
         }
         if self.data.tfcoil.i_tf_stress_model != 1:
             sig_file_data = {
@@ -3143,7 +3190,9 @@ class TFCoil(Model):
         if self.data.tfcoil.i_tf_sup == TFConductorModel.SUPERCONDUCTING:
             sig_file_data = {
                 **sig_file_data,
-                "WP smeared stress (MPa)": tf_stress.sig_tf_wp_av_z * 1.0e-6,
+                "WP smeared stress (MPa)": _scale_report_quantity(
+                    tf_stress.sig_tf_wp_av_z, 1.0e-6
+                ),
             }
 
         sig_file_data = {
@@ -3184,10 +3233,33 @@ class TFCoil(Model):
             )
 
 
+def _is_steel_bucking_modulus(modulus: float) -> bool | np.bool_:
+    """Check whether the bucking modulus [Pa] matches steel at legacy tolerance."""
+    return abs(modulus - 205.0e9) < np.finfo(float(modulus)).eps
+
+
+def _centerpost_top_height(z_tf_inside_half: float, dr_tf_outboard: float) -> float:
+    """Return the elevation of the top of the centrepost above the midplane [m]."""
+    return z_tf_inside_half + dr_tf_outboard
+
+
+def _power_in_megawatts(power: float) -> float:
+    """Convert watts to megawatts using the legacy division."""
+    return power / 1.0e6
+
+
+def _scale_report_quantity(
+    value: float | np.ndarray, factor: float
+) -> float | np.ndarray:
+    """Apply a unit conversion without changing the input scalar or array."""
+    return value * factor
+
+
 @numba.njit(cache=True)
-def _unsmear_cs_stress(sig_r, sig_t, sig_z, n_samples, moduli):
+def _unsmear_cs_stress(
+    sig_r, sig_t, sig_z, n_samples, stiffest, axial, steel, transverse
+):
     """Return CS stresses [Pa] with conduit smearing undone in the first layer."""
-    stiffest, axial, steel, transverse = moduli
     r = sig_r.copy()
     t = sig_t.copy()
     z = sig_z.copy()
@@ -3216,14 +3288,26 @@ def _stress_modulus_ratio(material: float, effective: float) -> float:
 
 
 @numba.njit(cache=True)
-def _unsmear_winding_stress(stresses, axial_average, counts, factors, case_factor):
+def _unsmear_winding_stress(
+    sig_r,
+    sig_t,
+    sig_z,
+    axial_average,
+    n_before_wp,
+    n_wp,
+    n_layers,
+    n_radial,
+    fr,
+    ft,
+    fz,
+    fz_av,
+    case_factor,
+):
     """Return unsmeared radial, toroidal, axial and mean axial stresses [Pa]."""
-    r = stresses[0].copy()
-    t = stresses[1].copy()
-    z = stresses[2].copy()
+    r = sig_r.copy()
+    t = sig_t.copy()
+    z = sig_z.copy()
     wp_z = axial_average.copy()
-    n_before_wp, n_wp, n_layers, n_radial = counts
-    fr, ft, fz, fz_av = factors
     start = n_before_wp * n_radial
     stop = (n_before_wp + n_wp) * n_radial
     for ii in range(start, stop):
@@ -3238,14 +3322,11 @@ def _unsmear_winding_stress(stresses, axial_average, counts, factors, case_facto
 
 
 @numba.njit(cache=True)
-def _winding_yield_corrections(
-    stresses, von_mises, shear, n_bucking, n_layers, n_radial
-):
+def _winding_yield_corrections(r, t, z, von_mises, shear, start, stop):
     """Return corrected Von Mises and CEA shear distributions [Pa]."""
-    r, t, z = stresses
     vm = von_mises.copy()
     cea = shear.copy()
-    for ii in range(n_bucking * n_radial, n_layers * n_radial):
+    for ii in range(start, stop):
         svmxz = calculate_von_mises_stress(0.0e0, t[ii], z[ii], 0.0e0, 0.0e0, 0.0e0)
         svmyz = calculate_von_mises_stress(r[ii], 0.0e0, z[ii], 0.0e0, 0.0e0, 0.0e0)
         vm[ii] = max(svmxz, svmyz)
@@ -3272,26 +3353,42 @@ def _stress_bore_is_zero(radius: float) -> bool:
 
 
 @numba.njit(cache=True)
-def _stress_front_layers(layers, counts, winding, properties, steel, case):
+def _stress_front_layers(  # noqa: PLR0917
+    jeff,
+    radtf,
+    eyoung_trans,
+    eyoung_axial,
+    poisson_trans,
+    poisson_axial,
+    n_tf_layer,
+    n_before_wp,
+    n_tf_graded_layers,
+    r_inner,
+    r_outer,
+    current,
+    young_trans,
+    young_axial,
+    nu_trans,
+    nu_axial,
+    eyoung_steel,
+    poisson_steel,
+    case_thickness,
+    case_area,
+    half_angle,
+):
     """Return layer current densities, radii, elastic properties and stiffness ratio.
 
-    `layers` holds existing float64 current, radius, modulus and Poisson arrays;
-    input arrays are read-only. The counts are physical layer counts.
+    Input arrays are read-only. The counts are physical layer counts.
     """
-    n_tf_layer, n_tf_bucking, n_tf_graded_layers = counts
-    r_inner, r_outer, current = winding
-    young_trans, young_axial, nu_trans, nu_axial = properties
-    eyoung_steel, poisson_steel = steel
-    case_thickness, case_area, half_angle = case
-    jeff = layers[0].copy()
-    radtf = layers[1].copy()
-    eyoung_trans = layers[2].copy()
-    eyoung_axial = layers[3].copy()
-    poisson_trans = layers[4].copy()
-    poisson_axial = layers[5].copy()
+    jeff = jeff.copy()
+    radtf = radtf.copy()
+    eyoung_trans = eyoung_trans.copy()
+    eyoung_axial = eyoung_axial.copy()
+    poisson_trans = poisson_trans.copy()
+    poisson_axial = poisson_axial.copy()
     dr_wp_layer = (r_outer - r_inner) / n_tf_graded_layers
     for ii in range(np.intc(n_tf_graded_layers)):
-        layer = n_tf_bucking + ii
+        layer = n_before_wp + ii
         jeff[layer] = current / (np.pi * (r_outer**2 - r_inner**2))
         radtf[layer] = r_inner + ii * dr_wp_layer
         eyoung_trans[layer] = young_trans
@@ -3323,15 +3420,17 @@ def _vertical_plane_stress(
 
 
 @numba.njit(cache=True)
-def _plane_stress_strains(sig_tf_z, sig_tf_r, wp_index, n_radial_array, moduli):
-    """Return the winding-pack, case and insulator strains."""
-    eyoung_wp_axial, eyoung_steel, stiffest_trans, eyoung_wp_trans, eyoung_ins = moduli
-    wp_strain = sig_tf_z[wp_index] / eyoung_wp_axial
-    case_strain = sig_tf_z[wp_index - 1] / eyoung_steel
-    ins_strain = (
-        sig_tf_r[n_radial_array - 1] * stiffest_trans / eyoung_wp_trans / eyoung_ins
-    )
-    return wp_strain, case_strain, ins_strain
+def _plane_stress_axial_strain(sig_tf_z, layer, modulus):
+    """Return the axial strain in the selected mechanical layer."""
+    return sig_tf_z[layer] / modulus
+
+
+@numba.njit(cache=True)
+def _plane_stress_insulator_strain(
+    sig_tf_r, n_radial_array, stiffest_trans, eyoung_wp_trans, eyoung_ins
+):
+    """Return the transverse insulator strain at the last radial sample."""
+    return sig_tf_r[n_radial_array - 1] * stiffest_trans / eyoung_wp_trans / eyoung_ins
 
 
 @numba.njit(cache=True)
@@ -3367,29 +3466,35 @@ def _wp_insulation_thickness(
 @numba.njit(cache=True)
 def _wp_transverse_modulus(
     n_members: int,
-    conductor: tuple[float, float],
-    copper: tuple[float, float],
-    steel: tuple[float, float],
-    insulation: tuple[float, float],
-    thicknesses: tuple[float, float, float, float],
+    eyoung_cond: float,
+    poisson_cond: float,
+    eyoung_copper: float,
+    poisson_copper: float,
+    eyoung_steel: float,
+    poisson_steel: float,
+    eyoung_ins: float,
+    poisson_ins: float,
+    diameter: float,
+    cable: float,
+    turn_steel: float,
+    t_ins_eff: float,
     copper_fraction: float,
 ) -> tuple[float, float, float]:
     """Smear concentric winding-pack members for transverse stress (Fig. 10)."""
-    diameter, cable, turn_steel, t_ins_eff = thicknesses
     modulus = np.zeros(n_members)
     poisson = np.zeros(n_members)
     length = np.zeros(n_members)
-    modulus[0], poisson[0], length[0] = 0e0, steel[1], diameter
+    modulus[0], poisson[0], length[0] = 0e0, poisson_steel, diameter
     modulus[1], length[1], poisson[1] = eyoung_series(
-        np.double(conductor[0]),
+        np.double(eyoung_cond),
         (cable - diameter) * (1.0e0 - copper_fraction),
-        np.double(conductor[1]),
-        np.double(copper[0]),
+        np.double(poisson_cond),
+        np.double(eyoung_copper),
         (cable - diameter) * copper_fraction,
-        np.double(copper[1]),
+        np.double(poisson_copper),
     )
-    modulus[2], poisson[2], length[2] = steel[0], steel[1], 2 * turn_steel
-    modulus[3], poisson[3], length[3] = insulation[0], insulation[1], 2 * t_ins_eff
+    modulus[2], poisson[2], length[2] = eyoung_steel, poisson_steel, 2 * turn_steel
+    modulus[3], poisson[3], length[3] = eyoung_ins, poisson_ins, 2 * t_ins_eff
     eyoung, _, nu, stiffest = eyoung_t_nested_squares(4, modulus, length, poisson)
     return eyoung, nu, stiffest
 
@@ -3418,56 +3523,61 @@ def _lateral_case_correction(
 @numba.njit(cache=True)
 def _wp_axial_modulus(
     n_members: int,
-    steel: tuple[float, float],
-    insulation: tuple[float, float],
-    copper: tuple[float, float],
-    conductor: tuple[float, float],
-    areas: tuple[float, float, float, float, float],
+    eyoung_steel: float,
+    poisson_steel: float,
+    eyoung_ins: float,
+    poisson_ins: float,
+    eyoung_copper: float,
+    poisson_copper: float,
+    eyoung_cond: float,
+    poisson_cond: float,
+    a_steel: float,
+    a_ins: float,
+    a_conductor: float,
+    a_wp: float,
     copper_fraction: float,
-) -> tuple[float, float, float, float]:
-    """Return bare and case-inclusive axial modulus [Pa] and Poisson ratios."""
-    a_steel, a_ins, a_conductor, a_wp, a_all_steel = areas
+) -> tuple[float, float, float]:
+    """Return bare WP axial modulus [Pa], working area [m²], and Poisson ratio."""
     modulus = np.zeros(n_members)
     poisson = np.zeros(n_members)
     area = np.zeros(n_members)
-    modulus[0], poisson[0], area[0] = steel[0], steel[1], a_steel
-    modulus[1], poisson[1], area[1] = insulation[0], insulation[1], a_ins
-    modulus[2], poisson[2] = copper
+    modulus[0], poisson[0], area[0] = eyoung_steel, poisson_steel, a_steel
+    modulus[1], poisson[1], area[1] = eyoung_ins, poisson_ins, a_ins
+    modulus[2], poisson[2] = eyoung_copper, poisson_copper
     area[2] = a_conductor * copper_fraction
-    modulus[3], poisson[3] = conductor
+    modulus[3], poisson[3] = eyoung_cond, poisson_cond
     area[3] = a_conductor * (1.0e0 - copper_fraction)
-    modulus[4], poisson[4], area[4] = 0e0, steel[1], a_wp - a_conductor - a_ins - a_steel
-    eyoung, a_working, nu = eyoung_parallel_array(5, modulus, area, poisson)
-    eff, _, nu_eff = eyoung_parallel(
-        steel[0], a_all_steel - a_steel, steel[1], eyoung, a_working, nu
+    modulus[4], poisson[4], area[4] = (
+        0e0,
+        poisson_steel,
+        a_wp - a_conductor - a_ins - a_steel,
     )
-    return eyoung, nu, eff, nu_eff
+    return eyoung_parallel_array(5, modulus, area, poisson)
 
 
 @numba.njit(cache=True)
 def _resistive_wp_axial_modulus(
-    conductor: tuple[float, float],
-    insulator: tuple[float, float],
-    outer: float,
-    inner: float,
-    half_angle: float,
+    eyoung_cond: float,
+    poisson_cond: float,
+    eyoung_ins: float,
+    poisson_ins: float,
+    a_wp_eff: float,
     insulation_area: float,
     coolant_fraction: float,
 ) -> tuple[float, float]:
     """Return the axial modulus [Pa] and Poisson ratio of a cooled resistive layer."""
-    a_wp_eff = (outer**2 - inner**2) * half_angle
     eyoung, a_working, nu = eyoung_parallel(
-        conductor[0],
+        eyoung_cond,
         (a_wp_eff - insulation_area) * (1.0e0 - coolant_fraction),
-        conductor[1],
-        insulator[0],
+        poisson_cond,
+        eyoung_ins,
         insulation_area,
-        insulator[1],
+        poisson_ins,
     )
     eyoung, _, nu = eyoung_parallel(
         0e0,
         (a_wp_eff - insulation_area) * coolant_fraction,
-        conductor[1],
+        poisson_cond,
         eyoung,
         a_working,
         nu,
@@ -3476,18 +3586,47 @@ def _resistive_wp_axial_modulus(
 
 
 @numba.njit(cache=True)
-def _cs_axial_modulus(members, conductor, steel, insulation):
-    """Return axial modulus [Pa], Poisson ratio and stiffest CS member modulus."""
-    modulus = members[0].copy()
-    poisson = members[1].copy()
-    thickness = members[2].copy()
-    modulus[0], poisson[0], thickness[0] = conductor
-    modulus[1], poisson[1], thickness[1] = steel[0], steel[1], 2 * steel[2]
-    modulus[2], poisson[2], thickness[2] = (
-        insulation[0],
-        insulation[1],
-        2 * insulation[2],
+def _cs_transverse_modulus(
+    eyoung_steel: float,
+    steel_fraction: float,
+    poisson_steel: float,
+    eyoung_cond_axial: float,
+    poisson_cond_axial: float,
+) -> tuple[float, float]:
+    """Return the transverse CS modulus [Pa] and Poisson ratio of a composite turn."""
+    modulus, _, poisson = eyoung_parallel(
+        eyoung_steel,
+        steel_fraction,
+        poisson_steel,
+        eyoung_cond_axial,
+        1e0 - steel_fraction,
+        poisson_cond_axial,
     )
+    return modulus, poisson
+
+
+@numba.njit(cache=True)
+def _cs_axial_modulus(
+    member_modulus,
+    member_poisson,
+    member_thickness,
+    eyoung_cond,
+    poisson_cond,
+    t_cond,
+    eyoung_steel,
+    poisson_steel,
+    t_steel,
+    eyoung_ins,
+    poisson_ins,
+    t_ins,
+):
+    """Return axial modulus [Pa], Poisson ratio and stiffest CS member modulus."""
+    modulus = member_modulus.copy()
+    poisson = member_poisson.copy()
+    thickness = member_thickness.copy()
+    modulus[0], poisson[0], thickness[0] = eyoung_cond, poisson_cond, t_cond
+    modulus[1], poisson[1], thickness[1] = eyoung_steel, poisson_steel, 2 * t_steel
+    modulus[2], poisson[2], thickness[2] = eyoung_ins, poisson_ins, 2 * t_ins
     eyoung, _, nu, stiffest = eyoung_t_nested_squares(3, modulus, thickness, poisson)
     return eyoung, nu, stiffest
 

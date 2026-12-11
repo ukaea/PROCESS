@@ -58,34 +58,34 @@ def calculate_synchrotron_power_density(
 
     Parameters
     ----------
-    nd_plasma_electron_on_axis : float
+    nd_plasma_electron_on_axis :
         Central electron density [m⁻³].
-    rminor : float
+    rminor :
         Minor radius of the plasma [m].
-    b_plasma_toroidal_on_axis : float
+    b_plasma_toroidal_on_axis :
         Toroidal magnetic field [T].
-    aspect : float
+    aspect :
         Aspect ratio of the plasma [-].
-    alphan : float
+    alphan :
         Alpha parameter for density profile [-].
-    alphat : float
+    alphat :
         Alpha parameter for temperature profile [-].
-    tbeta : float
+    tbeta :
         Beta parameter for temperature profile [-].
-    temp_plasma_electron_on_axis_kev : float
+    temp_plasma_electron_on_axis_kev :
         Central electron temperature [keV].
-    f_sync_reflect : float
+    f_sync_reflect :
         Fraction of synchrotron radiation reflected [-].
-    rmajor : float
+    rmajor :
         Major radius of the plasma [m].
-    kappa : float
+    kappa :
         Elongation of the plasma [-].
-    vol_plasma : float
+    vol_plasma :
         Plasma volume [m³].
 
     Returns
     -------
-    float
+    :
         Synchrotron radiation power per unit volume [MW/m³].
 
     References
@@ -581,7 +581,7 @@ class PlasmaRadiation(Model):
         imp_rad.calculate_imprad()
 
         # Synchrotron radiation power/volume; assumed to be from core only.
-        pden_plasma_sync_vol_avg_mw = self.psync_albajar_fidone(
+        pden_plasma_sync_vol_avg_mw = calculate_synchrotron_power_density(
             nd_plasma_electron_on_axis=nd_plasma_electron_on_axis,
             rminor=rminor,
             b_plasma_toroidal_on_axis=b_plasma_toroidal_on_axis,
@@ -613,82 +613,4 @@ class PlasmaRadiation(Model):
             pden_plasma_core_rad_reduced_vol_avg_mw=pden_plasma_core_rad_reduced_vol_avg_mw,
             pden_plasma_edge_rad_vol_avg_mw=imp_rad.pden_impurity_rad_edge_vol_avg_mw,
             pden_plasma_rad_vol_avg_mw=pden_plasma_rad_vol_avg_mw,
-        )
-
-    @staticmethod
-    def psync_albajar_fidone(
-        nd_plasma_electron_on_axis: float,
-        rminor: float,
-        b_plasma_toroidal_on_axis: float,
-        aspect: float,
-        alphan: float,
-        alphat: float,
-        tbeta: float,
-        temp_plasma_electron_on_axis_kev: float,
-        f_sync_reflect: float,
-        rmajor: float,
-        kappa: float,
-        vol_plasma: float,
-    ) -> float:
-        """Calculate the synchrotron radiation power in [MW/m³].
-
-        This function computes the synchrotron radiation power density for the plasma
-        based on the plasma shape, major and minor radii, electron density, and
-        temperature profiles.
-
-        Parameters
-        ----------
-        nd_plasma_electron_on_axis : float
-            Central electron density [m⁻³].
-        rminor : float
-            Minor radius of the plasma [m].
-        b_plasma_toroidal_on_axis : float
-            Toroidal magnetic field [T].
-        aspect : float
-            Aspect ratio of the plasma [-].
-        alphan : float
-            Alpha parameter for density profile [-].
-        alphat : float
-            Alpha parameter for temperature profile [-].
-        tbeta : float
-            Beta parameter for temperature profile [-].
-        temp_plasma_electron_on_axis_kev : float
-            Central electron temperature [keV].
-        f_sync_reflect : float
-            Fraction of synchrotron radiation reflected [-].
-        rmajor : float
-            Major radius of the plasma [m].
-        kappa : float
-            Elongation of the plasma [-].
-        vol_plasma : float
-            Plasma volume [m³].
-
-        Returns
-        -------
-        float
-            Synchrotron radiation power per unit volume [MW/m³].
-
-        References
-        ----------
-        [1] F. Albajar, J. Johner, and G. Granata, “Improved calculation of synchrotron
-        radiation losses in realistic tokamak plasmas,” Nuclear Fusion, vol. 41, no. 6,
-        pp. 665-678, Jun. 2001, doi: https://doi.org/10.1088/0029-5515/41/6/301.
-
-        [2] I. Fidone, G Giruzzi, and G. Granata, “Synchrotron radiation loss in
-        tokamaks of arbitrary geometry,” Nuclear Fusion, vol. 41, no. 12, pp. 1755-1758,
-        Dec. 2001, doi: https://doi.org/10.1088/0029-5515/41/12/102.
-        """
-        return calculate_synchrotron_power_density(
-            nd_plasma_electron_on_axis=nd_plasma_electron_on_axis,
-            rminor=rminor,
-            b_plasma_toroidal_on_axis=b_plasma_toroidal_on_axis,
-            aspect=aspect,
-            alphan=alphan,
-            alphat=alphat,
-            tbeta=tbeta,
-            temp_plasma_electron_on_axis_kev=temp_plasma_electron_on_axis_kev,
-            f_sync_reflect=f_sync_reflect,
-            rmajor=rmajor,
-            kappa=kappa,
-            vol_plasma=vol_plasma,
         )

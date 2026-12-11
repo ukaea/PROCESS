@@ -207,6 +207,84 @@ def _crack_growth_step(delta, k_a, k_c, k_max, paris_power_law):
     return da, dc
 
 
+def _ncycle_initial_conditions(
+    max_hoop_stress: float, residual_stress: float, t_crack_vertical: float
+) -> tuple[float, float, float]:
+    """Return cyclic stress (MPa), initial radial crack (m), and stress ratio."""
+    max_hoop_stress_MPa = max_hoop_stress / 1.0e6
+    residual_stress_MPa = residual_stress / 1.0e6
+    t_crack_radial = _initial_radial_crack(t_crack_vertical)
+    r = _mean_stress_ratio(max_hoop_stress_MPa, residual_stress_MPa)
+    return max_hoop_stress_MPa, t_crack_radial, r
+
+
+def _ncycle(
+    hoop_stress_MPa: float,
+    t_crack_vertical: float,
+    t_crack_radial: float,
+    dz_cs_turn_conduit: float,
+    dr_cs_turn_conduit: float,
+    sf_vertical_crack: float,
+    sf_radial_crack: float,
+    fracture_toughness: float,
+    sf_fast_fracture: float,
+    cr: float,
+    paris_power_law: float,
+) -> float:
+    """Integrate crack growth and return allowable cycles.
+
+    Parameters
+    ----------
+    hoop_stress_MPa :
+        Cyclic hoop stress (MPa).
+    t_crack_vertical, t_crack_radial :
+        Initial vertical and radial crack sizes (m).
+    dz_cs_turn_conduit, dr_cs_turn_conduit :
+        Vertical and radial conduit dimensions (m).
+    sf_vertical_crack, sf_radial_crack :
+        Vertical and radial crack-size safety factors.
+    fracture_toughness :
+        Fracture toughness (MPa m^0.5).
+    sf_fast_fracture :
+        Fast-fracture safety factor.
+    cr, paris_power_law :
+        Walker crack constant and Paris power law exponent, respectively.
+
+    Returns
+    -------
+    :
+        Allowable cycles
+
+    """
+    a = t_crack_vertical
+    c = t_crack_radial
+    delta = 1.0e-4
+    n_pulse = 0.0
+    k_max = 0.0
+    pi_2_arr = _surface_phi_pair()
+
+    # Default crack-size safety factors are 2; fast fracture at 200 MPa m^0.5
+    # with a safety factor of 1.5 gives a limit of about 133 MPa m^0.5.
+    # Keep the divisions lazy and use the previous step's k_max.
+    while (
+        _within_vertical_limit(a, dz_cs_turn_conduit, sf_vertical_crack)
+        and _within_radial_limit(c, dr_cs_turn_conduit, sf_radial_crack)
+        and _within_fracture_limit(k_max, fracture_toughness, sf_fast_fracture)
+    ):
+        k_a, k_c = _surface_stress_intensity_factor(
+            hoop_stress_MPa, dz_cs_turn_conduit, dr_cs_turn_conduit, a, c, pi_2_arr
+        )
+        k_max = _max_stress_intensity(k_a, k_c)
+        delta_n = _pulse_increment(delta, cr, k_max, paris_power_law)
+        da, dc = _crack_growth_step(delta, k_a, k_c, k_max, paris_power_law)
+        a += da
+        c += dc
+        n_pulse += delta_n
+
+    # Two pulses (ramp up to Vsmax and ramp down) per cycle.
+    return n_pulse / 2
+
+
 class CsFatigue(Model):
     """Calculate CS fatigue model parameters"""
 
@@ -227,96 +305,37 @@ class CsFatigue(Model):
         dz_cs_turn_conduit,
         dr_cs_turn_conduit,
     ):
+        """Return allowable cycles and initial radial crack size (m).
+
+        Stresses are in Pa and dimensions are in m.
         """
+        hoop_stress_MPa, t_crack_radial, r = _ncycle_initial_conditions(
+            max_hoop_stress, residual_stress, t_crack_vertical
+        )
 
-        Parameters
-        ----------
-        max_hoop_stress :
-
-        residual_stress :
-
-        t_crack_vertical :
-
-        dz_cs_turn_conduit :
-
-        dr_cs_turn_conduit :
-
-        """
         # Default Parameters for SS 316LN from
         # X. Sarasola et al, IEEE Transactions on Applied Superconductivity,
         # vol. 30, no. 4, pp. 1-5, June 2020, Art no. 4200705
-
-        # Set units to MPa
-        max_hoop_stress_MPa = max_hoop_stress / 1.0e6
-        residual_stress_MPa = residual_stress / 1.0e6
-
-        # Set initial crack size
-        t_crack_radial = _initial_radial_crack(t_crack_vertical)
-        a = t_crack_vertical
-        c = t_crack_radial
-
-        # Cyclic element of stress
-        hoop_stress_MPa = max_hoop_stress_MPa
-
-        # Mean stress ratio
-        r = _mean_stress_ratio(max_hoop_stress_MPa, residual_stress_MPa)
-
-        # Calculated constant for a given stress ratio using Walker equation
+        fatigue = self.data.cs_fatigue
+        paris_coefficient = fatigue.paris_coefficient
+        paris_power_law = fatigue.paris_power_law
         # https://en.wikipedia.org/wiki/Crack_growth_equation#Walker_equation
         cr = _walker_crack_constant(
-            self.data.cs_fatigue.paris_coefficient,
-            self.data.cs_fatigue.paris_power_law,
-            self.data.cs_fatigue.walker_coefficient,
-            r,
+            paris_coefficient, paris_power_law, fatigue.walker_coefficient, r
         )
-
-        # select given increase in crack area
-        delta = 1.0e-4
-
-        # Initialise number of cycles
-        n_pulse = 0.0
-        k_max = 0.0
-
-        # factor 2 taken as safety factors in the crack sizes
-        # Default CS steel undergoes fast fracture when SIF > 200 MPa,
-        # under a safety factor 1.5 we use 133MPa
-        pi_2_arr = _surface_phi_pair()
-        # Limit predicates are evaluated lazily, in the original order, so a
-        # later division is skipped when an earlier limit is already false.
-        while (
-            _within_vertical_limit(
-                a, dz_cs_turn_conduit, self.data.cs_fatigue.sf_vertical_crack
-            )
-            and _within_radial_limit(
-                c, dr_cs_turn_conduit, self.data.cs_fatigue.sf_radial_crack
-            )
-            and _within_fracture_limit(
-                k_max,
-                self.data.cs_fatigue.fracture_toughness,
-                self.data.cs_fatigue.sf_fast_fracture,
-            )
-        ):
-            # find SIF max from SIF_a and SIF_c
-            k_a, k_c = self.surface_stress_intensity_factor(
-                hoop_stress_MPa, dz_cs_turn_conduit, dr_cs_turn_conduit, a, c, pi_2_arr
-            )
-            k_max = _max_stress_intensity(k_a, k_c)
-
-            # run euler_method and find number of cycles needed to give crack increase
-            delta_n = _pulse_increment(
-                delta, cr, k_max, self.data.cs_fatigue.paris_power_law
-            )
-
-            # update a and c, N (+= doesn't work for fortran (?) reasons)
-            da, dc = _crack_growth_step(
-                delta, k_a, k_c, k_max, self.data.cs_fatigue.paris_power_law
-            )
-            a += da
-            c += dc
-            n_pulse += delta_n
-
-        # two pulses - ramp to Vsmax and ramp down per cycle
-        return n_pulse / 2.0e0, t_crack_radial
+        return _ncycle(
+            hoop_stress_MPa=hoop_stress_MPa,
+            t_crack_vertical=t_crack_vertical,
+            t_crack_radial=t_crack_radial,
+            dz_cs_turn_conduit=dz_cs_turn_conduit,
+            dr_cs_turn_conduit=dr_cs_turn_conduit,
+            sf_vertical_crack=fatigue.sf_vertical_crack,
+            sf_radial_crack=fatigue.sf_radial_crack,
+            fracture_toughness=fatigue.fracture_toughness,
+            sf_fast_fracture=fatigue.sf_fast_fracture,
+            cr=cr,
+            paris_power_law=paris_power_law,
+        ), t_crack_radial
 
     # Compatibility: static aliases of the module-level Numba kernels. They keep
     # the baseline class attribute type (CPUDispatcher) and signatures.

@@ -988,7 +988,6 @@ class PlasmaBootstrapCurrent(Model):
     # Keep the original class API, including its Numba dispatchers.
     bootstrap_fraction_iter89 = staticmethod(bootstrap_fraction_iter89)
     bootstrap_fraction_wilson = staticmethod(bootstrap_fraction_wilson)
-    _nevins_integral = staticmethod(_nevins_integral)
     bootstrap_fraction_sakai = staticmethod(bootstrap_fraction_sakai)
     bootstrap_fraction_aries = staticmethod(bootstrap_fraction_aries)
     bootstrap_fraction_andrade = staticmethod(bootstrap_fraction_andrade)
@@ -1336,7 +1335,7 @@ class PlasmaBootstrapCurrent(Model):
         # Call integration routine using definite integral routine from scipy
 
         ainteg, _ = integrate.quad(
-            lambda y: self._nevins_integral(
+            lambda y: _nevins_integral(
                 y,
                 nd_plasma_electrons_vol_avg,
                 te,
@@ -1731,29 +1730,42 @@ def _sauter_annulus_pressures(
 
 
 def _integrate_sauter_current(
+    *,
     radial_elements: np.ndarray,
-    densities: tuple[np.ndarray, np.ndarray],
-    temperatures_kev: tuple[np.ndarray, np.ndarray],
-    field_geometry: tuple[float, float, np.ndarray, np.ndarray, np.ndarray, float],
-    coefficients: tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray],
-    log_gradients: tuple[np.ndarray, np.ndarray, np.ndarray],
-    integration_weights: tuple[np.ndarray, float],
+    nd_plasma_electron_profile: np.ndarray,
+    nd_plasma_ions_total_profile: np.ndarray,
+    temp_plasma_electron_profile_kev: np.ndarray,
+    temp_plasma_ion_profile_kev: np.ndarray,
+    b_plasma_toroidal_on_axis: float,
+    rmajor: float,
+    r_area: np.ndarray,
+    inverse_q: np.ndarray,
+    r_horizontal: np.ndarray,
+    kappa_effective: float,
+    l31_coefficient: np.ndarray,
+    l32_coefficient: np.ndarray,
+    l34_coefficient: np.ndarray,
+    alpha: np.ndarray,
+    dlogne_dr_area: np.ndarray,
+    dlogte_dr_area: np.ndarray,
+    dlogti_dr_area: np.ndarray,
+    da: np.ndarray,
+    plasma_current: float,
 ) -> tuple[float, np.ndarray, np.ndarray]:
-    """Return the fraction, toroidal current density (A/m²), and q profile."""
-    (
-        b_plasma_toroidal_on_axis,
-        rmajor,
-        r_area,
-        inverse_q,
-        r_horizontal,
-        kappa_effective,
-    ) = field_geometry
-    l31_coefficient, l32_coefficient, l34_coefficient, alpha = coefficients
-    dlogne_dr_area, dlogte_dr_area, dlogti_dr_area = log_gradients
-    da, plasma_current = integration_weights
+    """Return the fraction, toroidal current density [A/m²], and q profile.
+
+    Densities [m⁻³], temperatures [keV], radii [m], and inverse q are full
+    profiles. Coefficients, logarithmic gradients [m⁻¹], and area weights
+    [m²] are aligned with the selected radial annuli.
+    """
     previous = radial_elements - 1
     pressure_electron, pressure_ion, pressure_total = _sauter_annulus_pressures(
-        radial_elements, previous, *densities, *temperatures_kev
+        radial_elements,
+        previous,
+        nd_plasma_electron_profile,
+        nd_plasma_ions_total_profile,
+        temp_plasma_electron_profile_kev,
+        temp_plasma_ion_profile_kev,
     )
 
     # Effective field, not the local field on an elliptical flux surface.
@@ -2808,7 +2820,7 @@ class SauterBootstrapCurrent(Model):
         )
 
         # Calculate normalised electron collisionality
-        normalised_electron_collisionality = self._electron_collisionality_sauter(
+        normalised_electron_collisionality = _electron_collisionality_sauter(
             radial_elements=radial_elements,
             rmajor=rmajor,
             n_charge_plasma_effective=n_charge_plasma_effective_profile,
@@ -2819,7 +2831,7 @@ class SauterBootstrapCurrent(Model):
         )
 
         # Calculate normalised ion collisionality
-        normalised_ion_collisionality = self._ion_collisionality_sauter(
+        normalised_ion_collisionality = _ion_collisionality_sauter(
             radial_elements=radial_elements,
             rmajor=rmajor,
             inverse_q=inverse_q,
@@ -2856,20 +2868,26 @@ class SauterBootstrapCurrent(Model):
 
         f_cur_plasma_bootstrap, j_bootstrap_toroidal, q_profile = (
             _integrate_sauter_current(
-                radial_elements,
-                (nd_plasma_electron_profile, nd_plasma_ions_total_profile),
-                (temp_plasma_electron_profile_kev, temp_plasma_ion_profile_kev),
-                (
-                    b_plasma_toroidal_on_axis,
-                    rmajor,
-                    r_area,
-                    inverse_q,
-                    r_horizontal,
-                    kappa_effective,
-                ),
-                (l31_coefficient, l32_coefficient, l34_coefficient, alpha),
-                (dlogne_dr_area, dlogte_dr_area, dlogti_dr_area),
-                (da, plasma_current),
+                radial_elements=radial_elements,
+                nd_plasma_electron_profile=nd_plasma_electron_profile,
+                nd_plasma_ions_total_profile=nd_plasma_ions_total_profile,
+                temp_plasma_electron_profile_kev=temp_plasma_electron_profile_kev,
+                temp_plasma_ion_profile_kev=temp_plasma_ion_profile_kev,
+                b_plasma_toroidal_on_axis=b_plasma_toroidal_on_axis,
+                rmajor=rmajor,
+                r_area=r_area,
+                inverse_q=inverse_q,
+                r_horizontal=r_horizontal,
+                kappa_effective=kappa_effective,
+                l31_coefficient=l31_coefficient,
+                l32_coefficient=l32_coefficient,
+                l34_coefficient=l34_coefficient,
+                alpha=alpha,
+                dlogne_dr_area=dlogne_dr_area,
+                dlogte_dr_area=dlogte_dr_area,
+                dlogti_dr_area=dlogti_dr_area,
+                da=da,
+                plasma_current=plasma_current,
             )
         )
 

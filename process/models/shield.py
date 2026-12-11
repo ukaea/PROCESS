@@ -233,7 +233,7 @@ class Shield(Model):
                 self.data.build.a_shld_inboard_surface,
                 self.data.build.a_shld_outboard_surface,
                 self.data.build.a_shld_total_surface,
-            ) = self.calculate_dshaped_shield_areas(
+            ) = _dshaped_shield_areas(
                 r_shld_inboard_inner=self.data.build.r_shld_inboard_inner,
                 dr_shld_inboard=self.data.build.dr_shld_inboard,
                 dr_fw_inboard=self.data.build.dr_fw_inboard,
@@ -250,7 +250,7 @@ class Shield(Model):
                 self.data.blanket.vol_shld_inboard,
                 self.data.blanket.vol_shld_outboard,
                 self.data.fwbs.vol_shld_total,
-            ) = self.calculate_dshaped_shield_volumes(
+            ) = _dshaped_shield_volumes(
                 r_shld_inboard_inner=self.data.build.r_shld_inboard_inner,
                 dr_shld_inboard=self.data.build.dr_shld_inboard,
                 dr_fw_inboard=self.data.build.dr_fw_inboard,
@@ -270,7 +270,7 @@ class Shield(Model):
                 self.data.build.a_shld_inboard_surface,
                 self.data.build.a_shld_outboard_surface,
                 self.data.build.a_shld_total_surface,
-            ) = self.calculate_elliptical_shield_areas(
+            ) = _elliptical_shield_areas(
                 r_shld_inboard_inner=self.data.build.r_shld_inboard_inner,
                 r_shld_outboard_outer=self.data.build.r_shld_outboard_outer,
                 rmajor=self.data.physics.rmajor,
@@ -285,7 +285,7 @@ class Shield(Model):
                 self.data.blanket.vol_shld_inboard,
                 self.data.blanket.vol_shld_outboard,
                 self.data.fwbs.vol_shld_total,
-            ) = self.calculate_elliptical_shield_volumes(
+            ) = _elliptical_shield_volumes(
                 r_shld_inboard_inner=self.data.build.r_shld_inboard_inner,
                 r_shld_outboard_outer=self.data.build.r_shld_outboard_outer,
                 rmajor=self.data.physics.rmajor,

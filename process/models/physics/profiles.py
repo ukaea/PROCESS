@@ -19,7 +19,7 @@ import scipy as sp
 
 from process.core.exceptions import ProcessValueError
 from process.core.model import Model
-from process.models.physics.density_limit import PlasmaDensityLimit
+from process.models.physics.density_limit import _greenwald_density_limit
 
 logger = logging.getLogger(__name__)
 
@@ -577,32 +577,36 @@ class ElectronDensityProfile(Profile):
             self.data.physics.i_nd_plasma_pedestal_separatrix
         ):
             case DensityProfilePedestalType.USER_INPUT:
-                self.data.physics.f_nd_plasma_pedestal_greenwald = greenwald_fraction_from_density(  # noqa: E501
-                    nd=self.data.physics.nd_plasma_pedestal_electron,
-                    nd_greenwald_limit=PlasmaDensityLimit.calculate_greenwald_density_limit(
-                        c_plasma=self.data.physics.plasma_current,
-                        rminor=self.data.physics.rminor,
-                    ),
+                self.data.physics.f_nd_plasma_pedestal_greenwald = (
+                    greenwald_fraction_from_density(
+                        nd=self.data.physics.nd_plasma_pedestal_electron,
+                        nd_greenwald_limit=_greenwald_density_limit(
+                            c_plasma=self.data.physics.plasma_current,
+                            rminor=self.data.physics.rminor,
+                        ),
+                    )
                 )
 
-                self.data.physics.f_nd_plasma_separatrix_greenwald = greenwald_fraction_from_density(  # noqa: E501
-                    nd=self.data.physics.nd_plasma_separatrix_electron,
-                    nd_greenwald_limit=PlasmaDensityLimit.calculate_greenwald_density_limit(
-                        c_plasma=self.data.physics.plasma_current,
-                        rminor=self.data.physics.rminor,
-                    ),
+                self.data.physics.f_nd_plasma_separatrix_greenwald = (
+                    greenwald_fraction_from_density(
+                        nd=self.data.physics.nd_plasma_separatrix_electron,
+                        nd_greenwald_limit=_greenwald_density_limit(
+                            c_plasma=self.data.physics.plasma_current,
+                            rminor=self.data.physics.rminor,
+                        ),
+                    )
                 )
             case DensityProfilePedestalType.GREENWALD_FRACTION:
                 self.data.physics.nd_plasma_pedestal_electron = density_from_greenwald_fraction(  # noqa: E501
                     greenwald_fraction=self.data.physics.f_nd_plasma_pedestal_greenwald,
-                    nd_greenwald_limit=PlasmaDensityLimit.calculate_greenwald_density_limit(
+                    nd_greenwald_limit=_greenwald_density_limit(
                         c_plasma=self.data.physics.plasma_current,
                         rminor=self.data.physics.rminor,
                     ),
                 )
                 self.data.physics.nd_plasma_separatrix_electron = density_from_greenwald_fraction(  # noqa: E501
                     greenwald_fraction=self.data.physics.f_nd_plasma_separatrix_greenwald,
-                    nd_greenwald_limit=PlasmaDensityLimit.calculate_greenwald_density_limit(
+                    nd_greenwald_limit=_greenwald_density_limit(
                         c_plasma=self.data.physics.plasma_current,
                         rminor=self.data.physics.rminor,
                     ),
@@ -917,39 +921,16 @@ class ElectronTemperatureProfile(Profile):
             tbeta=tbeta,
         )
 
-    @staticmethod
-    def calculate_parabolic_profile_on_axis_temperature(
-        temp_vol_avg_kev: float, alphat: float
-    ) -> float:
-        """Calculates the core on-axis temperature (T₀) of a parabolic profile.
-
-        Parameters
-        ----------
-        temp_vol_avg_kev :
-            Volume average temperature (⟨T⟩) [keV].
-        alphat :
-            Temperature peaking parameter (αₜ).
-
-        Returns
-        -------
-        :
-            The core on-axis temperature (T₀) [keV].
-
-        """
-        return parabolic_temperature_on_axis(
-            temp_vol_avg_kev=temp_vol_avg_kev, alphat=alphat
-        )
-
     def set_physics_variables(self):
         """Calculates and sets physics variables required for the temperature profile."""
         match PlasmaProfileShapeType(self.data.physics.i_plasma_pedestal):
             case PlasmaProfileShapeType.PARABOLIC_PROFILE:
-                self.data.physics.temp_plasma_electron_on_axis_kev = self.calculate_parabolic_profile_on_axis_temperature(  # noqa: E501
+                temp_on_axis = parabolic_temperature_on_axis(
                     temp_vol_avg_kev=self.data.physics.temp_plasma_electron_vol_avg_kev,
                     alphat=self.data.physics.alphat,
                 )
             case PlasmaProfileShapeType.PEDESTAL_PROFILE:
-                self.data.physics.temp_plasma_electron_on_axis_kev = self.calculate_pedestal_profile_on_axis_temperature(  # noqa: E501
+                temp_on_axis = pedestal_temperature_on_axis(
                     radius_plasma_pedestal_temp_norm=self.data.physics.radius_plasma_pedestal_temp_norm,
                     temp_pedestal_kev=self.data.physics.temp_plasma_pedestal_electron_kev,
                     temp_separatrix_kev=self.data.physics.temp_plasma_separatrix_electron_kev,
@@ -957,6 +938,7 @@ class ElectronTemperatureProfile(Profile):
                     alphat=self.data.physics.alphat,
                     tbeta=self.data.physics.tbeta,
                 )
+        self.data.physics.temp_plasma_electron_on_axis_kev = temp_on_axis
 
 
 def calculate_vol_avg_of_profile(
