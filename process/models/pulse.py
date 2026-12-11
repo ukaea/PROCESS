@@ -4,6 +4,8 @@ import logging
 from dataclasses import dataclass, fields
 from typing import ClassVar
 
+import numpy as np
+
 from process.core import constants
 from process.core import process_output as po
 from process.core.model import Model
@@ -227,6 +229,53 @@ def _tohswg_kernel(
     return ramp_numerator / (ioht2 * series_resistance - v + m * ipdot)
 
 
+def tohswg(
+    c_pf_coil_turn: np.ndarray,
+    n_cs_pf_coils: int,
+    i_pf_conductor: PFConductorModel,
+    p_cs_resistive_flat_top: float,
+    c_pf_cs_coils_peak_ma: np.ndarray,
+    rmajor: float,
+    c_pf_coil_turn_peak_input: np.ndarray,
+    rhopfbus: float,
+    vpfskv: float,
+    ind_pf_cs_plasma_mutual: np.ndarray,
+    n_pf_cs_plasma_circuits: int,
+    plasma_current: float,
+    n_pf_coil_turns: np.ndarray,
+) -> float:
+    """Calculate the minimum plasma current ramp-up time for a pulsed reactor.
+
+    Work File Notes: F/MPE/MOD/CAG/PROCESS/PULSE/0013 and F/PL/PJK/PROCESS/CODE/050.
+    """
+    # CS current per turn at the beginning of pulse and start of flat-top (A/turn).
+    ioht1 = c_pf_coil_turn[n_cs_pf_coils - 1, 1]
+    ioht2 = c_pf_coil_turn[n_cs_pf_coils - 1, 2]
+
+    if i_pf_conductor == PFConductorModel.SUPERCONDUCTING:
+        r = 0.0e0
+    else:
+        r = _cs_resistance(
+            p_cs_resistive_flat_top, c_pf_cs_coils_peak_ma[n_cs_pf_coils - 1]
+        )
+
+    pfbusl = _pf_bus_length(rmajor)
+    albusa = _pf_bus_area(c_pf_coil_turn_peak_input[n_cs_pf_coils - 1])
+    rho = _pf_bus_resistance(rhopfbus, pfbusl, albusa)
+    v = _cs_source_voltage(vpfskv)
+
+    # Mutual inductance between CS and plasma (H).
+    m = ind_pf_cs_plasma_mutual[n_cs_pf_coils - 1, n_pf_cs_plasma_circuits - 1]
+
+    # CS self-inductance (H).
+    loh = ind_pf_cs_plasma_mutual[n_cs_pf_coils - 1, n_cs_pf_coils - 1]
+
+    ipdot = _max_plasma_current_rate(plasma_current)
+    ramp_numerator = _ramp_up_numerator(loh, ioht1, ioht2)
+    series_resistance = _cs_series_resistance(r, n_pf_coil_turns[n_cs_pf_coils - 1], rho)
+    return _tohswg_kernel(ramp_numerator, ioht2, series_resistance, v, m, ipdot)
+
+
 def _burn_time(
     vs_cs_pf_total_burn: float,
     v_plasma_loop_burn: float,
@@ -258,76 +307,43 @@ class Pulse(Model):
             Indicate whether output should be written to the output file, or not.
         """
         if self.data.pulse.i_pulsed_plant == 1:
-            self.tohswg(output=output)
+            self.data.constraints.t_current_ramp_up_min = tohswg(
+                self.data.pf_coil.c_pf_coil_turn,
+                self.data.pf_coil.n_cs_pf_coils,
+                self.data.pf_coil.i_pf_conductor,
+                self.data.pf_coil.p_cs_resistive_flat_top,
+                self.data.pf_coil.c_pf_cs_coils_peak_ma,
+                self.data.physics.rmajor,
+                self.data.pf_coil.c_pf_coil_turn_peak_input,
+                self.data.pf_coil.rhopfbus,
+                self.data.pf_power.vpfskv,
+                self.data.pf_coil.ind_pf_cs_plasma_mutual,
+                self.data.pf_coil.n_pf_cs_plasma_circuits,
+                self.data.physics.plasma_current,
+                self.data.pf_coil.n_pf_coil_turns,
+            )
+
+            if output and self.data.numerics.active_constraints[40]:
+                self._output_ramp_up_time()
 
             #  Burn time calculation
 
-            self.data.times.t_plant_pulse_burn = self.calculate_burn_time(
+            self.data.times.t_plant_pulse_burn = _burn_time(
                 vs_cs_pf_total_burn=self.data.pf_coil.vs_cs_pf_total_burn,
                 v_plasma_loop_burn=self.data.physics.v_plasma_loop_burn,
                 t_plant_pulse_fusion_ramp=self.data.times.t_plant_pulse_fusion_ramp,
             )
-
-    def tohswg(self, output: bool):
-        """Calculate the plasma current ramp-up time for a pulsed reactor.
-
-        Work File Notes: F/MPE/MOD/CAG/PROCESS/PULSE/0013 and F/PL/PJK/PROCESS/CODE/050.
-
-        Parameters
-        ----------
-        output :
-            Indicate whether output should be written to the output file, or not.
-        """
-        if self.data.pulse.i_pulsed_plant != 1:
-            return
-
-        # CS current per turn at the beginning of pulse and start of flat-top (A/turn).
-        ioht1 = self.data.pf_coil.c_pf_coil_turn[self.data.pf_coil.n_cs_pf_coils - 1, 1]
-        ioht2 = self.data.pf_coil.c_pf_coil_turn[self.data.pf_coil.n_cs_pf_coils - 1, 2]
-
-        if self.data.pf_coil.i_pf_conductor == PFConductorModel.SUPERCONDUCTING:
-            r = 0.0e0
-        else:
-            r = _cs_resistance(
-                self.data.pf_coil.p_cs_resistive_flat_top,
-                self.data.pf_coil.c_pf_cs_coils_peak_ma[
-                    self.data.pf_coil.n_cs_pf_coils - 1
-                ],
-            )
-
-        pfbusl = _pf_bus_length(self.data.physics.rmajor)
-        albusa = _pf_bus_area(
-            self.data.pf_coil.c_pf_coil_turn_peak_input[
-                self.data.pf_coil.n_cs_pf_coils - 1
-            ]
-        )
-        rho = _pf_bus_resistance(self.data.pf_coil.rhopfbus, pfbusl, albusa)
-        v = _cs_source_voltage(self.data.pf_power.vpfskv)
-
-        # Mutual inductance between CS and plasma (H).
-        m = self.data.pf_coil.ind_pf_cs_plasma_mutual[
-            self.data.pf_coil.n_cs_pf_coils - 1,
-            self.data.pf_coil.n_pf_cs_plasma_circuits - 1,
-        ]
-
-        # CS self-inductance (H).
-        loh = self.data.pf_coil.ind_pf_cs_plasma_mutual[
-            self.data.pf_coil.n_cs_pf_coils - 1, self.data.pf_coil.n_cs_pf_coils - 1
-        ]
-
-        ipdot = _max_plasma_current_rate(self.data.physics.plasma_current)
-        ramp_numerator = _ramp_up_numerator(loh, ioht1, ioht2)
-        series_resistance = _cs_series_resistance(
-            r,
-            self.data.pf_coil.n_pf_coil_turns[self.data.pf_coil.n_cs_pf_coils - 1],
-            rho,
-        )
-        self.data.constraints.t_current_ramp_up_min = _tohswg_kernel(
-            ramp_numerator, ioht2, series_resistance, v, m, ipdot
-        )
-
-        if output == 1 and self.data.numerics.active_constraints[40]:
-            self._output_ramp_up_time()
+            if self.data.times.t_plant_pulse_burn < 0.0e0:
+                logger.error(
+                    "Negative burn time available; reduce t_plant_pulse_fusion_ramp or "
+                    "raise PF coil V-s capability. t_plant_pulse_burn=%s, "
+                    "vs_cs_pf_total_burn=%s, v_plasma_loop_burn=%s, "
+                    "t_plant_pulse_fusion_ramp=%s",
+                    self.data.times.t_plant_pulse_burn,
+                    self.data.pf_coil.vs_cs_pf_total_burn,
+                    self.data.physics.v_plasma_loop_burn,
+                    self.data.times.t_plant_pulse_fusion_ramp,
+                )
 
     def _output_ramp_up_time(self) -> None:
         """Write the central solenoid ramp-up record."""
@@ -338,48 +354,3 @@ class Pulse(Model):
             "(t_current_ramp_up_min)",
             self.data.constraints.t_current_ramp_up_min,
         )
-
-    @staticmethod
-    def calculate_burn_time(
-        vs_cs_pf_total_burn: float,
-        v_plasma_loop_burn: float,
-        t_plant_pulse_fusion_ramp: float,
-    ) -> float:
-        """Calculate the burn time for a pulsed reactor.
-
-        This routine computes the burn time for a pulsed reactor scenario,
-        based on the total Vs available in the CS and PF coils and the
-        plasma loop voltage during burn. It also checks for negative burn time
-        and reports an error if encountered.
-
-        Parameters
-        ----------
-        vs_cs_pf_total_burn :
-            Total volt-seconds in CS and PF coils available for burn [V·s].
-        v_plasma_loop_burn :
-            Plasma loop voltage during burn [V].
-        t_plant_pulse_fusion_ramp :
-            Time for fusion ramp [s].
-
-        Returns
-        -------
-        :
-            Calculated burn time [s].
-        """
-        t_plant_pulse_burn = _burn_time(
-            vs_cs_pf_total_burn, v_plasma_loop_burn, t_plant_pulse_fusion_ramp
-        )
-
-        if t_plant_pulse_burn < 0.0e0:
-            logger.error(
-                "Negative burn time available; reduce t_plant_pulse_fusion_ramp or "
-                "raise PF coil V-s capability. t_plant_pulse_burn=%s, "
-                "vs_cs_pf_total_burn=%s, v_plasma_loop_burn=%s, "
-                "t_plant_pulse_fusion_ramp=%s",
-                t_plant_pulse_burn,
-                vs_cs_pf_total_burn,
-                v_plasma_loop_burn,
-                t_plant_pulse_fusion_ramp,
-            )
-
-        return t_plant_pulse_burn
