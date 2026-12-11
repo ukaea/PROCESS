@@ -253,30 +253,28 @@ def _vessel_bottom(z_tf_inside_half, dz_shld_vv_gap, dz_vv_lower):
     return z_tf_inside_half - dz_shld_vv_gap - dz_vv_lower
 
 
-def _vessel_symmetric_height(z_bottom):
-    """Calculate the average half-height for a symmetric vessel (m)."""
-    z_top = z_bottom
+def _vessel_average_half_height(z_top: float, z_bottom: float) -> float:
+    """Average the resolved upper and lower vessel half-heights [m]."""
     return 0.5 * (z_top + z_bottom)
 
 
-def _vessel_asymmetric_height(
-    z_bottom, dz_blkt_upper, dz_shld_upper, z_plasma_xpoint_upper, radial_gaps
-):
-    """Calculate the average half-height for an asymmetric vessel (m)."""
-    (
-        dr_fw_plasma_gap_inboard,
-        dr_fw_plasma_gap_outboard,
-        dr_fw_inboard,
-        dr_fw_outboard,
-    ) = radial_gaps
+def _vessel_asymmetric_top(
+    dz_blkt_upper: float,
+    dz_shld_upper: float,
+    z_plasma_xpoint_upper: float,
+    dr_fw_plasma_gap_inboard: float,
+    dr_fw_plasma_gap_outboard: float,
+    dr_fw_inboard: float,
+    dr_fw_outboard: float,
+) -> float:
+    """Calculate the upper half-height of an asymmetric vessel [m]."""
     z_top = z_plasma_xpoint_upper + 0.5 * (
         dr_fw_plasma_gap_inboard
         + dr_fw_plasma_gap_outboard
         + dr_fw_inboard
         + dr_fw_outboard
     )
-    z_top = z_top + dz_blkt_upper + dz_shld_upper
-    return 0.5 * (z_top + z_bottom)
+    return z_top + dz_blkt_upper + dz_shld_upper
 
 
 def _dshaped_vessel_volumes(
@@ -1094,19 +1092,17 @@ class VacuumVessel(Model):
         """
         z_bottom = _vessel_bottom(z_tf_inside_half, dz_shld_vv_gap, dz_vv_lower)
         if n_divertors == 2:
-            return _vessel_symmetric_height(z_bottom)
-        return _vessel_asymmetric_height(
-            z_bottom,
+            return _vessel_average_half_height(z_bottom, z_bottom)
+        z_top = _vessel_asymmetric_top(
             dz_blkt_upper,
             dz_shld_upper,
             z_plasma_xpoint_upper,
-            (
-                dr_fw_plasma_gap_inboard,
-                dr_fw_plasma_gap_outboard,
-                dr_fw_inboard,
-                dr_fw_outboard,
-            ),
+            dr_fw_plasma_gap_inboard,
+            dr_fw_plasma_gap_outboard,
+            dr_fw_inboard,
+            dr_fw_outboard,
         )
+        return _vessel_average_half_height(z_top, z_bottom)
 
     @staticmethod
     def calculate_dshaped_vessel_volumes(

@@ -308,10 +308,10 @@ def _tf_conversion_space(
     dump_voltage_current: float,
     tfackw: float,
     load_centre_kv: float,
-    dump_resistors: tuple[float, float],
+    ndumpr: float,
+    r1emj: float,
 ) -> tuple[float, float, float]:
     """Calculate floor areas [m2] and building volume [m3]."""
-    ndumpr, r1emj = dump_resistors
     fspc1 = 0.15e0  # power supply floor space coefficient
     fspc2 = 0.8e0  # circuit breaker floor space coefficient
     fspc3 = 0.4e0  # load centre floor space coefficient
@@ -614,10 +614,10 @@ def _pf_circuit_induction(
     n_pf_cs_plasma_circuits: int,
     c_pf_coil_turn: np.ndarray,
     ind_pf_cs_plasma_mutual: np.ndarray,
-    timing: tuple[int, float],
+    n_points: int,
+    delktim: float,
 ) -> tuple[float, float, np.ndarray]:
     """Sum coupled voltages [V], MVA and flux linkage [Wb] for one coil."""
-    n_points, delktim = timing
     voltage_mva = np.zeros(2)
     inductxcurrent = np.zeros(n_points)
     for idx_circuit in range(n_pf_cs_plasma_circuits):
@@ -643,10 +643,10 @@ def _pf_inductive_demand(
     c_pf_coil_turn: np.ndarray,
     ind_pf_cs_plasma_mutual: np.ndarray,
     res_pf_circuit_total: np.ndarray,
-    timing: tuple[int, float],
+    n_points: int,
+    delktim: float,
 ) -> tuple[np.ndarray, np.ndarray, float, float, float]:
     """Calculate PF voltages, stored energies [J] and peak supply terms."""
-    n_points, _ = timing
     n_pf_coil_groups = len(group_sizes)
     powpfii = np.zeros((NGC2,))
     vpfi = np.zeros((NGC2,))
@@ -671,7 +671,8 @@ def _pf_inductive_demand(
                     n_pf_cs_plasma_circuits,
                     c_pf_coil_turn,
                     ind_pf_cs_plasma_mutual,
-                    timing,
+                    n_points,
+                    delktim,
                 )
             )
 
@@ -996,15 +997,16 @@ def _pf_resistive_power_mw(srcktpm: float) -> float:
 
 
 def _pulsed_ac_load_mw(
-    coil_loads_mw: tuple[float, float, float],
+    ppfmw: float,
+    bdvmw: float,
+    ptfmw: float,
     crymw: float,
     vachtmw: float,
     p_coolant_pump_elec_total_mw: float,
     p_tritium_plant_electric_mw: float,
     pheatingmw: float,
 ) -> float:
-    """Sum pulsed AC loads [MW]; coil loads are PF, divertor, and TF."""
-    ppfmw, bdvmw, ptfmw = coil_loads_mw
+    """Sum pulsed AC loads [MW] in their original order."""
     return (
         ppfmw
         + bdvmw
@@ -1073,13 +1075,12 @@ def _plant_secondary_heat_mw(
     p_plasma_ohmic_mw: float,
     p_hcd_electric_loss_mw: float,
     p_coolant_pump_loss_total_mw: float,
-    secondary_heat_mw: tuple[float, float, float],
+    p_div_secondary_heat_mw: float,
+    p_shld_secondary_heat_mw: float,
+    p_hcd_secondary_heat_mw: float,
     p_tf_nuclear_heat_mw: float,
 ) -> float:
-    """Sum secondary heat; the cooling loads are divertor, shield, and HCD [MW]."""
-    p_div_secondary_heat_mw, p_shld_secondary_heat_mw, p_hcd_secondary_heat_mw = (
-        secondary_heat_mw
-    )
+    """Sum secondary heat [MW] in the original order."""
     return (
         p_plant_core_systems_elec_mw
         - p_plasma_ohmic_mw
@@ -1143,30 +1144,19 @@ def _recirculating_fraction(
     ) / p_plant_electric_gross_mw
 
 
-def _pulse_power_profiles(
+def _phase_power_profiles(
     n_steps: int,
-    steady_loads_mw: tuple[float, float, float, float, float],
     p_pf_electric_supplies_mw: float,
-    burn_powers_mw: tuple[float, float, float, float],
-) -> tuple[np.ndarray, ...]:
-    """Build pulse profiles [MW] from steady and phase-dependent loads.
-
-    Steady loads are base, cryogenic, tritium, vacuum, and TF, in order.
-    Burn powers are coolant pumps, HCD, fusion, and gross electric power.
-    """
-    pump_mw, hcd_mw, fusion_mw, gross_mw = burn_powers_mw
-    fusion = _burn_phase_profile(n_steps, fusion_mw)
-    base, cryo, tritium, vacuum, tf = (
-        _constant_load_profile(n_steps, load_mw) for load_mw in steady_loads_mw
-    )
+    pump_mw: float,
+    hcd_mw: float,
+    gross_mw: float,
+) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
+    """Build PF, coolant pump, HCD and gross electric pulse profiles [MW]."""
     pf = _pf_supply_profile(n_steps, p_pf_electric_supplies_mw)
     pump = _burn_phase_profile(n_steps, -pump_mw)
     hcd = _burn_phase_profile(n_steps, -hcd_mw)
     gross = _burn_phase_profile(n_steps, gross_mw)
-    net = _net_electric_profile_mw(
-        gross, (base, cryo, tritium, vacuum, tf, pf, pump, hcd)
-    )
-    return base, gross, net, hcd, pump, tf, pf, vacuum, tritium, cryo, fusion
+    return pf, pump, hcd, gross
 
 
 def _constant_load_profile(n_steps: int, load_mw: float) -> np.ndarray:
@@ -1189,11 +1179,23 @@ def _pf_supply_profile(n_steps: int, supply_mw: float) -> np.ndarray:
     return profile
 
 
-def _net_electric_profile_mw(
-    gross_mw: np.ndarray, load_profiles_mw: tuple[np.ndarray, ...]
+def _net_with_steady_loads_mw(
+    gross: np.ndarray,
+    base: np.ndarray,
+    cryo: np.ndarray,
+    tritium: np.ndarray,
+    vacuum: np.ndarray,
+    tf: np.ndarray,
 ) -> np.ndarray:
-    """Apply the signed loads in order to the gross profile without mutation."""
-    return reduce(add, load_profiles_mw, gross_mw)
+    """Apply signed steady loads to the gross profile [MW]."""
+    return reduce(add, (gross, base, cryo, tritium, vacuum, tf))
+
+
+def _net_with_pulse_loads_mw(
+    net_steady: np.ndarray, pf: np.ndarray, pump: np.ndarray, hcd: np.ndarray
+) -> np.ndarray:
+    """Apply signed pulse loads [MW] to the running total."""
+    return reduce(add, (net_steady, pf, pump, hcd))
 
 
 def _pulse_net_electric_energy(
@@ -1209,9 +1211,16 @@ def _pulse_net_electric_energy(
 
 
 def _power_profiles_adapter(
-    steady_loads_mw: tuple[float, float, float, float, float],
+    p_plant_electric_base_total_mw: float,
+    p_cryo_plant_electric_mw: float,
+    p_tritium_plant_electric_mw: float,
+    vachtmw: float,
+    p_tf_electric_supplies_mw: float,
     p_pf_electric_supplies_mw: float,
-    burn_powers_mw: tuple[float, float, float, float],
+    p_coolant_pump_elec_total_mw: float,
+    p_hcd_electric_total_mw: float,
+    p_fusion_total_mw: float,
+    p_plant_electric_gross_mw: float,
     p_plant_electric_net_mw: float,
     pulse_timings: PulseTimings,
 ) -> tuple[
@@ -1230,13 +1239,22 @@ def _power_profiles_adapter(
     np.ndarray,
 ]:
     """Check the burn mismatch before integrating the newly built profiles."""
-    profiles = _pulse_power_profiles(
-        pulse_timings.n_pulse_points_total,
-        steady_loads_mw,
+    n_steps = pulse_timings.n_pulse_points_total
+    fusion = _burn_phase_profile(n_steps, p_fusion_total_mw)
+    base = _constant_load_profile(n_steps, p_plant_electric_base_total_mw)
+    cryo = _constant_load_profile(n_steps, p_cryo_plant_electric_mw)
+    tritium = _constant_load_profile(n_steps, p_tritium_plant_electric_mw)
+    vacuum = _constant_load_profile(n_steps, vachtmw)
+    tf = _constant_load_profile(n_steps, p_tf_electric_supplies_mw)
+    pf, pump, hcd, gross = _phase_power_profiles(
+        n_steps,
         p_pf_electric_supplies_mw,
-        burn_powers_mw,
+        p_coolant_pump_elec_total_mw,
+        p_hcd_electric_total_mw,
+        p_plant_electric_gross_mw,
     )
-    p_plant_electric_net_profile_mw = profiles[2]
+    net_steady = _net_with_steady_loads_mw(gross, base, cryo, tritium, vacuum, tf)
+    p_plant_electric_net_profile_mw = _net_with_pulse_loads_mw(net_steady, pf, pump, hcd)
     if not np.isclose(p_plant_electric_net_profile_mw[3], p_plant_electric_net_mw):
         logger.error(
             "Calculated net electric power during burn does not match input value."
@@ -1247,7 +1265,21 @@ def _power_profiles_adapter(
     energy_made_kwh, energy_made_mj = _pulse_net_electric_energy(
         p_plant_electric_net_profile_mw, pulse_timings.total_pulse_cumulative
     )
-    return energy_made_kwh, energy_made_mj, *profiles
+    return (
+        energy_made_kwh,
+        energy_made_mj,
+        base,
+        gross,
+        p_plant_electric_net_profile_mw,
+        hcd,
+        pump,
+        tf,
+        pf,
+        vacuum,
+        tritium,
+        cryo,
+        fusion,
+    )
 
 
 class Power(Model):
@@ -1497,7 +1529,8 @@ class Power(Model):
             c_pf_coil_turn,
             ind_pf_cs_plasma_mutual,
             res_pf_circuit_total,
-            (pulse_timings.n_pf_active_points_total, delktim),
+            pulse_timings.n_pf_active_points_total,
+            delktim,
         )
 
         for idx_time_interval in range(pulse_timings.n_pf_active_points_intervals):
@@ -1698,7 +1731,9 @@ class Power(Model):
 
         #  Total pulsed power system load, MW
         self.data.heat_transport.pacpmw = _pulsed_ac_load_mw(
-            (ppfmw, bdvmw, ptfmw),
+            ppfmw,
+            bdvmw,
+            ptfmw,
             crymw,
             self.data.heat_transport.vachtmw,
             self.data.heat_transport.p_coolant_pump_elec_total_mw,
@@ -2651,11 +2686,9 @@ class Power(Model):
             self.data.physics.p_plasma_ohmic_mw,
             self.data.heat_transport.p_hcd_electric_loss_mw,
             self.data.heat_transport.p_coolant_pump_loss_total_mw,
-            (
-                self.data.heat_transport.p_div_secondary_heat_mw,
-                self.data.heat_transport.p_shld_secondary_heat_mw,
-                self.data.heat_transport.p_hcd_secondary_heat_mw,
-            ),
+            self.data.heat_transport.p_div_secondary_heat_mw,
+            self.data.heat_transport.p_shld_secondary_heat_mw,
+            self.data.heat_transport.p_hcd_secondary_heat_mw,
             self.data.fwbs.p_tf_nuclear_heat_mw,
         )
 
@@ -3353,7 +3386,8 @@ class Power(Model):
             _tf_dump_voltage_current(v_tf_coil_dump_quench_kv, itfka),
             tfackw,
             load_centre_kv,
-            (ndumpr, r1emj),
+            ndumpr,
+            r1emj,
         )
         xpwrmw = _tf_ac_inductive_mw(xpower)
         p_tf_electric_supplies_mw = _tf_sc_supply_mw(
@@ -3586,20 +3620,16 @@ class Power(Model):
         - Negative values indicate power consumption (loads).
         """
         return _power_profiles_adapter(
-            (
-                p_plant_electric_base_total_mw,
-                p_cryo_plant_electric_mw,
-                p_tritium_plant_electric_mw,
-                vachtmw,
-                p_tf_electric_supplies_mw,
-            ),
+            p_plant_electric_base_total_mw,
+            p_cryo_plant_electric_mw,
+            p_tritium_plant_electric_mw,
+            vachtmw,
+            p_tf_electric_supplies_mw,
             p_pf_electric_supplies_mw,
-            (
-                p_coolant_pump_elec_total_mw,
-                p_hcd_electric_total_mw,
-                p_fusion_total_mw,
-                p_plant_electric_gross_mw,
-            ),
+            p_coolant_pump_elec_total_mw,
+            p_hcd_electric_total_mw,
+            p_fusion_total_mw,
+            p_plant_electric_gross_mw,
             p_plant_electric_net_mw,
             pulse_timings,
         )

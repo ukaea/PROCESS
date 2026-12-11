@@ -1070,18 +1070,6 @@ class PlasmaCurrent(Model):
         )
 
     @staticmethod
-    def calculate_cyclindrical_plasma_current(
-        rminor: float, rmajor: float, q95: float, b_plasma_toroidal_on_axis: float
-    ) -> float:
-        """Compatibility wrapper for :func:`cylindrical_plasma_current`."""
-        return cylindrical_plasma_current(
-            rminor=rminor,
-            rmajor=rmajor,
-            q95=q95,
-            b_plasma_toroidal_on_axis=b_plasma_toroidal_on_axis,
-        )
-
-    @staticmethod
     def plascar_bpol(
         aspect: float, eps: float, kappa: float, triang: float
     ) -> tuple[float, float, float, float]:
