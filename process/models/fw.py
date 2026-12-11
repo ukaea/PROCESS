@@ -121,12 +121,14 @@ def calculate_elliptical_first_wall_areas(
 
 
 def _covered_areas(
-    f_blocked: float,
+    f_ster_div_single: float,
+    n_divertors: int,
     f_a_fw_outboard_hcd: float,
     a_fw_inboard_full_coverage: float,
     a_fw_outboard_full_coverage: float,
 ) -> tuple[float, float, float]:
     """Return the covered inboard, outboard and total areas (m²)."""
+    f_blocked = n_divertors * f_ster_div_single
     a_fw_outboard = a_fw_outboard_full_coverage * (
         1.0e0 - f_blocked - f_a_fw_outboard_hcd
     )
@@ -145,20 +147,20 @@ def apply_first_wall_coverage_factors(
 
     Parameters
     ----------
-    n_divertors : int
+    n_divertors :
         Number of divertors (1 or 2).
-    f_ster_div_single : float
+    f_ster_div_single :
         Fractional area of first wall sterically blocked by single divertor.
-    f_a_fw_outboard_hcd : float
+    f_a_fw_outboard_hcd :
         Fractional area of outboard first wall covered by high heat flux components.
-    a_fw_inboard_full_coverage : float
+    a_fw_inboard_full_coverage :
         First wall inboard area assuming 100% coverage [m^2].
-    a_fw_outboard_full_coverage : float
+    a_fw_outboard_full_coverage :
         First wall outboard area assuming 100% coverage [m^2].
 
     Returns
     -------
-    tuple[float, float, float]
+    :
         Contains first wall inboard area, outboard area, and total area [m^2].
 
     Raises
@@ -166,20 +168,13 @@ def apply_first_wall_coverage_factors(
     ProcessValueError
         If the covered outboard area is not positive.
     """
-    if n_divertors == 2:
-        areas = _double_null_areas(
-            f_ster_div_single,
-            f_a_fw_outboard_hcd,
-            a_fw_inboard_full_coverage,
-            a_fw_outboard_full_coverage,
-        )
-    else:
-        areas = _covered_areas(
-            f_ster_div_single,
-            f_a_fw_outboard_hcd,
-            a_fw_inboard_full_coverage,
-            a_fw_outboard_full_coverage,
-        )
+    areas = _covered_areas(
+        f_ster_div_single,
+        n_divertors,
+        f_a_fw_outboard_hcd,
+        a_fw_inboard_full_coverage,
+        a_fw_outboard_full_coverage,
+    )
     if areas[1] <= 0.0e0:
         raise ProcessValueError(
             "fhole+f_ster_div_single+f_a_fw_outboard_hcd is too high "
@@ -190,53 +185,21 @@ def apply_first_wall_coverage_factors(
     return areas
 
 
-def _double_null_areas(
-    f_ster_div_single: float,
-    f_a_fw_outboard_hcd: float,
-    a_fw_inboard_full_coverage: float,
-    a_fw_outboard_full_coverage: float,
-) -> tuple[float, float, float]:
-    """Return covered areas (m²) for two divertors."""
-    a_fw_outboard = a_fw_outboard_full_coverage * (
-        1.0e0 - 2.0e0 * f_ster_div_single - f_a_fw_outboard_hcd
-    )
-    a_fw_inboard = a_fw_inboard_full_coverage * (1.0e0 - 2.0e0 * f_ster_div_single)
-    return a_fw_inboard, a_fw_outboard, a_fw_inboard + a_fw_outboard
-
-
 def calculate_total_fw_channels(
     a_fw_inboard: float, a_fw_outboard: float, len_fw_channel: float, dx_fw_module: float
 ) -> tuple[int, int]:
-    """Calculate the total number of first wall channels for inboard and outboard
-    sections.
+    """Return truncated inboard and outboard first-wall channel counts.
 
-    Parameters
-    ----------
-    a_fw_inboard :
-        Area of the inboard first wall section [m^2].
-    a_fw_outboard :
-        Area of the outboard first wall section [m^2].
-    len_fw_channel :
-        Length of each first wall channel [m].
-    dx_fw_module :
-        Toroidal width of each first wall module [m].
-
-    Returns
-    -------
-    tuple
-        Number of inboard and outboard first wall channels.
+    The wall areas are in m²; the channel length and module width are in m.
     """
     n_fw_inboard_channels = a_fw_inboard / (len_fw_channel * dx_fw_module)
     n_fw_outboard_channels = a_fw_outboard / (len_fw_channel * dx_fw_module)
     return int(n_fw_inboard_channels), int(n_fw_outboard_channels)
 
 
-def _wall_thicknesses(
-    radius_fw_channel: float, dr_fw_wall: float
-) -> tuple[float, float]:
-    """Return the inboard and outboard radial first-wall thicknesses (m)."""
-    dr_fw = 2 * radius_fw_channel + 2 * dr_fw_wall
-    return dr_fw, dr_fw
+def _wall_thickness(radius_fw_channel: float, dr_fw_wall: float) -> float:
+    """Return the radial wall thickness around a coolant channel (m)."""
+    return 2 * radius_fw_channel + 2 * dr_fw_wall
 
 
 def _scaled_flux(factor: float, flux: float) -> float:
@@ -303,112 +266,30 @@ def _coolant_outlet_flow(
     return mass_flux, mass_flux / outlet_density
 
 
-def calculate_first_wall_coolant_conditions(
-    a_fw_channel: float,
-    nuclear_heat_per_area: float,
+def _peak_linear_load(
+    f_fw_peak: float,
+    pden_fw_nuclear: float,
     pflux_fw_rad: float,
-    inlet_density: float,
-    outlet_density: float,
-    inlet_heat_capacity: float,
-    outlet_heat_capacity: float,
     dx_fw_module: float,
-    len_fw_channel: float,
-    temp_fw_coolant_out: float,
-    temp_fw_coolant_in: float,
-    temp_fw_peak: float,
-) -> tuple[float, float, float, float, float, float, float]:
-    """Calculate first-wall coolant conditions and the wall material temperature [K]."""
-    den_fw_coolant_average = _mean(inlet_density, outlet_density)
-    heatcap_fw_coolant_average = _mean(inlet_heat_capacity, outlet_heat_capacity)
-    load, mflow_fw_coolant = _channel_heat_balance(
-        nuclear_heat_per_area,
-        pflux_fw_rad,
-        dx_fw_module,
-        len_fw_channel,
-        heatcap_fw_coolant_average,
-        temp_fw_coolant_out,
-        temp_fw_coolant_in,
-    )
-    mflux_fw_coolant, vel_fw_coolant_average = _coolant_outlet_flow(
-        mflow_fw_coolant, a_fw_channel, outlet_density
-    )
-    temp_k = _mean(temp_fw_coolant_out, temp_fw_peak)
-    return (
-        den_fw_coolant_average,
-        heatcap_fw_coolant_average,
-        load,
-        mflow_fw_coolant,
-        mflux_fw_coolant,
-        vel_fw_coolant_average,
-        temp_k,
-    )
-
-
-def calculate_first_wall_peak_temperature(
-    temp_k: float,
-    fw_th_conductivity: float,
-    mflux_fw_coolant: float,
-    outlet_coolant_properties: tuple[float, float, float, float],
-    radius_fw_channel: float,
-    roughness_fw_channel: float,
-    heat_loads: tuple[float, float, float],
-    channel_geometry: tuple[float, float, float, float],
-    f_fw_peak: float,
-    temp_fw_coolant_out: float,
-) -> tuple[float, float, float, float, float, float]:
-    """Calculate first-wall thermal properties and peak temperature [K]."""
-    (
-        outlet_density,
-        outlet_heat_capacity,
-        outlet_viscosity,
-        outlet_thermal_conductivity,
-    ) = outlet_coolant_properties
-    tkfw = eurofer97_thermal_conductivity(
-        temp=temp_k, fw_th_conductivity=fw_th_conductivity
-    )
-    hcoeff = gnielinski_heat_transfer_coefficient(
-        mflux_coolant=mflux_fw_coolant,
-        den_coolant=outlet_density,
-        radius_channel=radius_fw_channel,
-        heatcap_coolant=outlet_heat_capacity,
-        visc_coolant=outlet_viscosity,
-        thermcond_coolant=outlet_thermal_conductivity,
-        roughness_channel=roughness_fw_channel,
-    )
-    deltat_solid_1D, deltat_solid, deltat_coolant, tpeakfw = _wall_temperature(
-        heat_loads=heat_loads,
-        channel_geometry=channel_geometry,
-        f_fw_peak=f_fw_peak,
-        tkfw=tkfw,
-        hcoeff=hcoeff,
-        temp_out=temp_fw_coolant_out,
-    )
-    return tkfw, hcoeff, deltat_solid_1D, deltat_solid, deltat_coolant, tpeakfw
-
-
-def _wall_temperature(
-    heat_loads: tuple[float, float, float],
-    channel_geometry: tuple[float, float, float, float],
-    f_fw_peak: float,
-    tkfw: float,
-    hcoeff: float,
-    temp_out: float,
-) -> tuple[float, float, float, float]:
-    """Return 1-D solid, Model C solid, and film drops and peak temperature [K].
-
-    Heat loads are nuclear power density [W/m³], radiation flux [W/m²],
-    and mean linear load [W/m]. Geometry is module width, channel radius,
-    first-wall thickness, and channel wall thickness, all in m. The wall
-    conductivity is in W/(m K) and the film coefficient in W/(m² K).
-    """
-    pden_fw_nuclear, pflux_fw_rad, load = heat_loads
-    dx_fw_module, radius_fw_channel, dr_fw, dr_fw_wall = channel_geometry
-
+    dr_fw: float,
+) -> float:
+    """Return the peak linear load [W/m] used by Models B and C."""
     # Half the nuclear heat is absorbed in the plasma-facing wall; on average
-    # it traverses half the wall thickness. Models B and C use this peak load.
-    onedload = f_fw_peak * (
+    # it traverses half the wall thickness.
+    return f_fw_peak * (
         pden_fw_nuclear * dx_fw_module * dr_fw / 4 + pflux_fw_rad * dx_fw_module
     )
+
+
+def _wall_solid_drops(
+    onedload: float,
+    dx_fw_module: float,
+    radius_fw_channel: float,
+    dr_fw: float,
+    dr_fw_wall: float,
+    tkfw: float,
+) -> tuple[float, float]:
+    """Return the Model B and Model C solid temperature drops [K], in order."""
     # Model B is for comparison; it neglects hotter material between channels.
     # Model A (LeClaire circular pipes) was removed in GitHub #389.
     effective_area_for_heat_transfer = 2 * radius_fw_channel
@@ -423,10 +304,19 @@ def _wall_temperature(
     mean_width = (dx_fw_module + np.pi * radius_fw_channel) / 2
     deltat_solid = onedload * mean_distance / (tkfw * mean_width)
 
-    # The film drop uses the mean channel load, not the peak solid load.
-    deltat_coolant = load / (2 * np.pi * radius_fw_channel * hcoeff)
-    tpeakfw = temp_out + deltat_solid + deltat_coolant
-    return deltat_solid_1D, deltat_solid, deltat_coolant, tpeakfw
+    return deltat_solid_1D, deltat_solid
+
+
+def _wall_film_drop(load: float, radius_fw_channel: float, hcoeff: float) -> float:
+    """Return the film temperature drop [K] from the mean channel load."""
+    return load / (2 * np.pi * radius_fw_channel * hcoeff)
+
+
+def _wall_peak_temperature(
+    temp_out: float, deltat_solid: float, deltat_coolant: float
+) -> float:
+    """Return the peak wall temperature [K] from the Model C and film drops."""
+    return temp_out + deltat_solid + deltat_coolant
 
 
 class FirstWall(Model):
@@ -490,6 +380,11 @@ class FirstWall(Model):
                 dr_fw_plasma_gap_outboard=self.data.build.dr_fw_plasma_gap_outboard,
             )
 
+        self._set_covered_geometry()
+        self._set_surface_loads()
+
+    def _set_covered_geometry(self):
+        """Commit covered areas, channel counts, thicknesses and pipe bends."""
         (
             self.data.first_wall.a_fw_inboard,
             self.data.first_wall.a_fw_outboard,
@@ -512,10 +407,8 @@ class FirstWall(Model):
             self.data.fwbs.dx_fw_module,
         )
 
-        (self.data.build.dr_fw_inboard, self.data.build.dr_fw_outboard) = (
-            _wall_thicknesses(
-                self.data.fwbs.radius_fw_channel, self.data.fwbs.dr_fw_wall
-            )
+        self.data.build.dr_fw_inboard = self.data.build.dr_fw_outboard = _wall_thickness(
+            self.data.fwbs.radius_fw_channel, self.data.fwbs.dr_fw_wall
         )
 
         (
@@ -527,6 +420,8 @@ class FirstWall(Model):
             b_bz_liq=self.data.fwbs.b_bz_liq,
         )
 
+    def _set_surface_loads(self):
+        """Set surface loads in neutron, radiation, constraint and alpha order."""
         if self.data.physics.i_pflux_fw_neutron == 1:
             self.data.physics.pflux_fw_neutron_mw = _scaled_flux(
                 self.data.physics.ffwal,
@@ -628,28 +523,28 @@ class FirstWall(Model):
             pressure=self.data.fwbs.pres_fw_coolant,
         )
 
-        (
-            den_fw_coolant_average,
-            heatcap_fw_coolant_average,
-            load,
-            mflow_fw_coolant,
-            mflux_fw_coolant,
-            vel_fw_coolant_average,
-            temp_k,
-        ) = calculate_first_wall_coolant_conditions(
-            a_fw_channel,
-            nuclear_heat_per_area,
-            pflux_fw_rad,
-            inlet_coolant_properties.density,
-            outlet_coolant_properties.density,
+        den_fw_coolant_average = _mean(
+            inlet_coolant_properties.density, outlet_coolant_properties.density
+        )
+        heatcap_fw_coolant_average = _mean(
             inlet_coolant_properties.specific_heat_const_p,
             outlet_coolant_properties.specific_heat_const_p,
+        )
+        load, mflow_fw_coolant = _channel_heat_balance(
+            nuclear_heat_per_area,
+            pflux_fw_rad,
             self.data.fwbs.dx_fw_module,
             self.data.fwbs.len_fw_channel,
+            heatcap_fw_coolant_average,
             self.data.fwbs.temp_fw_coolant_out,
             self.data.fwbs.temp_fw_coolant_in,
-            self.data.fwbs.temp_fw_peak,
         )
+        mflux_fw_coolant, vel_fw_coolant_average = _coolant_outlet_flow(
+            mflow_fw_coolant, a_fw_channel, outlet_coolant_properties.density
+        )
+
+        # Wall material mean uses the previous peak estimate under the armour.
+        temp_k = _mean(self.data.fwbs.temp_fw_coolant_out, self.data.fwbs.temp_fw_peak)
 
         # Print debug info if temperature too low/high or NaN/Inf
         if np.isnan(temp_k):
@@ -659,29 +554,37 @@ class FirstWall(Model):
                 "First wall temperature (temp_k) out of range [100-1500] K: %s", temp_k
             )
 
-        (tkfw, hcoeff, deltat_solid_1D, deltat_solid, deltat_coolant, tpeakfw) = (
-            calculate_first_wall_peak_temperature(
-                temp_k,
-                self.data.fwbs.fw_th_conductivity,
-                mflux_fw_coolant,
-                (
-                    outlet_coolant_properties.density,
-                    outlet_coolant_properties.specific_heat_const_p,
-                    outlet_coolant_properties.viscosity,
-                    outlet_coolant_properties.thermal_conductivity,
-                ),
-                radius_fw_channel,
-                self.data.fwbs.roughness_fw_channel,
-                (pden_fw_nuclear, pflux_fw_rad, load),
-                (
-                    self.data.fwbs.dx_fw_module,
-                    radius_fw_channel,
-                    dr_fw,
-                    self.data.fwbs.dr_fw_wall,
-                ),
-                self.data.fwbs.f_fw_peak,
-                self.data.fwbs.temp_fw_coolant_out,
-            )
+        # Thermal conductivity of first wall material (W/m.K)
+        tkfw = eurofer97_thermal_conductivity(
+            temp=temp_k, fw_th_conductivity=self.data.fwbs.fw_th_conductivity
+        )
+
+        # Heat transfer coefficient (W m^-2 K^-1)
+        hcoeff = gnielinski_heat_transfer_coefficient(
+            mflux_coolant=mflux_fw_coolant,
+            den_coolant=outlet_coolant_properties.density,
+            radius_channel=radius_fw_channel,
+            heatcap_coolant=outlet_coolant_properties.specific_heat_const_p,
+            visc_coolant=outlet_coolant_properties.viscosity,
+            thermcond_coolant=outlet_coolant_properties.thermal_conductivity,
+            roughness_channel=self.data.fwbs.roughness_fw_channel,
+        )
+
+        dx_fw_module = self.data.fwbs.dx_fw_module
+        onedload = _peak_linear_load(
+            self.data.fwbs.f_fw_peak, pden_fw_nuclear, pflux_fw_rad, dx_fw_module, dr_fw
+        )
+        deltat_solid_1D, deltat_solid = _wall_solid_drops(
+            onedload,
+            dx_fw_module,
+            radius_fw_channel,
+            dr_fw,
+            self.data.fwbs.dr_fw_wall,
+            tkfw,
+        )
+        deltat_coolant = _wall_film_drop(load, radius_fw_channel, hcoeff)
+        tpeakfw = _wall_peak_temperature(
+            self.data.fwbs.temp_fw_coolant_out, deltat_solid, deltat_coolant
         )
 
         if output:
