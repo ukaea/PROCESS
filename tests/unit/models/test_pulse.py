@@ -1246,7 +1246,11 @@ def test_tohswg(tohswgparam, monkeypatch, pulse):
 
     monkeypatch.setattr(pulse.data.pulse, "i_pulsed_plant", tohswgparam.i_pulsed_plant)
 
-    pulse.tohswg()
+    # Needs to be non-zero to avoid divide by 0 error, does not change
+    # t_current_ramp_up_min
+    monkeypatch.setattr(pulse.data.physics, "v_plasma_loop_burn", 1e-6)
+
+    pulse.run()
 
     assert pulse.data.constraints.t_current_ramp_up_min == pytest.approx(
         tohswgparam.expected_tohsmn
