@@ -1168,7 +1168,7 @@ class PlasmaConfinementTime(Model):
         t_electron_energy_confinement = _apply_confinement_factor(
             hfact, t_global_confinement_scaling
         )
-        t_ion_energy_confinement = t_global_confinement_scaling
+        t_ion_energy_confinement = t_electron_energy_confinement
 
         (
             pden_ion_transport_loss_mw,

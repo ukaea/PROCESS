@@ -392,7 +392,24 @@ def _calculate_total_ion_heating_power(
     p_hcd_injected_ions_mw: float,
     p_electron_ion_equilibration_mw: float,
 ) -> float:
-    """Return ion heating [MW]; positive equilibration transfers power to ions."""
+    """Return ion heating [MW]; positive equilibration transfers power to ions.
+
+    Parameters
+    ----------
+    p_alpha_heating_ions_mw :
+        Alpha particle heating power to ions [MW].
+    p_non_alpha_charged_mw :
+        Non-alpha charged particle heating power [MW].
+    p_hcd_injected_ions_mw :
+        Heating power from HCD injection to ions [MW].
+    p_electron_ion_equilibration_mw :
+        Electron-ion equilibration power [MW]; positive transfers power to ions.
+
+    Returns
+    -------
+    :
+        Total ion heating power [MW].
+    """
     return (
         (p_alpha_heating_ions_mw + p_non_alpha_charged_mw)
         + p_hcd_injected_ions_mw
@@ -405,7 +422,22 @@ def _calculate_total_electron_heating_power(
     p_hcd_injected_electrons_mw: float,
     p_plasma_ohmic_mw: float,
 ) -> float:
-    """Return electron heating [MW] from alpha, injected, and ohmic sources."""
+    """Return electron heating [MW] from alpha, injected, and ohmic sources.
+
+    Parameters
+    ----------
+    p_alpha_heating_electrons_mw :
+        Alpha particle heating power to electrons [MW].
+    p_hcd_injected_electrons_mw :
+        Heating power from HCD injection to electrons [MW].
+    p_plasma_ohmic_mw :
+        Ohmic heating power [MW].
+
+    Returns
+    -------
+    :
+        Total electron heating power [MW].
+    """
     return p_alpha_heating_electrons_mw + p_hcd_injected_electrons_mw + p_plasma_ohmic_mw
 
 
@@ -6184,16 +6216,7 @@ def calculate_total_ion_electron_equilibration_power_density(
     nd_thermal_alphas: float,
     plasma_coulomb_log_electron_ion: float,
 ) -> float:
-    """Calculate D, T and thermal-alpha equilibration power density.
-
-    Densities are in m^-3, temperatures are in keV, and the Coulomb logarithm
-    is dimensionless. All three species use the supplied Coulomb logarithm and
-    ion temperature. A species with zero density contributes zero.
-
-    Returns the power density in MW/m^3, positive for energy transfer from electrons
-    to ions (opposite to the sign convention of :func:`rether`). Evaluating
-    this function at volume-averaged inputs is not a volume average of the
-    local power density. Impurities and other ion species are not included.
+    """Calculate plasma total ion-electron equilibration power density.
 
     Parameters
     ----------
@@ -6210,7 +6233,7 @@ def calculate_total_ion_electron_equilibration_power_density(
     nd_thermal_alphas :
         Thermal alpha density [m⁻³].
     plasma_coulomb_log_electron_ion :
-        Coulomb logarithm for electron-ion interactions.
+        Coulomb logarithm for electron-ion interactions (Λₑᵢ) [-].
 
     Returns
     -------
