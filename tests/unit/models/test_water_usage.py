@@ -2,15 +2,11 @@ from dataclasses import dataclass
 
 import pytest
 
-
-@pytest.fixture
-def water_use(process_models):
-    """Provides WaterUse object for testing.
-
-    :return water_use: initialised WaterUse object
-    :type water_use: process.water_use.WaterUse
-    """
-    return process_models.water_use
+from process.models.water_use import (
+    _cooling_towers,
+    _cooling_water_body,
+    _cooling_water_body_coeffs,
+)
 
 
 @dataclass
@@ -74,42 +70,22 @@ class CoolingTowersParam:
         ),
     ],
 )
-def test_cooling_towers(coolingtowersparam, monkeypatch, water_use):
-    for field in [
-        "airtemp",
-        "waterdens",
-        "latentheat",
-        "volheat",
-        "evapratio",
-        "evapvol",
-        "energypervol",
-        "volperenergy",
-        "waterusetower",
-    ]:
-        monkeypatch.setattr(
-            water_use.data.water_use, field, getattr(coolingtowersparam, field)
+def test_cooling_towers(coolingtowersparam):
+    evapratio, volheat, energypervol, volperenergy, evapvol, waterusetower = (
+        _cooling_towers(
+            wastetherm=coolingtowersparam.wastetherm,
+            airtemp=coolingtowersparam.airtemp,
+            waterdens=coolingtowersparam.waterdens,
+            latentheat=coolingtowersparam.latentheat,
         )
+    )
 
-    water_use.cooling_towers(wastetherm=coolingtowersparam.wastetherm, output=False)
-
-    assert water_use.data.water_use.volheat == pytest.approx(
-        coolingtowersparam.expected_volheat
-    )
-    assert water_use.data.water_use.evapratio == pytest.approx(
-        coolingtowersparam.expected_evapratio
-    )
-    assert water_use.data.water_use.evapvol == pytest.approx(
-        coolingtowersparam.expected_evapvol
-    )
-    assert water_use.data.water_use.energypervol == pytest.approx(
-        coolingtowersparam.expected_energypervol
-    )
-    assert water_use.data.water_use.volperenergy == pytest.approx(
-        coolingtowersparam.expected_volperenergy
-    )
-    assert water_use.data.water_use.waterusetower == pytest.approx(
-        coolingtowersparam.expected_waterusetower
-    )
+    assert volheat == pytest.approx(coolingtowersparam.expected_volheat)
+    assert evapratio == pytest.approx(coolingtowersparam.expected_evapratio)
+    assert evapvol == pytest.approx(coolingtowersparam.expected_evapvol)
+    assert energypervol == pytest.approx(coolingtowersparam.expected_energypervol)
+    assert volperenergy == pytest.approx(coolingtowersparam.expected_volperenergy)
+    assert waterusetower == pytest.approx(coolingtowersparam.expected_waterusetower)
 
 
 @dataclass
@@ -179,43 +155,29 @@ class CoolingWaterBodyParam:
         ),
     ],
 )
-def test_cooling_water_body(coolingwaterbodyparam, monkeypatch, water_use):
-    for field in [
-        "watertemp",
-        "windspeed",
-        "waterdens",
-        "latentheat",
-        "volheat",
-        "evapratio",
-        "energypervol",
-        "energypervol",
-        "volperenergy",
-        "wateruserecirc",
-        "wateruseonethru",
-    ]:
-        monkeypatch.setattr(
-            water_use.data.water_use, field, getattr(coolingwaterbodyparam, field)
-        )
-
-    water_use.cooling_water_body(
-        wastetherm=coolingwaterbodyparam.wastetherm, output=False
+def test_cooling_water_body(coolingwaterbodyparam):
+    (
+        evapratio,
+        _volheat,
+        energypervol,
+        volperenergy,
+        evapvol,
+        wateruserecirc,
+        wateruseonethru,
+    ) = _cooling_water_body(
+        icools=_cooling_water_body_coeffs(),
+        wastetherm=coolingwaterbodyparam.wastetherm,
+        watertemp=coolingwaterbodyparam.watertemp,
+        windspeed=coolingwaterbodyparam.windspeed,
+        waterdens=coolingwaterbodyparam.waterdens,
+        latentheat=coolingwaterbodyparam.latentheat,
     )
 
-    assert water_use.data.water_use.evapratio == pytest.approx(
-        coolingwaterbodyparam.expected_evapratio
-    )
-    assert water_use.data.water_use.evapvol == pytest.approx(
-        coolingwaterbodyparam.expected_evapvol
-    )
-    assert water_use.data.water_use.energypervol == pytest.approx(
-        coolingwaterbodyparam.expected_energypervol
-    )
-    assert water_use.data.water_use.volperenergy == pytest.approx(
-        coolingwaterbodyparam.expected_volperenergy
-    )
-    assert water_use.data.water_use.wateruserecirc == pytest.approx(
-        coolingwaterbodyparam.expected_wateruserecirc
-    )
-    assert water_use.data.water_use.wateruseonethru == pytest.approx(
+    assert evapratio == pytest.approx(coolingwaterbodyparam.expected_evapratio)
+    assert evapvol == pytest.approx(coolingwaterbodyparam.expected_evapvol)
+    assert energypervol == pytest.approx(coolingwaterbodyparam.expected_energypervol)
+    assert volperenergy == pytest.approx(coolingwaterbodyparam.expected_volperenergy)
+    assert wateruserecirc == pytest.approx(coolingwaterbodyparam.expected_wateruserecirc)
+    assert wateruseonethru == pytest.approx(
         coolingwaterbodyparam.expected_wateruseonethru
     )

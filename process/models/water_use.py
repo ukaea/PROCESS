@@ -65,21 +65,6 @@ class WaterUse(Model):
         # call subroutines for cooling mechanisms:
 
         # cooling towers
-        self.cooling_towers(wastethermeng, output=output)
-
-        # water-body cooling
-        self.cooling_water_body(wastethermeng, output=output)
-
-    def cooling_towers(self, wastetherm: float, output: bool):
-        """Water used in cooling towers
-
-        Parameters
-        ----------
-        wastetherm :
-            Thermal energy per day [MJ/day] to be cooled by this system.
-        output :
-
-        """
         (
             self.data.water_use.evapratio,
             self.data.water_use.volheat,
@@ -88,37 +73,13 @@ class WaterUse(Model):
             self.data.water_use.evapvol,
             self.data.water_use.waterusetower,
         ) = _cooling_towers(
-            wastetherm,
+            wastethermeng,
             self.data.water_use.airtemp,
             self.data.water_use.waterdens,
             self.data.water_use.latentheat,
         )
 
-        #  Output section
-        if output:
-            po.ovarre(
-                self.outfile,
-                "Volume used in cooling tower (m3/day)",
-                "(waterusetower)",
-                self.data.water_use.waterusetower,
-                "OP ",
-            )
-
-    def cooling_water_body(self, wastetherm: float, output: bool):
-        """Water evaporated in cooling through water bodies
-        Based on spreadsheet from Diehl et al. USGS Report 2013-5188, which includes
-        cooling coefficients found through fits across a dataset containing a wide range
-        of temperatures, windspeeds, and heat loading:
-        http://pubs.usgs.gov/sir/2013/5188/appendix/sir2013-5188_appendix4_fews_version_3.104.xlsx
-
-
-        Parameters
-        ----------
-        wastetherm :
-            Thermal energy per day [MJ/day] to be cooled by this system.
-        output :
-
-        """
+        # water-body cooling
         (
             self.data.water_use.evapratio,
             self.data.water_use.volheat,
@@ -129,15 +90,22 @@ class WaterUse(Model):
             self.data.water_use.wateruseonethru,
         ) = _cooling_water_body(
             _cooling_water_body_coeffs(),
-            wastetherm,
+            wastethermeng,
             self.data.water_use.watertemp,
             self.data.water_use.windspeed,
             self.data.water_use.waterdens,
             self.data.water_use.latentheat,
         )
 
-        #  Output section
         if output:
+            po.ovarre(
+                self.outfile,
+                "Volume used in cooling tower (m3/day)",
+                "(waterusetower)",
+                self.data.water_use.waterusetower,
+                "OP ",
+            )
+
             po.ovarre(
                 self.outfile,
                 "Volume used in recirculating water system (m3/day)",
