@@ -31,18 +31,18 @@ def _embedded_stress_intensity_factor(hoop_stress, t, w, a, c, phi):
     a_c = a / c
     a_t = a / t
     cos_phi = np.cos(phi)
-    cos_phi_2 = cos_phi**2.0e0
-    sin_phi_2 = np.sin(phi) ** 2.0e0
+    cos_phi_2 = cos_phi**2.0
+    sin_phi_2 = np.sin(phi) ** 2.0
 
     if a <= c:
-        q = 1.0e0 + 1.464e0 * a_c**1.65e0
-        m1 = 1.0e0
-        f_phi = (a_c**2.0e0 * cos_phi_2 + sin_phi_2) ** 0.25e0
+        q = 1.0 + 1.464 * a_c**1.65
+        m1 = 1.0
+        f_phi = (a_c**2.0 * cos_phi_2 + sin_phi_2) ** 0.25
     else:  # elif a > c:
         c_a = c / a
-        q = 1.0e0 + 1.464e0 * c_a**1.65e0
+        q = 1.0 + 1.464 * c_a**1.65
         m1 = np.sqrt(c_a)
-        f_phi = (c_a**2.0e0 * sin_phi_2 + cos_phi_2) ** 0.25e0
+        f_phi = (c_a**2.0 * sin_phi_2 + cos_phi_2) ** 0.25
 
     # compute the unitless geometric correction
     # compute the stress intensity factor
@@ -51,17 +51,17 @@ def _embedded_stress_intensity_factor(hoop_stress, t, w, a, c, phi):
         * (  # f
             (
                 m1
-                + (0.05e0 / (0.11e0 + a_c**1.5e0)) * a_t**2.0e0  # m2 *a_t^2
-                + (0.29e0 / (0.23e0 + a_c**1.5e0)) * a_t**4.0e0  # m3 *a_t^4
+                + (0.05 / (0.11 + a_c**1.5)) * a_t**2.0  # m2 *a_t^2
+                + (0.29 / (0.23 + a_c**1.5)) * a_t**4.0  # m3 *a_t^4
             )
             * (  # g
-                1.0e0
-                - (a_t**4.0e0 * np.sqrt(2.6e0 - (2.0e0 * a_t)) / (1.0e0 + 4.0e0 * a_c))
+                1.0
+                - (a_t**4.0 * np.sqrt(2.6 - (2.0 * a_t)) / (1.0 + 4.0 * a_c))
                 * abs(cos_phi)
             )
             * f_phi
             * np.sqrt(  # f_w
-                1.0e0 / np.cos(np.sqrt(a_t) * np.pi * c / (2.0e0 * w))
+                1.0 / np.cos(np.sqrt(a_t) * np.pi * c / (2.0 * w))
             )
         )
         * np.sqrt(np.pi * a / q)
@@ -85,55 +85,55 @@ def _surface_stress_intensity_factor(hoop_stress, t, w, a, c, phi):
     Ref: C. Jong, Magnet Structural Design
     Criteria Part 1: Main Structural Components and Welds 2012
     """
-    bending_stress = 0.0e0  # * 3.0 * M / (w*d**2.0)
+    bending_stress = 0.0  # * 3.0 * M / (w*d**2.0)
 
     # reuse of calc
     a_t = a / t
-    a_t_2 = a_t**2.0e0
+    a_t_2 = a_t**2.0
     sin_phi = np.sin(phi)
-    cos_phi_2 = np.cos(phi) ** 2.0e0
+    cos_phi_2 = np.cos(phi) ** 2.0
 
     if a <= c:
         # reuse of calc
         a_c = a / c
 
-        q = 1.0e0 + 1.464e0 * a_c**1.65e0
-        m1 = 1.13e0 - 0.09e0 * a_c
-        m2 = -0.54e0 + 0.89e0 / (0.2e0 + a_c)
-        m3 = 0.5e0 - 1.0e0 / (0.65e0 + a_c) + 14.0e0 * (1 - a_c) ** 24.0e0
-        g = 1.0e0 + (0.1e0 + 0.35e0 * a_t**2.0e0) * (1.0e0 - sin_phi) ** 2.0e0
-        f_phi = (a_c**2.0e0 * cos_phi_2 + sin_phi**2.0e0) ** 0.25e0
-        p = 0.2e0 + a_c + 0.6e0 * a_t
-        H1 = 1.0e0 - 0.34e0 * a_t - 0.11e0 * a * a / (c * t)
+        q = 1.0 + 1.464 * a_c**1.65
+        m1 = 1.13 - 0.09 * a_c
+        m2 = -0.54 + 0.89 / (0.2 + a_c)
+        m3 = 0.5 - 1.0 / (0.65 + a_c) + 14.0 * (1 - a_c) ** 24.0
+        g = 1.0 + (0.1 + 0.35 * a_t**2.0) * (1.0 - sin_phi) ** 2.0
+        f_phi = (a_c**2.0 * cos_phi_2 + sin_phi**2.0) ** 0.25
+        p = 0.2 + a_c + 0.6 * a_t
+        H1 = 1.0 - 0.34 * a_t - 0.11 * a * a / (c * t)
         H2 = (
             1.0
-            + (-1.22e0 - 0.12e0 * a_c) * a_t  # G21 * a / t
-            + (0.55e0 - 1.05e0 * a_c**0.75e0 + 0.47e0 * a_c**1.5e0)  # G22
+            + (-1.22 - 0.12 * a_c) * a_t  # G21 * a / t
+            + (0.55 - 1.05 * a_c**0.75 + 0.47 * a_c**1.5)  # G22
             * a_t_2
         )
     else:  # elif a > c:
         c_a = c / a
-        c_a_4 = c_a**4.0e0
+        c_a_4 = c_a**4.0
 
-        q = 1.0e0 + 1.464e0 * c_a**1.65e0
-        m1 = np.sqrt(c_a) * (1.0e0 + 0.04e0 * c_a)
+        q = 1.0 + 1.464 * c_a**1.65
+        m1 = np.sqrt(c_a) * (1.0 + 0.04 * c_a)
 
-        m2 = 0.2e0 * c_a_4
-        m3 = -0.11e0 * c_a_4
+        m2 = 0.2 * c_a_4
+        m3 = -0.11 * c_a_4
 
-        g = 1.0e0 + (0.1e0 + 0.35e0 * c_a * a_t_2) * (1.0e0 - sin_phi) ** 2.0e0
-        f_phi = (c_a**2.0e0 * sin_phi**2.0e0 + cos_phi_2) ** 0.25e0
-        p = 0.2e0 + c_a + 0.6e0 * a_t
+        g = 1.0 + (0.1 + 0.35 * c_a * a_t_2) * (1.0 - sin_phi) ** 2.0
+        f_phi = (c_a**2.0 * sin_phi**2.0 + cos_phi_2) ** 0.25
+        p = 0.2 + c_a + 0.6 * a_t
         H1 = (
-            1.0e0
-            + (-0.04e0 - 0.41e0 * c_a) * a_t  # G11 * a / t
-            + (0.55e0 - 1.93e0 * c_a**0.75e0 + 1.38e0 * c_a**1.5e0)  # G12
+            1.0
+            + (-0.04 - 0.41 * c_a) * a_t  # G11 * a / t
+            + (0.55 - 1.93 * c_a**0.75 + 1.38 * c_a**1.5)  # G12
             * a_t_2
         )
         H2 = (
-            1.0e0
-            + (-2.11e0 + 0.77e0 * c_a) * a_t  # G21 * a / t
-            + (0.55e0 - 0.72e0 * c_a**0.75e0 + 0.14e0 * c_a**1.5e0) * a_t_2  # G22
+            1.0
+            + (-2.11 + 0.77 * c_a) * a_t  # G21 * a / t
+            + (0.55 - 0.72 * c_a**0.75 + 0.14 * c_a**1.5) * a_t_2  # G22
         )
 
     # compute the unitless geometric correction
@@ -143,11 +143,11 @@ def _surface_stress_intensity_factor(hoop_stress, t, w, a, c, phi):
             hoop_stress + (H1 + (H2 - H1) * sin_phi**p) * bending_stress
         )
         * (  # f
-            (m1 + m2 * a_t_2 + m3 * a_t**4.0e0)
+            (m1 + m2 * a_t_2 + m3 * a_t**4.0)
             * g
             * f_phi
             * np.sqrt(  # f_w
-                1.0e0 / np.cos(np.sqrt(a_t) * np.pi * c / (2.0e0 * w))
+                1.0 / np.cos(np.sqrt(a_t) * np.pi * c / (2.0 * w))
             )
         )
         * np.sqrt(np.pi * a / q)
@@ -156,7 +156,7 @@ def _surface_stress_intensity_factor(hoop_stress, t, w, a, c, phi):
 
 def _surface_phi_pair():
     """Fixed [pi/2, 0] phi operand for the surface SIF (fresh each call)."""
-    return np.array([np.pi / 2.0e0, 0])
+    return np.array([np.pi / 2.0, 0])
 
 
 def _mean_stress_ratio(max_hoop_stress_MPa, residual_stress_MPa):
@@ -166,13 +166,13 @@ def _mean_stress_ratio(max_hoop_stress_MPa, residual_stress_MPa):
 
 def _walker_crack_constant(paris_coefficient, paris_power_law, walker_coefficient, r):
     """Walker-equation constant cr for a given mean-stress ratio r."""
-    n = -paris_power_law * (walker_coefficient - 1.0e0)
-    return paris_coefficient / (1.0e0 - r) ** n
+    n = -paris_power_law * (walker_coefficient - 1.0)
+    return paris_coefficient / (1.0 - r) ** n
 
 
 def _initial_radial_crack(t_crack_vertical):
     """Initial radial crack size (3 x vertical crack size)."""
-    return 3.0e0 * t_crack_vertical
+    return 3.0 * t_crack_vertical
 
 
 def _within_vertical_limit(a, dz_cs_turn_conduit, sf_vertical_crack):

@@ -1,7 +1,5 @@
 """Module containing divertor routines"""
 
-import math
-
 import numpy as np
 
 from process.core import constants
@@ -147,27 +145,27 @@ def _divtart_plate_areas(
           (accessed Mar. 24, 2025).
     """
     #  Thickness of centrepost + first wall at divertor height
-    r1 = rmajor - rminor * triang - 3.0e0 * dr_fw_plasma_gap_inboard + drtop
+    r1 = rmajor - rminor * triang - 3.0 * dr_fw_plasma_gap_inboard + drtop
 
     #  Outer radius of divertor region
     r2 = rmajor + rminor
 
     #  Angle of diagonal divertor plate from horizontal
-    if dz_xpoint_divertor <= 0.0e0:
+    if dz_xpoint_divertor <= 0.0:
         raise ProcessValueError(
             "Non-positive dz_xpoint_divertor", dz_xpoint_divertor=dz_xpoint_divertor
         )
 
-    theta = math.atan(dz_divertor / (r2 - r1))
+    theta = np.atan(dz_divertor / (r2 - r1))
 
     #  Vertical plate area
-    a1 = 2.0e0 * np.pi * r1 * dz_divertor
+    a1 = 2.0 * np.pi * r1 * dz_divertor
 
     #  Horizontal plate area
     a2 = np.pi * (r2 * r2 - r1 * r1)
 
     #  Diagonal plate area
-    a3 = a2 / (math.cos(theta) * math.cos(theta))
+    a3 = a2 / (np.cos(theta) * np.cos(theta))
 
     return a1, a2, a3
 
@@ -317,19 +315,17 @@ def _divwade_divertor_heat_load(
     lambda_int = lambda_eich + 1.64 * spread_fact
 
     # Flux angle on midplane
-    alpha_mid = math.degrees(math.atan(Bp_omp / Bt_omp))
+    alpha_mid = np.degrees(np.atan(Bp_omp / Bt_omp))
 
     # Flux angle in the divertor
     alpha_div = f_div_flux_expansion * alpha_mid
 
     # Tilt of the separatrix relative to the target in the poloidal plane
-    theta_div = math.asin(
-        (1 + 1 / alpha_div**2) * math.sin(math.radians(deg_div_field_plate))
-    )
+    theta_div = np.asin((1 + 1 / alpha_div**2) * np.sin(np.radians(deg_div_field_plate)))
 
     # Wetted area
     area_wetted = (
-        2 * np.pi * rmajor * lambda_int * f_div_flux_expansion * math.sin(theta_div)
+        2 * np.pi * rmajor * lambda_int * f_div_flux_expansion * np.sin(theta_div)
     )
 
     # Divertor heat load
@@ -659,56 +655,6 @@ class Divertor(Model):
                 self.data.divertor.pflux_div_heat_load_mw,
             )
         return self.data.divertor.pflux_div_heat_load_mw
-
-    @staticmethod
-    def incident_radiation_power(
-        p_plasma_rad_mw: float, f_ster_div_single: float, n_divertors: int
-    ) -> float:
-        """Calculate the total incident radiation power on the divertor box.
-
-        Thin compatibility wrapper around :func:`_incident_radiation_power`.
-
-        Parameters
-        ----------
-        p_plasma_rad_mw :
-            Total plasma radiated power in megawatts [MW].
-        f_ster_div_single :
-            Fraction of the solid angle subtended by a single divertor.
-        n_divertors :
-            Number of divertors.
-
-        Returns
-        -------
-        float
-            Total incident radiation power on the divertor box in megawatts [MW].
-        """
-        return _incident_radiation_power(p_plasma_rad_mw, f_ster_div_single, n_divertors)
-
-    @staticmethod
-    def incident_neutron_power(
-        p_plasma_neutron_mw: float, f_ster_div_single: float, n_divertors: int
-    ) -> float:
-        """Calculate the total incident neutron power on the divertor box.
-
-        Thin compatibility wrapper around :func:`_incident_neutron_power`.
-
-        Parameters
-        ----------
-        p_plasma_neutron_mw :
-            Total plasma neutron power in megawatts [MW].
-        f_ster_div_single :
-            Fraction of the solid angle subtended by a single divertor.
-        n_divertors :
-            Number of divertors.
-
-        Returns
-        -------
-        float
-            Total incident neutron power on the divertor box in megawatts [MW].
-        """
-        return _incident_neutron_power(
-            p_plasma_neutron_mw, f_ster_div_single, n_divertors
-        )
 
 
 class LowerDivertor(Divertor):

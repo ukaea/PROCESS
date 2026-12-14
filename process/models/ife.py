@@ -116,24 +116,45 @@ def vertical_build_top(zu6, v3dzu):
     return zu6 + v3dzu
 
 
-def generic_build_volumes(radii, zl, zu):
+def generic_build_volumes(
+    radii: tuple[float, ...], zl: tuple[float, ...], zu: tuple[float, ...]
+) -> tuple[
+    float,
+    tuple[float, float, float],
+    tuple[float, float, float],
+    tuple[float, float, float],
+    tuple[float, float, float],
+    tuple[float, float, float],
+    tuple[float, float, float],
+]:
     """Component volumes of the generic (ifetyp other than 1-4) build.
 
     Parameters
     ----------
-    radii : tuple[float, ...]
+    radii :
         (r1, ..., r7) radial build [m].
-    zl : tuple[float, ...]
+    zl :
         (zl1, ..., zl7) vertical build below the midplane [m].
-    zu : tuple[float, ...]
+    zu :
         (zu1, ..., zu7) vertical build above the midplane [m].
 
     Returns
     -------
-    tuple
-        (chvol, fwvol, v1vol, blvol, v2vol, shvol, v3vol) where chvol
-        is a float and each other entry is a 3-tuple (side, top, bottom)
+    chvol:
         [m3].
+    fwvol:
+         3-tuple (side, top, bottom) [m3].
+    v1vol:
+         3-tuple (side, top, bottom)[m3].
+    blvol:
+        3-tuple (side, top, bottom)[m3].
+    v2vol:
+        3-tuple (side, top, bottom)[m3].
+    shvol:
+        3-tuple (side, top, bottom)[m3].
+    v3vol:
+         3-tuple (side, top, bottom) [m3].
+
     """
     r1, r2, r3, r4, r5, r6, r7 = radii
     zl1, zl2, zl3, zl4, zl5, zl6, zl7 = zl
@@ -520,34 +541,53 @@ def driver_gain_efficiency(edrive, gainve, etave):
 
     Parameters
     ----------
-    edrive : float
+    edrive :
         Driver energy [J].
-    gainve : array-like, shape (10,)
-        Gain vs driver energy data at 1 MJ to 10 MJ.
-    etave : array-like, shape (10,)
-        Driver efficiency vs driver energy data at 1 MJ to 10 MJ.
+    gainve :
+        Gain vs energy data
+    etave :
+        Driver efficiency vs energy data
 
     Returns
     -------
-    gain:
+    gain :
+        Target gain.
+    etadrv :
+        Driver efficiency.
 
-    etadrv:
+    Notes
+    -----
+    This routine calculates the parameters of a generic driver
+    suitable for inertial fusion energy.
+    Gain and driver efficiency data are interpolated from input data.
+    F/MI/PJK/LOGBOOK12, p.85
     """
     return _interpolate_gain_efficiency(edrive, gainve, etave)
 
 
-def laser_driver_gain_efficiency(edrive):
+def laser_driver_gain_efficiency(edrive: float) -> tuple[float, float]:
     """Target gain and driver efficiency of a laser driver (Meier and Rosenberg).
 
     Parameters
     ----------
-    edrive : float
+    edrive :
         Driver energy [J].
 
     Returns
     -------
-    tuple[float, float]
-        (gain, etadrv).
+    gain:
+        Target gain
+    etadrv:
+        Diver efficiency
+
+    Notes
+    -----
+    This routine calculates the parameters of a laser driver
+    suitable for inertial fusion energy.
+    Gain and driver efficiency data are taken from Figures 1 and 2 of
+    Meier and Rosenberg.
+    Meier and Rosenberg, Fusion Technology vol.21 (1992) p.1552
+    F/MI/PJK/LOGBOOK12, p.86
     """
     # GVE(K): target gain at EDRIVE = K MegaJoules
     gve = [63.0, 95.0, 112.0, 125.0, 136.0, 144.0, 151.0, 157.0, 162.0, 166.0]
@@ -558,18 +598,29 @@ def laser_driver_gain_efficiency(edrive):
     return _interpolate_gain_efficiency(edrive, gve, eve)
 
 
-def ion_driver_gain_efficiency(edrive):
+def ion_driver_gain_efficiency(edrive: float) -> tuple[float, float]:
     """Target gain and driver efficiency of a heavy-ion driver (OSIRIS design).
 
     Parameters
     ----------
-    edrive : float
+    edrive :
         Driver energy [J].
 
     Returns
     -------
-    tuple[float, float]
-        (gain, etadrv).
+    gain   :
+        Target gain
+    etadrv :
+        Driver efficiency
+
+    Notes
+    -----
+    This routine calculates the parameters of a heavy ion driver
+    suitable for inertial fusion energy.
+
+    Heavy-ion Driver Design and Scaling, R. Bieri et al.,
+    Fusion Technology, vol.21 (1992) 1583
+    Meier and Bieri, Fusion Technology, vol.21 (1992) 1547
     """
     # NOTE: TN and SM agree that the "incomplete" IONDRV model should
     # be removed. It is impossible to use without modifications to the
@@ -922,19 +973,19 @@ def total_nuclear_building_volume(vrci, rmbv, wsv, triv, cryv):
     return vrci + rmbv + wsv + triv + cryv
 
 
-def clipped_material_volume(volume, fractions):
+def clipped_material_volume(volume: float, fractions: np.ndarray) -> np.ndarray:
     """Material volumes max(0, volume * fraction) for one region (m3).
 
     Parameters
     ----------
-    volume : float
+    volume :
         Volume of the region [m3].
-    fractions : array, shape (n_materials,)
+    fractions :
         Material fractions of the region.
 
     Returns
     -------
-    numpy.ndarray, shape (n_materials,)
+    :
         Non-negative material volumes [m3].
     """
     material_volumes = volume * np.asarray(fractions)
@@ -1841,95 +1892,6 @@ class IFE(Model):
             "(pflux_fw_neutron_mw)",
             physics.pflux_fw_neutron_mw,
         )
-
-    @staticmethod
-    def driver(edrive, gainve, etave):
-        """Routine to calculate parameters of a generic driver
-        suitable for inertial fusion energy
-
-        Parameters
-        ----------
-        edrive :
-            Driver energy [J].
-        gainve(10):
-            Gain vs energy data
-        etave(10):
-            Driver efficiency vs energy data
-
-        Returns
-        -------
-        gain :
-            Target gain.
-        etadrv :
-            Driver efficiency.
-
-        Notes
-        -----
-        This routine calculates the parameters of a generic driver
-        suitable for inertial fusion energy.
-        Gain and driver efficiency data are interpolated from input data.
-        F/MI/PJK/LOGBOOK12, p.85
-        """
-        # Thin compatibility wrapper around the module-level kernel.
-        return driver_gain_efficiency(edrive, gainve, etave)
-
-    @staticmethod
-    def lasdrv(edrive):
-        """Routine to calculate parameters of a laser driver
-        suitable for inertial fusion energy
-
-        Parameters
-        ----------
-        edrive :
-            Driver energy [J].
-
-        Returns
-        -------
-        gain   : output
-            Target gain
-        etadrv : output
-            Driver efficiency
-
-        Notes
-        -----
-        This routine calculates the parameters of a laser driver
-        suitable for inertial fusion energy.
-        Gain and driver efficiency data are taken from Figures 1 and 2 of
-        Meier and Rosenberg.
-        Meier and Rosenberg, Fusion Technology vol.21 (1992) p.1552
-        F/MI/PJK/LOGBOOK12, p.86
-        """
-        # Thin compatibility wrapper around the module-level kernel.
-        return laser_driver_gain_efficiency(edrive)
-
-    @staticmethod
-    def iondrv(edrive):
-        """Routine to calculate parameters of a heavy ion driver
-        suitable for inertial fusion energy
-
-        Parameters
-        ----------
-        edrive :
-            Driver energy [J].
-
-        Returns
-        -------
-        gain   : output
-            Target gain
-        etadrv : output
-            Driver efficiency
-
-        Notes
-        -----
-        This routine calculates the parameters of a heavy ion driver
-        suitable for inertial fusion energy.
-
-        Heavy-ion Driver Design and Scaling, R. Bieri et al.,
-        Fusion Technology, vol.21 (1992) 1583
-        Meier and Bieri, Fusion Technology, vol.21 (1992) 1547
-        """
-        # Thin compatibility wrapper around the module-level kernel.
-        return ion_driver_gain_efficiency(edrive)
 
     def ifestr(self):
         """Routine to calculate the support structural masses for the core of
