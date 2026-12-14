@@ -3,6 +3,7 @@ from typing import Any, NamedTuple
 import pytest
 
 from process.data_structure.vacuum_variables import VacuumPumpType
+from process.models.vacuum import _dshaped_vessel_volumes, _elliptical_vessel_volumes
 
 
 @pytest.fixture
@@ -28,16 +29,7 @@ def vacuum_vessel(process_models):
 class TestVacuum:
     @staticmethod
     def test_simple_model(monkeypatch, vacuum):
-        """Tests `vacuum_simple` subroutine.
-
-        Values taken from first calling of the model in i_vacuum_pumping regression test.
-
-        :param monkeypatch: Mock fixture
-        :type monkeypatch: object
-
-        :param tfcoil: fixture containing an initialised `TFCoil` object
-        :type tfcoil: tests.unit.test_tfcoil.tfcoil (functional fixture)
-        """
+        """Check the pump count returned by the simple model using regression inputs."""
         monkeypatch.setattr(
             vacuum.data.physics, "molflow_plasma_fuelling", 7.5745668997694112e22
         )
@@ -86,7 +78,8 @@ class TestVacuum:
             pfusmw=2115.3899563651776,
             r0=8.1386000000000003,
             aw=3.2664151549205331,
-            dsol=0.22500000000000003,
+            dr_fw_plasma_gap_inboard=0.22500000000000003,
+            dr_fw_plasma_gap_outboard=0.22500000000000003,
             plasma_sarea=1468.3151179059994,
             plasma_vol=2907.2299918381777,
             thshldo=0.40000000000000002,
@@ -146,27 +139,19 @@ class EllipticalVesselVolumes(NamedTuple):
         )
     ],
 )
-def test_elliptical_vessel_volumes(vacuum_vessel, elliptical_vessel_volumes, expected):
-    """Tests `elliptical_vessel_volumes` function.
-
-    :param elliptical_vessel_volumes: input parameters for the function
-    :type elliptical_vessel_volumes: EllipticalVesselVolumes
-
-    """
-
-    vol_vv_inboard, vol_vv_outboard, vol_vv = (
-        vacuum_vessel.calculate_elliptical_vessel_volumes(
-            rmajor=elliptical_vessel_volumes.rmajor,
-            rminor=elliptical_vessel_volumes.rminor,
-            triang=elliptical_vessel_volumes.triang,
-            r_shld_inboard_inner=elliptical_vessel_volumes.r_shld_inboard_inner,
-            r_shld_outboard_outer=elliptical_vessel_volumes.r_shld_outboard_outer,
-            dz_vv_half=elliptical_vessel_volumes.dz_vv_half,
-            dr_vv_inboard=elliptical_vessel_volumes.dr_vv_inboard,
-            dr_vv_outboard=elliptical_vessel_volumes.dr_vv_outboard,
-            dz_vv_upper=elliptical_vessel_volumes.dz_vv_upper,
-            dz_vv_lower=elliptical_vessel_volumes.dz_vv_lower,
-        )
+def test_elliptical_vessel_volumes(elliptical_vessel_volumes, expected):
+    """Check the inboard, outboard and total elliptical vessel volumes."""
+    vol_vv_inboard, vol_vv_outboard, vol_vv = _elliptical_vessel_volumes(
+        rmajor=elliptical_vessel_volumes.rmajor,
+        rminor=elliptical_vessel_volumes.rminor,
+        triang=elliptical_vessel_volumes.triang,
+        r_shld_inboard_inner=elliptical_vessel_volumes.r_shld_inboard_inner,
+        r_shld_outboard_outer=elliptical_vessel_volumes.r_shld_outboard_outer,
+        dz_vv_half=elliptical_vessel_volumes.dz_vv_half,
+        dr_vv_inboard=elliptical_vessel_volumes.dr_vv_inboard,
+        dr_vv_outboard=elliptical_vessel_volumes.dr_vv_outboard,
+        dz_vv_upper=elliptical_vessel_volumes.dz_vv_upper,
+        dz_vv_lower=elliptical_vessel_volumes.dz_vv_lower,
     )
 
     assert vol_vv_inboard == expected[0]
@@ -205,23 +190,16 @@ class DShapedVesselVolumes(NamedTuple):
         )
     ],
 )
-def test_dshaped_vessel_volumes(vacuum_vessel, dshaped_vessel_volumes, expected):
-    """Tests `dshaped_vessel_volumes` function.
-
-    :param dshaped_vessel_volumes: input parameters for the function
-    :type dshaped_vessel_volumes: DShapedVesselVolumes
-    """
-
-    vol_vv_inboard, vol_vv_outboard, vol_vv = (
-        vacuum_vessel.calculate_dshaped_vessel_volumes(
-            r_shld_inboard_inner=dshaped_vessel_volumes.r_shld_inboard_inner,
-            r_shld_outboard_outer=dshaped_vessel_volumes.r_shld_outboard_outer,
-            dz_vv_half=dshaped_vessel_volumes.dz_vv_half,
-            dr_vv_inboard=dshaped_vessel_volumes.dr_vv_inboard,
-            dr_vv_outboard=dshaped_vessel_volumes.dr_vv_outboard,
-            dz_vv_upper=dshaped_vessel_volumes.dz_vv_upper,
-            dz_vv_lower=dshaped_vessel_volumes.dz_vv_lower,
-        )
+def test_dshaped_vessel_volumes(dshaped_vessel_volumes, expected):
+    """Check the inboard, outboard and total D-shaped vessel volumes."""
+    vol_vv_inboard, vol_vv_outboard, vol_vv = _dshaped_vessel_volumes(
+        r_shld_inboard_inner=dshaped_vessel_volumes.r_shld_inboard_inner,
+        r_shld_outboard_outer=dshaped_vessel_volumes.r_shld_outboard_outer,
+        dz_vv_half=dshaped_vessel_volumes.dz_vv_half,
+        dr_vv_inboard=dshaped_vessel_volumes.dr_vv_inboard,
+        dr_vv_outboard=dshaped_vessel_volumes.dr_vv_outboard,
+        dz_vv_upper=dshaped_vessel_volumes.dz_vv_upper,
+        dz_vv_lower=dshaped_vessel_volumes.dz_vv_lower,
     )
 
     assert vol_vv_inboard == expected[0]
