@@ -257,7 +257,9 @@ def _winding_span(outer_edge: float, inner_edge: float) -> float:
 
 def _cs_mutual_segment_count(z_upper: float, r_outer: float, r_inner: float) -> int:
     """Choose pancake-like CS segments no taller than the radial thickness."""
-    return np.ceil(_cs_full_height(z_upper) / _winding_span(r_outer, r_inner))
+    return np.ceil(_cs_full_height(z_upper) / _winding_span(r_outer, r_inner)).astype(
+        int
+    )
 
 
 def _cs_inductance_segments(

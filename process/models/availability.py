@@ -1934,7 +1934,7 @@ class Availability(Model):
             self.data.costs.t_plant_operational_total_yrs,
             self.data.costs.num_rh_systems,
             self.data.vacuum.n_vac_pumps_high,
-            self.data.costs.redun_vac,
+            int(self.data.costs.redun_vac),
         )
 
         # Output
