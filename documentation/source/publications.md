@@ -11,6 +11,23 @@ The [physics](http://www.sciencedirect.com/science/article/pii/S0920379614005961
 ‌
 Below is a list of publications using or citing PROCESS by year:
 
+## 2026
+[BLUEMIRA: a modular, open-source framework for designing tokamak fusion reactors](https://iopscience.iop.org/article/10.1088/1741-4326/aea584/meta)   
+M. Coleman, J.E. Cook, F. Franza, I.A. Maione, S. McIntosh, H. Baker, A.I. Blair, S. Desai, O. Funk, G. Graham, J. Matthews, J. Morris, C. Mould, A. Nilima, H.R.D. Saunders, D. Short, D. Vaccaro, O. Wong   
+Nuclear Fusion 66 (2026) 126025   
+
+[STEP Fusion: Overview of the Concept Design for the Spherical Tokamak for Energy Production and Lessons Learnt](https://link.springer.com/article/10.1007/s10894-026-00589-5)   
+S.I. Muldrew, J. Keep, C. Waldon   
+Journal of Fusion Energy 45 (2026) 44   
+
+[Developing Integrated Cost Models for Fusion Power Plants](https://link.springer.com/article/10.1007/s10894-025-00515-1)   
+R. Chapman   
+Journal of Fusion Energy 44 (2026) 43   
+
+[Sizing the Spherical Tokamak of the STEP Prototype Plant](https://ieeexplore.ieee.org/abstract/document/11400661)   
+S.I. Muldrew, C. Ashe, C. Olde, S. Freethy, F.J. Casson, L.J. Evitts, T. Eade, S. Tan-Ya, W. Cleaver, P. Harris   
+IEEE Transactions on Plasma Science 54(6) (2026) 2633-2639   
+
 ## 2025
 
 [Benchmarking of spherical tokamak power plant design in PROCESS and SARAS](https://www.sciencedirect.com/science/article/pii/S0920379625005551)   
