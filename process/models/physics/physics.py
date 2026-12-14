@@ -402,16 +402,11 @@ def _calculate_total_ion_heating_power(
 
 def _calculate_total_electron_heating_power(
     p_alpha_heating_electrons_mw: float,
-    p_non_alpha_charged_mw: float,
     p_hcd_injected_electrons_mw: float,
     p_plasma_ohmic_mw: float,
 ) -> float:
-    """Return electron heating [MW], excluding ion-electron equilibration."""
-    return (
-        (p_alpha_heating_electrons_mw + p_non_alpha_charged_mw)
-        + p_hcd_injected_electrons_mw
-        + p_plasma_ohmic_mw
-    )
+    """Return electron heating [MW] from alpha, injected, and ohmic sources."""
+    return p_alpha_heating_electrons_mw + p_hcd_injected_electrons_mw + p_plasma_ohmic_mw
 
 
 def _calculate_stored_thermal_energy(
@@ -2018,7 +2013,6 @@ class Physics(Model):
         )
         self.data.physics.p_plasma_heating_electrons_mw = _calculate_total_electron_heating_power(  # noqa: E501
             p_alpha_heating_electrons_mw=self.data.physics.p_alpha_heating_electrons_mw,
-            p_non_alpha_charged_mw=self.data.physics.p_non_alpha_charged_mw,
             p_hcd_injected_electrons_mw=self.data.current_drive.p_hcd_injected_electrons_mw,
             p_plasma_ohmic_mw=self.data.physics.p_plasma_ohmic_mw,
         )
@@ -2740,11 +2734,6 @@ class Physics(Model):
             "Alpha heating of electrons [MW]",
             "p_alpha_heating_electrons_mw",
             physics.p_alpha_heating_electrons_mw,
-        )
-        value(
-            "Non-alpha charged particle heating [MW]",
-            "p_non_alpha_charged_mw",
-            physics.p_non_alpha_charged_mw,
         )
         value(
             "Injected power to electrons [MW]",

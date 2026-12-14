@@ -89,13 +89,13 @@ def test_calculate_total_plasma_heating_power():
 
 @pytest.mark.parametrize(
     ("equilibration_power", "expected_ions", "expected_electrons"),
-    [(4.0, 8.6, 20.4), (-4.0, 0.6, 20.4), (-10.0, -5.4, 20.4)],
+    [(4.0, 11.0, 18.0), (-4.0, 3.0, 18.0), (-10.0, -3.0, 18.0)],
 )
 def test_calculate_ion_and_electron_heating_power(
     equilibration_power, expected_ions, expected_electrons
 ):
-    ions = _calculate_total_ion_heating_power(2.0, 0.6, 2.0, equilibration_power)
-    electrons = _calculate_total_electron_heating_power(8.0, 2.4, 5.0, 5.0)
+    ions = _calculate_total_ion_heating_power(2.0, 3.0, 2.0, equilibration_power)
+    electrons = _calculate_total_electron_heating_power(8.0, 5.0, 5.0)
     assert ions == pytest.approx(expected_ions)
     assert electrons == pytest.approx(expected_electrons)
     assert ions + electrons == pytest.approx(

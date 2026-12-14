@@ -2888,7 +2888,6 @@ class Stellarator(Model):
         )
         self.data.physics.p_plasma_heating_electrons_mw = _calculate_total_electron_heating_power(  # noqa: E501
             p_alpha_heating_electrons_mw=self.data.physics.p_alpha_heating_electrons_mw,
-            p_non_alpha_charged_mw=self.data.physics.p_non_alpha_charged_mw,
             p_hcd_injected_electrons_mw=self.data.current_drive.p_hcd_injected_electrons_mw,
             p_plasma_ohmic_mw=self.data.physics.p_plasma_ohmic_mw,
         )
