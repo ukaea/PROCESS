@@ -573,27 +573,36 @@ class Vacuum(Model):
                 # MDK pumpn is real: convert to integer by rounding.
                 vp.n_vac_pumps_high = _rounded_pump_count(pumpn)
             case "simple":
-                n_iter_vacuum_pumps, npumpdown, vp.n_iter_vacuum_pumps = vacuum_simple(
-                    self.data.physics.molflow_plasma_fuelling,
-                    self.data.vacuum.molflow_vac_pumps,
-                    self.data.vacuum.volflow_vac_pumps_max,
-                    self.data.vacuum.f_a_vac_pump_port_plasma_surface,
-                    self.data.vacuum.f_volflow_vac_pumps_impedance,
-                    self.data.physics.a_plasma_surface,
-                    self.data.tfcoil.n_tf_coils,
-                    self.data.vacuum.outgasfactor,
-                    self.data.vacuum.pres_vv_chamber_base,
-                    self.data.times.t_plant_pulse_dwell,
-                    self.data.vacuum.outgasindex,
-                )
-                if output:
-                    self._vacuum_simple_output(
-                        n_iter_vacuum_pumps, npumpdown, vp.n_iter_vacuum_pumps
-                    )
+                self.vacuum_simple(output=output)
             case _:
                 ProcessValueError(
                     f"i_vacuum_pumping is invalid: {self.data.vacuum.i_vacuum_pumping}"
                 )
+
+    def vacuum_simple(self, output=False) -> float:
+        """Simple model of vacuum pumping system
+
+        Returns
+        -------
+        npump :
+            Number of pumps for pumpdown and steady-state.
+        """
+        n_iter_vacuum_pumps, npumpdown, npump = vacuum_simple(
+            self.data.physics.molflow_plasma_fuelling,
+            self.data.vacuum.molflow_vac_pumps,
+            self.data.vacuum.volflow_vac_pumps_max,
+            self.data.vacuum.f_a_vac_pump_port_plasma_surface,
+            self.data.vacuum.f_volflow_vac_pumps_impedance,
+            self.data.physics.a_plasma_surface,
+            self.data.tfcoil.n_tf_coils,
+            self.data.vacuum.outgasfactor,
+            self.data.vacuum.pres_vv_chamber_base,
+            self.data.times.t_plant_pulse_dwell,
+            self.data.vacuum.outgasindex,
+        )
+        if output:
+            self._vacuum_simple_output(n_iter_vacuum_pumps, npumpdown, npump)
+        return npump
 
     def _vacuum_simple_output(self, n_iter_vacuum_pumps, npumpdown, npump):
         process_output.oheadr(self.outfile, "Vacuum System")
