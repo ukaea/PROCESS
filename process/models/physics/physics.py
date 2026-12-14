@@ -18,6 +18,7 @@ from process.core.exceptions import ProcessValueError
 from process.core.model import Model
 from process.data_structure.impurity_radiation_variables import N_ION_SPECIES, IonSpecies
 from process.data_structure.physics_variables import (
+    ConfinementRadiationLossModel,
     CurrentProfileIndexModel,
     PlasmaIgnitionModel,
 )
@@ -146,7 +147,7 @@ def rether(
 
     Returns
     -------
-    pden_ion_electron_equilibration_mw :
+    pden_ion_electron_equilibration_vol_avg_mw :
         ion/electron equilibration power [MW/m3].
 
     """
@@ -383,6 +384,61 @@ def _calculate_total_plasma_heating_power(
         + p_plasma_ohmic_mw
         + p_hcd_injected_total_mw
     )
+
+
+def _calculate_total_ion_heating_power(
+    p_alpha_heating_ions_mw: float,
+    p_non_alpha_charged_mw: float,
+    p_hcd_injected_ions_mw: float,
+    p_electron_ion_equilibration_mw: float,
+) -> float:
+    """Return ion heating [MW]; positive equilibration transfers power to ions.
+
+    Parameters
+    ----------
+    p_alpha_heating_ions_mw :
+        Alpha particle heating power to ions [MW].
+    p_non_alpha_charged_mw :
+        Non-alpha charged particle heating power [MW].
+    p_hcd_injected_ions_mw :
+        Heating power from HCD injection to ions [MW].
+    p_electron_ion_equilibration_mw :
+        Electron-ion equilibration power [MW]; positive transfers power to ions.
+
+    Returns
+    -------
+    :
+        Total ion heating power [MW].
+    """
+    return (
+        (p_alpha_heating_ions_mw + p_non_alpha_charged_mw)
+        + p_hcd_injected_ions_mw
+        + p_electron_ion_equilibration_mw
+    )
+
+
+def _calculate_total_electron_heating_power(
+    p_alpha_heating_electrons_mw: float,
+    p_hcd_injected_electrons_mw: float,
+    p_plasma_ohmic_mw: float,
+) -> float:
+    """Return electron heating [MW] from alpha, injected, and ohmic sources.
+
+    Parameters
+    ----------
+    p_alpha_heating_electrons_mw :
+        Alpha particle heating power to electrons [MW].
+    p_hcd_injected_electrons_mw :
+        Heating power from HCD injection to electrons [MW].
+    p_plasma_ohmic_mw :
+        Ohmic heating power [MW].
+
+    Returns
+    -------
+    :
+        Total electron heating power [MW].
+    """
+    return p_alpha_heating_electrons_mw + p_hcd_injected_electrons_mw + p_plasma_ohmic_mw
 
 
 def _calculate_stored_thermal_energy(
@@ -860,8 +916,10 @@ def _alpha_energy_partition(
     pc :
         Resolved dimensionless profile factor [-].
     """
-    f_alpha_electron = 0.88155 * np.exp(-temp_plasma_electron_vol_avg_kev * pc / 67.4036)
-    return f_alpha_electron, 1.0 - f_alpha_electron
+    f_p_alpha_electrons = 0.88155 * np.exp(
+        -temp_plasma_electron_vol_avg_kev * pc / 67.4036
+    )
+    return f_p_alpha_electrons, 1.0 - f_p_alpha_electrons
 
 
 def _average_fuel_mass(
@@ -1006,14 +1064,12 @@ def _mcdonald_beta(
     )
 
 
-def _p_loss_mw(
-    f_p_beam_orbit_loss: float, p_beam_shine_through_mw: float, p_fw_alpha_mw: float
-) -> float:
-    """Add the beam orbit-loss fraction, shine-through power, and wall alpha power.
+def _p_loss_mw(f_p_beam_orbit_loss: float, p_beam_shine_through_mw: float) -> float:
+    """Add the beam orbit-loss fraction and shine-through power.
 
     The current expression mixes a dimensionless fraction with powers in MW.
     """
-    return f_p_beam_orbit_loss + p_beam_shine_through_mw + p_fw_alpha_mw
+    return f_p_beam_orbit_loss + p_beam_shine_through_mw
 
 
 def _p_plasma_out(
@@ -1021,21 +1077,6 @@ def _p_plasma_out(
 ) -> float:
     """Add separatrix power, the loss term, and plasma radiation power."""
     return p_plasma_separatrix_mw + p_loss_mw + p_plasma_rad_mw
-
-
-def _p_plasma_in(
-    p_alpha_total_mw: float,
-    p_non_alpha_charged_mw: float,
-    p_hcd_injected_total_mw: float,
-    p_plasma_ohmic_mw: float,
-) -> float:
-    """Sum alpha, other charged fusion-product, injected, and Ohmic powers [MW]."""
-    return (
-        p_alpha_total_mw
-        + p_non_alpha_charged_mw
-        + p_hcd_injected_total_mw
-        + p_plasma_ohmic_mw
-    )
 
 
 def _p_reactor_in(
@@ -1632,9 +1673,11 @@ class Physics(Model):
             self.data.physics.f_pden_alpha_ions_mw,
             self.data.physics.p_charged_particle_mw,
             self.data.physics.p_fusion_total_mw,
+            self.data.physics.p_alpha_heating_electrons_mw,
+            self.data.physics.p_alpha_heating_ions_mw,
         ) = reactions.set_fusion_powers(
-            self.data.physics.f_alpha_electron,
-            self.data.physics.f_alpha_ion,
+            self.data.physics.f_p_alpha_electrons,
+            self.data.physics.f_p_alpha_ions,
             self.data.physics.p_beam_alpha_mw,
             self.data.physics.pden_non_alpha_charged_mw,
             self.data.physics.pden_plasma_neutron_vol_avg_mw,
@@ -1648,14 +1691,34 @@ class Physics(Model):
 
         # Calculate ion/electron equilibration power
 
-        self.data.physics.pden_ion_electron_equilibration_mw = rether(
-            self.data.physics.alphan,
-            self.data.physics.alphat,
-            self.data.physics.nd_plasma_electrons_vol_avg,
-            self.data.physics.dlamie,
-            self.data.physics.temp_plasma_electron_vol_avg_kev,
-            self.data.physics.temp_plasma_ion_vol_avg_kev,
-            self.data.physics.n_charge_plasma_effective_mass_weighted_vol_avg,
+        # self.data.physics.pden_ion_electron_equilibration_vol_avg_mw = rether(
+        #     self.data.physics.alphan,
+        #     self.data.physics.alphat,
+        #     self.data.physics.nd_plasma_electrons_vol_avg,
+        #     self.data.physics.dlamie,
+        #     self.data.physics.temp_plasma_electron_vol_avg_kev,
+        #     self.data.physics.temp_plasma_ion_vol_avg_kev,
+        #     self.data.physics.n_charge_plasma_effective_mass_weighted_vol_avg,
+        # )
+        self.data.physics.pden_ion_electron_equilibration_vol_avg_mw = calculate_total_ion_electron_equilibration_power_density(  # noqa: E501
+            nd_electrons=self.data.physics.nd_plasma_electrons_vol_avg,
+            temp_plasma_electron_kev=self.data.physics.temp_plasma_electron_vol_avg_kev,
+            temp_plasma_ion_kev=self.data.physics.temp_plasma_ion_vol_avg_kev,
+            nd_deuterons=(
+                self.data.physics.nd_plasma_fuel_ions_vol_avg
+                * self.data.physics.f_plasma_fuel_deuterium
+            ),
+            nd_tritons=(
+                self.data.physics.nd_plasma_fuel_ions_vol_avg
+                * self.data.physics.f_plasma_fuel_tritium
+            ),
+            nd_thermal_alphas=self.data.physics.nd_plasma_alphas_thermal_vol_avg,
+            plasma_coulomb_log_electron_ion=self.data.physics.dlamie,
+        )
+
+        self.data.physics.p_ion_electron_equilibration_mw = (
+            self.data.physics.pden_ion_electron_equilibration_vol_avg_mw
+            * self.data.physics.vol_plasma
         )
 
         # Calculate radiation power
@@ -1974,6 +2037,17 @@ class Physics(Model):
                 p_hcd_injected_total_mw=self.data.current_drive.p_hcd_injected_total_mw,
             )
         )
+        self.data.physics.p_plasma_heating_ions_mw = _calculate_total_ion_heating_power(
+            p_alpha_heating_ions_mw=self.data.physics.p_alpha_heating_ions_mw,
+            p_non_alpha_charged_mw=self.data.physics.p_non_alpha_charged_mw,
+            p_hcd_injected_ions_mw=self.data.current_drive.p_hcd_injected_ions_mw,
+            p_electron_ion_equilibration_mw=self.data.physics.p_ion_electron_equilibration_mw,
+        )
+        self.data.physics.p_plasma_heating_electrons_mw = _calculate_total_electron_heating_power(  # noqa: E501
+            p_alpha_heating_electrons_mw=self.data.physics.p_alpha_heating_electrons_mw,
+            p_hcd_injected_electrons_mw=self.data.current_drive.p_hcd_injected_electrons_mw,
+            p_plasma_ohmic_mw=self.data.physics.p_plasma_ohmic_mw,
+        )
         self.data.physics.f_p_plasma_separatrix_rad = (
             self.exhaust.calculate_radiation_fraction(
                 p_plasma_rad_mw=self.data.physics.p_plasma_rad_mw,
@@ -2264,7 +2338,7 @@ class Physics(Model):
         else:
             pc = self.data.physics.f_temp_plasma_electron_density_vol_avg
 
-        self.data.physics.f_alpha_electron, self.data.physics.f_alpha_ion = (
+        self.data.physics.f_p_alpha_electrons, self.data.physics.f_p_alpha_ions = (
             _alpha_energy_partition(
                 self.data.physics.temp_plasma_electron_vol_avg_kev, pc
             )
@@ -2533,6 +2607,202 @@ class Physics(Model):
             )
         self.data.impurity_radiation.n_charge_impurity_profile = charge_profiles
 
+    def output_plasma_power_balance(self):
+        """Output the global, ion and electron plasma power balances.
+
+        Imbalances are heating minus losses [MW]. Positive equilibration power
+        transfers energy from electrons to ions. All values are reported as
+        held by the model.
+        """
+        physics = self.data.physics
+
+        # Global balance across the separatrix
+        p_loss_mw = _p_loss_mw(
+            self.data.current_drive.f_p_beam_orbit_loss,
+            self.data.current_drive.p_beam_shine_through_mw,
+        )
+        p_plasma_out = _p_plasma_out(
+            physics.p_plasma_separatrix_mw, p_loss_mw, physics.p_plasma_rad_mw
+        )
+        # Heating is already net of the escaped alpha power
+        p_plasma_in = physics.p_plasma_heating_total_mw
+        p_plasma_imbalance_mw = _power_imbalance(p_plasma_in, p_plasma_out)
+
+        po.oshead(self.outfile, "Plasma Separatrix Balance")
+
+        def header(title: str) -> None:
+            po.ocmmnt(self.outfile, title)
+            po.ocmmnt(self.outfile, "----------------------------")
+            po.oblnkl(self.outfile)
+
+        def value(description: str, name: str, number: float, flag: str = "OP ") -> None:
+            po.ovarre(self.outfile, description, f"({name})", number, flag)
+
+        po.ocmmnt(self.outfile, "IN")
+        po.ocmmnt(self.outfile, "----------------------------")
+        po.oblnkl(self.outfile)
+        value("Alpha power [MW]", "p_alpha_total_mw", physics.p_alpha_total_mw)
+        value(
+            "Fraction of alpha power deposited in plasma",
+            "f_p_alpha_plasma_deposited",
+            physics.f_p_alpha_plasma_deposited,
+            "IP",
+        )
+        value(
+            "Power from p, 3He, T products of DD and/or D-He3 fusion [MW]",
+            "p_non_alpha_charged_mw",
+            physics.p_non_alpha_charged_mw,
+        )
+        value(
+            "Injected power [MW]",
+            "p_hcd_injected_total_mw",
+            self.data.current_drive.p_hcd_injected_total_mw,
+        )
+        value("Ohmic heating [MW]", "p_plasma_ohmic_mw", physics.p_plasma_ohmic_mw)
+        po.oblnkl(self.outfile)
+        value("TOTAL [MW]", "p_plasma_heating_total_mw", p_plasma_in)
+        po.oblnkl(self.outfile)
+        header("OUT")
+        value(
+            "Net power transported by electrons [MW]",
+            "p_electron_transport_loss_mw",
+            physics.p_electron_transport_loss_mw,
+        )
+        value(
+            "Net power transported by ions [MW]",
+            "p_ion_transport_loss_mw",
+            physics.p_ion_transport_loss_mw,
+        )
+        value("Power lost by beam ions [MW]", "p_loss_mw", p_loss_mw)
+        value(
+            "Total radiation loss, including net loss by synchrotron radiation [MW]",
+            "p_plasma_rad_mw",
+            physics.p_plasma_rad_mw,
+        )
+        po.oblnkl(self.outfile)
+        value("TOTAL [MW]", "p_plasma_out", p_plasma_out)
+        po.oblnkl(self.outfile)
+        po.ocmmnt(self.outfile, "----------------------------")
+        po.oblnkl(self.outfile)
+        value(
+            "Plasma power imbalance [MW]", "p_plasma_imbalance_mw", p_plasma_imbalance_mw
+        )
+        if abs(p_plasma_imbalance_mw) > 0.1:
+            logger.error("Plasma power imbalance > 0.1 MW")
+
+        # Ion balance
+        p_ion_in = physics.p_plasma_heating_ions_mw
+        p_ion_out = physics.p_ion_transport_loss_mw
+        p_ion_imbalance_mw = _power_imbalance(p_ion_in, p_ion_out)
+
+        po.oshead(self.outfile, "Ion power balance")
+        header("IN")
+        value(
+            "Fraction of alpha power to ions", "f_p_alpha_ions", physics.f_p_alpha_ions
+        )
+        value(
+            "Alpha heating of ions [MW]",
+            "p_alpha_heating_ions_mw",
+            physics.p_alpha_heating_ions_mw,
+        )
+        value(
+            "Non-alpha charged particle heating [MW]",
+            "p_non_alpha_charged_mw",
+            physics.p_non_alpha_charged_mw,
+        )
+        value(
+            "Injected power to ions [MW]",
+            "p_hcd_injected_ions_mw",
+            self.data.current_drive.p_hcd_injected_ions_mw,
+        )
+        value(
+            "Electron-to-ion equilibration power [MW]",
+            "p_ion_electron_equilibration_mw",
+            physics.p_ion_electron_equilibration_mw,
+        )
+        po.oblnkl(self.outfile)
+        value("TOTAL [MW]", "p_plasma_heating_ions_mw", p_ion_in)
+        po.oblnkl(self.outfile)
+        header("OUT")
+        value(
+            "Net power transported by ions [MW]",
+            "p_ion_transport_loss_mw",
+            physics.p_ion_transport_loss_mw,
+        )
+        po.oblnkl(self.outfile)
+        value("TOTAL [MW]", "p_ion_out", p_ion_out)
+        po.oblnkl(self.outfile)
+        po.ocmmnt(self.outfile, "----------------------------")
+        po.oblnkl(self.outfile)
+        value("Ion power imbalance [MW]", "p_ion_imbalance_mw", p_ion_imbalance_mw)
+
+        # Electron balance
+        p_electron_in = physics.p_plasma_heating_electrons_mw
+        match ConfinementRadiationLossModel(physics.i_rad_loss):
+            case ConfinementRadiationLossModel.FULL_RADIATION:
+                p_electron_rad_name = "p_plasma_rad_mw"
+                p_electron_rad_mw = physics.p_plasma_rad_mw
+            case ConfinementRadiationLossModel.REDUCED_CORE_ONLY:
+                p_electron_rad_name = "p_plasma_core_rad_reduced_mw"
+                p_electron_rad_mw = physics.p_plasma_core_rad_reduced_mw
+            case _:
+                p_electron_rad_name = "p_plasma_rad_mw"
+                p_electron_rad_mw = 0.0
+        p_electron_out = (
+            physics.p_electron_transport_loss_mw
+            + physics.p_ion_electron_equilibration_mw
+            + p_electron_rad_mw
+        )
+        p_electron_imbalance_mw = _power_imbalance(p_electron_in, p_electron_out)
+
+        po.oshead(self.outfile, "Electron power balance")
+        header("IN")
+        value(
+            "Fraction of alpha power to electrons",
+            "f_p_alpha_electrons",
+            physics.f_p_alpha_electrons,
+        )
+        value(
+            "Alpha heating of electrons [MW]",
+            "p_alpha_heating_electrons_mw",
+            physics.p_alpha_heating_electrons_mw,
+        )
+        value(
+            "Injected power to electrons [MW]",
+            "p_hcd_injected_electrons_mw",
+            self.data.current_drive.p_hcd_injected_electrons_mw,
+        )
+        value("Ohmic heating [MW]", "p_plasma_ohmic_mw", physics.p_plasma_ohmic_mw)
+        po.oblnkl(self.outfile)
+        value("TOTAL [MW]", "p_plasma_heating_electrons_mw", p_electron_in)
+        po.oblnkl(self.outfile)
+        header("OUT")
+        value(
+            "Net power transported by electrons [MW]",
+            "p_electron_transport_loss_mw",
+            physics.p_electron_transport_loss_mw,
+        )
+        value(
+            "Electron-to-ion equilibration power [MW]",
+            "p_ion_electron_equilibration_mw",
+            physics.p_ion_electron_equilibration_mw,
+        )
+        value(
+            "Radiation loss in electron balance [MW]",
+            p_electron_rad_name,
+            p_electron_rad_mw,
+        )
+        po.oblnkl(self.outfile)
+        value("TOTAL [MW]", "p_electron_out", p_electron_out)
+        po.oblnkl(self.outfile)
+        po.ocmmnt(self.outfile, "----------------------------")
+        po.oblnkl(self.outfile)
+        value(
+            "Electron power imbalance [MW]",
+            "p_electron_imbalance_mw",
+            p_electron_imbalance_mw,
+        )
+
     def outplas(self):
         """Subroutine to output the plasma physics information
         self.outfile : input integer : Fortran output unit identifier
@@ -2589,57 +2859,6 @@ class Physics(Model):
 
         self.plasma_radiation.output()
 
-        po.oblnkl(self.outfile)
-        po.ovarre(
-            self.outfile,
-            "Total heating power given to the plasma (Pₕₑₐₜ) [MW]",
-            "(p_plasma_heating_total_mw)",
-            self.data.physics.p_plasma_heating_total_mw,
-            "OP ",
-        )
-        po.ovarre(
-            self.outfile,
-            "Ohmic heating power (MW)",
-            "(p_plasma_ohmic_mw)",
-            self.data.physics.p_plasma_ohmic_mw,
-            "OP ",
-        )
-        po.ovarre(
-            self.outfile,
-            "Fraction of alpha power deposited in plasma",
-            "(f_p_alpha_plasma_deposited)",
-            self.data.physics.f_p_alpha_plasma_deposited,
-            "IP",
-        )
-        po.ovarre(
-            self.outfile,
-            "Fraction of alpha power to electrons",
-            "(f_alpha_electron)",
-            self.data.physics.f_alpha_electron,
-            "OP ",
-        )
-        po.ovarre(
-            self.outfile,
-            "Fraction of alpha power to ions",
-            "(f_alpha_ion)",
-            self.data.physics.f_alpha_ion,
-            "OP ",
-        )
-        # Ion and electron transpor are now output belowin power accounting
-        po.ovarre(
-            self.outfile,
-            "Injection power to ions (MW)",
-            "(p_hcd_injected_ions_mw)",
-            self.data.current_drive.p_hcd_injected_ions_mw,
-            "OP ",
-        )
-        po.ovarre(
-            self.outfile,
-            "Injection power to electrons (MW)",
-            "(p_hcd_injected_electrons_mw)",
-            self.data.current_drive.p_hcd_injected_electrons_mw,
-            "OP ",
-        )
         if (
             PlasmaIgnitionModel(self.data.physics.i_plasma_ignited)
             == PlasmaIgnitionModel.IGNITED
@@ -2647,100 +2866,12 @@ class Physics(Model):
             po.ocmmnt(self.outfile, "  (Injected power only used for start-up phase)")
 
         # Global power imbalance output #4233
-        po.oheadr(self.outfile, "Power accounting")
+        po.oheadr(self.outfile, "Plasma Power Balance")
         po.ocmmnt(
             self.outfile,
             "See Figure in https://ukaea.github.io/PROCESS/physics-models/plasma_power_balance",
         )
-        p_loss_mw = _p_loss_mw(
-            self.data.current_drive.f_p_beam_orbit_loss,
-            self.data.current_drive.p_beam_shine_through_mw,
-            self.data.physics.p_fw_alpha_mw,
-        )
-        p_plasma_out = _p_plasma_out(
-            self.data.physics.p_plasma_separatrix_mw,
-            p_loss_mw,
-            self.data.physics.p_plasma_rad_mw,
-        )
-
-        p_plasma_in = _p_plasma_in(
-            self.data.physics.p_alpha_total_mw,
-            self.data.physics.p_non_alpha_charged_mw,
-            self.data.current_drive.p_hcd_injected_total_mw,
-            self.data.physics.p_plasma_ohmic_mw,
-        )
-        p_plasma_imbalance_mw = _power_imbalance(p_plasma_in, p_plasma_out)
-        po.oshead(self.outfile, "Plasma power balance across separatrix")
-        po.ocmmnt(self.outfile, "IN")
-        po.ovarre(
-            self.outfile,
-            "Alpha power (MW)",
-            "(p_alpha_total_mw)",
-            self.data.physics.p_alpha_total_mw,
-            "OP ",
-        )
-        po.ovarre(
-            self.outfile,
-            "Power from p, 3He, T products of DD and/or D-He3 fusion (MW)",
-            "(p_non_alpha_charged_mw)",
-            self.data.physics.p_non_alpha_charged_mw,
-            "OP ",
-        )
-        po.ovarre(
-            self.outfile,
-            "Injected power (MW)",
-            "(p_hcd_injected_total_mw)",
-            self.data.current_drive.p_hcd_injected_total_mw,
-            "OP ",
-        )
-        po.ovarre(
-            self.outfile,
-            "Ohmic heating (MW)",
-            "(p_plasma_ohmic_mw)",
-            self.data.physics.p_plasma_ohmic_mw,
-            "OP ",
-        )
-        po.ovarre(self.outfile, "TOTAL (MW)", "(p_plasma_in)", p_plasma_in, "OP ")
-        po.oblnkl(self.outfile)
-        po.ocmmnt(self.outfile, "OUT")
-        po.ovarre(
-            self.outfile,
-            "Net power transported by electrons (MW)",
-            "(p_electron_transport_loss_mw)",
-            self.data.physics.p_electron_transport_loss_mw,
-            "OP ",
-        )
-        po.ovarre(
-            self.outfile,
-            "Net power transported by ions (MW)",
-            "(p_ion_transport_loss_mw)",
-            self.data.physics.p_ion_transport_loss_mw,
-            "OP ",
-        )
-        po.ovarre(
-            self.outfile,
-            "Power lost by beam ions and unthermalised alphas (MW)",
-            "(p_loss_mw)",
-            p_loss_mw,
-            "OP ",
-        )
-        po.ovarre(
-            self.outfile,
-            "Total radiation loss, including net loss by synchrotron radiation (MW)",
-            "(p_plasma_rad_mw)",
-            self.data.physics.p_plasma_rad_mw,
-            "OP ",
-        )
-        po.ovarre(self.outfile, "TOTAL (MW)", "(p_plasma_out)", p_plasma_out, "OP ")
-        po.ovarre(
-            self.outfile,
-            "Plasma power imbalance (MW)",
-            "(p_plasma_imbalance_mw)",
-            p_plasma_imbalance_mw,
-            "OP ",
-        )
-        if abs(p_plasma_imbalance_mw) > 0.1:
-            logger.error("Plasma power imbalance > 0.1 MW")
+        self.output_plasma_power_balance()
 
         po.oshead(self.outfile, "Power balance for reactor")
         p_reactor_in = _p_reactor_in(
@@ -5976,6 +6107,192 @@ def _calculate_electron_electron_collision_time(
 
 
 @nb.njit(cache=True)
+def _calculate_electron_ion_equilibration_time(
+    temp_plasma_electron_kev: float | np.ndarray,
+    temp_plasma_ion_kev: float | np.ndarray,
+    nd_plasma_ions: float | np.ndarray,
+    plasma_coulomb_log_electron_ion: float | np.ndarray,
+    m_ion: float,
+    n_charge_ion: float = 1.0,
+) -> float | np.ndarray:
+    """
+    Calculate the Landau-Spitzer electron-ion equilibration time (τ_eq).
+
+    Parameters
+    ----------
+    temp_plasma_electron_kev :
+        Electron temperature [keV].
+    temp_plasma_ion_kev :
+        Ion temperature [keV].
+    nd_plasma_ions :
+        Ion density [m⁻³].
+    plasma_coulomb_log_electron_ion :
+        Coulomb logarithm for electron-ion collisions (Λₑᵢ) [-].
+    m_ion :
+        Ion mass [kg].
+    n_charge_ion :
+        Charge number [Z] of the ion. Default is 1.0.
+
+    Returns
+    -------
+    :
+        Equilibration time (τ_eq) [s].
+
+    Notes
+    -----
+    - Uses the classical, weakly coupled, Maxwellian expression for one ion species.
+    - The equilibration time is the characteristic time for energy exchange between
+    electrons and ions in a plasma, leading to thermal equilibrium.
+    - It is the characteristic timescale required for two different particle species
+    to share heat and reach thermal equilibrium.
+    """
+    return (
+        3
+        * (4 * np.pi * constants.EPSILON0) ** 2.0
+        * m_ion
+        * (constants.ELECTRON_MASS)
+        * (
+            (
+                (temp_plasma_electron_kev * constants.KILOELECTRON_VOLT)
+                / constants.ELECTRON_MASS
+            )
+            + ((temp_plasma_ion_kev * constants.KILOELECTRON_VOLT) / m_ion)
+        )
+        ** 1.5
+    ) / (
+        (8 * np.sqrt(2 * np.pi))
+        * nd_plasma_ions
+        * n_charge_ion**2
+        * plasma_coulomb_log_electron_ion
+        * constants.ELECTRON_CHARGE**4
+    )
+
+
+@nb.jit(nopython=True, cache=True)
+def _calculate_ion_electron_equilibration_power_density(
+    nd_electrons: float | np.ndarray,
+    temp_plasma_electron_kev: float | np.ndarray,
+    temp_plasma_ion_kev: float | np.ndarray,
+    t_plasma_ion_electron_equilibration: float | np.ndarray,
+) -> float | np.ndarray:
+    """Routine to find the equilibration power density between the
+    ions and electrons (Pₑᵢ) in the plasma.
+
+    Parameters
+    ----------
+    nd_electrons :
+        Electron density [m⁻³].
+    temp_plasma_electron_kev :
+        Electron temperature [keV].
+    temp_plasma_ion_kev :
+        Ion temperature [keV].
+    t_plasma_ion_electron_equilibration :
+        Ion-electron equilibration time [s].
+
+    Returns
+    -------
+    :
+        Electron-to-ion equilibration power density (Pₑᵢ) [W/m³]; positive when
+        electrons heat ions.
+
+    """
+    return (
+        (3 / 2)
+        * nd_electrons
+        * constants.KILOELECTRON_VOLT
+        * (
+            (temp_plasma_electron_kev - temp_plasma_ion_kev)
+            / t_plasma_ion_electron_equilibration
+        )
+    )
+
+
+def calculate_total_ion_electron_equilibration_power_density(
+    nd_electrons: float,
+    temp_plasma_electron_kev: float,
+    temp_plasma_ion_kev: float,
+    nd_deuterons: float,
+    nd_tritons: float,
+    nd_thermal_alphas: float,
+    plasma_coulomb_log_electron_ion: float,
+) -> float:
+    """Calculate plasma total ion-electron equilibration power density.
+
+    Parameters
+    ----------
+    nd_electrons :
+        Electron density [m⁻³].
+    temp_plasma_electron_kev :
+        Electron temperature [keV].
+    temp_plasma_ion_kev :
+        Ion temperature [keV].
+    nd_deuterons :
+        Deuteron density [m⁻³].
+    nd_tritons :
+        Triton density [m⁻³].
+    nd_thermal_alphas :
+        Thermal alpha density [m⁻³].
+    plasma_coulomb_log_electron_ion :
+        Coulomb logarithm for electron-ion interactions (Λₑᵢ) [-].
+
+    Returns
+    -------
+    float
+        Total ion-electron equilibration power density [MW/m³].
+
+    Raises
+    ------
+    ProcessValueError
+        If any of the input densities or temperatures are invalid.
+
+    """
+    if not math.isfinite(nd_electrons) or nd_electrons <= 0:
+        raise ProcessValueError("Electron density must be finite and positive.")
+    if (
+        not math.isfinite(temp_plasma_electron_kev)
+        or temp_plasma_electron_kev <= 0
+        or not math.isfinite(temp_plasma_ion_kev)
+        or temp_plasma_ion_kev < 0
+    ):
+        raise ProcessValueError(
+            "Electron temperature must be positive and ion temperature non-negative."
+        )
+    if (
+        not math.isfinite(plasma_coulomb_log_electron_ion)
+        or plasma_coulomb_log_electron_ion <= 0
+    ):
+        raise ProcessValueError("Coulomb logarithm must be finite and positive.")
+
+    species = (
+        (nd_deuterons, constants.DEUTERON_MASS, 1.0),
+        (nd_tritons, constants.TRITON_MASS, 1.0),
+        (nd_thermal_alphas, constants.ALPHA_MASS, 2.0),
+    )
+    total_power_density = 0.0
+    for density, mass, charge in species:
+        if not math.isfinite(density) or density < 0:
+            raise ProcessValueError("Ion densities must be finite and non-negative.")
+        if density == 0:
+            continue
+        equilibration_time = _calculate_electron_ion_equilibration_time(
+            temp_plasma_electron_kev,
+            temp_plasma_ion_kev,
+            density,
+            plasma_coulomb_log_electron_ion,
+            mass,
+            charge,
+        )
+        total_power_density += _calculate_ion_electron_equilibration_power_density(
+            nd_electrons,
+            temp_plasma_electron_kev,
+            temp_plasma_ion_kev,
+            equilibration_time,
+        )
+
+    return total_power_density / 1e6
+
+
+@nb.njit(cache=True)
 def _calculate_electron_ion_collision_time(
     temp_plasma_electron_kev: float | np.ndarray,
     nd_plasma_ions: float | np.ndarray,
@@ -6524,7 +6841,7 @@ class DetailedPhysics(Model):
                 self.data.physics.vel_plasma_alpha_thermal_vol_avg,
                 constants.ELECTRON_MASS,
                 constants.ALPHA_MASS,
-                1,
+                IonSpecies.HELIUM.full_ion_charge,
             )
         )
 
@@ -6785,6 +7102,97 @@ class DetailedPhysics(Model):
             temp_plasma_electron_kev=self.plasma_profile.teprofile.profile_y,
         )
 
+        # ================================
+        # Ion-electron equilibration times
+        # ================================
+
+        self.data.physics.t_plasma_electron_deuteron_equilibration_profile = self.calculate_electron_ion_equilibration_time(  # noqa: E501
+            temp_plasma_electron_kev=self.plasma_profile.teprofile.profile_y,
+            temp_plasma_ion_kev=self.plasma_profile.tiprofile.profile_y,
+            nd_plasma_ions=(
+                self.plasma_profile.neprofile.profile_y
+                * self.data.physics.f_plasma_fuel_deuterium
+                * (
+                    self.data.physics.nd_plasma_fuel_ions_vol_avg
+                    / self.data.physics.nd_plasma_electrons_vol_avg
+                )
+            ),
+            plasma_coulomb_log_electron_ion=self.data.physics.plasma_coulomb_log_electron_deuteron_profile,
+            m_ion=constants.DEUTERON_MASS,
+            n_charge_ion=IonSpecies.HYDROGEN.full_ion_charge,
+        )
+
+        self.data.physics.t_plasma_electron_triton_equilibration_profile = self.calculate_electron_ion_equilibration_time(  # noqa: E501
+            temp_plasma_electron_kev=self.plasma_profile.teprofile.profile_y,
+            temp_plasma_ion_kev=self.plasma_profile.tiprofile.profile_y,
+            nd_plasma_ions=(
+                self.plasma_profile.neprofile.profile_y
+                * self.data.physics.f_plasma_fuel_tritium
+                * (
+                    self.data.physics.nd_plasma_fuel_ions_vol_avg
+                    / self.data.physics.nd_plasma_electrons_vol_avg
+                )
+            ),
+            plasma_coulomb_log_electron_ion=self.data.physics.plasma_coulomb_log_electron_triton_profile,
+            m_ion=constants.TRITON_MASS,
+            n_charge_ion=IonSpecies.HYDROGEN.full_ion_charge,
+        )
+
+        self.data.physics.t_plasma_electron_alpha_thermal_equilibration_profile = self.calculate_electron_ion_equilibration_time(  # noqa: E501
+            temp_plasma_electron_kev=self.plasma_profile.teprofile.profile_y,
+            temp_plasma_ion_kev=self.plasma_profile.tiprofile.profile_y,
+            nd_plasma_ions=(
+                self.plasma_profile.neprofile.profile_y
+                * (
+                    self.data.physics.nd_plasma_alphas_thermal_vol_avg
+                    / self.data.physics.nd_plasma_electrons_vol_avg
+                )
+            ),
+            plasma_coulomb_log_electron_ion=self.data.physics.plasma_coulomb_log_electron_alpha_thermal_profile,
+            m_ion=constants.ALPHA_MASS,
+            n_charge_ion=IonSpecies.HELIUM.full_ion_charge,
+        )
+
+        # ==========================================
+        # Ion-electron equilibration power densities
+        # ==========================================
+
+        self.data.physics.pden_electron_deuteron_equilibration_profile_mw = (
+            self.calculate_ion_electron_equilibration_power_density(
+                temp_plasma_ion_kev=self.plasma_profile.tiprofile.profile_y,
+                temp_plasma_electron_kev=self.plasma_profile.teprofile.profile_y,
+                nd_plasma_electrons=self.plasma_profile.neprofile.profile_y,
+                t_plasma_ion_electron_equilibration=self.data.physics.t_plasma_electron_deuteron_equilibration_profile,
+            )
+            / 1.0e6
+        )
+
+        self.data.physics.pden_electron_triton_equilibration_profile_mw = (
+            self.calculate_ion_electron_equilibration_power_density(
+                temp_plasma_ion_kev=self.plasma_profile.tiprofile.profile_y,
+                temp_plasma_electron_kev=self.plasma_profile.teprofile.profile_y,
+                nd_plasma_electrons=self.plasma_profile.neprofile.profile_y,
+                t_plasma_ion_electron_equilibration=self.data.physics.t_plasma_electron_triton_equilibration_profile,
+            )
+            / 1.0e6
+        )
+
+        self.data.physics.pden_electron_alpha_thermal_equilibration_profile_mw = (
+            self.calculate_ion_electron_equilibration_power_density(
+                temp_plasma_ion_kev=self.plasma_profile.tiprofile.profile_y,
+                temp_plasma_electron_kev=self.plasma_profile.teprofile.profile_y,
+                nd_plasma_electrons=self.plasma_profile.neprofile.profile_y,
+                t_plasma_ion_electron_equilibration=self.data.physics.t_plasma_electron_alpha_thermal_equilibration_profile,
+            )
+            / 1.0e6
+        )
+
+        self.data.physics.pden_ion_electron_equilibration_profile_mw = (
+            self.data.physics.pden_electron_deuteron_equilibration_profile_mw
+            + self.data.physics.pden_electron_triton_equilibration_profile_mw
+            + self.data.physics.pden_electron_alpha_thermal_equilibration_profile_mw
+        )
+
     @staticmethod
     @nb.njit(cache=True)
     def calculate_debye_length(
@@ -6895,6 +7303,42 @@ class DetailedPhysics(Model):
             temp_plasma_electron_kev,
             nd_plasma_electrons,
             plasma_coulomb_log_electron_electron,
+        )
+
+    @staticmethod
+    @nb.njit(cache=True)
+    def calculate_electron_ion_equilibration_time(
+        temp_plasma_electron_kev: float | np.ndarray,
+        temp_plasma_ion_kev: float | np.ndarray,
+        nd_plasma_ions: float | np.ndarray,
+        plasma_coulomb_log_electron_ion: float | np.ndarray,
+        m_ion: float,
+        n_charge_ion: float = 1.0,
+    ) -> float | np.ndarray:
+        """Forward to :func:`_calculate_electron_ion_equilibration_time`."""
+        return _calculate_electron_ion_equilibration_time(
+            temp_plasma_electron_kev=temp_plasma_electron_kev,
+            temp_plasma_ion_kev=temp_plasma_ion_kev,
+            nd_plasma_ions=nd_plasma_ions,
+            plasma_coulomb_log_electron_ion=plasma_coulomb_log_electron_ion,
+            m_ion=m_ion,
+            n_charge_ion=n_charge_ion,
+        )
+
+    @staticmethod
+    @nb.njit(cache=True)
+    def calculate_ion_electron_equilibration_power_density(
+        temp_plasma_ion_kev: float | np.ndarray,
+        temp_plasma_electron_kev: float | np.ndarray,
+        nd_plasma_electrons: float | np.ndarray,
+        t_plasma_ion_electron_equilibration: float | np.ndarray,
+    ) -> float | np.ndarray:
+        """Forward to :func:`_calculate_ion_electron_equilibration_power_density`."""
+        return _calculate_ion_electron_equilibration_power_density(
+            nd_electrons=nd_plasma_electrons,
+            temp_plasma_electron_kev=temp_plasma_electron_kev,
+            temp_plasma_ion_kev=temp_plasma_ion_kev,
+            t_plasma_ion_electron_equilibration=t_plasma_ion_electron_equilibration,
         )
 
     @staticmethod
@@ -7483,6 +7927,84 @@ class DetailedPhysics(Model):
                 f"Electron-alpha Spitzer slowing down time at point {i}",
                 f"(t_plasma_electron_alpha_spitzer_slow_profile{i})",
                 self.data.physics.t_plasma_electron_alpha_spitzer_slow_profile[i],
+            )
+
+        po.osubhd(self.outfile, "Equilibration Times:")
+
+        for i in range(
+            len(self.data.physics.t_plasma_electron_deuteron_equilibration_profile)
+        ):
+            po.ovarre(
+                self.mfile,
+                f"Electron-deuteron equilibration time at point {i}",
+                f"(t_plasma_electron_deuteron_equilibration_profile{i})",
+                self.data.physics.t_plasma_electron_deuteron_equilibration_profile[i],
+            )
+
+        for i in range(
+            len(self.data.physics.t_plasma_electron_triton_equilibration_profile)
+        ):
+            po.ovarre(
+                self.mfile,
+                f"Electron-triton equilibration time at point {i}",
+                f"(t_plasma_electron_triton_equilibration_profile{i})",
+                self.data.physics.t_plasma_electron_triton_equilibration_profile[i],
+            )
+
+        for i in range(
+            len(self.data.physics.t_plasma_electron_alpha_thermal_equilibration_profile)
+        ):
+            po.ovarre(
+                self.mfile,
+                f"Electron-alpha equilibration time at point {i}",
+                f"(t_plasma_electron_alpha_thermal_equilibration_profile{i})",
+                self.data.physics.t_plasma_electron_alpha_thermal_equilibration_profile[
+                    i
+                ],
+            )
+
+        po.osubhd(self.outfile, "Equilibration Power Densities:")
+
+        for i in range(
+            len(self.data.physics.pden_electron_deuteron_equilibration_profile_mw)
+        ):
+            po.ovarre(
+                self.mfile,
+                f"Electron-deuteron equilibration power density at point {i}",
+                f"(pden_electron_deuteron_equilibration_profile_mw{i})",
+                self.data.physics.pden_electron_deuteron_equilibration_profile_mw[i],
+            )
+
+        for i in range(
+            len(self.data.physics.pden_electron_triton_equilibration_profile_mw)
+        ):
+            po.ovarre(
+                self.mfile,
+                f"Electron-triton equilibration power density at point {i}",
+                f"(pden_electron_triton_equilibration_profile_mw{i})",
+                self.data.physics.pden_electron_triton_equilibration_profile_mw[i],
+            )
+
+        for i in range(
+            len(self.data.physics.pden_electron_alpha_thermal_equilibration_profile_mw)
+        ):
+            po.ovarre(
+                self.mfile,
+                f"Electron-alpha equilibration power density at point {i}",
+                f"(pden_electron_alpha_thermal_equilibration_profile_mw{i})",
+                self.data.physics.pden_electron_alpha_thermal_equilibration_profile_mw[
+                    i
+                ],
+            )
+
+        for i in range(
+            len(self.data.physics.pden_ion_electron_equilibration_profile_mw)
+        ):
+            po.ovarre(
+                self.mfile,
+                f"Ion-electron equilibration power density at point {i}",
+                f"(pden_ion_electron_equilibration_profile_mw{i})",
+                self.data.physics.pden_ion_electron_equilibration_profile_mw[i],
             )
 
         po.osubhd(self.outfile, "Resistivities:")

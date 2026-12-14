@@ -147,7 +147,7 @@ def check_process(data, _inputs):
         )
 
     # Deprecate constraints
-    for depcrecated_constraint in [3, 4, 10, 74, 42]:
+    for depcrecated_constraint in [10, 74, 42]:
         if (
             data.numerics.icc[
                 : data.numerics.n_equality_constraints
@@ -158,6 +158,18 @@ def check_process(data, _inputs):
             raise ProcessValidationError(
                 "Constraint equation is no longer available", icc=depcrecated_constraint
             )
+
+    # Cannot use global power balance (icc=2) together with individual particle
+    # power balance (icc=3 and icc=4)
+    constraints = data.numerics.icc[
+        : data.numerics.n_equality_constraints + data.numerics.n_inequality_constraints
+    ]
+    if all(icc in constraints for icc in (2, 3, 4)):
+        raise ProcessValidationError(
+            "Cannot have global power balance on as well as individual particle power "
+            "balance, this will cause a solver error. Either use icc = 2 alone or "
+            "icc = 3 and 4 alone"
+        )
 
     # MDK Report error if constraint 63 is used with old vacuum model
     if (

@@ -12,9 +12,9 @@ from process.models.physics import fusion_reactions as reactions
 class SetFusionPowersParam(NamedTuple):
     f_p_alpha_plasma_deposited: Any = None
 
-    f_alpha_electron: Any = None
+    f_p_alpha_electrons: Any = None
 
-    f_alpha_ion: Any = None
+    f_p_alpha_ions: Any = None
 
     p_beam_alpha_mw: Any = None
 
@@ -44,14 +44,18 @@ class SetFusionPowersParam(NamedTuple):
 
     expected_fusion_power: Any = None
 
+    expected_alpha_heating_electrons: Any = None
+
+    expected_alpha_heating_ions: Any = None
+
 
 @pytest.mark.parametrize(
     "setfusionpowersparam",
     [
         SetFusionPowersParam(
             f_p_alpha_plasma_deposited=0.95,
-            f_alpha_electron=0.68,
-            f_alpha_ion=0.32,
+            f_p_alpha_electrons=0.68,
+            f_p_alpha_ions=0.32,
             p_beam_alpha_mw=0,
             pden_non_alpha_charged_mw=0.00066,
             vol_plasma=2426.25,
@@ -66,11 +70,13 @@ class SetFusionPowersParam(NamedTuple):
             expected_alpha_power_electron_density=0.105298,
             expected_charged_particle_power=397.080075,
             expected_fusion_power=1983.847575,
+            expected_alpha_heating_electrons=395.47875 * 0.95 * 0.68,
+            expected_alpha_heating_ions=395.47875 * 0.95 * 0.32,
         ),
         SetFusionPowersParam(
             f_p_alpha_plasma_deposited=0.95,
-            f_alpha_electron=0.68,
-            f_alpha_ion=0.32,
+            f_p_alpha_electrons=0.68,
+            f_p_alpha_ions=0.32,
             p_beam_alpha_mw=100.5,
             pden_non_alpha_charged_mw=0.00066,
             vol_plasma=2426.25,
@@ -83,6 +89,8 @@ class SetFusionPowersParam(NamedTuple):
             expected_non_alpha_charged_power=1.601325,
             expected_alpha_power_ion_density=0.062144272,
             expected_alpha_power_electron_density=0.132056578,
+            expected_alpha_heating_electrons=495.97875 * 0.95 * 0.68,
+            expected_alpha_heating_ions=495.97875 * 0.95 * 0.32,
             expected_charged_particle_power=497.580075,
             expected_fusion_power=2483.04427258794345,
         ),
@@ -114,9 +122,11 @@ def test_set_fusion_powers(setfusionpowersparam):
         f_pden_alpha_ions_mw,
         p_charged_particle_mw,
         p_fusion_total_mw,
+        p_alpha_heating_electrons_mw,
+        p_alpha_heating_ions_mw,
     ) = reactions.set_fusion_powers(
-        f_alpha_electron=setfusionpowersparam.f_alpha_electron,
-        f_alpha_ion=setfusionpowersparam.f_alpha_ion,
+        f_p_alpha_electrons=setfusionpowersparam.f_p_alpha_electrons,
+        f_p_alpha_ions=setfusionpowersparam.f_p_alpha_ions,
         p_beam_alpha_mw=setfusionpowersparam.p_beam_alpha_mw,
         pden_non_alpha_charged_mw=setfusionpowersparam.pden_non_alpha_charged_mw,
         pden_plasma_neutron_vol_avg_mw=setfusionpowersparam.pden_plasma_neutron_vol_avg_mw,
@@ -150,6 +160,12 @@ def test_set_fusion_powers(setfusionpowersparam):
         setfusionpowersparam.expected_charged_particle_power
     )
     assert p_fusion_total_mw == pytest.approx(setfusionpowersparam.expected_fusion_power)
+    assert p_alpha_heating_electrons_mw == pytest.approx(
+        setfusionpowersparam.expected_alpha_heating_electrons
+    )
+    assert p_alpha_heating_ions_mw == pytest.approx(
+        setfusionpowersparam.expected_alpha_heating_ions
+    )
 
 
 @pytest.mark.parametrize(

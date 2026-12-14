@@ -4,6 +4,30 @@ It can sometimes be useful to calculate rough values for key plasma parameters t
 
 ## Detailed Plasma Physics | `DetailedPhysics()`
 
+!!! warning "Quantities calculated from volume-averaged inputs"
+
+    Many `DetailedPhysics` outputs named `*_vol_avg` are evaluated using
+    volume-averaged temperatures and densities, rather than by averaging the
+    resulting profiles. The Coulomb logarithms passed to subsequent calculations
+    are also evaluated at these average inputs; they are not volume averages of
+    the Coulomb logarithm profiles. Some calculations additionally use the
+    on-axis magnetic field. Because the formulas are nonlinear, these outputs
+    generally differ from the volume averages of the corresponding local values.
+
+    The relative difference depends on the profiles and quantity; no general
+    uncertainty or error bound is established. For illustration, consider 200
+    evenly spaced points in normalised radius $\rho$, with
+    $T_e=T_i=(1+2\rho)$ keV, $n_e=(1+2\rho)10^{19}$ m$^{-3}$, and
+    $n_D=0.5n_e$. For electron-deuteron equilibration, evaluating the formula at
+    volume-averaged inputs gives 0.3649 s, while volume-averaging the local
+    equilibration-time profile gives 0.3629 s: a difference of -0.56% relative
+    to the average-input value. This illustrative difference is not a general
+    uncertainty estimate. `DetailedPhysics` currently calculates equilibration
+    time profiles, not their volume averages.
+
+    To determine the averaging difference for a particular case, calculate the
+    complete local quantity profile and integrate it with
+    `calculate_vol_avg_of_profile()`.
 
 ------------------
 
@@ -141,6 +165,41 @@ is equivalent to the form used with ion density,
 $$
 \tau_{\text{ei}} = \frac{12 \pi^{\frac{3}{2}}\epsilon_0^2 \sqrt{m_{\text{e}}}T_{\text{e}}^{\frac{3}{2}}}{\sqrt{2} Z_i^3 \ln \Lambda_{\text{ei}} \text{e}^4 n_i}
 $$
+--------------------
+
+### Electron-ion equilibration time | `calculate_electron_ion_equilibration_time()`
+
+The equation below uses temperatures as numerical values in eV; $e$ is the
+elementary charge, so $eT$ is the thermal energy in joules. The function accepts
+both temperatures in keV and converts them to joules. This expression is for a
+single ion species; for an ion mixture, combine the individual species' energy
+exchange rates.
+
+$$
+\tau_{\text{ei}} = \frac{3(4\pi\epsilon_0)^2m_{\text{i}} m_{\text{e}}}{8\sqrt{2\pi}n_{\text{i}} e^4 Z_{\text{i}}^2 \ln\Lambda_{\text{ei}}}\left(\frac{eT_{\text{e}}}{m_{\text{e}}}+\frac{eT_{\text{i}}}{m_{\text{i}}}\right)^\frac{3}{2}
+$$
+
+--------------------
+
+### Electron-ion equilibration power density | `calculate_ion_electron_equilibration_power_density()`
+
+For one ion species, the helper calculates the energy transferred from electrons
+to ions per unit volume and time:
+
+$$
+p_{e\rightarrow i} =
+\frac{3}{2}n_e \frac{(T_e-T_i) C_{\text{keV}}}{\tau_{ei}}
+\quad [\mathrm{W\,m^{-3}}],
+$$
+
+where $n_e$ is the electron density in $\text{m}^{-3}$, $T_e$ and $T_i$ are numerical
+values in keV, and $C_{\text{keV}}$ is the conversion from keV to joules.
+$\tau_{ei}$ is the electron-temperature relaxation time in seconds for that ion
+species, as calculated by `calculate_electron_ion_equilibration_time()`. It is
+defined by $dT_e/dt=(T_i-T_e)/\tau_{ei}$ when considering this exchange alone;
+it is not, in general, the relaxation time of the temperature difference when
+both species evolve.
+
 --------------------
 
 ### Spitzer ion slowing down time | `calculate_spitzer_ion_slowing_down_time()`

@@ -1200,8 +1200,8 @@ def bosch_hale_reactivity(
 
 
 def set_fusion_powers(
-    f_alpha_electron: float,
-    f_alpha_ion: float,
+    f_p_alpha_electrons: float,
+    f_p_alpha_ions: float,
     p_beam_alpha_mw: float,
     pden_non_alpha_charged_mw: float,
     pden_plasma_neutron_vol_avg_mw: float,
@@ -1214,22 +1214,22 @@ def set_fusion_powers(
 
     Parameters
     ----------
-    f_alpha_electron :
-
-    f_alpha_ion :
-
+    f_p_alpha_electrons :
+        Fraction of total coupled fast alpha power to the electrons [-]
+    f_p_alpha_ions :
+        Fraction of total coupled fast alpha power to the ions [-]
     p_beam_alpha_mw :
-
+        Neutral beam alpha power [MW]
     pden_non_alpha_charged_mw :
-
+        Non-alpha charged particle power per unit volume [MW/m³]
     pden_plasma_neutron_vol_avg_mw :
-
+        Plasma neutron power per unit volume [MW/m³]
     vol_plasma :
-
+        Plasma volume [m³]
     pden_plasma_alpha_vol_avg_mw :
-
+        Plasma alpha power per unit volume [MW/m³]
     f_p_alpha_plasma_deposited :
-        Fraction of alpha power deposited in plasma.
+        Fraction of alpha power deposited in plasma [-].
 
     Returns
     -------
@@ -1250,6 +1250,9 @@ def set_fusion_powers(
         - f_pden_alpha_ions_mw (float): Alpha power per unit volume to ions [MW/m³].
         - p_charged_particle_mw (float): Charged particle fusion power [MW].
         - p_fusion_total_mw (float): Total fusion power [MW].
+        - p_alpha_heating_electrons_mw (float): Plasma and beam alpha heating of
+          electrons [MW].
+        - p_alpha_heating_ions_mw (float): Plasma and beam alpha heating of ions [MW].
 
     References
     ----------
@@ -1304,11 +1307,14 @@ def set_fusion_powers(
     # and ion power balance equations only)
     # No consideration of pden_non_alpha_charged_mw here.
     f_pden_alpha_ions_mw = (
-        f_p_alpha_plasma_deposited * pden_alpha_total_vol_avg_mw * f_alpha_ion
+        f_p_alpha_plasma_deposited * pden_alpha_total_vol_avg_mw * f_p_alpha_ions
     )
     f_pden_alpha_electron_mw = (
-        f_p_alpha_plasma_deposited * pden_alpha_total_vol_avg_mw * f_alpha_electron
+        f_p_alpha_plasma_deposited * pden_alpha_total_vol_avg_mw * f_p_alpha_electrons
     )
+
+    p_alpha_heating_electrons_mw = f_pden_alpha_electron_mw * vol_plasma
+    p_alpha_heating_ions_mw = f_pden_alpha_ions_mw * vol_plasma
 
     return (
         pden_neutron_total_vol_avg_mw,
@@ -1322,6 +1328,8 @@ def set_fusion_powers(
         f_pden_alpha_ions_mw,
         p_charged_particle_mw,
         p_fusion_total_mw,
+        p_alpha_heating_electrons_mw,
+        p_alpha_heating_ions_mw,
     )
 
 

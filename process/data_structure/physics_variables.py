@@ -549,6 +549,12 @@ class PhysicsData:
     p_plasma_heating_total_mw: float = 0.0
     """Total heating power given to the plasma (Pₕₑₐₜ) [MW]"""
 
+    p_plasma_heating_ions_mw: float = 0.0
+    """Net ion heating power, including ion-electron exchange [MW]"""
+
+    p_plasma_heating_electrons_mw: float = 0.0
+    """Electron heating power, excluding ion-electron exchange [MW]"""
+
     t_energy_confinement_beta: float = 0.0
     """[s]"""
 
@@ -893,14 +899,20 @@ class PhysicsData:
     f_c_plasma_inductive: float = 0.0
     """fraction of plasma current produced inductively"""
 
-    f_alpha_electron: float = 0.0
-    """fraction of alpha energy to electrons"""
+    f_p_alpha_electrons: float = 0.0
+    """Fraction of total coupled fast alpha power to the electrons [-]"""
 
     f_p_alpha_plasma_deposited: float = 0.95
     """Fraction of alpha power deposited in plasma. Default of 0.95 taken from https://doi.org/10.1088/0029-5515/39/12/305."""
 
-    f_alpha_ion: float = 0.0
-    """fraction of alpha power to ions"""
+    f_p_alpha_ions: float = 0.0
+    """Fraction of total coupled fast alpha power to the ions [-]"""
+
+    p_alpha_heating_electrons_mw: float = 0.0
+    """Alpha power heating to electrons [MW]"""
+
+    p_alpha_heating_ions_mw: float = 0.0
+    """Alpha power heating to ions [MW]"""
 
     f_plasma_fuel_deuterium: float = 0.5
     """Plasma deuterium fuel fraction"""
@@ -1357,8 +1369,32 @@ class PhysicsData:
     pflux_fw_rad_mw: float = 0.0
     """Nominal mean radiation load on inside surface of reactor (MW/m2)"""
 
-    pden_ion_electron_equilibration_mw: float = 0.0
-    """ion/electron equilibration power per volume (MW/m3)"""
+    pden_ion_electron_equilibration_vol_avg_mw: float = 0.0
+    """Ion/electron equilibration power density [MW/m³], positive from electrons to ions"""
+
+    p_ion_electron_equilibration_mw: float = 0.0
+    """Ion/electron equilibration power [MW], positive from electrons to ions"""
+
+    pden_ion_electron_equilibration_profile_mw: float = 0.0
+    """Ion/electron equilibration power profile [MW/m³], positive from electrons to ions"""
+
+    pden_electron_deuteron_equilibration_vol_avg_mw: float = 0.0
+    """Electron->deuteron volume averaged equilibration power per volume [MW/m³]"""
+
+    pden_electron_deuteron_equilibration_profile_mw: float = 0.0
+    """Electron->deuteron equilibration power profile per volume [MW/m³]"""
+
+    pden_electron_triton_equilibration_vol_avg_mw: float = 0.0
+    """Electron->triton volume averaged equilibration power per volume [MW/m³]"""
+
+    pden_electron_triton_equilibration_profile_mw: float = 0.0
+    """Electron->triton equilibration power profile per volume [MW/m³]"""
+
+    pden_electron_alpha_thermal_equilibration_vol_avg_mw: float = 0.0
+    """Electron->alpha thermal volume averaged equilibration power per volume [MW/m³]"""
+
+    pden_electron_alpha_thermal_equilibration_profile_mw: float = 0.0
+    """Electron->alpha thermal equilibration power profile per volume [MW/m³]"""
 
     plasma_current: float = 0.0
     """Plasma current (Iₚ) [A]"""
@@ -1888,6 +1924,21 @@ class PhysicsData:
 
     t_plasma_electron_alpha_thermal_collision_vol_avg: float = 0.0
     """Volume averaged electron-alpha collision time in plasma (s)"""
+
+    t_plasma_electron_deuteron_equilibration_profile: list[float] = field(
+        default_factory=list
+    )
+    """Profile of electron-deuteron equilibration time in plasma (τ_eq) [s]"""
+
+    t_plasma_electron_triton_equilibration_profile: list[float] = field(
+        default_factory=list
+    )
+    """Profile of electron-triton equilibration time in plasma (τ_eq) [s]"""
+
+    t_plasma_electron_alpha_thermal_equilibration_profile: list[float] = field(
+        default_factory=list
+    )
+    """Profile of electron-thermal alphas equilibration time in plasma (τ_eq) [s]"""
 
     freq_plasma_electron_electron_collision_profile: list[float] = field(
         default_factory=list
