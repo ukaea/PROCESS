@@ -1,7 +1,6 @@
 """Module containing the Power class for fusion reactor power calculations."""
 
 import logging
-import math
 from enum import IntEnum, unique
 from functools import reduce
 from operator import add
@@ -875,7 +874,7 @@ def _hcd_secondary_heat_mw(
 
 def _primary_heat_exchanger_count(p_plant_primary_heat_mw: float) -> int:
     """Calculate primary heat exchanger count."""
-    return math.ceil(p_plant_primary_heat_mw / 1000.0)
+    return np.ceil(p_plant_primary_heat_mw / 1000.0)
 
 
 def _ccfe_divertor_efficiency(delta_eta: float) -> float:

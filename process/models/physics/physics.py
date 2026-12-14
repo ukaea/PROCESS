@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import logging
-import math
 from enum import IntEnum, unique
 from types import DynamicClassAttribute
 from typing import TYPE_CHECKING
@@ -705,7 +704,7 @@ def _separatrix_radial_separation(f_p_div_lower_separatrix: float) -> float:
         return 1.5e-2
     if f_p_div_lower_separatrix > (1.0 - 4.5e-5):
         return -1.5e-2
-    return -2.0 * 1.5e-3 * math.atanh(2.0 * (f_p_div_lower_separatrix - 0.5))
+    return -2.0 * 1.5e-3 * np.atanh(2.0 * (f_p_div_lower_separatrix - 0.5))
 
 
 def _total_radiation_fraction(

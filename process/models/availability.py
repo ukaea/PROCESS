@@ -1,10 +1,10 @@
 """Module containing plant availability routines"""
 
 import logging
-import math
 from enum import IntEnum, unique
 from types import DynamicClassAttribute
 
+import numpy as np
 from scipy.special import comb as combinations
 
 from process.core import constants
@@ -330,7 +330,7 @@ def _ward_taylor_planned_unavailability(
         td = t_blkt_replace_yrs
 
     # Number of outages between each combined outage
-    n = math.ceil(lb / ld) - 1
+    n = np.ceil(lb / ld) - 1
 
     # Planned unavailability
     return (n * td + tcomrepl) / ((n + 1) * ld + (n * td + tcomrepl))
@@ -541,7 +541,7 @@ def _planned_unavailability(
         mttr_shortest = mttr_blanket
 
     # Number of outages between each combined outage
-    n = math.ceil(lifetime_longest / lifetime_shortest) - 1
+    n = np.ceil(lifetime_longest / lifetime_shortest) - 1
 
     # Planned unavailability
     return (n * mttr_shortest + mttr_blanket) / (
@@ -764,7 +764,7 @@ def _unplanned_unavailability_bop(
     bop_fail_rate = 9.39e-5
 
     # Number of balance of plant failures in plant operational lifetime
-    bop_num_failures = math.ceil(
+    bop_num_failures = np.ceil(
         bop_fail_rate * constants.DAYS_IN_YEAR * 24.0 * t_plant_operational_total_yrs
     )
 
@@ -931,7 +931,7 @@ def _redundant_pump_count(n_vac_pumps_high: int, redun_vacp: float) -> int:
     -------
     Number of redundant pumps
     """
-    return math.floor(n_vac_pumps_high * redun_vacp / 100.0 + 0.5)
+    return np.floor(n_vac_pumps_high * redun_vacp / 100.0 + 0.5)
 
 
 def _st_maintenance_cycling(
@@ -978,7 +978,7 @@ def _st_maintenance_cycling(
     n_cycles_main = life_plant / maint_cycle
 
     # Number of centre columns over plant lifetime
-    n_centre_cols = math.ceil(n_cycles_main)
+    n_centre_cols = np.ceil(n_cycles_main)
 
     # Planned unavailability
     u_planned = tmain / maint_cycle

@@ -1,7 +1,6 @@
 """Module containing support structure calculations"""
 
 import logging
-import math
 
 import numpy as np
 
@@ -85,7 +84,7 @@ def _ring_support_masses(
     """Calculate ring beam and leg masses in kg."""
     dens = 7.8e3
     ws2 = ws1 + tfmass + pfmass + aintmass + clgsmass
-    gsm2 = 1.0e-3 * 34.77 * (r0 + 1.0) * math.sqrt(0.001 * ws2) * dens
+    gsm2 = 1.0e-3 * 34.77 * (r0 + 1.0) * np.sqrt(0.001 * ws2) * dens
     # Ring legs (JG: this term may be too big, need to check).
     gsm3 = 1.0e-6 * 0.3 * (tfhmax + 2.0) * ws2 * dens
     return gsm2, gsm3
