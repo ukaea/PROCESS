@@ -232,9 +232,7 @@ def _tohswg_kernel(
 def tohswg(
     c_pf_coil_turn: np.ndarray,
     n_cs_pf_coils: int,
-    i_pf_conductor: PFConductorModel,
-    p_cs_resistive_flat_top: float,
-    c_pf_cs_coils_peak_ma: np.ndarray,
+    resistance: float,
     rmajor: float,
     c_pf_coil_turn_peak_input: np.ndarray,
     rhopfbus: float,
@@ -252,13 +250,6 @@ def tohswg(
     ioht1 = c_pf_coil_turn[n_cs_pf_coils - 1, 1]
     ioht2 = c_pf_coil_turn[n_cs_pf_coils - 1, 2]
 
-    if i_pf_conductor == PFConductorModel.SUPERCONDUCTING:
-        r = 0.0e0
-    else:
-        r = _cs_resistance(
-            p_cs_resistive_flat_top, c_pf_cs_coils_peak_ma[n_cs_pf_coils - 1]
-        )
-
     pfbusl = _pf_bus_length(rmajor)
     albusa = _pf_bus_area(c_pf_coil_turn_peak_input[n_cs_pf_coils - 1])
     rho = _pf_bus_resistance(rhopfbus, pfbusl, albusa)
@@ -272,7 +263,9 @@ def tohswg(
 
     ipdot = _max_plasma_current_rate(plasma_current)
     ramp_numerator = _ramp_up_numerator(loh, ioht1, ioht2)
-    series_resistance = _cs_series_resistance(r, n_pf_coil_turns[n_cs_pf_coils - 1], rho)
+    series_resistance = _cs_series_resistance(
+        resistance, n_pf_coil_turns[n_cs_pf_coils - 1], rho
+    )
     return _tohswg_kernel(ramp_numerator, ioht2, series_resistance, v, m, ipdot)
 
 
@@ -307,12 +300,20 @@ class Pulse(Model):
             Indicate whether output should be written to the output file, or not.
         """
         if self.data.pulse.i_pulsed_plant == 1:
+            if self.data.pf_coil.i_pf_conductor == PFConductorModel.SUPERCONDUCTING:
+                r = 0.0e0
+            else:
+                r = _cs_resistance(
+                    self.data.pf_coil.p_cs_resistive_flat_top,
+                    self.data.pf_coil.c_pf_cs_coils_peak_ma[
+                        self.data.pf_coil.n_cs_pf_coils - 1
+                    ],
+                )
+
             self.data.constraints.t_current_ramp_up_min = tohswg(
                 self.data.pf_coil.c_pf_coil_turn,
                 self.data.pf_coil.n_cs_pf_coils,
-                self.data.pf_coil.i_pf_conductor,
-                self.data.pf_coil.p_cs_resistive_flat_top,
-                self.data.pf_coil.c_pf_cs_coils_peak_ma,
+                r,
                 self.data.physics.rmajor,
                 self.data.pf_coil.c_pf_coil_turn_peak_input,
                 self.data.pf_coil.rhopfbus,
