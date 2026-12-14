@@ -82,7 +82,7 @@ def _st_geom_scaling(
     # average, could be calculated for every toroidal angle if desired
     a_plasma_poloidal = np.pi * rminor * rminor
     # Used only in the divertor model; approximate as for tokamaks
-    a_plasma_surface_outboard = 0.5e0 * a_plasma_surface
+    a_plasma_surface_outboard = 0.5 * a_plasma_surface
     return vol_plasma, a_plasma_surface, a_plasma_poloidal, a_plasma_surface_outboard
 
 
@@ -104,8 +104,8 @@ def _empirical_support_mass(e_tf_magnetic_stored_total_gj: float) -> float:
     -------
     Mass of support structure [kg].
     """
-    m_struc = 1.3483e0 * (1000.0e0 * e_tf_magnetic_stored_total_gj) ** 0.7821e0
-    return 1000.0e0 * m_struc  # kg
+    m_struc = 1.3483 * (1000.0 * e_tf_magnetic_stored_total_gj) ** 0.7821
+    return 1000.0 * m_struc  # kg
 
 
 def _intercoil_surface(
@@ -164,9 +164,7 @@ def _intercoil_support_mass(
     -------
     Intercoil support structure mass [kg].
     """
-    return (
-        0.18e0 * (b_plasma_toroidal_on_axis / 5.6) ** 2 * intercoil_surface * den_steel
-    )
+    return 0.18 * (b_plasma_toroidal_on_axis / 5.6) ** 2 * intercoil_surface * den_steel
 
 
 def _fwbs_power_distribution(
@@ -265,8 +263,8 @@ def _liquid_breeder_masses(
     wtbllipb, m_blkt_lithium [kg]
         Liquid Pb-Li mass (9400 kg/m3) and lithium mass (534 kg/m3).
     """
-    wtbllipb = vol_blkt_total * fbllipb * 9400.0e0
-    m_blkt_lithium = vol_blkt_total * fblli * 534.0e0
+    wtbllipb = vol_blkt_total * fbllipb * 9400.0
+    m_blkt_lithium = vol_blkt_total * fblli * 534.0
     return wtbllipb, m_blkt_lithium
 
 
@@ -287,8 +285,8 @@ def _solid_breeder_masses(
     m_blkt_li2o, m_blkt_beryllium [kg]
         Li2O mass (2010 kg/m3) and beryllium mass (1850 kg/m3).
     """
-    m_blkt_li2o = vol_blkt_total * fblli2o * 2010.0e0
-    m_blkt_beryllium = vol_blkt_total * fblbe * 1850.0e0
+    m_blkt_li2o = vol_blkt_total * fblli2o * 2010.0
+    m_blkt_beryllium = vol_blkt_total * fblbe * 1850.0
     return m_blkt_li2o, m_blkt_beryllium
 
 
@@ -579,7 +577,7 @@ def _beam_fusion_derived(
         fusden_plasma_alpha_vol_avg
         + 1.0e6 * p_beam_alpha_mw / (constants.DT_ALPHA_ENERGY) / vol_plasma
     )
-    p_dt_total_mw = p_plasma_dt_mw + 5.0e0 * p_beam_alpha_mw
+    p_dt_total_mw = p_plasma_dt_mw + 5.0 * p_beam_alpha_mw
     return fusden_total_vol_avg, fusden_alpha_total_vol_avg, p_dt_total_mw
 
 
@@ -608,8 +606,8 @@ def _radiation_power_clamped_and_totals(
     Clamped core and edge power densities [MW/m3] and core, edge and total
     radiation powers [MW].
     """
-    pden_core_clamped = max(pden_plasma_core_rad_reduced_vol_avg_mw, 0.0e0)
-    pden_edge_clamped = max(pden_plasma_edge_rad_vol_avg_mw, 0.0e0)
+    pden_core_clamped = max(pden_plasma_core_rad_reduced_vol_avg_mw, 0.0)
+    pden_edge_clamped = max(pden_plasma_edge_rad_vol_avg_mw, 0.0)
     p_plasma_core_rad_reduced_mw = (
         pden_core_clamped * vol_plasma
     )  # Should probably be vol_core
@@ -659,7 +657,7 @@ def _plasma_heating_power(
         - pden_plasma_rad_vol_avg_mw * vol_plasma
     )
     return max(
-        0.00001e0, powht
+        0.00001, powht
     )  # To avoid negative heating power. This line is VERY important
 
 
@@ -839,7 +837,7 @@ class Stellarator(Model):
 
         # Set the self.data.physics.rminor radius as result here.
         self.data.physics.rminor = self.data.physics.rmajor / self.data.physics.aspect
-        self.data.physics.eps = 1.0e0 / self.data.physics.aspect
+        self.data.physics.eps = 1.0 / self.data.physics.aspect
 
         self.data.tfcoil.n_tf_coils = (
             self.data.stellarator_config.stella_config_coilspermodule
@@ -937,10 +935,10 @@ class Stellarator(Model):
         output :
 
         """
-        self.data.structure.fncmass = 0.0e0
+        self.data.structure.fncmass = 0.0
 
         # Reactor core gravity support mass
-        self.data.structure.gsmass = 0.0e0  # ? Not sure about this.
+        self.data.structure.gsmass = 0.0  # ? Not sure about this.
 
         # This is the previous scaling law for intercoil structure
         # We keep is here as a reference to the new model, which
@@ -979,7 +977,7 @@ class Stellarator(Model):
         )
 
         self.data.structure.clgsmass = (
-            0.2e0 * self.data.structure.aintmass
+            0.2 * self.data.structure.aintmass
         )  # Very simple approximation for the gravity support.
         # This fits for the Helias 5b reactor design point
         # (F. and Bykov, V. design of Helias 5-B. (nucl Fus. 2013)).
@@ -1110,14 +1108,14 @@ class Stellarator(Model):
         )
 
         # First wall inboard, outboard areas (assume 50% of total each)
-        self.data.first_wall.a_fw_inboard = 0.5e0 * self.data.first_wall.a_fw_total
-        self.data.first_wall.a_fw_outboard = 0.5e0 * self.data.first_wall.a_fw_total
+        self.data.first_wall.a_fw_inboard = 0.5 * self.data.first_wall.a_fw_total
+        self.data.first_wall.a_fw_outboard = 0.5 * self.data.first_wall.a_fw_total
 
         # Blanket volume; assume that its surface area is scaled directly from the
         # plasma surface area.
         # Uses self.data.fwbs.fhole etc. to take account of gaps due to ports etc.
 
-        r1 = self.data.physics.rminor + 0.5e0 * (
+        r1 = self.data.physics.rminor + 0.5 * (
             self.data.build.dr_fw_plasma_gap_inboard
             + self.data.build.dr_fw_inboard
             + self.data.build.dr_fw_plasma_gap_outboard
@@ -1128,7 +1126,7 @@ class Stellarator(Model):
                 self.data.physics.a_plasma_surface
                 * r1
                 / self.data.physics.rminor
-                * (1.0e0 - self.data.fwbs.fhole)
+                * (1.0 - self.data.fwbs.fhole)
             )
         else:
             self.data.build.a_blkt_total_surface = (
@@ -1136,7 +1134,7 @@ class Stellarator(Model):
                 * r1
                 / self.data.physics.rminor
                 * (
-                    1.0e0
+                    1.0
                     - self.data.fwbs.fhole
                     - self.data.fwbs.f_ster_div_single
                     - self.data.fwbs.f_a_fw_outboard_hcd
@@ -1144,10 +1142,10 @@ class Stellarator(Model):
             )
 
         self.data.build.a_blkt_inboard_surface = (
-            0.5e0 * self.data.build.a_blkt_total_surface
+            0.5 * self.data.build.a_blkt_total_surface
         )
         self.data.build.a_blkt_outboard_surface = (
-            0.5e0 * self.data.build.a_blkt_total_surface
+            0.5 * self.data.build.a_blkt_total_surface
         )
 
         self.data.fwbs.vol_blkt_inboard = (
@@ -1163,17 +1161,15 @@ class Stellarator(Model):
         # Shield volume
         # Uses fvolsi, self.data.fwbs.fvolso as area coverage factors
 
-        r1 += 0.5e0 * (
-            self.data.build.dr_blkt_inboard + self.data.build.dr_blkt_outboard
-        )
+        r1 += 0.5 * (self.data.build.dr_blkt_inboard + self.data.build.dr_blkt_outboard)
         self.data.build.a_shld_total_surface = (
             self.data.physics.a_plasma_surface * r1 / self.data.physics.rminor
         )
         self.data.build.a_shld_inboard_surface = (
-            0.5e0 * self.data.build.a_shld_total_surface * self.data.fwbs.fvolsi
+            0.5 * self.data.build.a_shld_total_surface * self.data.fwbs.fvolsi
         )
         self.data.build.a_shld_outboard_surface = (
-            0.5e0 * self.data.build.a_shld_total_surface * self.data.fwbs.fvolso
+            0.5 * self.data.build.a_shld_total_surface * self.data.fwbs.fvolso
         )
 
         vol_shld_inboard = (
@@ -1247,7 +1243,7 @@ class Stellarator(Model):
                 # for use in self.data.fwbs.m_fw_total and coolvol calculation below
 
                 f_a_fw_coolant_inboard = (
-                    1.0e0
+                    1.0
                     - self.data.fwbs.fblbe
                     - self.data.fwbs.fblbreed
                     - self.data.fwbs.fblss
@@ -1255,7 +1251,7 @@ class Stellarator(Model):
                 f_a_fw_coolant_outboard = f_a_fw_coolant_inboard
 
         else:
-            self.data.fwbs.pnuc_cp = 0.0e0
+            self.data.fwbs.pnuc_cp = 0.0
 
             if self.data.heat_transport.ipowerflow == 0:
                 # Energy-multiplied neutron power
@@ -1274,15 +1270,15 @@ class Stellarator(Model):
 
                 # Nuclear heating in the blanket
 
-                decaybl = 0.075e0 / (
-                    1.0e0
+                decaybl = 0.075 / (
+                    1.0
                     - self.data.fwbs.f_a_blkt_cooling_channels
                     - self.data.fwbs.fblli2o
                     - self.data.fwbs.fblbe
                 )
 
                 self.data.fwbs.p_blkt_nuclear_heat_total_mw = pneut2 * (
-                    1.0e0 - np.exp(-self.data.build.dr_blkt_outboard / decaybl)
+                    1.0 - np.exp(-self.data.build.dr_blkt_outboard / decaybl)
                 )
 
                 # Nuclear heating in the shield
@@ -1390,8 +1386,8 @@ class Stellarator(Model):
                             _water_saturated_temperature(self.data.fwbs.coolp) - 20
                         )
 
-                bfwi = 0.5e0 * self.data.build.dr_fw_inboard
-                bfwo = 0.5e0 * self.data.build.dr_fw_outboard
+                bfwi = 0.5 * self.data.build.dr_fw_inboard
+                bfwo = 0.5 * self.data.build.dr_fw_outboard
 
                 f_a_fw_coolant_inboard = (
                     self.data.fwbs.radius_fw_channel
@@ -1434,10 +1430,10 @@ class Stellarator(Model):
                 # coolant.
 
                 p_fw_inboard_nuclear_heat_mw = pnucfwbsi * (
-                    1.0e0 - np.exp(-2.0e0 * bfwi / decayfwi)
+                    1.0 - np.exp(-2.0 * bfwi / decayfwi)
                 )
                 p_fw_outboard_nuclear_heat_mw = pnucfwbso * (
-                    1.0e0 - np.exp(-2.0e0 * bfwo / decayfwo)
+                    1.0 - np.exp(-2.0 * bfwo / decayfwo)
                 )
 
                 # Neutron power reaching blanket and shield (MW)
@@ -1453,10 +1449,10 @@ class Stellarator(Model):
                 # Neutron power deposited in breeder zone (MW)
 
                 pnucbzi = pnucbsi * (
-                    1.0e0 - np.exp(-self.data.build.dr_blkt_inboard / decaybzi)
+                    1.0 - np.exp(-self.data.build.dr_blkt_inboard / decaybzi)
                 )
                 pnucbzo = pnucbso * (
-                    1.0e0 - np.exp(-self.data.build.dr_blkt_outboard / decaybzo)
+                    1.0 - np.exp(-self.data.build.dr_blkt_outboard / decaybzo)
                 )
 
                 # Calculate coolant pumping powers from input fraction.
@@ -1498,7 +1494,7 @@ class Stellarator(Model):
                 self.data.fwbs.p_blkt_multiplication_mw = (
                     self.data.heat_transport.f_p_blkt_coolant_pump_total_heat
                     * (pnucbzi * self.data.fwbs.f_p_blkt_multiplication + pnucbzo)
-                    * (self.data.fwbs.f_p_blkt_multiplication - 1.0e0)
+                    * (self.data.fwbs.f_p_blkt_multiplication - 1.0)
                 )
 
                 # Total nuclear heating of first wall (MW)
@@ -1514,7 +1510,7 @@ class Stellarator(Model):
                 ) * self.data.fwbs.f_p_blkt_multiplication
 
                 self.data.fwbs.p_blkt_multiplication_mw += (pnucbzi + pnucbzo) * (
-                    self.data.fwbs.f_p_blkt_multiplication - 1.0e0
+                    self.data.fwbs.f_p_blkt_multiplication - 1.0
                 )
 
                 # Calculation of shield and divertor powers
@@ -1551,10 +1547,10 @@ class Stellarator(Model):
                 # Neutron power deposited in the shield (MW)
 
                 pnucshldi = pnucsi * (
-                    1.0e0 - np.exp(-self.data.build.dr_shld_inboard / decayshldi)
+                    1.0 - np.exp(-self.data.build.dr_shld_inboard / decayshldi)
                 )
                 pnucshldo = pnucso * (
-                    1.0e0 - np.exp(-self.data.build.dr_shld_outboard / decayshldo)
+                    1.0 - np.exp(-self.data.build.dr_shld_outboard / decayshldo)
                 )
 
                 self.data.fwbs.p_shld_nuclear_heat_mw = pnucshldi + pnucshldo
@@ -1593,20 +1589,20 @@ class Stellarator(Model):
                         pnucsi + pnucso - pnucshldi - pnucshldo
                     )
                 else:  # resistive coils
-                    self.data.fwbs.p_tf_nuclear_heat_mw = 0.0e0
+                    self.data.fwbs.p_tf_nuclear_heat_mw = 0.0
 
         # Divertor mass
         # N.B. self.data.divertor.a_div_surface_total is calculated in stdiv after this
         # point, so will be zero on first lap, hence the initial approximation
 
         if self.first_call_stfwbs:
-            self.data.divertor.a_div_surface_total = 50.0e0
+            self.data.divertor.a_div_surface_total = 50.0
             self.first_call_stfwbs = False
 
         self.data.divertor.m_div_plate = (
             self.data.divertor.a_div_surface_total
             * self.data.divertor.den_div_structure
-            * (1.0e0 - self.data.divertor.f_vol_div_coolant)
+            * (1.0 - self.data.divertor.f_vol_div_coolant)
             * self.data.divertor.dx_div_plate
         )
 
@@ -1651,7 +1647,7 @@ class Stellarator(Model):
                 * self.data.fwbs.fblss
             )
             self.data.fwbs.m_blkt_vanadium = (
-                self.data.fwbs.vol_blkt_total * 5870.0e0 * self.data.fwbs.fblvd
+                self.data.fwbs.vol_blkt_total * 5870.0 * self.data.fwbs.fblvd
             )
 
             self.data.fwbs.m_blkt_total = (
@@ -1666,19 +1662,19 @@ class Stellarator(Model):
                 / self.data.build.dr_blkt_inboard
                 * (
                     self.data.build.blbuith * self.data.fwbs.fblss
-                    + self.data.build.blbmith * (1.0e0 - self.data.fwbs.fblhebmi)
-                    + self.data.build.blbpith * (1.0e0 - self.data.fwbs.fblhebpi)
+                    + self.data.build.blbmith * (1.0 - self.data.fwbs.fblhebmi)
+                    + self.data.build.blbpith * (1.0 - self.data.fwbs.fblhebpi)
                 )
                 + self.data.fwbs.vol_blkt_outboard
                 / self.data.build.dr_blkt_outboard
                 * (
                     self.data.build.blbuoth * self.data.fwbs.fblss
-                    + self.data.build.blbmoth * (1.0e0 - self.data.fwbs.fblhebmo)
-                    + self.data.build.blbpoth * (1.0e0 - self.data.fwbs.fblhebpo)
+                    + self.data.build.blbmoth * (1.0 - self.data.fwbs.fblhebmo)
+                    + self.data.build.blbpoth * (1.0 - self.data.fwbs.fblhebpo)
                 )
             )
             self.data.fwbs.m_blkt_beryllium = (
-                1850.0e0
+                1850.0
                 * self.data.fwbs.fblbe
                 * (
                     (
@@ -1721,7 +1717,7 @@ class Stellarator(Model):
                 * (  # inboard portion
                     (self.data.build.blbuith / self.data.build.dr_blkt_inboard)
                     * (
-                        1.0e0
+                        1.0
                         - self.data.fwbs.fblbe
                         - self.data.fwbs.fblbreed
                         - self.data.fwbs.fblss
@@ -1738,7 +1734,7 @@ class Stellarator(Model):
                 * (  # outboard portion
                     (self.data.build.blbuoth / self.data.build.dr_blkt_outboard)
                     * (
-                        1.0e0
+                        1.0
                         - self.data.fwbs.fblbe
                         - self.data.fwbs.fblbreed
                         - self.data.fwbs.fblss
@@ -1766,7 +1762,7 @@ class Stellarator(Model):
         self.data.fwbs.whtshld = (
             self.data.fwbs.vol_shld_total
             * self.data.fwbs.den_steel
-            * (1.0e0 - self.data.fwbs.vfshld)
+            * (1.0 - self.data.fwbs.vfshld)
         )
 
         coolvol += self.data.fwbs.vol_shld_total * self.data.fwbs.vfshld
@@ -1782,9 +1778,9 @@ class Stellarator(Model):
             self.data.fwbs.m_fw_total = (
                 self.data.first_wall.a_fw_total
                 * (self.data.build.dr_fw_inboard + self.data.build.dr_fw_outboard)
-                / 2.0e0
+                / 2.0
                 * self.data.fwbs.den_steel
-                * (1.0e0 - self.data.fwbs.fwclfr)
+                * (1.0 - self.data.fwbs.fwclfr)
             )
 
             # Surface areas adjacent to plasma
@@ -1792,7 +1788,7 @@ class Stellarator(Model):
             coolvol += (
                 self.data.first_wall.a_fw_total
                 * (self.data.build.dr_fw_inboard + self.data.build.dr_fw_outboard)
-                / 2.0e0
+                / 2.0
                 * self.data.fwbs.fwclfr
             )
 
@@ -1800,10 +1796,10 @@ class Stellarator(Model):
             self.data.fwbs.m_fw_total = self.data.fwbs.den_steel * (
                 self.data.first_wall.a_fw_inboard
                 * self.data.build.dr_fw_inboard
-                * (1.0e0 - f_a_fw_coolant_inboard)
+                * (1.0 - f_a_fw_coolant_inboard)
                 + self.data.first_wall.a_fw_outboard
                 * self.data.build.dr_fw_outboard
-                * (1.0e0 - f_a_fw_coolant_outboard)
+                * (1.0 - f_a_fw_coolant_outboard)
             )
             coolvol = (
                 coolvol
@@ -1827,7 +1823,7 @@ class Stellarator(Model):
                 * f_a_fw_coolant_outboard
             ) / (
                 self.data.first_wall.a_fw_total
-                * 0.5e0
+                * 0.5
                 * (self.data.build.dr_fw_inboard + self.data.build.dr_fw_outboard)
             )
 
@@ -1839,9 +1835,9 @@ class Stellarator(Model):
         if (self.data.fwbs.blktmodel > 0) or (
             self.data.fwbs.i_blkt_coolant_type == CoolantType.WATER
         ):  # pressurised water coolant
-            self.data.fwbs.m_fw_blkt_div_coolant_total = coolvol * 806.719e0
+            self.data.fwbs.m_fw_blkt_div_coolant_total = coolvol * 806.719
         else:  # gaseous helium coolant
-            self.data.fwbs.m_fw_blkt_div_coolant_total = coolvol * 1.517e0
+            self.data.fwbs.m_fw_blkt_div_coolant_total = coolvol * 1.517
 
         # Assume external cryostat is a torus with circular cross-section,
         # centred on plasma major radius.
@@ -1851,7 +1847,7 @@ class Stellarator(Model):
 
         self.data.fwbs.r_cryostat_inboard = (
             self.data.build.r_tf_outboard_mid
-            + 0.5e0 * self.data.build.dr_tf_outboard
+            + 0.5 * self.data.build.dr_tf_outboard
             + self.data.fwbs.dr_pf_cryostat
         )
         adewex = self.data.fwbs.r_cryostat_inboard - self.data.physics.rmajor
@@ -1859,7 +1855,7 @@ class Stellarator(Model):
         # External cryostat volume
 
         self.data.fwbs.vol_cryostat = (
-            4.0e0
+            4.0
             * (np.pi**2)
             * self.data.physics.rmajor
             * adewex
@@ -1869,7 +1865,7 @@ class Stellarator(Model):
         # Internal vacuum vessel volume
         # self.data.fwbs.fvoldw accounts for ports, support, etc. additions
 
-        r1 = self.data.physics.rminor + 0.5e0 * (
+        r1 = self.data.physics.rminor + 0.5 * (
             self.data.build.dr_fw_plasma_gap_inboard
             + self.data.build.dr_fw_inboard
             + self.data.build.dr_blkt_inboard
@@ -1881,7 +1877,7 @@ class Stellarator(Model):
         )
         self.data.fwbs.vol_vv = (
             (self.data.build.dr_vv_inboard + self.data.build.dr_vv_outboard)
-            / 2.0e0
+            / 2.0
             * self.data.physics.a_plasma_surface
             * r1
             / self.data.physics.rminor
@@ -2188,7 +2184,7 @@ class Stellarator(Model):
                 self.outfile,
                 "External cryostat inner radius (m)",
                 "",
-                self.data.fwbs.r_cryostat_inboard - 2.0e0 * adewex,
+                self.data.fwbs.r_cryostat_inboard - 2.0 * adewex,
             )
             po.ovarre(
                 self.outfile,
@@ -2437,11 +2433,11 @@ class Stellarator(Model):
             thermal_density_weighted_sum,
         )
         self.data.physics.e_plasma_beta = (
-            1.5e0
+            1.5
             * self.data.physics.beta_total_vol_avg
             * self.data.physics.b_plasma_total
             * self.data.physics.b_plasma_total
-            / (2.0e0 * constants.RMU0)
+            / (2.0 * constants.RMU0)
             * self.data.physics.vol_plasma
         )
 
@@ -2491,7 +2487,7 @@ class Stellarator(Model):
         # Calculate neutral beam slowing down effects
         # If ignited, then ignore beam fusion effects
 
-        if (self.data.current_drive.p_hcd_beam_injected_total_mw != 0.0e0) and (  # noqa: RUF069
+        if (self.data.current_drive.p_hcd_beam_injected_total_mw != 0.0) and (  # noqa: RUF069
             PlasmaIgnitionModel(self.data.physics.i_plasma_ignited)
             == PlasmaIgnitionModel.NON_IGNITED
         ):
@@ -2585,14 +2581,14 @@ class Stellarator(Model):
             )
         elif self.data.heat_transport.ipowerflow == 0:
             self.data.physics.pflux_fw_neutron_mw = (
-                (1.0e0 - self.data.fwbs.fhole)
+                (1.0 - self.data.fwbs.fhole)
                 * self.data.physics.p_neutron_total_mw
                 / self.data.first_wall.a_fw_total
             )
         else:
             self.data.physics.pflux_fw_neutron_mw = (
                 (
-                    1.0e0
+                    1.0
                     - self.data.fwbs.fhole
                     - self.data.fwbs.f_a_fw_outboard_hcd
                     - self.data.fwbs.f_ster_div_single
@@ -2678,7 +2674,7 @@ class Stellarator(Model):
         # when p_plasma_rad_mw> powht which is unphysical and
         # is not taken care of by the rad module.
         # We restrict the radiation power here by the heating power:
-        self.data.physics.p_plasma_rad_mw = max(0.0e0, self.data.physics.p_plasma_rad_mw)
+        self.data.physics.p_plasma_rad_mw = max(0.0, self.data.physics.p_plasma_rad_mw)
 
         # Power to divertor, = (1-self.data.stellarator.f_rad)*Psol
 
@@ -2694,13 +2690,13 @@ class Stellarator(Model):
         # Should be obsolete if constraint eqn 17 is turned on (but beware -
         # this may not be quite correct for stellarators)
         self.data.physics.p_plasma_separatrix_mw = max(
-            0.001e0, self.data.physics.p_plasma_separatrix_mw
+            0.001, self.data.physics.p_plasma_separatrix_mw
         )
 
         # Power transported to the first wall by escaped alpha particles
 
         self.data.physics.p_fw_alpha_mw = self.data.physics.p_alpha_total_mw * (
-            1.0e0 - self.data.physics.f_p_alpha_plasma_deposited
+            1.0 - self.data.physics.f_p_alpha_plasma_deposited
         )
 
         # Nominal mean photon wall load
@@ -2712,14 +2708,14 @@ class Stellarator(Model):
             )
         elif self.data.heat_transport.ipowerflow == 0:
             self.data.physics.pflux_fw_rad_mw = (
-                (1.0e0 - self.data.fwbs.fhole)
+                (1.0 - self.data.fwbs.fhole)
                 * self.data.physics.p_plasma_rad_mw
                 / self.data.first_wall.a_fw_total
             )
         else:
             self.data.physics.pflux_fw_rad_mw = (
                 (
-                    1.0e0
+                    1.0
                     - self.data.fwbs.fhole
                     - self.data.fwbs.f_a_fw_outboard_hcd
                     - self.data.fwbs.f_ster_div_single
@@ -2867,7 +2863,7 @@ class Stellarator(Model):
         # Calculate auxiliary physics related information
         # for the rest of the code
 
-        sbar = 1.0e0
+        sbar = 1.0
         (
             self.data.physics.burnup,
             self.data.physics.figmer,

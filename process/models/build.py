@@ -66,15 +66,15 @@ def _cs_cross_section_areas(
         toroidal CS cross-sectional areas [m²].
     """
     # Central Solenoid mean radius
-    r_cs_middle = dr_cs_bore + (0.5e0 * dr_cs)
+    r_cs_middle = dr_cs_bore + (0.5 * dr_cs)
 
     # Scale the CS height relative to TF bore height
     z_cs_half = z_tf_inside_half * f_z_cs_tf_internal
 
-    dz_cs_full = 2.0e0 * z_cs_half  # Full height of CS coil
+    dz_cs_full = 2.0 * z_cs_half  # Full height of CS coil
 
     # Radius of outer edge
-    r_cs_coil_outer = r_cs_middle + 0.5e0 * dr_cs
+    r_cs_coil_outer = r_cs_middle + 0.5 * dr_cs
 
     # Radius of inner edge
     r_cs_coil_inner = r_cs_coil_outer - dr_cs
@@ -137,7 +137,7 @@ def _calculate_beam_port_size(
 
     omega = 2.0 * np.pi / n_tf_coils
 
-    a = 0.5e0 * dx_tf_inboard_out_toroidal
+    a = 0.5 * dx_tf_inboard_out_toroidal
     a_kludged = np.isinf(a)
     if a_kludged:
         a = 1e10
@@ -147,9 +147,9 @@ def _calculate_beam_port_size(
     if b_kludged:
         b = 1e10
 
-    c = dx_beam_duct + 2.0e0 * dx_beam_shield
+    c = dx_beam_duct + 2.0 * dx_beam_shield
 
-    d = r_tf_outboard_mid - 0.5e0 * b
+    d = r_tf_outboard_mid - 0.5 * b
     d_kludged = np.isinf(d)
     if d_kludged:
         d = 1e10
@@ -160,15 +160,15 @@ def _calculate_beam_port_size(
     theta = omega - np.arctan(a / d)
     phi = theta - np.arcsin(a / e)
 
-    g = np.sqrt(e**2 + f**2 - 2.0e0 * e * f * np.cos(phi))
+    g = np.sqrt(e**2 + f**2 - 2.0 * e * f * np.cos(phi))
 
     if g > c:
         h = np.sqrt(g**2 - c**2)
         alpha = np.arctan(h / c)
         eps = np.arcsin(e * np.sin(phi) / g) - alpha
-        radius_beam_tangency_max = f * np.cos(eps) - 0.5e0 * c
+        radius_beam_tangency_max = f * np.cos(eps) - 0.5 * c
     else:
-        radius_beam_tangency_max = 0.0e0
+        radius_beam_tangency_max = 0.0
 
     return (
         radius_beam_tangency,
@@ -257,7 +257,7 @@ def _resistive_wp_conductor_thickness(r_wp_max: float, n_tf_coils: int) -> float
         Calculated maximum toroidal WP toroidal thickness [m].
     """
     # Calculated maximum toroidal WP toroidal thickness [m]
-    return 2.0e0 * r_wp_max * np.tan(np.pi / n_tf_coils)
+    return 2.0 * r_wp_max * np.tan(np.pi / n_tf_coils)
 
 
 def _picture_frame_ripple(
@@ -291,11 +291,11 @@ def _picture_frame_ripple(
     """
     # Ken McClements ST picture frame coil analytical ripple calc
     # Calculated ripple for coil at r_tf_outboard_mid (%)
-    ripple = 100.0e0 * ((rmajor + rminor) / r_tf_outboard_mid) ** (n_tf_coils)
+    ripple = 100.0 * ((rmajor + rminor) / r_tf_outboard_mid) ** (n_tf_coils)
     #  Calculated r_tf_outboard_mid to produce a ripple of amplitude
     # ripple_b_tf_plasma_edge_max
     r_tf_outboard_midmin = (rmajor + rminor) / (
-        (0.01e0 * ripple_b_tf_plasma_edge_max) ** (1.0e0 / n_tf_coils)
+        (0.01 * ripple_b_tf_plasma_edge_max) ** (1.0 / n_tf_coils)
     )
     return ripple, r_tf_outboard_midmin
 
@@ -340,11 +340,11 @@ def _fitted_ripple_coefficients(
     x = dx_tf_wp_conductor_max * n_tf_coils / rmajor
 
     # Fitting parameters
-    c1 = 0.875e0 - 0.0557e0 * x
-    c2 = 1.617e0 + 0.0832e0 * x
+    c1 = 0.875 - 0.0557 * x
+    c2 = 1.617 + 0.0832 * x
 
     #  Calculated ripple for coil at r_tf_outboard_mid (%)
-    ripple = 100.0e0 * c1 * ((rmajor + rminor) / r_tf_outboard_mid) ** (n_tf_coils - c2)
+    ripple = 100.0 * c1 * ((rmajor + rminor) / r_tf_outboard_mid) ** (n_tf_coils - c2)
 
     #  Calculated r_tf_outboard_mid to produce a ripple of amplitude
     # ripple_b_tf_plasma_edge_max
@@ -408,12 +408,12 @@ def _fitted_ripple_flag(
     """
     #  Notify via flag if a range of applicability is violated
     flag = 0
-    if (x < 0.737e0) or (x > 2.95e0):
+    if (x < 0.737) or (x > 2.95):
         flag = 1
     if (n_tf_coils < 16) or (n_tf_coils > 20):
         flag = 2
-    if ((rmajor + rminor) / r_tf_outboard_mid < 0.7e0) or (
-        (rmajor + rminor) / r_tf_outboard_mid > 0.8e0
+    if ((rmajor + rminor) / r_tf_outboard_mid < 0.7) or (
+        (rmajor + rminor) / r_tf_outboard_mid > 0.8
     ):
         flag = 3
     return flag
@@ -474,7 +474,7 @@ def _mean_pair(a: float, b: float) -> float:
     :
         ``0.5 * (a + b)`` [m].
     """
-    return 0.5e0 * (a + b)
+    return 0.5 * (a + b)
 
 
 def _fw_plasma_gap_floor(
@@ -500,7 +500,7 @@ def _fw_plasma_gap_floor(
         and outboard gaps, in which case that mean [m].
     """
     return max(
-        0.5e0 * (dr_fw_plasma_gap_inboard + dr_fw_plasma_gap_outboard), dz_fw_plasma_gap
+        0.5 * (dr_fw_plasma_gap_inboard + dr_fw_plasma_gap_outboard), dz_fw_plasma_gap
     )
 
 
@@ -572,7 +572,7 @@ def _cs_precompression_thickness(
     :
         Pre-compression structure radial thickness [m].
     """
-    return fseppc / (2.0e0 * np.pi * fcspc * sigallpc * (2.0 * dr_cs_bore + dr_cs))
+    return fseppc / (2.0 * np.pi * fcspc * sigallpc * (2.0 * dr_cs_bore + dr_cs))
 
 
 def _tf_inboard_inner_radius_tf_outside_cs(
@@ -617,7 +617,7 @@ def _tf_inboard_mid_radius(r_tf_inboard_in: float, dr_tf_inboard: float) -> floa
         Radial build to the tfcoil middle [m].
     """
     # Radial build to tfcoil middle [m]
-    return r_tf_inboard_in + 0.5e0 * dr_tf_inboard
+    return r_tf_inboard_in + 0.5 * dr_tf_inboard
 
 
 def _tf_inboard_outer_radius(r_tf_inboard_in: float, dr_tf_inboard: float) -> float:
@@ -717,7 +717,7 @@ def _cp_top_from_plasma_shape(
             + dr_shld_blkt_gap
             + dr_blkt_inboard
             + dr_fw_inboard
-            + 3.0e0 * dr_fw_plasma_gap_inboard
+            + 3.0 * dr_fw_plasma_gap_inboard
         )
         + drtop
     )
@@ -737,7 +737,7 @@ def _min_cp_top_radius(r_tf_inboard_out: float) -> float:
         ``1.01 * r_tf_inboard_out`` [m].
     """
     # bld.r_cp_top correction
-    return r_tf_inboard_out * 1.01e0
+    return r_tf_inboard_out * 1.01
 
 
 def _cp_radius_ratio(r_cp_top: float, r_tf_inboard_out: float) -> float:
@@ -1068,7 +1068,7 @@ def _tf_outboard_mid_radius(
         + gapomin
         + dr_shld_thermal_outboard
         + dr_tf_shld_gap
-        + 0.5e0 * dr_tf_outboard
+        + 0.5 * dr_tf_outboard
     )
 
 
@@ -1097,8 +1097,8 @@ def _tf_inner_bore_width(
         TF coil horizontal bore at mid-plane [m].
     """
     # TF coil horizontal bore at mid-plane [m]
-    return (r_tf_outboard_mid - 0.5e0 * dr_tf_outboard) - (
-        r_tf_inboard_mid - 0.5e0 * dr_tf_inboard
+    return (r_tf_outboard_mid - 0.5 * dr_tf_outboard) - (
+        r_tf_inboard_mid - 0.5 * dr_tf_inboard
     )
 
 
@@ -1137,7 +1137,7 @@ def _dr_shld_vv_gap_outboard_moved(
     """
     return (
         r_tf_outboard_mid
-        - 0.5e0 * dr_tf_outboard
+        - 0.5 * dr_tf_outboard
         - dr_vv_outboard
         - r_shld_outboard_outer
         - dr_shld_thermal_outboard
@@ -1291,7 +1291,7 @@ def _single_null_tf_top(
         + dz_shld_upper
         + dr_shld_blkt_gap
         + dz_blkt_upper
-        + 0.5e0 * (dr_fw_inboard + dr_fw_outboard)
+        + 0.5 * (dr_fw_inboard + dr_fw_outboard)
         + dz_fw_plasma_gap
         + z_plasma_xpoint_upper
     )
@@ -1332,7 +1332,7 @@ def _tart_divertor_height(rminor: float) -> float:
     :
         Divertor height 1.75 * rminor [m].
     """
-    return 1.75e0 * rminor
+    return 1.75 * rminor
 
 
 def _plasma_arc_radius(rminor: float, kap: float, trilio: float) -> float:
@@ -1507,7 +1507,7 @@ def _divertor_geometry(
 
     #  Position of lower x-pt
     rxpt = rmajor - tril * rminor
-    zxpt = -1.0e0 * kap * rminor
+    zxpt = -1.0 * kap * rminor
 
     # Position of outer strike point
     rspo = rxpt + plsepo * np.cos(thetao)
@@ -1660,7 +1660,7 @@ def _tf_plasma_centre_offset(vbuild_top: float, vbuild_bottom: float) -> float:
         (vbuild_top + vbuild_bottom) / 2 [m].
     """
     # To calculate vertical offset between TF coil centre and plasma centre
-    return (vbuild_top + vbuild_bottom) / 2.0e0
+    return (vbuild_top + vbuild_bottom) / 2.0
 
 
 def _ripple_dimensionless_coil_width(
@@ -2103,7 +2103,7 @@ class Build(Model):
         # Output the cdivertor geometry
         divht = self.divgeom(output)
         # Issue #481 Remove self.data.build.vgaptf
-        if self.data.build.dz_xpoint_divertor < 0.00001e0:
+        if self.data.build.dz_xpoint_divertor < 0.00001:
             self.data.build.dz_xpoint_divertor = divht
 
         # If self.data.build.dz_xpoint_divertor /= 0 use the value set by the user.
@@ -2127,7 +2127,7 @@ class Build(Model):
                 self.data.build.z_tf_top = _double_null_tf_top(
                     self.data.build.z_tf_inside_half, self.data.build.dr_tf_inboard
                 )
-                self.data.build.dz_tf_upper_lower_midplane = 0.0e0
+                self.data.build.dz_tf_upper_lower_midplane = 0.0
             case DivertorNumberModels.SINGLE_NULL:
                 self.data.build.z_tf_top = _single_null_tf_top(
                     self.data.build.dr_tf_inboard,
@@ -2250,7 +2250,7 @@ class Build(Model):
                     "(rmajor)",
                     self.data.physics.rmajor,
                 ),
-                ("Plasma geometric centre, vertical (m)", "(0.0)", 0.0e0),
+                ("Plasma geometric centre, vertical (m)", "(0.0)", 0.0),
                 ("Plasma lower triangularity", "(tril)", tril),
                 ("Plasma elongation", "(kappa)", self.data.physics.kappa),
                 (
@@ -2330,7 +2330,7 @@ class Build(Model):
                     "(rmajor)",
                     self.data.physics.rmajor,
                 ),
-                ("Plasma geometric centre, vertical (m)", "(0.0)", 0.0e0),
+                ("Plasma geometric centre, vertical (m)", "(0.0)", 0.0),
                 ("Plasma lower triangularity", "(tril)", tril),
                 ("Plasma elongation", "(kappa)", self.data.physics.kappa),
                 (
@@ -2625,7 +2625,7 @@ class Build(Model):
                 bld.fseppc, bld.fcspc, bld.sigallpc, bld.dr_cs_bore, bld.dr_cs
             )
         else:
-            bld.dr_cs_precomp = 0.0e0
+            bld.dr_cs_precomp = 0.0
 
         if bld.i_tf_inside_cs != TFCSRadialConfiguration.TF_INSIDE_CS:
             bld.r_tf_inboard_in = _tf_inboard_inner_radius_tf_outside_cs(
@@ -3045,7 +3045,7 @@ class Build(Model):
         # use manual index to ensure count is contiguous in the event
         # of a `None` variable component
         index = 0
-        radius = 0.0e0
+        radius = 0.0
         radial_build_table = []
         for description, variable, thickness in radial_build_data:
             if variable is None:

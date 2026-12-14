@@ -56,7 +56,7 @@ def _value_function(x: float) -> float:
     V(x) = (1 - 2x) ln((1 - x) / x).
     PROCESS Costs Paper (M. Kovari, J. Morris)
     """
-    return (1.0e0 - 2.0e0 * x) * np.log((1.0e0 - x) / x)
+    return (1.0 - 2.0 * x) * np.log((1.0 - x) / x)
 
 
 def _buildings(
@@ -94,14 +94,14 @@ def _buildings(
     # Reference costs ($), in label order. The subtotal has no reference cost.
     s_cref = np.asarray(
         (
-            129000.0e0 * light_build_cost_per_vol,
-            1100000.0e0 * tok_build_cost_per_vol,
-            28000.0e0 * light_build_cost_per_vol,
-            130000.0e0 * light_build_cost_per_vol,
-            190000.0e0 * light_build_cost_per_vol,
-            110000.0e0 * light_build_cost_per_vol,
-            35000.0e0 * light_build_cost_per_vol,
-            51000.0e0 * light_build_cost_per_vol,
+            129000.0 * light_build_cost_per_vol,
+            1100000.0 * tok_build_cost_per_vol,
+            28000.0 * light_build_cost_per_vol,
+            130000.0 * light_build_cost_per_vol,
+            190000.0 * light_build_cost_per_vol,
+            110000.0 * light_build_cost_per_vol,
+            35000.0 * light_build_cost_per_vol,
+            51000.0 * light_build_cost_per_vol,
             0.0,
         ),
         dtype=np.float64,
@@ -110,7 +110,7 @@ def _buildings(
     s_k = np.asarray(
         (
             0.0,  # Admin buildings use a fixed cost.
-            (np.pi * r_cryostat_inboard**2) * 2.0e0 * z_cryostat_half_inside,  # m^3
+            (np.pi * r_cryostat_inboard**2) * 2.0 * z_cryostat_half_inside,  # m^3
             pwpnb,  # Neutral beam wall plug power (MW)
             helpow / 1.0e3,  # Cryoplant heat load at ~4.5 K (kW)
             r_pf_coil_outer_max**2,  # Largest PF coil radius squared (m^2)
@@ -283,20 +283,20 @@ def _fwbs(
     # V(x) = (1 - 2x)ln((1-x)/x)
 
     # Percentage of lithium 6 in the feed (natural abundance)
-    feed_li6 = 0.0742e0
+    feed_li6 = 0.0742
     # Percentage of lithium 6 in the tail (waste) (75% natural abundance)
-    tail_li6 = feed_li6 * 0.75e0
+    tail_li6 = feed_li6 * 0.75
 
     # Lithium 6 enrichment cost ($)
     # Zero cost for natural enrichment
-    if f_blkt_li6_enrichment <= 7.42e0:
-        cost21 = 0.0e0
-        k21 = 0.0e0
-        kref21 = 0.0e0
-        cref21 = 0.0e0
+    if f_blkt_li6_enrichment <= 7.42:
+        cost21 = 0.0
+        k21 = 0.0
+        kref21 = 0.0
+        cref21 = 0.0
     else:
         # Percentage of lithium 6 in the product
-        product_li6 = min(f_blkt_li6_enrichment, 99.99e0) / 100.0e0
+        product_li6 = min(f_blkt_li6_enrichment, 99.99) / 100.0
         # SWU will be calculated for a unit mass of product (P=1)
 
         # Feed to product mass ratio
@@ -323,7 +323,7 @@ def _fwbs(
         cref21 = 0.1e6
         # Reference case of lithium SWU
         k21 = total_swu
-        kref21 = 64.7e0
+        kref21 = 64.7
         cost21 = cost_factor * cref21 * (k21 / kref21) ** costexp
 
     labels = (
@@ -433,7 +433,7 @@ def _energy_conversion(
     cref = 511.0e6
     #  Scale with gross electric power (MWe)
     k = p_plant_electric_gross_mw
-    kref = 692.0e0
+    kref = 692.0
     cost = cost_factor * cref * (k / kref) ** costexp
     return "Energy conversion system", kref, k, cref, cost
 
@@ -693,7 +693,7 @@ class Costs2015(Model):
             self.data.heat_transport.p_plant_electric_net_mw * self.data.costs.cpfact
         )
         self.data.costs_2015.annual_electric_output = (
-            self.data.costs_2015.mean_electric_output * 24.0e0 * 365.25e0
+            self.data.costs_2015.mean_electric_output * 24.0 * 365.25
         )
 
         # Annual maintenance cost.
@@ -720,9 +720,7 @@ class Costs2015(Model):
 
         # Levelized cost of electricity (LCOE) ($/MWh)
         if self.data.costs_2015.annual_electric_output > 0.00001:
-            self.data.costs.coe = (
-                1.0e0 / self.data.costs_2015.annual_electric_output
-            ) * (
+            self.data.costs.coe = (1.0 / self.data.costs_2015.annual_electric_output) * (
                 self.data.costs_2015.total_costs / self.data.costs.amortization
                 + self.data.costs_2015.maintenance
             )
@@ -1024,7 +1022,7 @@ class Costs2015(Model):
         c2015.s_label[21] = "Lithium enrichment"
         # Cost2015Data's runtime columns are arrays despite their annotations.
         cast("np.ndarray", c2015.s_cost)[21] = cost21
-        if self.data.fwbs.f_blkt_li6_enrichment > 7.42e0:
+        if self.data.fwbs.f_blkt_li6_enrichment > 7.42:
             c2015.s_cref[21] = cref21
             c2015.s_k[21] = k21
             c2015.s_kref[21] = kref21
@@ -1182,7 +1180,7 @@ class Costs2015(Model):
         c2015.s_k[51] = (
             self.data.pf_power.ensxpfm * 1.0e6 / self.data.physics.t_plasma_res_diffusion
         )
-        c2015.s_kref[51] = 8.0e9 / 953.0e0
+        c2015.s_kref[51] = 8.0e9 / 953.0
         c2015.s_cost[51] = (
             c2015.s_cost_factor[51]
             * c2015.s_cref[51]
@@ -1213,7 +1211,7 @@ class Costs2015(Model):
 
         # Row 60: Total remaining subsystem costs = sum of all committed rows 35-59
         c2015.s_label[60] = "Total remaining subsystem costs"
-        c2015.s_cost[60] = 0.0e0
+        c2015.s_cost[60] = 0.0
         for j in range(35, 60):
             c2015.s_cost[60] += c2015.s_cost[j]
 

@@ -78,7 +78,7 @@ def st_coil(stellarator, output: bool, data: DataStructure):
 
     # Coil dimensions
     data.build.z_tf_inside_half = (
-        0.5e0
+        0.5
         * data.stellarator_config.stella_config_maximal_coil_height
         * (r_coil_minor / data.stellarator_config.stella_config_coil_rminor)
     )  # [m] maximum half-height of coil
@@ -98,7 +98,7 @@ def st_coil(stellarator, output: bool, data: DataStructure):
             data.stellarator.r_coil_minor
             / data.stellarator_config.stella_config_coil_rminor
         )
-        * 1.1e0
+        * 1.1
     )
     # 1.1 to scale it out a bit, as the shell must be bigger than WP
 
@@ -171,8 +171,8 @@ def calculate_coil_toroidal_thickness(data: DataStructure):
     """Calculate coil toroidal thickness"""
     data.tfcoil.dx_tf_inboard_out_toroidal = (
         data.tfcoil.dx_tf_wp_primary_toroidal
-        + 2.0e0 * data.tfcoil.dx_tf_side_case_min
-        + 2.0e0 * data.tfcoil.dx_tf_wp_insulation
+        + 2.0 * data.tfcoil.dx_tf_side_case_min
+        + 2.0 * data.tfcoil.dx_tf_wp_insulation
     )  # [m] Thickness of inboard leg in toroidal direction
 
 
@@ -183,7 +183,7 @@ def calculate_coil_radial_thickness(data):
         data.tfcoil.dr_tf_nose_case
         + data.tfcoil.dr_tf_wp_with_insulation
         + data.tfcoil.dr_tf_plasma_case
-        + 2.0e0 * data.tfcoil.dx_tf_wp_insulation
+        + 2.0 * data.tfcoil.dx_tf_wp_insulation
     )
     # [m] Thickness of outboard leg in radial direction (same as inboard)
     data.build.dr_tf_outboard = data.build.dr_tf_inboard
@@ -205,9 +205,9 @@ def calculate_coil_cross_sectional_area(a_tf_wp_with_insulation, data):
 def calculate_coil_half_widths(data: DataStructure):
     """Calculate coil half widths"""
     # [m] Half-width of side of coil nearest torus centreline
-    data.tfcoil.tfocrn = 0.5e0 * data.tfcoil.dx_tf_inboard_out_toroidal
+    data.tfcoil.tfocrn = 0.5 * data.tfcoil.dx_tf_inboard_out_toroidal
     # [m] Half-width of side of coil nearest plasma
-    data.tfcoil.tficrn = 0.5e0 * data.tfcoil.dx_tf_inboard_out_toroidal
+    data.tfcoil.tficrn = 0.5 * data.tfcoil.dx_tf_inboard_out_toroidal
 
 
 def calculate_plasma_facing_coil_area(data: DataStructure):
@@ -216,7 +216,7 @@ def calculate_plasma_facing_coil_area(data: DataStructure):
     data.tfcoil.tfsai = (
         data.tfcoil.n_tf_coils
         * data.tfcoil.dx_tf_inboard_out_toroidal
-        * 0.5e0
+        * 0.5
         * data.tfcoil.len_tf_coil
     )
     # [m^2] Total surface area of coil side facing plasma: outboard region
@@ -316,7 +316,7 @@ def calculate_stored_magnetic_energy(r_coil_minor, data: DataStructure):
         data structure object.
     """
     data.tfcoil.e_tf_magnetic_stored_total_gj = (
-        0.5e0
+        0.5
         * (
             data.stellarator_config.stella_config_inductance
             / data.stellarator.f_st_rmajor
@@ -335,7 +335,7 @@ def calculate_winding_pack_geometry(data: DataStructure):
     """
     # [m] Dimension of square cable space inside insulation
     #    and case of the conduit of each turn
-    dx_tf_turn_cable_space_average = data.tfcoil.dx_tf_turn_general - 2.0e0 * (
+    dx_tf_turn_cable_space_average = data.tfcoil.dx_tf_turn_general - 2.0 * (
         data.tfcoil.dx_tf_turn_steel + data.tfcoil.dx_tf_turn_insulation
     )  # dx_tf_turn_cable_space_average = t_w
     if dx_tf_turn_cable_space_average < 0:
@@ -353,10 +353,10 @@ def calculate_winding_pack_geometry(data: DataStructure):
     # pi (dx_tf_turn_cable_space_average/2)**2 =
     # pi/4 *dx_tf_turn_cable_space_average**2 for perfect round conductor).
     # This factor depends on how round the corners are.
-    data.tfcoil.a_tf_turn_cable_space_no_void = 0.9e0 * dx_tf_turn_cable_space_average**2
+    data.tfcoil.a_tf_turn_cable_space_no_void = 0.9 * dx_tf_turn_cable_space_average**2
     # [m^2] Cross-sectional area of conduit case per turn
     data.tfcoil.a_tf_turn_steel = (
-        dx_tf_turn_cable_space_average + 2.0e0 * data.tfcoil.dx_tf_turn_steel
+        dx_tf_turn_cable_space_average + 2.0 * data.tfcoil.dx_tf_turn_steel
     ) ** 2 - data.tfcoil.a_tf_turn_cable_space_no_void
 
 
@@ -394,12 +394,12 @@ def winding_pack_total_size(
 
     for k in range(n_it):
         # Sample coil winding pack
-        wp_width_r[k] = (r_coil_minor / 40.0e0) + (k / (n_it - 1e0)) * (
-            r_coil_minor / 1.0e0 - r_coil_minor / 40.0e0
+        wp_width_r[k] = (r_coil_minor / 40.0) + (k / (n_it - 1)) * (
+            r_coil_minor / 1.0 - r_coil_minor / 40.0
         )
         if data.tfcoil.i_tf_sc_mat == 6:
-            wp_width_r[k] = (r_coil_minor / 150.0e0) + (k / (n_it - 1e0)) * (
-                r_coil_minor / 1.0e0 - r_coil_minor / 150.0e0
+            wp_width_r[k] = (r_coil_minor / 150.0) + (k / (n_it - 1)) * (
+                r_coil_minor / 1.0 - r_coil_minor / 150.0
             )
 
         # B-field calculation
@@ -435,9 +435,9 @@ def winding_pack_total_size(
     fraction_area_superconductor_of_wp = (
         (
             data.tfcoil.a_tf_turn_cable_space_no_void
-            * (1.0e0 - data.tfcoil.f_a_tf_turn_cable_space_extra_void)
+            * (1.0 - data.tfcoil.f_a_tf_turn_cable_space_extra_void)
         )
-        * (1.0e0 - data.tfcoil.f_a_tf_turn_cable_copper)
+        * (1.0 - data.tfcoil.f_a_tf_turn_cable_copper)
         / (data.tfcoil.dx_tf_turn_general**2)
     )
 
@@ -447,12 +447,10 @@ def winding_pack_total_size(
         * fraction_area_superconductor_of_wp
     )  # f_a_scu_of_wp should be the fraction of the sc that is in the winding pack.
 
-    wp_width_r_min = (
-        r_coil_minor / 10.0e0
-    ) ** 2  # Initial guess for intersection routine
+    wp_width_r_min = (r_coil_minor / 10.0) ** 2  # Initial guess for intersection routine
     if data.tfcoil.i_tf_sc_mat == 6:
         wp_width_r_min = (
-            r_coil_minor / 20.0e0
+            r_coil_minor / 20.0
         ) ** 2  # If REBCO, : start at smaller winding pack ratios
 
     # Find the intersection between LHS and RHS
@@ -490,8 +488,8 @@ def winding_pack_total_size(
 
     # [m^2] winding-pack cross sectional area including insulation (not global)
     a_tf_wp_with_insulation = (
-        data.tfcoil.dr_tf_wp_with_insulation + 2.0e0 * data.tfcoil.dx_tf_wp_insulation
-    ) * (data.tfcoil.dx_tf_wp_primary_toroidal + 2.0e0 * data.tfcoil.dx_tf_wp_insulation)
+        data.tfcoil.dr_tf_wp_with_insulation + 2.0 * data.tfcoil.dx_tf_wp_insulation
+    ) * (data.tfcoil.dx_tf_wp_primary_toroidal + 2.0 * data.tfcoil.dx_tf_wp_insulation)
 
     a_tf_wp_no_insulation = awp_tor * awp_rad  # [m^2] winding-pack cross sectional area
     data.tfcoil.j_tf_wp = (
@@ -507,7 +505,7 @@ def winding_pack_total_size(
     data.tfcoil.a_tf_wp_conductor = (
         data.tfcoil.a_tf_turn_cable_space_no_void
         * data.tfcoil.n_tf_coil_turns
-        * (1.0e0 - data.tfcoil.f_a_tf_turn_cable_space_extra_void)
+        * (1.0 - data.tfcoil.f_a_tf_turn_cable_space_extra_void)
     )
     # [m^2] Void area in cable, for He
     data.tfcoil.a_tf_wp_extra_void = (
@@ -540,7 +538,7 @@ def calculate_casing(data: DataStructure):
 
     case_thickness_constant = data.tfcoil.dr_tf_nose_case
 
-    #0.2e0 ?
+    #0.2 ?
     Leave this constant for now... Check this
 
     ## Should be scaled with forces I think.
@@ -559,7 +557,7 @@ def calculate_vertical_ports(data: DataStructure):
     # but the vertical extension of this port is not clear
     # This is simplified for now and can be made more accurate in the future#
     data.stellarator.vporttmax = (
-        0.4e0
+        0.4
         * data.stellarator_config.stella_config_max_portsize_width
         * data.stellarator.f_st_rmajor
         / data.stellarator.f_st_n_coils
@@ -576,16 +574,14 @@ def calculate_horizontal_ports(data: DataStructure):
     """Calculate horizontal ports"""
     # Maximal toroidal port size (horizontal ports) (m)
     data.stellarator.hporttmax = (
-        0.8e0
+        0.8
         * data.stellarator_config.stella_config_max_portsize_width
         * data.stellarator.f_st_rmajor
         / data.stellarator.f_st_n_coils
     )  # Factor 0.8 to take the variation with height into account
 
     # Maximal poloidal port size (horizontal ports) (m)
-    data.stellarator.hportpmax = (
-        2.0e0 * data.stellarator.hporttmax
-    )  # Simple approximation
+    data.stellarator.hportpmax = 2.0 * data.stellarator.hporttmax  # Simple approximation
 
     # Maximal horizontal port clearance area (m2)
     data.stellarator.hportamax = data.stellarator.hporttmax * data.stellarator.hportpmax

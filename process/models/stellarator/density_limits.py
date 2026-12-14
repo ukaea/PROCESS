@@ -89,7 +89,7 @@ def _sudo_density_limit(
     """
     arg = powht * b_plasma_toroidal_on_axis / (rmajor * rminor * rminor)
 
-    if arg <= 0.0e0:
+    if arg <= 0.0:
         raise ProcessValueError(
             "Negative square root imminent",
             arg=arg,
@@ -177,15 +177,15 @@ def _ecrh_density_limit(
     bt_max : float
         Maximum allowable b field for ecrh heating [T].
     """
-    gyro_frequency = min(1.76e11 * bt_input, gyro_frequency_max * 2.0e0 * np.pi)
+    gyro_frequency = min(1.76e11 * bt_input, gyro_frequency_max * 2.0 * np.pi)
 
     # Restrict b field to the maximal available gyrotron frequency
-    bt_max = (gyro_frequency_max * 2.0e0 * np.pi) / 1.76e11
+    bt_max = (gyro_frequency_max * 2.0 * np.pi) / 1.76e11
 
-    #                      me*e0/e^2       * w^2
-    ne0_max = max(0.0e0, 3.142077e-4 * gyro_frequency**2)
+    #                      me*/e^2       * w^2
+    n_max = max(0.0, 3.142077e-4 * gyro_frequency**2)
 
-    return ne0_max, bt_max
+    return n_max, bt_max
 
 
 def st_d_limit_ecrh(gyro_frequency_max, bt_input, i_plasma_pedestal):
@@ -253,11 +253,11 @@ def power_at_ignition_point(stellarator, gyro_frequency_max, te0_available):
     # Create a copy of the data structure so we can run models without side effects!
     proxy_stellarator = copy.deepcopy(stellarator)
 
-    # Volume averaged data.physics.te from te0_achievable
+    # Volume averaged data.physics.te from t_achievable
     proxy_stellarator.data.physics.temp_plasma_electron_vol_avg_kev = te0_available / (
-        1.0e0 + proxy_stellarator.data.physics.alphat
+        1.0 + proxy_stellarator.data.physics.alphat
     )
-    ne0_max, bt_ecrh_max = st_d_limit_ecrh(
+    n_max, bt_ecrh_max = st_d_limit_ecrh(
         gyro_frequency_max,
         proxy_stellarator.data.physics.b_plasma_toroidal_on_axis,
         proxy_stellarator.data.physics.i_plasma_pedestal,
@@ -266,7 +266,7 @@ def power_at_ignition_point(stellarator, gyro_frequency_max, te0_available):
     # In density..
     proxy_stellarator.data.physics.nd_plasma_electrons_vol_avg = min(
         proxy_stellarator.data.physics.nd_plasma_electrons_vol_avg,
-        ne0_max / (1.0e0 + proxy_stellarator.data.physics.alphan),
+        n_max / (1.0 + proxy_stellarator.data.physics.alphan),
     )
 
     # And B-field..
@@ -280,7 +280,7 @@ def power_at_ignition_point(stellarator, gyro_frequency_max, te0_available):
     proxy_stellarator.st_phys(False)
 
     powerht_out = max(
-        proxy_stellarator.data.physics.p_plasma_loss_mw, 0.00001e0
+        proxy_stellarator.data.physics.p_plasma_loss_mw, 0.00001
     )  # the radiation module sometimes returns negative heating power
 
     return powerht_out, proxy_stellarator.data.physics.pscalingmw

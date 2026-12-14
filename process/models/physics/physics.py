@@ -703,9 +703,9 @@ def _separatrix_radial_separation(f_p_div_lower_separatrix: float) -> float:
     """Return the Brunner outboard-midplane separatrix separation [m]."""
     if f_p_div_lower_separatrix < 4.5e-5:
         return 1.5e-2
-    if f_p_div_lower_separatrix > (1.0e0 - 4.5e-5):
+    if f_p_div_lower_separatrix > (1.0 - 4.5e-5):
         return -1.5e-2
-    return -2.0e0 * 1.5e-3 * math.atanh(2.0e0 * (f_p_div_lower_separatrix - 0.5e0))
+    return -2.0 * 1.5e-3 * math.atanh(2.0 * (f_p_div_lower_separatrix - 0.5))
 
 
 def _total_radiation_fraction(
@@ -1863,7 +1863,7 @@ class Physics(Model):
         )
 
         # Calculate auxiliary physics related information
-        sbar = 1.0e0
+        sbar = 1.0
         (
             self.data.physics.burnup,
             self.data.physics.figmer,
@@ -2008,7 +2008,7 @@ class Physics(Model):
                 self.data.reinke.lhat,
             )
 
-            if self.data.reinke.fzmin >= 1.0e0:
+            if self.data.reinke.fzmin >= 1.0:
                 logger.error(
                     "REINKE IMPURITY MODEL: fzmin is greater than or equal to 1.0, this"
                     " is at least notable"
@@ -4269,7 +4269,7 @@ def _calculate_plasma_energy_from_beta(
     float
         Plasma energy [J].
     """
-    return (1.5e0 * beta * b_field**2) / (2.0e0 * constants.RMU0) * vol_plasma
+    return (1.5 * beta * b_field**2) / (2.0 * constants.RMU0) * vol_plasma
 
 
 @nb.njit(cache=True)

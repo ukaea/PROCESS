@@ -44,7 +44,7 @@ def _bottom_height(
         + dz_xpoint_divertor
         + dz_divertor
         - dz_blkt_upper
-        - 0.5e0 * (dr_fw_inboard + dr_fw_outboard)
+        - 0.5 * (dr_fw_inboard + dr_fw_outboard)
     )
 
 
@@ -117,10 +117,8 @@ def _covered_areas(
 ) -> tuple[float, float, float]:
     """Return the covered inboard, outboard and total areas (m²)."""
     f_blocked = n_divertors * f_ster_div_single
-    a_fw_outboard = a_fw_outboard_full_coverage * (
-        1.0e0 - f_blocked - f_a_fw_outboard_hcd
-    )
-    a_fw_inboard = a_fw_inboard_full_coverage * (1.0e0 - f_blocked)
+    a_fw_outboard = a_fw_outboard_full_coverage * (1.0 - f_blocked - f_a_fw_outboard_hcd)
+    a_fw_inboard = a_fw_inboard_full_coverage * (1.0 - f_blocked)
     return a_fw_inboard, a_fw_outboard, a_fw_inboard + a_fw_outboard
 
 
@@ -163,7 +161,7 @@ def apply_first_wall_coverage_factors(
         a_fw_inboard_full_coverage,
         a_fw_outboard_full_coverage,
     )
-    if areas[1] <= 0.0e0:
+    if areas[1] <= 0.0:
         raise ProcessValueError(
             "fhole+f_ster_div_single+f_a_fw_outboard_hcd is too high "
             "for a credible outboard wall area",
@@ -202,7 +200,7 @@ def _surface_flux(power_mw: float, area: float) -> float:
 
 def _escaped_alpha_power(p_alpha_total_mw: float, f_deposited: float) -> float:
     """Return the alpha power (MW) not deposited in the plasma."""
-    return p_alpha_total_mw * (1.0e0 - f_deposited)
+    return p_alpha_total_mw * (1.0 - f_deposited)
 
 
 def _applied_heat(

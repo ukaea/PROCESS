@@ -573,7 +573,7 @@ def _li_properties(mid_temp_liq: float) -> tuple[float, float, float, float]:
         + (2.628e6 * mid_temp_liq ** (-2))
     )
     dynamic_viscosity = np.exp(
-        -4.16e0 - (0.64 * np.log(mid_temp_liq)) + (262.1 / mid_temp_liq)
+        -4.16 - (0.64 * np.log(mid_temp_liq)) + (262.1 / mid_temp_liq)
     )
     electrical_conductivity = (
         (0.9249e9 * mid_temp_liq) + 2.3167e6 - (0.7131e3 * mid_temp_liq)
@@ -1546,10 +1546,10 @@ class BlanketLibrary(Model):
             )
         else:
             self.data.blanket.len_blkt_inboard_coolant_channel_radial = (
-                0.8e0 * self.data.build.dr_blkt_inboard
+                0.8 * self.data.build.dr_blkt_inboard
             )
             self.data.blanket.len_blkt_outboard_coolant_channel_radial = (
-                0.8e0 * self.data.build.dr_blkt_outboard
+                0.8 * self.data.build.dr_blkt_outboard
             )
 
         # Using the total perimeter of the machine, segment the outboard
@@ -2015,7 +2015,7 @@ class BlanketLibrary(Model):
             n_pipe_180_deg_bends=N_FW_PIPE_180_DEG_BENDS,
             den_coolant=self.data.fwbs.den_fw_coolant,
             visc_coolant_dynamic=self.data.fwbs.visc_fw_coolant,
-            coolant_electrical_conductivity=0.0e0,
+            coolant_electrical_conductivity=0.0,
             pol_channel_length=pollengi,
             nopolchan=npoltoti,
             label="Inboard first wall",
@@ -2030,7 +2030,7 @@ class BlanketLibrary(Model):
             n_pipe_180_deg_bends=N_FW_PIPE_180_DEG_BENDS,
             den_coolant=self.data.fwbs.den_fw_coolant,
             visc_coolant_dynamic=self.data.fwbs.visc_fw_coolant,
-            coolant_electrical_conductivity=0.0e0,
+            coolant_electrical_conductivity=0.0,
             pol_channel_length=pollengo,
             nopolchan=npoltoto,
             label="Outboard first wall",
@@ -2064,7 +2064,7 @@ class BlanketLibrary(Model):
                 n_pipe_180_deg_bends=N_BLKT_PIPE_180_DEG_BENDS,
                 den_coolant=self.data.fwbs.den_blkt_coolant,
                 visc_coolant_dynamic=self.data.fwbs.visc_blkt_coolant,
-                coolant_electrical_conductivity=0.0e0,
+                coolant_electrical_conductivity=0.0,
                 pol_channel_length=pollengo,
                 nopolchan=npoltoto,
                 label="Outboard blanket",
@@ -2123,7 +2123,7 @@ class BlanketLibrary(Model):
                     n_pipe_180_deg_bends=N_BLKT_PIPE_180_DEG_BENDS,
                     den_coolant=self.data.fwbs.den_blkt_coolant,
                     visc_coolant_dynamic=self.data.fwbs.visc_blkt_coolant,
-                    coolant_electrical_conductivity=0.0e0,
+                    coolant_electrical_conductivity=0.0,
                     pol_channel_length=pollengi,
                     nopolchan=npoltoti,
                     label="Inboard blanket",

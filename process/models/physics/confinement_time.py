@@ -77,22 +77,22 @@ def _minimum_iter_89_confinement_time(t_iter_89p: float, t_iter_89_0: float) -> 
 
 def _hybrid_prefers_petty08(aspect: float) -> bool:
     """Test the high-aspect-ratio limit of the Menard hybrid law."""
-    return (1.0e0 / aspect) <= 0.4e0
+    return (1.0 / aspect) <= 0.4
 
 
 def _hybrid_prefers_nstx(aspect: float) -> bool:
     """Test the low-aspect-ratio limit of the Menard hybrid law."""
-    return (1.0e0 / aspect) >= 0.6e0
+    return (1.0 / aspect) >= 0.6
 
 
 def _hybrid_nstx_weight(aspect: float) -> float:
     """Return the NSTX weight of the linear interpolation in inverse aspect ratio."""
-    return ((1.0e0 / aspect) - 0.4e0) / (0.6e0 - 0.4e0)
+    return ((1.0 / aspect) - 0.4) / (0.6 - 0.4)
 
 
 def _hybrid_petty08_weight(aspect: float) -> float:
     """Return the Petty08 weight of the linear interpolation in inverse aspect ratio."""
-    return (0.6e0 - (1.0e0 / aspect)) / (0.6e0 - 0.4e0)
+    return (0.6 - (1.0 / aspect)) / (0.6 - 0.4)
 
 
 def _apply_confinement_factor(factor: float, t_confinement: float) -> float:
@@ -129,8 +129,8 @@ def _transport_and_global_confinement(
     ) / 1e6  # Convert from W/m³ to MW/m³
 
     ratio = eden_plasma_ions_thermal_vol_avg / eden_plasma_electrons_thermal_vol_avg
-    t_energy_confinement = (ratio + 1.0e0) / (
-        ratio / t_ion_energy_confinement + 1.0e0 / t_electron_energy_confinement
+    t_energy_confinement = (ratio + 1.0) / (
+        ratio / t_ion_energy_confinement + 1.0 / t_electron_energy_confinement
     )
     return (
         pden_ion_transport_loss_mw,
@@ -1441,7 +1441,7 @@ class PlasmaConfinementTime(Model):
                 self.outfile,
                 "Radiation power subtracted from plasma heating power balance (MW)",
                 "",
-                0.0e0,
+                0.0,
             )
 
         po.ocmmnt(self.outfile, f"  (Radiation correction: {model.description})")
@@ -2714,7 +2714,7 @@ def _neo_alcator_confinement_time(
         ITER Physics Group, "ITER physics design guidelines: 1989", no. No. 10.
         Feb. 1990.
     """
-    return 0.07e0 * dene20 * rminor * rmajor * rmajor * qstar
+    return 0.07 * dene20 * rminor * rmajor * rmajor * qstar
 
 
 def _mirnov_confinement_time(
@@ -2742,7 +2742,7 @@ def _mirnov_confinement_time(
         ITER Physics Group, "ITER physics design guidelines: 1989", no. No. 10.
         Feb. 1990.
     """
-    return 0.2e0 * rminor * np.sqrt(kappa95) * cur_plasma_ma
+    return 0.2 * rminor * np.sqrt(kappa95) * cur_plasma_ma
 
 
 def _merezhkin_muhkovatov_confinement_time(
@@ -2787,13 +2787,13 @@ def _merezhkin_muhkovatov_confinement_time(
     """
     return (
         3.5e-3
-        * rmajor**2.75e0
-        * rminor**0.25e0
-        * kappa95**0.125e0
+        * rmajor**2.75
+        * rminor**0.25
+        * kappa95**0.125
         * qstar
         * nd_plasma_electron_line_20
         * np.sqrt(afuel)
-        / np.sqrt(ten / 10.0e0)
+        / np.sqrt(ten / 10.0)
     )
 
 
@@ -2831,7 +2831,7 @@ def _shimomura_confinement_time(
         Feb. 1990.
     """
     return (
-        0.045e0
+        0.045
         * rmajor
         * rminor
         * b_plasma_toroidal_on_axis
@@ -2889,13 +2889,13 @@ def _kaye_goldston_confinement_time(
         Feb. 1990.
     """
     return (
-        0.055e0
-        * kappa95**0.28e0
-        * cur_plasma_ma**1.24e0
-        * n20**0.26e0
-        * rmajor**1.65e0
-        * np.sqrt(afuel / 1.5e0)
-        / (b_plasma_toroidal_on_axis**0.09e0 * rminor**0.49e0 * p_plasma_loss_mw**0.58e0)
+        0.055
+        * kappa95**0.28
+        * cur_plasma_ma**1.24
+        * n20**0.26
+        * rmajor**1.65
+        * np.sqrt(afuel / 1.5)
+        / (b_plasma_toroidal_on_axis**0.09 * rminor**0.49 * p_plasma_loss_mw**0.58)
     )
 
 
@@ -2946,13 +2946,13 @@ def _iter_89p_confinement_time(
         Feb. 1990.
     """
     return (
-        0.048e0
-        * cur_plasma_ma**0.85e0
-        * rmajor**1.2e0
-        * rminor**0.3e0
+        0.048
+        * cur_plasma_ma**0.85
+        * rmajor**1.2
+        * rminor**0.3
         * np.sqrt(kappa)
-        * nd_plasma_electron_line_20**0.1e0
-        * b_plasma_toroidal_on_axis**0.2e0
+        * nd_plasma_electron_line_20**0.1
+        * b_plasma_toroidal_on_axis**0.2
         * np.sqrt(afuel)
         / np.sqrt(p_plasma_loss_mw)
     )
@@ -3001,22 +3001,17 @@ def _iter_89_0_confinement_time(
         AEA FUS 172, 1992
     """
     term1 = (
-        0.04e0
-        * cur_plasma_ma**0.5e0
-        * rmajor**0.3e0
-        * rminor**0.8e0
-        * kappa**0.6e0
-        * afuel**0.5e0
+        0.04 * cur_plasma_ma**0.5 * rmajor**0.3 * rminor**0.8 * kappa**0.6 * afuel**0.5
     )
     term2 = (
-        0.064e0
-        * cur_plasma_ma**0.8e0
-        * rmajor**1.6e0
-        * rminor**0.6e0
-        * kappa**0.5e0
-        * nd_plasma_electron_line_20**0.6e0
-        * b_plasma_toroidal_on_axis**0.35e0
-        * afuel**0.2e0
+        0.064
+        * cur_plasma_ma**0.8
+        * rmajor**1.6
+        * rminor**0.6
+        * kappa**0.5
+        * nd_plasma_electron_line_20**0.6
+        * b_plasma_toroidal_on_axis**0.35
+        * afuel**0.2
         / p_plasma_loss_mw
     )
     return term1 + term2
@@ -3067,18 +3062,18 @@ def _rebut_lallia_confinement_time(
     [1] T.C.Hender et.al., 'Physics Assessment of the European Reactor Study',
         AEA FUS 172, 1992
     """
-    rll = (rminor**2 * rmajor * kappa) ** (1.0e0 / 3.0e0)
-    term1 = 1.2e-2 * cur_plasma_ma * rll**1.5e0 / np.sqrt(zeff)
+    rll = (rminor**2 * rmajor * kappa) ** (1.0 / 3.0)
+    term1 = 1.2e-2 * cur_plasma_ma * rll**1.5 / np.sqrt(zeff)
     term2 = (
-        0.146e0
-        * nd_plasma_electron_line_20**0.75e0
+        0.146
+        * nd_plasma_electron_line_20**0.75
         * np.sqrt(cur_plasma_ma)
         * np.sqrt(b_plasma_toroidal_on_axis)
-        * rll**2.75e0
-        * zeff**0.25e0
+        * rll**2.75
+        * zeff**0.25
         / p_plasma_loss_mw
     )
-    return 1.65e0 * np.sqrt(afuel / 2.0e0) * (term1 + term2)
+    return 1.65 * np.sqrt(afuel / 2.0) * (term1 + term2)
 
 
 def _goldston_confinement_time(
@@ -3118,12 +3113,12 @@ def _goldston_confinement_time(
         Feb. 1990.
     """
     return (
-        0.037e0
+        0.037
         * cur_plasma_ma
-        * rmajor**1.75e0
-        * rminor ** (-0.37e0)
+        * rmajor**1.75
+        * rminor ** (-0.37)
         * np.sqrt(kappa95)
-        * np.sqrt(afuel / 1.5e0)
+        * np.sqrt(afuel / 1.5)
         / np.sqrt(p_plasma_loss_mw)
     )
 
@@ -3174,19 +3169,19 @@ def _t10_confinement_time(
         Feb. 1990.
     """
     denfac = (
-        nd_plasma_electron_line_20 * rmajor * qstar / (1.3e0 * b_plasma_toroidal_on_axis)
+        nd_plasma_electron_line_20 * rmajor * qstar / (1.3 * b_plasma_toroidal_on_axis)
     )
-    denfac = min(1.0e0, denfac)
+    denfac = min(1.0, denfac)
     return (
-        0.095e0
+        0.095
         * rmajor
         * rminor
         * b_plasma_toroidal_on_axis
         * np.sqrt(kappa95)
         * denfac
-        / p_plasma_loss_mw**0.4e0
-        * (zeff**2 * cur_plasma_ma**4 / (rmajor * rminor * qstar**3 * kappa95**1.5e0))
-        ** 0.08e0
+        / p_plasma_loss_mw**0.4
+        * (zeff**2 * cur_plasma_ma**4 / (rmajor * rminor * qstar**3 * kappa95**1.5))
+        ** 0.08
     )
 
 
@@ -3239,22 +3234,21 @@ def _jaeri_confinement_time(
         Feb. 1990.
     """
     gjaeri = (
-        zeff**0.4e0
-        * ((15.0e0 - zeff) / 20.0e0) ** 0.6e0
-        * (3.0e0 * qstar * (qstar + 5.0e0) / ((qstar + 2.0e0) * (qstar + 7.0e0)))
-        ** 0.6e0
+        zeff**0.4
+        * ((15.0 - zeff) / 20.0) ** 0.6
+        * (3.0 * qstar * (qstar + 5.0) / ((qstar + 2.0) * (qstar + 7.0))) ** 0.6
     )
     return (
-        0.085e0 * kappa95 * rminor**2 * np.sqrt(afuel)
-        + 0.069e0
-        * n20**0.6e0
+        0.085 * kappa95 * rminor**2 * np.sqrt(afuel)
+        + 0.069
+        * n20**0.6
         * cur_plasma_ma
-        * b_plasma_toroidal_on_axis**0.2e0
-        * rminor**0.4e0
-        * rmajor**1.6e0
+        * b_plasma_toroidal_on_axis**0.2
+        * rminor**0.4
+        * rmajor**1.6
         * np.sqrt(afuel)
         * gjaeri
-        * kappa95**0.2e0
+        * kappa95**0.2
         / p_plasma_loss_mw
     )
 
@@ -3303,13 +3297,13 @@ def _kaye_big_confinement_time(
         Feb. 1990.
     """
     return (
-        0.105e0
+        0.105
         * np.sqrt(rmajor)
-        * rminor**0.8e0
-        * b_plasma_toroidal_on_axis**0.3e0
-        * kappa95**0.25e0
-        * cur_plasma_ma**0.85e0
-        * n20**0.1e0
+        * rminor**0.8
+        * b_plasma_toroidal_on_axis**0.3
+        * kappa95**0.25
+        * cur_plasma_ma**0.85
+        * n20**0.1
         * np.sqrt(afuel)
         / np.sqrt(p_plasma_loss_mw)
     )
@@ -3358,13 +3352,13 @@ def _iter_h90_p_confinement_time(
         AEA FUS 172, 1992
     """
     return (
-        0.064e0
-        * cur_plasma_ma**0.87e0
-        * rmajor**1.82e0
-        * rminor ** (-0.12e0)
-        * kappa**0.35e0
-        * nd_plasma_electron_line_20**0.09e0
-        * b_plasma_toroidal_on_axis**0.15e0
+        0.064
+        * cur_plasma_ma**0.87
+        * rmajor**1.82
+        * rminor ** (-0.12)
+        * kappa**0.35
+        * nd_plasma_electron_line_20**0.09
+        * b_plasma_toroidal_on_axis**0.15
         * np.sqrt(afuel)
         / np.sqrt(p_plasma_loss_mw)
     )
@@ -3409,14 +3403,14 @@ def _riedel_l_confinement_time(
         AEA FUS 172, 1992
     """
     return (
-        0.044e0
-        * cur_plasma_ma**0.93e0
-        * rmajor**1.37e0
-        * rminor ** (-0.049e0)
-        * kappa95**0.588e0
-        * nd_plasma_electron_line_20**0.078e0
-        * b_plasma_toroidal_on_axis**0.152e0
-        / p_plasma_loss_mw**0.537e0
+        0.044
+        * cur_plasma_ma**0.93
+        * rmajor**1.37
+        * rminor ** (-0.049)
+        * kappa95**0.588
+        * nd_plasma_electron_line_20**0.078
+        * b_plasma_toroidal_on_axis**0.152
+        / p_plasma_loss_mw**0.537
     )
 
 
@@ -3462,14 +3456,14 @@ def _christiansen_confinement_time(
         AEA FUS 172, 1992
     """
     return (
-        0.24e0
-        * cur_plasma_ma**0.79e0
-        * rmajor**0.56e0
-        * rminor**1.46e0
-        * kappa95**0.73e0
-        * nd_plasma_electron_line_20**0.41e0
-        * b_plasma_toroidal_on_axis**0.29e0
-        / (p_plasma_loss_mw**0.79e0 * afuel**0.02e0)
+        0.24
+        * cur_plasma_ma**0.79
+        * rmajor**0.56
+        * rminor**1.46
+        * kappa95**0.73
+        * nd_plasma_electron_line_20**0.41
+        * b_plasma_toroidal_on_axis**0.29
+        / (p_plasma_loss_mw**0.79 * afuel**0.02)
     )
 
 
@@ -3512,21 +3506,21 @@ def _lackner_gottardi_confinement_time(
         AEA FUS 172, 1992
     """
     qhat = (
-        (1.0e0 + kappa95**2)
+        (1.0 + kappa95**2)
         * rminor**2
         * b_plasma_toroidal_on_axis
-        / (0.4e0 * cur_plasma_ma * rmajor)
+        / (0.4 * cur_plasma_ma * rmajor)
     )
     return (
-        0.12e0
-        * cur_plasma_ma**0.8e0
-        * rmajor**1.8e0
-        * rminor**0.4e0
+        0.12
+        * cur_plasma_ma**0.8
+        * rmajor**1.8
+        * rminor**0.4
         * kappa95
-        * (1.0e0 + kappa95) ** (-0.8e0)
-        * nd_plasma_electron_line_20**0.6e0
-        * qhat**0.4e0
-        / p_plasma_loss_mw**0.6e0
+        * (1.0 + kappa95) ** (-0.8)
+        * nd_plasma_electron_line_20**0.6
+        * qhat**0.4
+        / p_plasma_loss_mw**0.6
     )
 
 
@@ -3570,14 +3564,14 @@ def _neo_kaye_confinement_time(
         AEA FUS 172, 1992
     """
     return (
-        0.063e0
-        * cur_plasma_ma**1.12e0
-        * rmajor**1.3e0
-        * rminor ** (-0.04e0)
-        * kappa95**0.28e0
-        * nd_plasma_electron_line_20**0.14e0
-        * b_plasma_toroidal_on_axis**0.04e0
-        / p_plasma_loss_mw**0.59e0
+        0.063
+        * cur_plasma_ma**1.12
+        * rmajor**1.3
+        * rminor ** (-0.04)
+        * kappa95**0.28
+        * nd_plasma_electron_line_20**0.14
+        * b_plasma_toroidal_on_axis**0.04
+        / p_plasma_loss_mw**0.59
     )
 
 
@@ -3623,15 +3617,15 @@ def _riedel_h_confinement_time(
         AEA FUS 172, 1992
     """
     return (
-        0.1e0
+        0.1
         * np.sqrt(afuel)
-        * cur_plasma_ma**0.884e0
-        * rmajor**1.24e0
-        * rminor ** (-0.23e0)
-        * kappa95**0.317e0
-        * b_plasma_toroidal_on_axis**0.207e0
-        * nd_plasma_electron_line_20**0.105e0
-        / p_plasma_loss_mw**0.486e0
+        * cur_plasma_ma**0.884
+        * rmajor**1.24
+        * rminor ** (-0.23)
+        * kappa95**0.317
+        * b_plasma_toroidal_on_axis**0.207
+        * nd_plasma_electron_line_20**0.105
+        / p_plasma_loss_mw**0.486
     )
 
 
@@ -3672,12 +3666,12 @@ def _iter_h90_p_amended_confinement_time(
         doi: https://doi.org/10.1088/0029-5515/32/2/i11.
     """
     return (
-        0.082e0
-        * cur_plasma_ma**1.02e0
-        * b_plasma_toroidal_on_axis**0.15e0
+        0.082
+        * cur_plasma_ma**1.02
+        * b_plasma_toroidal_on_axis**0.15
         * np.sqrt(afuel)
-        * rmajor**1.60e0
-        / (p_plasma_loss_mw**0.47e0 * kappa**0.19e0)
+        * rmajor**1.60
+        / (p_plasma_loss_mw**0.47 * kappa**0.19)
     )
 
 
@@ -3715,12 +3709,12 @@ def _sudo_et_al_confinement_time(
         pp. 11-21, Jan. 1990, doi: https://doi.org/10.1088/0029-5515/30/1/002.
     """
     return (
-        0.17e0
-        * rmajor**0.75e0
+        0.17
+        * rmajor**0.75
         * rminor**2
-        * nd_plasma_electron_line_20**0.69e0
-        * b_plasma_toroidal_on_axis**0.84e0
-        * p_plasma_loss_mw ** (-0.58e0)
+        * nd_plasma_electron_line_20**0.69
+        * b_plasma_toroidal_on_axis**0.84
+        * p_plasma_loss_mw ** (-0.58)
     )
 
 
@@ -3757,12 +3751,12 @@ def _gyro_reduced_bohm_confinement_time(
         the Cause of Transport in Tokamaks." Bull. Am. Phys. Soc 34 (1989): 1964.
     """
     return (
-        0.25e0
-        * b_plasma_toroidal_on_axis**0.8e0
-        * nd_plasma_electron_line_20**0.6e0
-        * p_plasma_loss_mw ** (-0.6e0)
-        * rminor**2.4e0
-        * rmajor**0.6e0
+        0.25
+        * b_plasma_toroidal_on_axis**0.8
+        * nd_plasma_electron_line_20**0.6
+        * p_plasma_loss_mw ** (-0.6)
+        * rminor**2.4
+        * rmajor**0.6
     )
 
 
@@ -3803,13 +3797,13 @@ def _lackner_gottardi_stellarator_confinement_time(
         doi: https://doi.org/10.1088/0029-5515/30/4/018.
     """
     return (
-        0.17e0
+        0.17
         * rmajor
         * rminor**2
-        * nd_plasma_electron_line_20**0.6e0
-        * b_plasma_toroidal_on_axis**0.8e0
-        * p_plasma_loss_mw ** (-0.6e0)
-        * q**0.4e0
+        * nd_plasma_electron_line_20**0.6
+        * b_plasma_toroidal_on_axis**0.8
+        * p_plasma_loss_mw ** (-0.6)
+        * q**0.4
     )
 
 
@@ -3856,15 +3850,15 @@ def _iter_93h_confinement_time(
         doi: https://doi.org/10.1088/0029-5515/34/1/i10.
     """
     return (
-        0.036e0
-        * cur_plasma_ma**1.06e0
-        * b_plasma_toroidal_on_axis**0.32e0
-        * p_plasma_loss_mw ** (-0.67e0)
-        * afuel**0.41e0
-        * rmajor**1.79e0
-        * nd_plasma_electron_line_20**0.17e0
-        * aspect**0.11e0
-        * kappa**0.66e0
+        0.036
+        * cur_plasma_ma**1.06
+        * b_plasma_toroidal_on_axis**0.32
+        * p_plasma_loss_mw ** (-0.67)
+        * afuel**0.41
+        * rmajor**1.79
+        * nd_plasma_electron_line_20**0.17
+        * aspect**0.11
+        * kappa**0.66
     )
 
 
@@ -3912,15 +3906,15 @@ def _iter_h97p_confinement_time(
         Dec. 1997, doi: https://doi.org/10.1088/0741-3335/39/12b/009.
     """
     return (
-        0.031e0
-        * cur_plasma_ma**0.95e0
-        * b_plasma_toroidal_on_axis**0.25e0
-        * p_plasma_loss_mw ** (-0.67e0)
-        * nd_plasma_electron_line_19**0.35e0
-        * rmajor**1.92e0
-        * aspect ** (-0.08e0)
-        * kappa**0.63e0
-        * afuel**0.42e0
+        0.031
+        * cur_plasma_ma**0.95
+        * b_plasma_toroidal_on_axis**0.25
+        * p_plasma_loss_mw ** (-0.67)
+        * nd_plasma_electron_line_19**0.35
+        * rmajor**1.92
+        * aspect ** (-0.08)
+        * kappa**0.63
+        * afuel**0.42
     )
 
 
@@ -3972,15 +3966,15 @@ def _iter_h97p_elmy_confinement_time(
         no.16. Dec. 1998.
     """
     return (
-        0.029e0
-        * cur_plasma_ma**0.90e0
-        * b_plasma_toroidal_on_axis**0.20e0
-        * p_plasma_loss_mw ** (-0.66e0)
-        * nd_plasma_electron_line_19**0.40e0
-        * rmajor**2.03e0
-        * aspect ** (-0.19e0)
-        * kappa**0.92e0
-        * afuel**0.2e0
+        0.029
+        * cur_plasma_ma**0.90
+        * b_plasma_toroidal_on_axis**0.20
+        * p_plasma_loss_mw ** (-0.66)
+        * nd_plasma_electron_line_19**0.40
+        * rmajor**2.03
+        * aspect ** (-0.19)
+        * kappa**0.92
+        * afuel**0.2
     )
 
 
@@ -4031,15 +4025,15 @@ def _iter_96p_confinement_time(
         doi: https://doi.org/10.1088/0029-5515/37/9/i10.
     """
     return (
-        0.023e0
-        * cur_plasma_ma**0.96e0
-        * b_plasma_toroidal_on_axis**0.03e0
-        * kappa95**0.64e0
-        * rmajor**1.83e0
-        * aspect**0.06e0
-        * nd_plasma_electron_line_19**0.40e0
-        * afuel**0.20e0
-        * p_plasma_loss_mw ** (-0.73e0)
+        0.023
+        * cur_plasma_ma**0.96
+        * b_plasma_toroidal_on_axis**0.03
+        * kappa95**0.64
+        * rmajor**1.83
+        * aspect**0.06
+        * nd_plasma_electron_line_19**0.40
+        * afuel**0.20
+        * p_plasma_loss_mw ** (-0.73)
     )
 
 
@@ -4080,15 +4074,15 @@ def _valovic_elmy_confinement_time(
         float: Valovic modified ELMy-H mode confinement time [s].
     """
     return (
-        0.067e0
-        * cur_plasma_ma**0.9e0
-        * b_plasma_toroidal_on_axis**0.17e0
-        * nd_plasma_electron_line_19**0.45e0
-        * afuel**0.05e0
-        * rmajor**1.316e0
-        * rminor**0.79e0
-        * kappa**0.56e0
-        * p_plasma_loss_mw ** (-0.68e0)
+        0.067
+        * cur_plasma_ma**0.9
+        * b_plasma_toroidal_on_axis**0.17
+        * nd_plasma_electron_line_19**0.45
+        * afuel**0.05
+        * rmajor**1.316
+        * rminor**0.79
+        * kappa**0.56
+        * p_plasma_loss_mw ** (-0.68)
     )
 
 
@@ -4133,15 +4127,15 @@ def _kaye_confinement_time(
     [1] Kaye PPPL Workshop April 1998
     """
     return (
-        0.021e0
-        * cur_plasma_ma**0.81e0
-        * b_plasma_toroidal_on_axis**0.14e0
-        * kappa**0.7e0
-        * rmajor**2.01e0
-        * aspect ** (-0.18e0)
-        * nd_plasma_electron_line_19**0.47e0
-        * afuel**0.25e0
-        * p_plasma_loss_mw ** (-0.73e0)
+        0.021
+        * cur_plasma_ma**0.81
+        * b_plasma_toroidal_on_axis**0.14
+        * kappa**0.7
+        * rmajor**2.01
+        * aspect ** (-0.18)
+        * nd_plasma_electron_line_19**0.47
+        * afuel**0.25
+        * p_plasma_loss_mw ** (-0.73)
     )
 
 
@@ -4182,15 +4176,15 @@ def _iter_pb98py_confinement_time(
         float: ITERH-PB98P(y) ELMy H-mode confinement time [s].
     """
     return (
-        0.0615e0
-        * cur_plasma_ma**0.9e0
-        * b_plasma_toroidal_on_axis**0.1e0
-        * nd_plasma_electron_line_19**0.4e0
-        * p_plasma_loss_mw ** (-0.66e0)
+        0.0615
+        * cur_plasma_ma**0.9
+        * b_plasma_toroidal_on_axis**0.1
+        * nd_plasma_electron_line_19**0.4
+        * p_plasma_loss_mw ** (-0.66)
         * rmajor**2
-        * kappa**0.75e0
-        * aspect ** (-0.66e0)
-        * afuel**0.2e0
+        * kappa**0.75
+        * aspect ** (-0.66)
+        * afuel**0.2
     )
 
 
@@ -4249,15 +4243,15 @@ def _iter_ipb98y_confinement_time(
         doi: https://doi.org/10.1088/0029-5515/48/9/099801.
     """
     return (
-        0.0365e0
-        * cur_plasma_ma**0.97e0
-        * b_plasma_toroidal_on_axis**0.08e0
-        * nd_plasma_electron_line_19**0.41e0
-        * p_plasma_loss_mw ** (-0.63e0)
-        * rmajor**1.93e0
-        * kappa**0.67e0
-        * aspect ** (-0.23e0)
-        * afuel**0.2e0
+        0.0365
+        * cur_plasma_ma**0.97
+        * b_plasma_toroidal_on_axis**0.08
+        * nd_plasma_electron_line_19**0.41
+        * p_plasma_loss_mw ** (-0.63)
+        * rmajor**1.93
+        * kappa**0.67
+        * aspect ** (-0.23)
+        * afuel**0.2
     )
 
 
@@ -4315,15 +4309,15 @@ def _iter_ipb98y1_confinement_time(
         doi: https://doi.org/10.1088/0029-5515/48/9/099801.
     """
     return (
-        0.0503e0
-        * cur_plasma_ma**0.91e0
-        * b_plasma_toroidal_on_axis**0.15e0
-        * nd_plasma_electron_line_19**0.44e0
-        * p_plasma_loss_mw ** (-0.65e0)
-        * rmajor**2.05e0
-        * kappa_ipb**0.72e0
-        * aspect ** (-0.57e0)
-        * afuel**0.13e0
+        0.0503
+        * cur_plasma_ma**0.91
+        * b_plasma_toroidal_on_axis**0.15
+        * nd_plasma_electron_line_19**0.44
+        * p_plasma_loss_mw ** (-0.65)
+        * rmajor**2.05
+        * kappa_ipb**0.72
+        * aspect ** (-0.57)
+        * afuel**0.13
     )
 
 
@@ -4381,15 +4375,15 @@ def _iter_ipb98y2_confinement_time(
         doi: https://doi.org/10.1088/0029-5515/48/9/099801.
     """
     return (
-        0.0562e0
-        * cur_plasma_ma**0.93e0
-        * b_plasma_toroidal_on_axis**0.15e0
-        * nd_plasma_electron_line_19**0.41e0
-        * p_plasma_loss_mw ** (-0.69e0)
-        * rmajor**1.97e0
-        * kappa_ipb**0.78e0
-        * aspect ** (-0.58e0)
-        * afuel**0.19e0
+        0.0562
+        * cur_plasma_ma**0.93
+        * b_plasma_toroidal_on_axis**0.15
+        * nd_plasma_electron_line_19**0.41
+        * p_plasma_loss_mw ** (-0.69)
+        * rmajor**1.97
+        * kappa_ipb**0.78
+        * aspect ** (-0.58)
+        * afuel**0.19
     )
 
 
@@ -4447,15 +4441,15 @@ def _iter_ipb98y3_confinement_time(
         doi: https://doi.org/10.1088/0029-5515/48/9/099801.
     """
     return (
-        0.0564e0
-        * cur_plasma_ma**0.88e0
-        * b_plasma_toroidal_on_axis**0.07e0
-        * nd_plasma_electron_line_19**0.40e0
-        * p_plasma_loss_mw ** (-0.69e0)
-        * rmajor**2.15e0
-        * kappa_ipb**0.78e0
-        * aspect ** (-0.64e0)
-        * afuel**0.20e0
+        0.0564
+        * cur_plasma_ma**0.88
+        * b_plasma_toroidal_on_axis**0.07
+        * nd_plasma_electron_line_19**0.40
+        * p_plasma_loss_mw ** (-0.69)
+        * rmajor**2.15
+        * kappa_ipb**0.78
+        * aspect ** (-0.64)
+        * afuel**0.20
     )
 
 
@@ -4513,15 +4507,15 @@ def _iter_ipb98y4_confinement_time(
         doi: https://doi.org/10.1088/0029-5515/48/9/099801.
     """
     return (
-        0.0587e0
-        * cur_plasma_ma**0.85e0
-        * b_plasma_toroidal_on_axis**0.29e0
-        * nd_plasma_electron_line_19**0.39e0
-        * p_plasma_loss_mw ** (-0.70e0)
-        * rmajor**2.08e0
-        * kappa_ipb**0.76e0
-        * aspect ** (-0.69e0)
-        * afuel**0.17e0
+        0.0587
+        * cur_plasma_ma**0.85
+        * b_plasma_toroidal_on_axis**0.29
+        * nd_plasma_electron_line_19**0.39
+        * p_plasma_loss_mw ** (-0.70)
+        * rmajor**2.08
+        * kappa_ipb**0.76
+        * aspect ** (-0.69)
+        * afuel**0.17
     )
 
 
@@ -4562,13 +4556,13 @@ def _iss95_stellarator_confinement_time(
         doi: https://doi.org/10.1088/0029-5515/36/8/i11.
     """
     return (
-        0.079e0
-        * rminor**2.21e0
-        * rmajor**0.65e0
-        * nd_plasma_electron_line_19**0.51e0
-        * b_plasma_toroidal_on_axis**0.83e0
-        * p_plasma_loss_mw ** (-0.59e0)
-        * iotabar**0.4e0
+        0.079
+        * rminor**2.21
+        * rmajor**0.65
+        * nd_plasma_electron_line_19**0.51
+        * b_plasma_toroidal_on_axis**0.83
+        * p_plasma_loss_mw ** (-0.59)
+        * iotabar**0.4
     )
 
 
@@ -4610,13 +4604,13 @@ def _iss04_stellarator_confinement_time(
         doi: https://doi.org/10.1088/0029-5515/45/12/024.
     """
     return (
-        0.134e0
-        * rminor**2.28e0
-        * rmajor**0.64e0
-        * nd_plasma_electron_line_19**0.54e0
-        * b_plasma_toroidal_on_axis**0.84e0
-        * p_plasma_loss_mw ** (-0.61e0)
-        * iotabar**0.41e0
+        0.134
+        * rminor**2.28
+        * rmajor**0.64
+        * nd_plasma_electron_line_19**0.54
+        * b_plasma_toroidal_on_axis**0.84
+        * p_plasma_loss_mw ** (-0.61)
+        * iotabar**0.41
     )
 
 
@@ -4664,15 +4658,15 @@ def _ds03_confinement_time(
         p. 043001, Mar. 2008, doi: https://doi.org/10.1088/0741-3335/50/4/043001.
     """
     return (
-        0.028e0
-        * cur_plasma_ma**0.83e0
-        * b_plasma_toroidal_on_axis**0.07e0
-        * nd_plasma_electron_line_19**0.49e0
-        * p_plasma_loss_mw ** (-0.55e0)
-        * rmajor**2.11e0
-        * kappa95**0.75e0
-        * aspect ** (-0.3e0)
-        * afuel**0.14e0
+        0.028
+        * cur_plasma_ma**0.83
+        * b_plasma_toroidal_on_axis**0.07
+        * nd_plasma_electron_line_19**0.49
+        * p_plasma_loss_mw ** (-0.55)
+        * rmajor**2.11
+        * kappa95**0.75
+        * aspect ** (-0.3)
+        * afuel**0.14
     )
 
 
@@ -4793,14 +4787,14 @@ def _petty08_confinement_time(
         doi: https://doi.org/10.1088/0029-5515/48/9/099801.
     """
     return (
-        0.052e0
-        * cur_plasma_ma**0.75e0
-        * b_plasma_toroidal_on_axis**0.3e0
-        * nd_plasma_electron_line_19**0.32e0
-        * p_plasma_loss_mw ** (-0.47e0)
-        * rmajor**2.09e0
-        * kappa_ipb**0.88e0
-        * aspect ** (-0.84e0)
+        0.052
+        * cur_plasma_ma**0.75
+        * b_plasma_toroidal_on_axis**0.3
+        * nd_plasma_electron_line_19**0.32
+        * p_plasma_loss_mw ** (-0.47)
+        * rmajor**2.09
+        * kappa_ipb**0.88
+        * aspect ** (-0.84)
     )
 
 
@@ -4861,17 +4855,17 @@ def _lang_high_density_confinement_time(
     nratio = nd_plasma_electron_line / n_gw
     return (
         6.94e-7
-        * plasma_current**1.3678e0
-        * b_plasma_toroidal_on_axis**0.12e0
-        * nd_plasma_electron_line**0.032236e0
-        * (p_plasma_loss_mw * 1.0e6) ** (-0.74e0)
-        * rmajor**1.2345e0
-        * kappa_ipb**0.37e0
-        * aspect**2.48205e0
-        * afuel**0.2e0
-        * qratio**0.77e0
-        * aspect ** (-0.9e0 * np.log(aspect))
-        * nratio ** (-0.22e0 * np.log(nratio))
+        * plasma_current**1.3678
+        * b_plasma_toroidal_on_axis**0.12
+        * nd_plasma_electron_line**0.032236
+        * (p_plasma_loss_mw * 1.0e6) ** (-0.74)
+        * rmajor**1.2345
+        * kappa_ipb**0.37
+        * aspect**2.48205
+        * afuel**0.2
+        * qratio**0.77
+        * aspect ** (-0.9 * np.log(aspect))
+        * nratio ** (-0.22 * np.log(nratio))
     )
 
 
@@ -4907,11 +4901,11 @@ def _hubbard_nominal_confinement_time(
         doi: https://doi.org/10.1088/1741-4326/aa8570.
     """
     return (
-        0.014e0
-        * cur_plasma_ma**0.68e0
-        * b_plasma_toroidal_on_axis**0.77e0
-        * nd_plasma_electron_line_20**0.02e0
-        * p_plasma_loss_mw ** (-0.29e0)
+        0.014
+        * cur_plasma_ma**0.68
+        * b_plasma_toroidal_on_axis**0.77
+        * nd_plasma_electron_line_20**0.02
+        * p_plasma_loss_mw ** (-0.29)
     )
 
 
@@ -4947,11 +4941,11 @@ def _hubbard_lower_confinement_time(
         doi: https://doi.org/10.1088/1741-4326/aa8570.
     """
     return (
-        0.014e0
-        * cur_plasma_ma**0.60e0
-        * b_plasma_toroidal_on_axis**0.70e0
-        * nd_plasma_electron_line_20 ** (-0.03e0)
-        * p_plasma_loss_mw ** (-0.33e0)
+        0.014
+        * cur_plasma_ma**0.60
+        * b_plasma_toroidal_on_axis**0.70
+        * nd_plasma_electron_line_20 ** (-0.03)
+        * p_plasma_loss_mw ** (-0.33)
     )
 
 
@@ -4987,11 +4981,11 @@ def _hubbard_upper_confinement_time(
         doi: https://doi.org/10.1088/1741-4326/aa8570.
     """
     return (
-        0.014e0
-        * cur_plasma_ma**0.76e0
-        * b_plasma_toroidal_on_axis**0.84e0
+        0.014
+        * cur_plasma_ma**0.76
+        * b_plasma_toroidal_on_axis**0.84
         * nd_plasma_electron_line_20**0.07
-        * p_plasma_loss_mw ** (-0.25e0)
+        * p_plasma_loss_mw ** (-0.25)
     )
 
 
@@ -5051,15 +5045,15 @@ def _menard_nstx_confinement_time(
         doi: https://doi.org/10.1098/rsta.2017.0440.
     """
     return (
-        0.095e0
-        * cur_plasma_ma**0.57e0
-        * b_plasma_toroidal_on_axis**1.08e0
-        * nd_plasma_electron_line_19**0.44e0
-        * p_plasma_loss_mw ** (-0.73e0)
-        * rmajor**1.97e0
-        * kappa_ipb**0.78e0
-        * aspect ** (-0.58e0)
-        * afuel**0.19e0
+        0.095
+        * cur_plasma_ma**0.57
+        * b_plasma_toroidal_on_axis**1.08
+        * nd_plasma_electron_line_19**0.44
+        * p_plasma_loss_mw ** (-0.73)
+        * rmajor**1.97
+        * kappa_ipb**0.78
+        * aspect ** (-0.58)
+        * afuel**0.19
     )
 
 
@@ -5099,12 +5093,12 @@ def _nstx_gyro_bohm_confinement_time(
         doi: https://doi.org/10.1088/1361-6587/aaf7e5.
     """
     return (
-        0.21e0
-        * cur_plasma_ma**0.54e0
-        * b_plasma_toroidal_on_axis**0.91e0
-        * p_plasma_loss_mw ** (-0.38e0)
-        * rmajor**2.14e0
-        * nd_plasma_electron_line_20 ** (-0.05e0)
+        0.21
+        * cur_plasma_ma**0.54
+        * b_plasma_toroidal_on_axis**0.91
+        * p_plasma_loss_mw ** (-0.38)
+        * rmajor**2.14
+        * nd_plasma_electron_line_20 ** (-0.05)
     )
 
 

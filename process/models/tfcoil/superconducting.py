@@ -178,11 +178,11 @@ def _ripple_fit_coefficients(n_tf_coils: float) -> np.ndarray | None:
     a = np.zeros((4,))
     match np.round(n_tf_coils):
         case 16:
-            a[:] = (0.28101e0, 1.8481e0, -0.88159e0, 0.93834e0)
+            a[:] = (0.28101, 1.8481, -0.88159, 0.93834)
         case 18:
-            a[:] = (0.29153e0, 1.81600e0, -0.84178e0, 0.90426e0)
+            a[:] = (0.29153, 1.81600, -0.84178, 0.90426)
         case 20:
-            a[:] = (0.29853e0, 1.82130e0, -0.85031e0, 0.89808e0)
+            a[:] = (0.29853, 1.82130, -0.85031, 0.89808)
         case _:
             return None
     return a
@@ -192,7 +192,7 @@ def _maximum_wp_width(
     r_tf_wp_inboard_centre: float, dr_tf_wp_no_insulation: float, n_tf_coils: float
 ) -> float:
     """Return the width at contact, excluding case and ground insulation [m]."""
-    return (2.0e0 * r_tf_wp_inboard_centre + dr_tf_wp_no_insulation) * np.tan(
+    return (2.0 * r_tf_wp_inboard_centre + dr_tf_wp_no_insulation) * np.tan(
         np.pi / n_tf_coils
     )
 
@@ -214,14 +214,14 @@ def _scale_peak_field(ratio: float, b_tf_inboard_peak_symmetric: float) -> float
 
 def _unfitted_peak_field(b_tf_inboard_peak_symmetric: float) -> float:
     """Return the 9% ripple fallback peak field [T]."""
-    return _scale_peak_field(1.09e0, b_tf_inboard_peak_symmetric)
+    return _scale_peak_field(1.09, b_tf_inboard_peak_symmetric)
 
 
 def _wp_current_density(
     c_tf_total: float, n_tf_coils: float, a_tf_wp_no_insulation: float
 ) -> float:
     """Return the engineering winding pack current density [A/m²]."""
-    return max(1.0e0, c_tf_total / (n_tf_coils * a_tf_wp_no_insulation))
+    return max(1.0, c_tf_total / (n_tf_coils * a_tf_wp_no_insulation))
 
 
 class SuperconductingTFCoil(TFCoil):
@@ -983,14 +983,14 @@ class SuperconductingTFCoil(TFCoil):
 
         radius = (
             radius
-            + 0.5e0 * self.data.tfcoil.dr_tf_wp_with_insulation
+            + 0.5 * self.data.tfcoil.dr_tf_wp_with_insulation
             - self.data.tfcoil.dx_tf_wp_insulation
             - self.data.tfcoil.dx_tf_wp_insertion_gap
         )
         po.obuild(
             self.outfile,
             "Winding - first half",
-            self.data.tfcoil.dr_tf_wp_with_insulation / 2e0
+            self.data.tfcoil.dr_tf_wp_with_insulation / 2
             - self.data.tfcoil.dx_tf_wp_insulation
             - self.data.tfcoil.dx_tf_wp_insertion_gap,
             radius,
@@ -999,14 +999,14 @@ class SuperconductingTFCoil(TFCoil):
 
         radius = (
             radius
-            + 0.5e0 * self.data.tfcoil.dr_tf_wp_with_insulation
+            + 0.5 * self.data.tfcoil.dr_tf_wp_with_insulation
             - self.data.tfcoil.dx_tf_wp_insulation
             - self.data.tfcoil.dx_tf_wp_insertion_gap
         )
         po.obuild(
             self.outfile,
             "Winding - second half",
-            self.data.tfcoil.dr_tf_wp_with_insulation / 2e0
+            self.data.tfcoil.dr_tf_wp_with_insulation / 2
             - self.data.tfcoil.dx_tf_wp_insulation
             - self.data.tfcoil.dx_tf_wp_insertion_gap,
             radius,
@@ -1051,7 +1051,7 @@ class SuperconductingTFCoil(TFCoil):
         # Radial build consistency check
         if not (
             abs(radius - self.data.build.r_tf_inboard_in - self.data.build.dr_tf_inboard)
-            < 10.0e0 * np.finfo(float(radius)).eps
+            < 10.0 * np.finfo(float(radius)).eps
         ):
             logger.error(
                 "TF coil dimensions are not consistent. "
@@ -1586,7 +1586,7 @@ class SuperconductingTFCoil(TFCoil):
         d_sc_tf.tf_fit_t = _normalized_wp_dimension(
             dx_tf_wp_primary_toroidal, dx_tf_wp_toroidal_max
         )
-        if (d_sc_tf.tf_fit_t < 0.3e0) or (d_sc_tf.tf_fit_t > 1.1e0):
+        if (d_sc_tf.tf_fit_t < 0.3) or (d_sc_tf.tf_fit_t > 1.1):
             logger.warning(
                 "(TF coil peak field calculation) Winding pack width out of fitted range"
             )
@@ -1596,7 +1596,7 @@ class SuperconductingTFCoil(TFCoil):
         d_sc_tf.tf_fit_z = _normalized_wp_dimension(
             dr_tf_wp_no_insulation, dx_tf_wp_toroidal_max
         )
-        if (d_sc_tf.tf_fit_z < 0.26e0) or (d_sc_tf.tf_fit_z > 0.7e0):
+        if (d_sc_tf.tf_fit_z < 0.26) or (d_sc_tf.tf_fit_z > 0.7):
             logger.warning(
                 "(TF coil peak field calculation) Winding pack radial thickness out of "
                 "fitted range"
@@ -1742,7 +1742,7 @@ class SuperconductingTFCoil(TFCoil):
 
         # --------------
         # Negative WP area error reporting
-        if a_tf_wp_no_insulation <= 0.0e0 or a_tf_wp_with_insulation <= 0.0e0:
+        if a_tf_wp_no_insulation <= 0.0 or a_tf_wp_with_insulation <= 0.0:
             logger.error(
                 "Winding pack cross-section problem... a_tf_wp_no_insulation=%s, "
                 "a_tf_wp_with_insulation=%s",
@@ -1866,7 +1866,7 @@ class SuperconductingTFCoil(TFCoil):
         )
 
         # Report error if the casing area is negative
-        if a_tf_coil_inboard_case <= 0.0e0 or a_tf_coil_outboard_case <= 0.0e0:
+        if a_tf_coil_inboard_case <= 0.0 or a_tf_coil_outboard_case <= 0.0:
             logger.error(
                 "Winding pack cross-section problem... a_tf_coil_inboard_case=%s, "
                 "a_tf_coil_outboard_case=%s",
@@ -2913,8 +2913,8 @@ class CICCSuperconductingTFCoil(SuperconductingTFCoil):
             f_a_tf_turn_cable_space_extra_void,
         )
 
-        if a_tf_turn_cable_space_no_void <= 0.0e0:
-            if dx_tf_turn_conduit_full_average < 0.0e0:
+        if a_tf_turn_cable_space_no_void <= 0.0:
+            if dx_tf_turn_conduit_full_average < 0.0:
                 logger.error(
                     "Negative cable space dimension. a_tf_turn_cable_space_no_void=%s, "
                     "dx_tf_turn_cable_space_average=%s",
@@ -2929,7 +2929,7 @@ class CICCSuperconductingTFCoil(SuperconductingTFCoil):
                     a_tf_turn_cable_space_no_void,
                     dx_tf_turn_cable_space_average,
                 )
-                radius_tf_turn_cable_space_corners = 0.0e0
+                radius_tf_turn_cable_space_corners = 0.0
                 a_tf_turn_cable_space_no_void = _square_cable_area(
                     dx_tf_turn_cable_space_average
                 )
@@ -3008,7 +3008,7 @@ class CICCSuperconductingTFCoil(SuperconductingTFCoil):
             n_tf_wp_layers,
         )
 
-        if dr_tf_turn <= (2.0e0 * dx_tf_turn_insulation + 2.0e0 * dx_tf_turn_steel):
+        if dr_tf_turn <= (2.0 * dx_tf_turn_insulation + 2.0 * dx_tf_turn_steel):
             logger.error(
                 "Negative cable space dimension; reduce conduit thicknesses or raise "
                 "c_tf_turn. "
@@ -3023,7 +3023,7 @@ class CICCSuperconductingTFCoil(SuperconductingTFCoil):
             n_tf_wp_pancakes,
         )
 
-        if dx_tf_turn <= (2.0e0 * dx_tf_turn_insulation + 2.0e0 * dx_tf_turn_steel):
+        if dx_tf_turn <= (2.0 * dx_tf_turn_insulation + 2.0 * dx_tf_turn_steel):
             logger.error(
                 "Negative cable space dimension; reduce conduit thicknesses or raise "
                 "c_tf_turn. "
@@ -3055,8 +3055,8 @@ class CICCSuperconductingTFCoil(SuperconductingTFCoil):
             data.tfcoil.f_a_tf_turn_cable_space_extra_void,
         )
 
-        if a_tf_turn_cable_space_no_void <= 0.0e0:
-            if (dr_tf_turn_cable_space < 0.0e0) or (dx_tf_turn_cable_space < 0.0e0):
+        if a_tf_turn_cable_space_no_void <= 0.0:
+            if (dr_tf_turn_cable_space < 0.0) or (dx_tf_turn_cable_space < 0.0):
                 logger.error(
                     f"Negative cable space dimension. {a_tf_turn_cable_space_no_void=} "
                     f"{dr_tf_turn_cable_space=} {dx_tf_turn_cable_space=}"
@@ -3068,7 +3068,7 @@ class CICCSuperconductingTFCoil(SuperconductingTFCoil):
                     f"{a_tf_turn_cable_space_no_void=} {dr_tf_turn_cable_space=}"
                     f" {dx_tf_turn_cable_space=}"
                 )
-                radius_tf_turn_cable_space_corners = 0.0e0
+                radius_tf_turn_cable_space_corners = 0.0
                 a_tf_turn_cable_space_no_void = _rectangular_cable_area(
                     dr_tf_turn_cable_space, dx_tf_turn_cable_space
                 )
@@ -4412,14 +4412,14 @@ class STEPSuperconductingTFCoil(SuperconductingTFCoil):
     def _run_step_area_report(self):
         """Report invalid STEP inboard areas and fractions."""
         if (
-            self.data.tfcoil.a_tf_wp_conductor <= 0.0e0
-            or self.data.tfcoil.a_tf_wp_extra_void < 0.0e0
-            or self.data.tfcoil.a_tf_coil_wp_turn_insulation <= 0.0e0
-            or self.data.tfcoil.a_tf_wp_steel < 0.0e0
-            or self.data.superconducting_tfcoil.a_tf_coil_inboard_steel <= 0.0e0
-            or self.data.superconducting_tfcoil.f_a_tf_coil_inboard_steel <= 0.0e0
-            or self.data.superconducting_tfcoil.a_tf_coil_inboard_insulation <= 0.0e0
-            or self.data.superconducting_tfcoil.f_a_tf_coil_inboard_insulation <= 0.0e0
+            self.data.tfcoil.a_tf_wp_conductor <= 0.0
+            or self.data.tfcoil.a_tf_wp_extra_void < 0.0
+            or self.data.tfcoil.a_tf_coil_wp_turn_insulation <= 0.0
+            or self.data.tfcoil.a_tf_wp_steel < 0.0
+            or self.data.superconducting_tfcoil.a_tf_coil_inboard_steel <= 0.0
+            or self.data.superconducting_tfcoil.f_a_tf_coil_inboard_steel <= 0.0
+            or self.data.superconducting_tfcoil.a_tf_coil_inboard_insulation <= 0.0
+            or self.data.superconducting_tfcoil.f_a_tf_coil_inboard_insulation <= 0.0
         ):
             logger.error(
                 "One of the areas or fractions is invalid in the internal SC TF "
@@ -4499,7 +4499,6 @@ class STEPSuperconductingTFCoil(SuperconductingTFCoil):
         “The magnetic cage,” Philosophical Transactions of the Royal Society
         A Mathematical Physical and Engineering Sciences,
         vol. 382, no. 2280, Aug. 2024, doi: https://doi.org/10.1098/rsta.2023.0407.
-        ‌
         """
         # Radial turn dimension [m]
         dr_tf_turn = _step_radial_width(
@@ -4509,7 +4508,7 @@ class STEPSuperconductingTFCoil(SuperconductingTFCoil):
             n_tf_wp_layers,
         )
 
-        if dr_tf_turn <= (2.0e0 * dx_tf_turn_insulation):
+        if dr_tf_turn <= (2.0 * dx_tf_turn_insulation):
             logger.error(
                 "Negative cable space dimension; reduce conduit thicknesses or raise "
                 "c_tf_turn. "
@@ -4524,7 +4523,7 @@ class STEPSuperconductingTFCoil(SuperconductingTFCoil):
             n_tf_wp_pancakes,
         )
 
-        if dx_tf_turn <= (2.0e0 * dx_tf_turn_insulation):
+        if dx_tf_turn <= (2.0 * dx_tf_turn_insulation):
             logger.error(
                 "Negative cable space dimension; reduce conduit thicknesses or raise "
                 "c_tf_turn. "
@@ -5123,7 +5122,6 @@ def vv_stress_on_quench(
     “Empirical Formulas for Estimating Self and Mutual Inductances of Toroidal Field
     Coils and Structures,” Plasma and Fusion Research, vol. 15, no. 0,
     pp. 1405078-1405078, Oct. 2020, doi: https://doi.org/10.1585/pfr.15.1405078.
-    ‌
     """
     # Convert angles into radians
     lambda0, lambda1, lambda2 = _quench_decay_rates(
@@ -5241,17 +5239,17 @@ def _wp_geometry_dimensions(
     r_tf_wp_inboard_outer = r_tf_wp_inboard_inner + dr_tf_wp_with_insulation
 
     # Radius of geometrical centre of winding pack [m]
-    r_tf_wp_inboard_centre = 0.5e0 * (r_tf_wp_inboard_inner + r_tf_wp_inboard_outer)
+    r_tf_wp_inboard_centre = 0.5 * (r_tf_wp_inboard_inner + r_tf_wp_inboard_outer)
 
     # TF toroidal thickness at the WP inner radius [m]
-    dx_tf_wp_inner_toroidal = 2.0e0 * r_tf_wp_inboard_inner * tan_theta_coil
+    dx_tf_wp_inner_toroidal = 2.0 * r_tf_wp_inboard_inner * tan_theta_coil
 
     # Minimal toroidal thickness of winding pack [m]
-    dx_tf_wp_toroidal_min = dx_tf_wp_inner_toroidal - 2.0e0 * dx_tf_side_case_min
+    dx_tf_wp_toroidal_min = dx_tf_wp_inner_toroidal - 2.0 * dx_tf_side_case_min
 
     # Radial thickness of winding pack without insulation
     # (e.g. the conductor region) [m]
-    dr_tf_wp_no_insulation = dr_tf_wp_with_insulation - 2.0e0 * (
+    dr_tf_wp_no_insulation = dr_tf_wp_with_insulation - 2.0 * (
         dx_tf_wp_insulation + dx_tf_wp_insertion_gap
     )
     return (
@@ -5283,17 +5281,16 @@ def _rectangular_wp_dimensions(
 
     # WP cross-section without insertion gap and ground insulation [m²]
     a_tf_wp_no_insulation = (
-        dr_tf_wp_with_insulation - 2.0e0 * (dx_tf_wp_insulation + dx_tf_wp_insertion_gap)
+        dr_tf_wp_with_insulation - 2.0 * (dx_tf_wp_insulation + dx_tf_wp_insertion_gap)
     ) * (
-        dx_tf_wp_primary_toroidal
-        - 2.0e0 * (dx_tf_wp_insulation + dx_tf_wp_insertion_gap)
+        dx_tf_wp_primary_toroidal - 2.0 * (dx_tf_wp_insulation + dx_tf_wp_insertion_gap)
     )
 
     # Cross-section area of the WP ground insulation [m²]
     a_tf_wp_ground_insulation = (
-        dr_tf_wp_with_insulation - 2.0e0 * dx_tf_wp_insertion_gap
+        dr_tf_wp_with_insulation - 2.0 * dx_tf_wp_insertion_gap
     ) * (
-        dx_tf_wp_primary_toroidal - 2.0e0 * dx_tf_wp_insertion_gap
+        dx_tf_wp_primary_toroidal - 2.0 * dx_tf_wp_insertion_gap
     ) - a_tf_wp_no_insulation
     return (
         dx_tf_wp_primary_toroidal,
@@ -5315,18 +5312,18 @@ def _double_rectangular_wp_dimensions(
     dx_tf_wp_insertion_gap: float,
 ) -> tuple[float, float, float, float, float, float]:
     """Return double rectangular winding pack widths [m] and areas [m²]."""
-    dx_tf_wp_primary_toroidal = 2.0e0 * (
+    dx_tf_wp_primary_toroidal = 2.0 * (
         r_tf_wp_inboard_centre * tan_theta_coil - dx_tf_side_case_min
     )
 
     # Thickness of winding pack section at R <
     # d_sc_tf.r_tf_wp_inboard_centre [m]
-    dx_tf_wp_secondary_toroidal = 2.0e0 * (
+    dx_tf_wp_secondary_toroidal = 2.0 * (
         r_tf_wp_inboard_inner * tan_theta_coil - dx_tf_side_case_min
     )
 
     # Averaged toroidal thickness of of winding pack [m]
-    dx_tf_wp_toroidal_average = 0.5e0 * (
+    dx_tf_wp_toroidal_average = 0.5 * (
         dx_tf_wp_primary_toroidal + dx_tf_wp_secondary_toroidal
     )
 
@@ -5336,26 +5333,26 @@ def _double_rectangular_wp_dimensions(
 
     # WP cross-section without insertion gap and ground insulation [m²]
     a_tf_wp_no_insulation = (
-        0.5e0
+        0.5
         * (
             dr_tf_wp_with_insulation
-            - 2.0e0 * (dx_tf_wp_insulation + dx_tf_wp_insertion_gap)
+            - 2.0 * (dx_tf_wp_insulation + dx_tf_wp_insertion_gap)
         )
         * (
             dx_tf_wp_primary_toroidal
             + dx_tf_wp_secondary_toroidal
-            - 4.0e0 * (dx_tf_wp_insulation + dx_tf_wp_insertion_gap)
+            - 4.0 * (dx_tf_wp_insulation + dx_tf_wp_insertion_gap)
         )
     )
 
     # Cross-section area of the WP ground insulation [m²]
     a_tf_wp_ground_insulation = (
-        0.5e0
-        * (dr_tf_wp_with_insulation - 2.0e0 * dx_tf_wp_insertion_gap)
+        0.5
+        * (dr_tf_wp_with_insulation - 2.0 * dx_tf_wp_insertion_gap)
         * (
             dx_tf_wp_primary_toroidal
             + dx_tf_wp_secondary_toroidal
-            - 4.0e0 * dx_tf_wp_insertion_gap
+            - 4.0 * dx_tf_wp_insertion_gap
         )
         - a_tf_wp_no_insulation
     )
@@ -5379,17 +5376,17 @@ def _trapezoidal_wp_dimensions(
     dx_tf_wp_insertion_gap: float,
 ) -> tuple[float, float, float, float, float, float]:
     """Return trapezoidal winding pack widths [m] and areas [m²]."""
-    dx_tf_wp_primary_toroidal = 2.0e0 * (
+    dx_tf_wp_primary_toroidal = 2.0 * (
         r_tf_wp_inboard_outer * tan_theta_coil - dx_tf_side_case_min
     )
 
     # Thickness of winding pack section at r_tf_wp_inboard_inner [m]
-    dx_tf_wp_secondary_toroidal = 2.0e0 * (
+    dx_tf_wp_secondary_toroidal = 2.0 * (
         r_tf_wp_inboard_inner * tan_theta_coil - dx_tf_side_case_min
     )
 
     # Averaged toroidal thickness of of winding pack [m]
-    dx_tf_wp_toroidal_average = 0.5e0 * (
+    dx_tf_wp_toroidal_average = 0.5 * (
         dx_tf_wp_primary_toroidal + dx_tf_wp_secondary_toroidal
     )
 
@@ -5403,18 +5400,15 @@ def _trapezoidal_wp_dimensions(
 
     # WP cross-section without insertion gap and ground insulation [m²]
     a_tf_wp_no_insulation = (
-        (
-            dr_tf_wp_with_insulation
-            - 2.0e0 * (dx_tf_wp_insulation + dx_tf_wp_insertion_gap)
-        )
+        (dr_tf_wp_with_insulation - 2.0 * (dx_tf_wp_insulation + dx_tf_wp_insertion_gap))
         * (
             (
                 dx_tf_wp_secondary_toroidal
-                - 2.0e0 * (dx_tf_wp_insulation + dx_tf_wp_insertion_gap)
+                - 2.0 * (dx_tf_wp_insulation + dx_tf_wp_insertion_gap)
             )
             + (
                 dx_tf_wp_primary_toroidal
-                - 2.0e0 * (dx_tf_wp_insulation + dx_tf_wp_insertion_gap)
+                - 2.0 * (dx_tf_wp_insulation + dx_tf_wp_insertion_gap)
             )
         )
         / 2
@@ -5422,11 +5416,11 @@ def _trapezoidal_wp_dimensions(
 
     # Cross-section area of the WP ground insulation [m²]
     a_tf_wp_ground_insulation = (
-        dr_tf_wp_with_insulation - 2.0e0 * dx_tf_wp_insertion_gap
+        dr_tf_wp_with_insulation - 2.0 * dx_tf_wp_insertion_gap
     ) * (
         (
-            (dx_tf_wp_primary_toroidal - 2.0e0 * dx_tf_wp_insertion_gap)
-            + (dx_tf_wp_secondary_toroidal - 2.0e0 * dx_tf_wp_insertion_gap)
+            (dx_tf_wp_primary_toroidal - 2.0 * dx_tf_wp_insertion_gap)
+            + (dx_tf_wp_secondary_toroidal - 2.0 * dx_tf_wp_insertion_gap)
         )
         / 2
     ) - a_tf_wp_no_insulation
@@ -5492,14 +5486,14 @@ def _rectangular_case_average_thickness(
     dx_tf_side_case_min: float, tan_theta_coil: float, dr_tf_wp_with_insulation: float
 ) -> float:
     """Return the average side case thickness [m]."""
-    return dx_tf_side_case_min + 0.5e0 * tan_theta_coil * dr_tf_wp_with_insulation
+    return dx_tf_side_case_min + 0.5 * tan_theta_coil * dr_tf_wp_with_insulation
 
 
 def _double_rectangular_case_average_thickness(
     dx_tf_side_case_min: float, tan_theta_coil: float, dr_tf_wp_with_insulation: float
 ) -> float:
     """Return the average side case thickness [m]."""
-    return dx_tf_side_case_min + 0.25e0 * tan_theta_coil * dr_tf_wp_with_insulation
+    return dx_tf_side_case_min + 0.25 * tan_theta_coil * dr_tf_wp_with_insulation
 
 
 def _rectangular_case_peak_thickness(
@@ -5723,7 +5717,7 @@ def _tf_cicc_inboard_areas_and_fractions(
 ) -> SuperconTFAreasFractions:
     """Calculate TF coil cable in conduit space winding pack areas and fractions."""
     a_tf_wp_coolant_channels = (
-        0.25e0 * n_tf_coil_turns * np.pi * dia_tf_turn_coolant_channel**2
+        0.25 * n_tf_coil_turns * np.pi * dia_tf_turn_coolant_channel**2
     )
 
     # Total conductor cross-sectional area, taking account of void area
@@ -5731,7 +5725,7 @@ def _tf_cicc_inboard_areas_and_fractions(
     a_tf_wp_conductor = (
         a_tf_turn_cable_space_no_void
         * n_tf_coil_turns
-        * (1.0e0 - f_a_tf_turn_cable_space_extra_void)
+        * (1.0 - f_a_tf_turn_cable_space_extra_void)
         - a_tf_wp_coolant_channels
     )
 
@@ -5795,7 +5789,7 @@ def _cable_input_turn_area_and_current(
     j_tf_wp: float,
 ) -> tuple[float, float, float]:
     """Calculate cable input turn area and current."""
-    dx_tf_turn_general = dx_tf_turn_cable_space_general + 2.0e0 * (
+    dx_tf_turn_general = dx_tf_turn_cable_space_general + 2.0 * (
         dx_tf_turn_insulation + dx_tf_turn_steel
     )
 
@@ -5837,8 +5831,8 @@ def _cicc_averaged_turn_dimensions(
     # k:\power plant physics and technology\process\hts\hts coil module
     # for process.docx
     dx_tf_turn_conduit_full_average = (
-        -layer_ins + np.sqrt(layer_ins**2 + 4.0e00 * a_tf_turn)
-    ) / 2 - 2.0e0 * dx_tf_turn_insulation
+        -layer_ins + np.sqrt(layer_ins**2 + 4.00 * a_tf_turn)
+    ) / 2 - 2.0 * dx_tf_turn_insulation
 
     # Total number of turns per TF coil (not required to be an integer)
     n_tf_coil_turns = a_tf_wp_no_insulation / a_tf_turn
@@ -5847,18 +5841,18 @@ def _cicc_averaged_turn_dimensions(
     a_tf_turn_insulation = a_tf_turn - dx_tf_turn_conduit_full_average**2
 
     # Radius of rounded corners of cable space inside conduit [m]
-    radius_tf_turn_cable_space_corners = dx_tf_turn_steel * 0.75e0
+    radius_tf_turn_cable_space_corners = dx_tf_turn_steel * 0.75
 
     # Dimension of square cable space inside conduit [m]
     dx_tf_turn_cable_space_average = (
-        dx_tf_turn_conduit_full_average - 2.0e0 * dx_tf_turn_steel
+        dx_tf_turn_conduit_full_average - 2.0 * dx_tf_turn_steel
     )
 
     # Cross-sectional area of cable space per turn
     # taking account of rounded inside corners [m2]
     a_tf_turn_cable_space_no_void = (
         dx_tf_turn_cable_space_average**2
-        - (4.0e0 - np.pi) * radius_tf_turn_cable_space_corners**2
+        - (4.0 - np.pi) * radius_tf_turn_cable_space_corners**2
     )
 
     # Calculate the true effective cable space by taking away the cooling
@@ -5868,7 +5862,7 @@ def _cicc_averaged_turn_dimensions(
         a_tf_turn_cable_space_no_void
         -
         # Coolant channel area
-        ((np.pi / 4.0e0) * dia_tf_turn_coolant_channel * dia_tf_turn_coolant_channel)
+        ((np.pi / 4.0) * dia_tf_turn_coolant_channel * dia_tf_turn_coolant_channel)
         # Additional void area deduction
         - (a_tf_turn_cable_space_no_void * f_a_tf_turn_cable_space_extra_void)
     )
@@ -5931,7 +5925,7 @@ def _cicc_averaged_turn_result(
 
 def _integer_cable_corner_radius(dx_tf_turn_steel: float) -> float:
     """Calculate integer cable corner radius."""
-    return dx_tf_turn_steel * 0.75e0
+    return dx_tf_turn_steel * 0.75
 
 
 def _integer_turn_radial_width(
@@ -5942,7 +5936,7 @@ def _integer_turn_radial_width(
 ) -> float:
     """Calculate integer turn radial width."""
     return (
-        dr_tf_wp_with_insulation - 2.0e0 * (dx_tf_wp_insulation + dx_tf_wp_insertion_gap)
+        dr_tf_wp_with_insulation - 2.0 * (dx_tf_wp_insulation + dx_tf_wp_insertion_gap)
     ) / n_tf_wp_layers
 
 
@@ -5954,7 +5948,7 @@ def _integer_turn_toroidal_width(
 ) -> float:
     """Calculate integer turn toroidal width."""
     return (
-        dx_tf_wp_toroidal_min - 2.0e0 * (dx_tf_wp_insulation + dx_tf_wp_insertion_gap)
+        dx_tf_wp_toroidal_min - 2.0 * (dx_tf_wp_insulation + dx_tf_wp_insertion_gap)
     ) / n_tf_wp_pancakes
 
 
@@ -5980,17 +5974,17 @@ def _cicc_integer_turn_dimensions(
     c_tf_turn = c_tf_coil / n_tf_coil_turns
 
     # Radial and toroidal dimension of conductor [m]
-    dr_tf_turn_conduit_full = dr_tf_turn - 2.0e0 * dx_tf_turn_insulation
-    dx_tf_turn_conduit_full_toroidal = dx_tf_turn - 2.0e0 * dx_tf_turn_insulation
+    dr_tf_turn_conduit_full = dr_tf_turn - 2.0 * dx_tf_turn_insulation
+    dx_tf_turn_conduit_full_toroidal = dx_tf_turn - 2.0 * dx_tf_turn_insulation
 
     # Dimension of square cable space inside conduit [m]
-    dr_tf_turn_cable_space = dr_tf_turn_conduit_full - 2.0e0 * dx_tf_turn_steel
-    dx_tf_turn_cable_space = dx_tf_turn_conduit_full_toroidal - 2.0e0 * dx_tf_turn_steel
+    dr_tf_turn_cable_space = dr_tf_turn_conduit_full - 2.0 * dx_tf_turn_steel
+    dx_tf_turn_cable_space = dx_tf_turn_conduit_full_toroidal - 2.0 * dx_tf_turn_steel
 
     # Cross-sectional area of cable space per turn
     # taking account of rounded inside corners [m²]
     a_tf_turn_cable_space_no_void = (dr_tf_turn_cable_space * dx_tf_turn_cable_space) - (
-        4.0e0 - np.pi
+        4.0 - np.pi
     ) * radius_tf_turn_cable_space_corners**2
 
     # Calculate the true effective cable space by taking away the cooling
@@ -5999,7 +5993,7 @@ def _cicc_integer_turn_dimensions(
         a_tf_turn_cable_space_no_void
         -
         # Coolant channel area
-        ((np.pi / 4.0e0) * dia_tf_turn_coolant_channel * dia_tf_turn_coolant_channel)
+        ((np.pi / 4.0) * dia_tf_turn_coolant_channel * dia_tf_turn_coolant_channel)
         # Additional void area deduction
         - (a_tf_turn_cable_space_no_void * f_a_tf_turn_cable_space_extra_void)
     )
@@ -6137,7 +6131,7 @@ def _cicc_winding_masses(
     m_tf_coil_copper = (
         coil_length * a_tf_wp_conductor * f_a_tf_turn_cable_copper
     ) * constants.DEN_COPPER
-    m_tf_coil_copper = max(0.0e0, m_tf_coil_copper)
+    m_tf_coil_copper = max(0.0, m_tf_coil_copper)
 
     # Steel conduit (sheath) mass [kg]
     m_tf_wp_steel_conduit = coil_length * n_tf_coil_turns * a_tf_turn_steel * den_steel
@@ -6166,8 +6160,8 @@ def _croco_averaged_turn_dimensions(
     dx_tf_turn = dx_tf_turn_general
 
     dx_tf_turn_conduit_full_average = (
-        -layer_ins + np.sqrt(layer_ins**2 + 4.0e00 * a_tf_turn)
-    ) / 2 - 2.0e0 * dx_tf_turn_insulation
+        -layer_ins + np.sqrt(layer_ins**2 + 4.00 * a_tf_turn)
+    ) / 2 - 2.0 * dx_tf_turn_insulation
 
     # Total number of turns per TF coil (not required to be an integer)
     n_tf_coil_turns = a_tf_wp_no_insulation / a_tf_turn
@@ -6177,7 +6171,7 @@ def _croco_averaged_turn_dimensions(
 
     # Diameter of circular cable space inside conduit [m]
     dx_tf_turn_cable_space_average = (
-        dx_tf_turn_conduit_full_average - 2.0e0 * dx_tf_turn_steel
+        dx_tf_turn_conduit_full_average - 2.0 * dx_tf_turn_steel
     )
 
     # Cross-sectional area of conduit jacket per turn [m²]
@@ -6216,22 +6210,22 @@ def _tf_turn_croco_cable_space_properties(
         Croco cable space geometry dataclass.
     """
     dia_tf_turn_croco_cable = (
-        dx_tf_turn_conduit_full_average / 3.0e0 - dx_tf_turn_steel * (2.0e0 / 3.0e0)
+        dx_tf_turn_conduit_full_average / 3.0 - dx_tf_turn_steel * (2.0 / 3.0)
     )
 
     # Area of the full cable circle in the turn
-    a_tf_turn_cable_space_no_void = 9.0e0 / 4.0e0 * np.pi * dia_tf_turn_croco_cable**2
+    a_tf_turn_cable_space_no_void = 9.0 / 4.0 * np.pi * dia_tf_turn_croco_cable**2
 
     # Just the area of the CroCo strands in the turn (i.e. not including voids)
     a_tf_turn_cable_space_effective = (
-        N_CROCO_STRANDS_TURN * np.pi * (dia_tf_turn_croco_cable / 2.0e0) ** 2
+        N_CROCO_STRANDS_TURN * np.pi * (dia_tf_turn_croco_cable / 2.0) ** 2
     )
 
     a_tf_turn_steel = dx_tf_turn_conduit_full_average**2 - a_tf_turn_cable_space_no_void
 
     f_a_tf_turn_cable_space_cooling = (
         a_tf_turn_cable_space_no_void
-        - (N_CROCO_STRANDS_TURN + 1) * np.pi * (dia_tf_turn_croco_cable / 2.0e0) ** 2
+        - (N_CROCO_STRANDS_TURN + 1) * np.pi * (dia_tf_turn_croco_cable / 2.0) ** 2
     ) / a_tf_turn_cable_space_no_void
 
     return CroCoCableSpaceGeometry(
@@ -6375,14 +6369,14 @@ def _croco_linear_voltage(
     time2: float, e_tf_magnetic_stored_total: float, n_tf_coils: float, c_tf_turn: float
 ) -> float:
     """Calculate croco linear voltage."""
-    return 2.0e0 / time2 * (e_tf_magnetic_stored_total / n_tf_coils) / c_tf_turn
+    return 2.0 / time2 * (e_tf_magnetic_stored_total / n_tf_coils) / c_tf_turn
 
 
 def _croco_exponential_voltage(
     tau2: float, e_tf_magnetic_stored_total: float, n_tf_coils: float, c_tf_turn: float
 ) -> float:
     """Calculate croco exponential voltage."""
-    return 2.0e0 / tau2 * (e_tf_magnetic_stored_total / n_tf_coils) / c_tf_turn
+    return 2.0 / tau2 * (e_tf_magnetic_stored_total / n_tf_coils) / c_tf_turn
 
 
 def _tf_step_inboard_areas_and_fractions(
@@ -6397,7 +6391,7 @@ def _tf_step_inboard_areas_and_fractions(
 ) -> SuperconTFAreasFractions:
     """Calculate the areas and fractions of different components in the inboard."""
     a_tf_wp_coolant_channels = (
-        0.25e0 * n_tf_coil_turns * np.pi * dia_tf_turn_coolant_channel**2
+        0.25 * n_tf_coil_turns * np.pi * dia_tf_turn_coolant_channel**2
     )
 
     # Total conductor cross-sectional area, taking account of void area
@@ -6482,7 +6476,7 @@ def _step_radial_width(
 ) -> float:
     """Calculate step radial width."""
     return (
-        dr_tf_wp_with_insulation - 2.0e0 * (dx_tf_wp_insulation + dx_tf_wp_insertion_gap)
+        dr_tf_wp_with_insulation - 2.0 * (dx_tf_wp_insulation + dx_tf_wp_insertion_gap)
     ) / n_tf_wp_layers
 
 
@@ -6494,7 +6488,7 @@ def _step_toroidal_width(
 ) -> float:
     """Calculate step toroidal width."""
     return (
-        dx_tf_wp_toroidal_min - 2.0e0 * (dx_tf_wp_insulation + dx_tf_wp_insertion_gap)
+        dx_tf_wp_toroidal_min - 2.0 * (dx_tf_wp_insulation + dx_tf_wp_insertion_gap)
     ) / n_tf_wp_pancakes
 
 
@@ -6517,8 +6511,8 @@ def _step_turn_stabiliser_and_coolant(
 
     # Radial and toroidal dimension of conduit/stabiliser region containing tape
     # stack and cooling pipe [m]
-    dr_tf_turn_stabiliser = dr_tf_turn - 2.0e0 * dx_tf_turn_insulation
-    dx_tf_turn_stabiliser = dx_tf_turn - 2.0e0 * dx_tf_turn_insulation
+    dr_tf_turn_stabiliser = dr_tf_turn - 2.0 * dx_tf_turn_insulation
+    dx_tf_turn_stabiliser = dx_tf_turn - 2.0 * dx_tf_turn_insulation
 
     dr_tf_turn_conduit_full = dr_tf_turn_stabiliser
     dx_tf_turn_conduit_full_toroidal = dx_tf_turn_stabiliser
@@ -6594,7 +6588,7 @@ def _step_integer_turn_result(
     a_tf_turn_stabiliser = (
         dr_tf_turn_stabiliser * dx_tf_turn_stabiliser
         - a_tf_turn_tape_stack
-        - (np.pi / 4.0e0) * dia_tf_turn_coolant_channel * dia_tf_turn_coolant_channel
+        - (np.pi / 4.0) * dia_tf_turn_coolant_channel * dia_tf_turn_coolant_channel
     )
 
     return STEPIntegerTurnGeometry(

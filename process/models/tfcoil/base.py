@@ -1385,7 +1385,7 @@ class TFCoil(Model):
             )
 
         # Temperature margin used in calculations (K)
-        tmarg = 10.0e0
+        tmarg = 10.0
 
         # Number of integral step used for the coolant temperature rise
         n_tcool_it = 20
@@ -1588,9 +1588,9 @@ class TFCoil(Model):
         # Pumping efficiency
         match TFConductorModel(self.data.tfcoil.i_tf_sup):
             case TFConductorModel.WATER_COOLED_COPPER:
-                self.data.tfcoil.etapump = 0.8e0
+                self.data.tfcoil.etapump = 0.8
             case TFConductorModel.HELIUM_COOLED_ALUMINIUM:
-                self.data.tfcoil.etapump = 0.6e0
+                self.data.tfcoil.etapump = 0.6
 
         # Pressure drop calculation
         dpres = _coolant_pressure_drop(
@@ -1861,7 +1861,7 @@ class TFCoil(Model):
             density: Heliyn density [kg/m3].
         """
         # Fit range validation
-        if temp < 4.0e0 or temp > 50.0e0:
+        if temp < 4.0 or temp > 50.0:
             logger.error(
                 "Helium temperature out of helium property fiting range [4-50] K. %s",
                 temp,
@@ -1888,7 +1888,7 @@ class TFCoil(Model):
             Themal capacity at constant pressure [K/[kg.K]].
         """
         # Fit range validation
-        if temp < 4.0e0 or temp > 50.0e0:
+        if temp < 4.0 or temp > 50.0:
             logger.error(
                 "Helium temperature out of helium property fiting range [4-50] K. %s",
                 temp,
@@ -1914,7 +1914,7 @@ class TFCoil(Model):
         :
             Themal capacity at constant pressure [Pa.s].
         """
-        if temp < 4.0e0 or temp > 50.0e0:
+        if temp < 4.0 or temp > 50.0:
             logger.error(
                 "Helium temperature out of helium property fiting range [4-50] K. %s",
                 temp,
@@ -1940,7 +1940,7 @@ class TFCoil(Model):
             Themal conductivity [W/[m.K]].
         """
         # Fit range validation
-        if temp < 4.0e0 or temp > 50.0e0:
+        if temp < 4.0 or temp > 50.0:
             logger.error(
                 "Helium temperature out of helium property fiting range [4-50] K. %s",
                 temp,
@@ -1964,7 +1964,7 @@ class TFCoil(Model):
             Themal conductivity [W/[m.K]].
         """
         # Fiting range verification
-        if temp < 15.0e0 or temp > 150.0e0:
+        if temp < 15.0 or temp > 150.0:
             logger.error(
                 "Aluminium temperature out of the th conductivity fit range "
                 "[15-60] K. %s",
@@ -2373,7 +2373,7 @@ class TFCoil(Model):
         # ---
         if i_tf_bucking >= 2:
             # Calculation performed at CS flux swing (no current on CS)
-            jeff[0] = 0.0e0
+            jeff[0] = 0.0
 
             # Inner radius of the CS
             if i_tf_inside_cs == TFCSRadialConfiguration.TF_INSIDE_CS:
@@ -2449,7 +2449,7 @@ class TFCoil(Model):
         # ---
         if i_tf_bucking == 3:
             # No current in this layer
-            jeff[1] = 0.0e0
+            jeff[1] = 0.0
 
             # Outer radius of the CS
             if i_tf_inside_cs == TFCSRadialConfiguration.TF_INSIDE_CS:
@@ -2461,8 +2461,8 @@ class TFCoil(Model):
             # Ref : https://www.dupont.com/content/dam/dupont/products-and-services/membranes-and-films/polyimde-films/documents/DEC-Kapton-summary-of-properties.pdf
             eyoung_trans[1] = 2.5e9
             eyoung_axial[1] = 2.5e9
-            poisson_trans[1] = 0.34e0  # Default value for young modulus
-            poisson_axial[1] = 0.34e0  # Default value for young modulus
+            poisson_trans[1] = 0.34  # Default value for young modulus
+            poisson_axial[1] = 0.34  # Default value for young modulus
 
         # ---
 
@@ -2471,7 +2471,7 @@ class TFCoil(Model):
         if i_tf_bucking >= 1:
             # No current in bucking cylinder/casing.
             layer = n_tf_bucking - 1
-            jeff[layer] = 0.0e0
+            jeff[layer] = 0.0
             eyoung_buck = eyoung_steel if i_tf_sup == 1 else eyoung_res_tf_buck
             eyoung_trans[layer] = eyoung_buck
             eyoung_axial[layer] = eyoung_buck
@@ -2768,8 +2768,8 @@ class TFCoil(Model):
             fac_sig_z = _stress_modulus_ratio(eyoung_copper, eyoung_wp_axial_eff)
 
             # Toroidal WP steel stress unsmearing factor
-            fac_sig_t = 1.0e0
-            fac_sig_r = 1.0e0
+            fac_sig_t = 1.0
+            fac_sig_r = 1.0
 
         elif i_tf_sup == 1:
             # Vertical WP steel stress unsmearing factor
@@ -2779,7 +2779,7 @@ class TFCoil(Model):
                     eyoung_wp_axial, eyoung_wp_axial_eff
                 )
             else:
-                fac_sig_z = 1.0e0
+                fac_sig_z = 1.0
 
             # Toroidal WP steel conduit stress unsmearing factor
             fac_sig_t = _stress_modulus_ratio(
@@ -2797,8 +2797,8 @@ class TFCoil(Model):
 
             # Toroidal WP steel stress unsmearing factor
             # NO CALCULTED FOR THE MOMENT (to be done later)
-            fac_sig_t = 1.0e0
-            fac_sig_r = 1.0e0
+            fac_sig_t = 1.0
+            fac_sig_r = 1.0
 
         sig_tf_r, sig_tf_t, sig_tf_z, sig_tf_wp_av_z = _unsmear_winding_stress(
             sig_tf_r,
@@ -3277,7 +3277,7 @@ def _zero_cs_axial_stress(
     """Return axial stress [Pa] with the unloaded layers zeroed."""
     result = sig_z.copy()
     for ii in range((n_bucking - 1) * n_radial):
-        result[ii] = 0.0e0
+        result[ii] = 0.0
     return result
 
 
@@ -3327,17 +3327,17 @@ def _winding_yield_corrections(r, t, z, von_mises, shear, start, stop):
     vm = von_mises.copy()
     cea = shear.copy()
     for ii in range(start, stop):
-        svmxz = calculate_von_mises_stress(0.0e0, t[ii], z[ii], 0.0e0, 0.0e0, 0.0e0)
-        svmyz = calculate_von_mises_stress(r[ii], 0.0e0, z[ii], 0.0e0, 0.0e0, 0.0e0)
+        svmxz = calculate_von_mises_stress(0.0, t[ii], z[ii], 0.0, 0.0, 0.0)
+        svmyz = calculate_von_mises_stress(r[ii], 0.0, z[ii], 0.0, 0.0, 0.0)
         vm[ii] = max(svmxz, svmyz)
-        cea[ii] = 1.02e0 * abs(r[ii]) + 1.6e0 * z[ii]
+        cea[ii] = 1.02 * abs(r[ii]) + 1.6 * z[ii]
     return vm, cea
 
 
 @numba.njit(cache=True)
 def _layer_peak_index(shear: np.ndarray, layer: int, n_radial: int) -> int:
     """Find the first strictly positive shear maximum, defaulting to index zero."""
-    sig_max = 0.0e0
+    sig_max = 0.0
     peak = 0
     for jj in range(layer * n_radial, (layer + 1) * n_radial):
         if sig_max < shear[jj]:
@@ -3396,7 +3396,7 @@ def _stress_front_layers(  # noqa: PLR0917
         poisson_trans[layer] = nu_trans
         poisson_axial[layer] = nu_axial
     # Steel case on the plasma side of the inboard TF coil (Issue #1509).
-    jeff[n_tf_layer - 1] = 0.0e0
+    jeff[n_tf_layer - 1] = 0.0
     radtf[n_tf_layer - 1] = r_outer
     eyoung_trans[n_tf_layer - 1] = eyoung_steel
     eyoung_axial[n_tf_layer - 1] = eyoung_steel
@@ -3484,10 +3484,10 @@ def _wp_transverse_modulus(
     modulus = np.zeros(n_members)
     poisson = np.zeros(n_members)
     length = np.zeros(n_members)
-    modulus[0], poisson[0], length[0] = 0e0, poisson_steel, diameter
+    modulus[0], poisson[0], length[0] = 0, poisson_steel, diameter
     modulus[1], length[1], poisson[1] = eyoung_series(
         np.double(eyoung_cond),
-        (cable - diameter) * (1.0e0 - copper_fraction),
+        (cable - diameter) * (1.0 - copper_fraction),
         np.double(poisson_cond),
         np.double(eyoung_copper),
         (cable - diameter) * copper_fraction,
@@ -3514,7 +3514,7 @@ def _lateral_case_correction(
         np.double(dx_tf_wp),
         wp_poisson,
         np.double(steel_modulus),
-        2.0e0 * dx_side_case,
+        2.0 * dx_side_case,
         np.double(steel_poisson),
     )
     return modulus, np.double(poisson)
@@ -3546,9 +3546,9 @@ def _wp_axial_modulus(
     modulus[2], poisson[2] = eyoung_copper, poisson_copper
     area[2] = a_conductor * copper_fraction
     modulus[3], poisson[3] = eyoung_cond, poisson_cond
-    area[3] = a_conductor * (1.0e0 - copper_fraction)
+    area[3] = a_conductor * (1.0 - copper_fraction)
     modulus[4], poisson[4], area[4] = (
-        0e0,
+        0,
         poisson_steel,
         a_wp - a_conductor - a_ins - a_steel,
     )
@@ -3568,14 +3568,14 @@ def _resistive_wp_axial_modulus(
     """Return the axial modulus [Pa] and Poisson ratio of a cooled resistive layer."""
     eyoung, a_working, nu = eyoung_parallel(
         eyoung_cond,
-        (a_wp_eff - insulation_area) * (1.0e0 - coolant_fraction),
+        (a_wp_eff - insulation_area) * (1.0 - coolant_fraction),
         poisson_cond,
         eyoung_ins,
         insulation_area,
         poisson_ins,
     )
     eyoung, _, nu = eyoung_parallel(
-        0e0,
+        0,
         (a_wp_eff - insulation_area) * coolant_fraction,
         poisson_cond,
         eyoung,
@@ -3599,7 +3599,7 @@ def _cs_transverse_modulus(
         steel_fraction,
         poisson_steel,
         eyoung_cond_axial,
-        1e0 - steel_fraction,
+        1 - steel_fraction,
         poisson_cond_axial,
     )
     return modulus, poisson
@@ -3689,7 +3689,7 @@ def _taper_top(z_plasma_xpoint_upper: float, dztop: float) -> float:
 
 def _taper_width(r_cp_top: float, half_angle: float) -> float:
     """Return toroidal width at the taper top [m]."""
-    return 2.0e0 * r_cp_top * np.sin(half_angle)
+    return 2.0 * r_cp_top * np.sin(half_angle)
 
 
 def _coolant_channels(
@@ -3697,8 +3697,8 @@ def _coolant_channels(
 ) -> tuple[float, float, float, float]:
     """Return coolant area [m²], diameter and length [m], and channel count."""
     acool = area_per_coil * n_coils
-    dcool = 2.0e0 * radius
-    lcool = 2.0e0 * (height + thickness)
+    dcool = 2.0 * radius
+    lcool = 2.0 * (height + thickness)
     return acool, dcool, lcool, acool / (np.pi * radius**2)
 
 
@@ -3706,7 +3706,7 @@ def _conductor_cooling_radius(
     volume: float, height: float, thickness: float, acool: float, n_channels: float
 ) -> float:
     """Return the equivalent cooled conductor radius [m]."""
-    acpav = 0.5e0 * volume / (height + thickness) + acool
+    acpav = 0.5 * volume / (height + thickness) + acool
     return (acpav / (np.pi * n_channels)) ** 0.5
 
 
@@ -3742,7 +3742,7 @@ def _coolant_rise(outlet: float, inlet: float) -> float:
 
 def _average_coolant_temp(inlet: float, rise: float) -> float:
     """Return mean coolant temperature [K]."""
-    return inlet + 0.5e0 * rise
+    return inlet + 0.5 * rise
 
 
 def _coolant_heat_transfer(
@@ -3751,7 +3751,7 @@ def _coolant_heat_transfer(
     """Return Prandtl, Nusselt, and film heat transfer coefficient [W/(m²·K)]."""
     prndtl = cp * mu / conductivity
     # Dittus-Boelter correlation: exponent 0.4 for a fluid being heated.
-    nuselt = 0.023e0 * reyn**0.8e0 * prndtl**0.4e0
+    nuselt = 0.023 * reyn**0.8 * prndtl**0.4
     return prndtl, nuselt, nuselt * conductivity / diameter
 
 
@@ -3759,7 +3759,7 @@ def _coolant_film_temperature(
     power: float, h: float, radius: float, n_channels: float, length: float, mean: float
 ) -> tuple[float, float]:
     """Return coolant film temperature difference and average film temperature [K]."""
-    dtfilmav = power / (h * 2.0e0 * np.pi * radius * n_channels * length)
+    dtfilmav = power / (h * 2.0 * np.pi * radius * n_channels * length)
     return dtfilmav, mean + dtfilmav
 
 
@@ -3769,11 +3769,11 @@ def _average_conductor_rise(
     """Return the average conductor-to-coolant film temperature rise [K]."""
     return (
         (power / volume)
-        / (2.0e0 * conductivity * (ro**2 - radius**2))
+        / (2.0 * conductivity * (ro**2 - radius**2))
         * (
             ro**2 * radius**2
-            - 0.25e0 * radius**4
-            - 0.75e0 * ro**4
+            - 0.25 * radius**4
+            - 0.75 * ro**4
             + ro**4 * np.log(ro / radius)
         )
     )
@@ -3785,15 +3785,15 @@ def _peak_conductor_rise(
     """Return the peak conductor-to-coolant film temperature rise [K]."""
     return (
         (power / volume)
-        / (2.0e0 * conductivity)
-        * ((radius**2 - ro**2) / 2.0e0 + ro**2 * np.log(ro / radius))
+        / (2.0 * conductivity)
+        * ((radius**2 - ro**2) / 2.0 + ro**2 * np.log(ro / radius))
     )
 
 
 def _clamp_conductor_rise(rise: float) -> tuple[float, bool]:
     """Clamp a negative rise to zero and report whether the clamp fired."""
-    if rise < 0.0e0:
-        return 0.0e0, True
+    if rise < 0.0:
+        return 0.0, True
     return rise, False
 
 
@@ -3801,7 +3801,7 @@ def _average_centerpost_temperature(
     inlet: float, conductor_rise: float, film_rise: float, coolant_rise: float
 ) -> float:
     """Return average centerpost conductor temperature [K]."""
-    return inlet + conductor_rise + film_rise + 0.5e0 * coolant_rise
+    return inlet + conductor_rise + film_rise + 0.5 * coolant_rise
 
 
 def _peak_centerpost_temperature(
@@ -3820,12 +3820,11 @@ def _coolant_friction_factor(diameter: float, reyn: float) -> float:
     """Return coolant friction factor (Olujic, Chemical Engineering, Dec. 1981)."""
     roughrat = 4.6e-5 / diameter
     return (
-        1.0e0
+        1.0
         / (
-            -2.0e0
+            -2.0
             * np.log10(
-                roughrat / 3.7e0
-                - 5.02e0 / reyn * np.log10(roughrat / 3.7e0 + 14.5e0 / reyn)
+                roughrat / 3.7 - 5.02 / reyn * np.log10(roughrat / 3.7 + 14.5 / reyn)
             )
         )
         ** 2
@@ -3836,7 +3835,7 @@ def _coolant_pressure_drop(
     fricfac: float, length: float, diameter: float, density: float, speed: float
 ) -> float:
     """Return coolant pressure drop [Pa]."""
-    return fricfac * (length / diameter) * density * 0.5e0 * speed**2
+    return fricfac * (length / diameter) * density * 0.5 * speed**2
 
 
 def _coolant_pump_power(
@@ -3851,19 +3850,19 @@ def _coolant_inlet_pressure(tcoolmx: float, margin: float, dpres: float) -> floa
     # Keenan, Keyes, Hill, Moore, Steam Tables, Wiley & Sons (1969).
     pcrt = 2.24e7
     tclmx = tcoolmx + margin
-    tclmxs = min(tclmx, 374.0e0)
-    fc = 0.65e0 - 0.01e0 * tclmxs
+    tclmxs = min(tclmx, 374.0)
+    fc = 0.65 - 0.01 * tclmxs
     sum_ = (
-        -741.9242e0
-        - 29.721e0 * fc
-        - 11.55286e0 * fc**2
-        - 0.8685635e0 * fc**3
-        + 0.1094098e0 * fc**4
-        + 0.439993e0 * fc**5
-        + 0.2520658e0 * fc**6
-        + 0.0518684e0 * fc**7
+        -741.9242
+        - 29.721 * fc
+        - 11.55286 * fc**2
+        - 0.8685635 * fc**3
+        + 0.1094098 * fc**4
+        + 0.439993 * fc**5
+        + 0.2520658 * fc**6
+        + 0.0518684 * fc**7
     )
-    psat = pcrt * np.exp(0.01e0 / (tclmxs + 273.0e0) * (374.0e0 - tclmxs) * sum_)
+    psat = pcrt * np.exp(0.01 / (tclmxs + 273.0) * (374.0 - tclmxs) * sum_)
     return psat + dpres
 
 
@@ -3888,22 +3887,22 @@ def _inboard_arc_inductance(
     n_intervals = 100
     ai = r_tf_arc[1] - r_tf_arc[0]
     # Average the upper and lower halves, which may differ for single null.
-    bi = (z_tf_arc[1] - z_tf_arc[3]) / 2.0e0 - z_tf_arc[0]
+    bi = (z_tf_arc[1] - z_tf_arc[3]) / 2.0 - z_tf_arc[0]
     ao = ai + thickness
     bo = bi + thickness
     dr = ao / n_intervals
-    r = x0 - dr / 2.0e0
+    r = x0 - dr / 2.0
     ind_tf_coil = 0
     for _ in range(n_intervals):
-        b = constants.RMU0 / (2.0e0 * np.pi * r)
+        b = constants.RMU0 / (2.0 * np.pi * r)
         if x0 - r < ai:
             h_bore = y0 + bi * np.sqrt(1 - ((r - x0) / ai) ** 2)
             h_thick = bo * np.sqrt(1 - ((r - x0) / ao) ** 2) - h_bore
         else:
-            h_bore = 0.0e0
+            h_bore = 0.0
             h_thick = bo * np.sqrt(1 - ((r - x0) / ao) ** 2) + z_tf_arc[0]
         # Assume B in the coil is half B in the bore; count both halves.
-        ind_tf_coil += b * dr * (2.0e0 * h_bore + h_thick)
+        ind_tf_coil += b * dr * (2.0 * h_bore + h_thick)
         r -= dr
     return ind_tf_coil
 
@@ -3920,20 +3919,20 @@ def _outboard_arc_inductance(
     """Add the outboard arc contribution to the running inductance [H]."""
     n_intervals = 100
     ai = r_tf_arc[2] - r_tf_arc[1]
-    bi = (z_tf_arc[1] - z_tf_arc[3]) / 2.0e0
+    bi = (z_tf_arc[1] - z_tf_arc[3]) / 2.0
     ao = ai + thickness
     bo = bi + thickness
     dr = ao / n_intervals
-    r = x0 + dr / 2.0e0
+    r = x0 + dr / 2.0
     for _ in range(n_intervals):
-        b = constants.RMU0 / (2.0e0 * np.pi * r)
+        b = constants.RMU0 / (2.0 * np.pi * r)
         if r - x0 < ai:
             h_bore = y0 + bi * np.sqrt(1 - ((r - x0) / ai) ** 2)
             h_thick = bo * np.sqrt(1 - ((r - x0) / ao) ** 2) - h_bore
         else:
-            h_bore = 0.0e0
+            h_bore = 0.0
             h_thick = bo * np.sqrt(1 - ((r - x0) / ao) ** 2)
-        ind_tf_coil += b * dr * (2.0e0 * h_bore + h_thick)
+        ind_tf_coil += b * dr * (2.0 * h_bore + h_thick)
         r += dr
     return ind_tf_coil
 
@@ -3975,7 +3974,7 @@ def _conductor_thickness(outer: float, inner: float) -> float:
 
 def _centering_force(bpeak: float, current: float, n_coils: int) -> float:
     """Return the inwards radial force per unit length per coil [N/m]."""
-    return 0.5e0 * bpeak * current / n_coils
+    return 0.5 * bpeak * current / n_coils
 
 
 def _outboard_gapped_radius(
@@ -4007,7 +4006,7 @@ def _total_vertical_force(
 ) -> float:
     """Return the total vertical force per coil [N]."""
     return (
-        0.5e0
+        0.5
         * loading
         / (n_coils * dr**2)
         * (
@@ -4015,7 +4014,7 @@ def _total_vertical_force(
             + outboard**2 * np.log((outboard + dr) / outboard)
             + dr**2 * np.log((outboard + dr) / inner)
             - dr * (outer + outboard)
-            + 2.0e0
+            + 2.0
             * dr
             * (
                 outer * np.log(inner / outer)
@@ -4036,15 +4035,15 @@ def _sliding_joint_forces(
 ) -> tuple[float, float, float]:
     """Return the inboard/outboard forces [N] and inboard force fraction."""
     vforce = (
-        0.25e0
+        0.25
         * loading
         / (n_coils * dr**2)
         * (
-            2.0e0 * outer**2 * np.log(outer / inner)
-            + 2.0e0 * dr**2 * np.log(r_cp_top / inner)
-            + 3.0e0 * dr**2
-            - 2.0e0 * dr * outer
-            + 4.0e0 * dr * outer * np.log(inner / outer)
+            2.0 * outer**2 * np.log(outer / inner)
+            + 2.0 * dr**2 * np.log(r_cp_top / inner)
+            + 3.0 * dr**2
+            - 2.0 * dr * outer
+            + 4.0 * dr * outer * np.log(inner / outer)
         )
     )
     vforce_outboard = vforce_tot - vforce
@@ -4054,7 +4053,7 @@ def _sliding_joint_forces(
 def _clamped_joint_forces(vforce_tot: float, fraction: float) -> tuple[float, float]:
     """Return the inboard and outboard forces for a prescribed force split [N]."""
     vforce = fraction * vforce_tot
-    return vforce, vforce * ((1.0e0 / fraction) - 1.0e0)
+    return vforce, vforce * ((1.0 / fraction) - 1.0)
 
 
 def _all_coils_vertical_force(vforce: float, n_coils: int) -> float:
@@ -4068,7 +4067,7 @@ def _d_shape_radial_arc(
     """Return five radial D-shape arc coordinates [m]."""
     arc = np.zeros(5)
     arc[0] = r_inner
-    arc[1] = rmajor - 0.2e0 * rminor
+    arc[1] = rmajor - 0.2 * rminor
     arc[2] = r_tf_outboard_in
     arc[3] = arc[1]
     arc[4] = arc[0]
@@ -4131,12 +4130,12 @@ def _arc_axes(
     """Return inner and centroid semiaxes of one elliptical segment [m]."""
     a = abs(r_tf_arc[ii + 1] - r_tf_arc[ii])
     b = abs(z_tf_arc[ii + 1] - z_tf_arc[ii])
-    return a, b, a + 0.5e0 * thickness, b + 0.5e0 * thickness
+    return a, b, a + 0.5 * thickness, b + 0.5 * thickness
 
 
 def _add_quarter_arc(length: float, circumference: float) -> float:
     """Add the length of a quarter ellipse [m]."""
-    return length + 0.25e0 * circumference
+    return length + 0.25 * circumference
 
 
 def _picture_frame_length(
@@ -4146,8 +4145,8 @@ def _picture_frame_length(
     r_tf_inboard_mid: float,
 ) -> float:
     """Return the ordinary picture-frame coil length [m]."""
-    return 2.0e0 * (
-        2.0e0 * z_tf_inside_half + dr_tf_inboard + r_tf_outboard_mid - r_tf_inboard_mid
+    return 2.0 * (
+        2.0 * z_tf_inside_half + dr_tf_inboard + r_tf_outboard_mid - r_tf_inboard_mid
     )
 
 
@@ -4155,7 +4154,7 @@ def _centerpost_frame_length(
     z_tf_inside_half: float, z_tf_top: float, r_tf_outboard_mid: float, r_cp_top: float
 ) -> float:
     """Return the centerpost picture-frame coil length [m]."""
-    return z_tf_inside_half + z_tf_top + 2.0e0 * (r_tf_outboard_mid - r_cp_top)
+    return z_tf_inside_half + z_tf_top + 2.0 * (r_tf_outboard_mid - r_cp_top)
 
 
 def _peak_field_radius(
@@ -4202,9 +4201,9 @@ def _coil_leg_midplane(
     dr_tf_outboard: float,
 ) -> tuple[float, float, float, float, float, float]:
     """Return toroidal width, outer-leg radii, outboard area and midplane widths."""
-    dx_tf_inboard_out_toroidal = 2.0e0 * r_tf_inboard_out * np.sin(half_angle)
-    r_tf_outboard_in = r_tf_outboard_mid - (dr_tf_outboard * 0.5e0)
-    r_tf_outboard_out = r_tf_outboard_mid + (dr_tf_outboard * 0.5e0)
+    dx_tf_inboard_out_toroidal = 2.0 * r_tf_inboard_out * np.sin(half_angle)
+    r_tf_outboard_in = r_tf_outboard_mid - (dr_tf_outboard * 0.5)
+    r_tf_outboard_out = r_tf_outboard_mid + (dr_tf_outboard * 0.5)
     a_tf_leg_outboard = dx_tf_inboard_out_toroidal * dr_tf_outboard
     dr_tf_full_midplane = r_tf_outboard_out - r_tf_inboard_in
     dr_tf_internal_midplane = r_tf_outboard_in - r_tf_inboard_out
@@ -4256,55 +4255,55 @@ def _sidewall_case_fraction(
 def _he_density(temp: float) -> float:
     """Fit helium density [kg/m³] at 100 bar for temperature in K."""
     # Third-order fit, linear interpolation, and second-order fit.
-    if temp < 29.5e0:
+    if temp < 29.5:
         return (
-            217.753831e0
-            - 1.66564525e0 * temp
-            - 0.160654724e0 * temp**2
-            + 0.00339003258e0 * temp**3
+            217.753831
+            - 1.66564525 * temp
+            - 0.160654724 * temp**2
+            + 0.00339003258 * temp**3
         )
-    if temp < 30.5e0:
-        return 231.40661479377616e0 - 3.917589985552496e0 * temp
-    return 212.485251e0 - 4.18059786e0 * temp + 0.0289632937e0 * temp**2
+    if temp < 30.5:
+        return 231.40661479377616 - 3.917589985552496 * temp
+    return 212.485251 - 4.18059786 * temp + 0.0289632937 * temp**2
 
 
 def _he_cp(temp: float) -> float:
     """Fit helium specific heat [J/(kg·K)] at 100 bar for temperature in K."""
     # Third-order fit, linear interpolation, and linear fit in [30-60] K.
-    if temp < 29.5e0:
+    if temp < 29.5:
         cp = (
-            -0.834218557e0
-            + 0.637079569e0 * temp
-            - 0.0208839696e0 * temp**2
-            + 0.000233433748e0 * temp**3
+            -0.834218557
+            + 0.637079569 * temp
+            - 0.0208839696 * temp**2
+            + 0.000233433748 * temp**3
         )
-    elif temp < 30.5e0:
-        cp = 4.924018467550791e0 + 0.028953709588498633e0 * temp
+    elif temp < 30.5:
+        cp = 4.924018467550791 + 0.028953709588498633 * temp
     else:
-        cp = 6.11883125e0 - 0.01022048e0 * temp
+        cp = 6.11883125 - 0.01022048 * temp
     return cp * 1.0e3
 
 
 def _he_visco(temp: float) -> float:
     """Fit helium viscosity [Pa·s] at 100 bar for temperature in K."""
     # Fourth-order exponential fit in [4-25] K.
-    if temp < 22.5e0:
+    if temp < 22.5:
         return np.exp(
-            -9.19688182e0
+            -9.19688182
             - 4.83007225e-1 * temp
             + 3.47720002e-2 * temp**2
             - 1.17501538e-3 * temp**3
             + 1.54218249e-5 * temp**4
         )
     # Linear interpolation followed by the linear fit in [25-60] K.
-    if temp < 27.5e0:
+    if temp < 27.5:
         return 6.708587487790973e-6 + 5.776427353055518e-9 * temp
     return 5.41565319e-6 + 5.279222e-8 * temp
 
 
 def _he_th_cond(temp: float) -> float:
     """Fit helium thermal conductivity [W/(m·K)] at 100 bar."""
-    if temp < 24.0e0:
+    if temp < 24.0:
         return (
             -7.56066334e-3
             + 1.62626819e-2 * temp
@@ -4312,36 +4311,31 @@ def _he_th_cond(temp: float) -> float:
             + 4.84227752e-5 * temp**3
             - 6.31264281e-7 * temp**4
         )
-    if temp < 25.0e0:
-        return 0.05858194642349288e0 - 5.706361831471496e-5 * temp
-    if temp < 50.0e0:
+    if temp < 25.0:
+        return 0.05858194642349288 - 5.706361831471496e-5 * temp
+    if temp < 50.0:
         return (
-            0.0731268577e0
-            - 0.0013826223e0 * temp
+            0.0731268577
+            - 0.0013826223 * temp
             + 3.55551245e-5 * temp**2
             - 2.32185411e-7 * temp**3
         )
-    if temp < 51.0e0:
+    if temp < 51.0:
         return 4.450475632499988e-2 + 3.871124250000024e-4 * temp
-    return 0.04235676e0 + 0.00042923e0 * temp
+    return 0.04235676 + 0.00042923 * temp
 
 
 def _al_th_cond(temp: float) -> float:
     """Fit aluminium thermal conductivity [W/(m·K)] for temperature in K."""
     # Third-order fit in [15-60] K and interpolation up to 70 K.
-    if temp < 60.0e0:
-        return (
-            16332.2073e0
-            - 776.91775e0 * temp
-            + 13.405688e0 * temp**2
-            - 8.01e-02 * temp**3
-        )
-    if temp < 70.0e0:
-        return 1587.9108966527328e0 - 15.19819661087886e0 * temp
+    if temp < 60.0:
+        return 16332.2073 - 776.91775 * temp + 13.405688 * temp**2 - 8.01e-02 * temp**3
+    if temp < 70.0:
+        return 1587.9108966527328 - 15.19819661087886 * temp
     # Second-order fit in [70-150] K, then constant at the fit's upper limit.
-    if temp < 150.0e0:
-        return 1782.77406e0 - 24.7778504e0 * temp + 9.70842050e-2 * temp**2
-    return 250.4911087866094e0
+    if temp < 150.0:
+        return 1782.77406 - 24.7778504 * temp + 9.70842050e-2 * temp**2
+    return 250.4911087866094
 
 
 def _tf_current(
@@ -4380,11 +4374,7 @@ def _tf_stored_magnetic_energy(
 def _circumference(aaa: float, bbb: float) -> float:
     """Approximate the ellipse circumference from its semiaxes [m]."""
     hh = (aaa - bbb) ** 2 / (aaa + bbb) ** 2
-    return (
-        np.pi
-        * (aaa + bbb)
-        * (1.0e0 + (3.0e0 * hh) / (10.0e0 + np.sqrt(4.0e0 - 3.0e0 * hh)))
-    )
+    return np.pi * (aaa + bbb) * (1.0 + (3.0 * hh) / (10.0 + np.sqrt(4.0 - 3.0 * hh)))
 
 
 def _inboard_case_width(
@@ -4413,14 +4403,7 @@ def _tf_cryo_area(
     len_tf_coil: float, r_tf_inboard_mid: float, r_tf_outboard_mid: float
 ) -> float:
     """Return the area of both toroidal surfaces covering the TF coils [m²]."""
-    return (
-        2.0e0
-        * len_tf_coil
-        * 2.0
-        * np.pi
-        * 0.5e0
-        * (r_tf_inboard_mid + r_tf_outboard_mid)
-    )
+    return 2.0 * len_tf_coil * 2.0 * np.pi * 0.5 * (r_tf_inboard_mid + r_tf_outboard_mid)
 
 
 @numba.njit(cache=True)
@@ -4679,29 +4662,29 @@ def extended_plane_strain(
     # Currents in each layer [A]
     currents[:] = np.pi * d_curr * (rad[1 : nlayers + 1] ** 2 - rad[:nlayers] ** 2)
     # Currents enclosed by inner radius of each layer [A]
-    currents_enclosed[0] = 0.0e0
+    currents_enclosed[0] = 0.0
 
     for ii in range(1, nlayers):
         currents_enclosed[ii] = currents_enclosed[ii - 1] + currents[ii - 1]
     # Factor that multiplies r linearly in the force density
-    f_lin_fac[:] = constants.RMU0 / 2.0e0 * d_curr**2
+    f_lin_fac[:] = constants.RMU0 / 2.0 * d_curr**2
     # Factor that multiplies r reciprocally in the force density
     f_rec_fac[:] = (
         constants.RMU0
-        / 2.0e0
+        / 2.0
         * (d_curr * currents_enclosed / np.pi - d_curr**2 * rad[:nlayers] ** 2)
     )
     # Force density integral that adds to Lame parameter A
-    f_int_a[:] = 0.5e0 * f_lin_fac * (
+    f_int_a[:] = 0.5 * f_lin_fac * (
         rad[1 : nlayers + 1] ** 2 - rad[:nlayers] ** 2
     ) + f_rec_fac * np.log(rad[1 : nlayers + 1] / rad[:nlayers])
-    if f_rec_fac[0] == 0e0:  # noqa: RUF069
-        f_int_a[0] = 0.5e0 * f_lin_fac[0] * (rad[1] ** 2 - rad[0] ** 2)
+    if f_rec_fac[0] == 0:
+        f_int_a[0] = 0.5 * f_lin_fac[0] * (rad[1] ** 2 - rad[0] ** 2)
 
     # Force density integral that adds to Lame parameter B
-    f_int_b[:] = 0.25e0 * f_lin_fac * (
+    f_int_b[:] = 0.25 * f_lin_fac * (
         rad[1 : nlayers + 1] ** 4 - rad[:nlayers] ** 4
-    ) + 0.5e0 * f_rec_fac * (rad[1 : nlayers + 1] ** 2 - rad[:nlayers] ** 2)
+    ) + 0.5 * f_rec_fac * (rad[1 : nlayers + 1] ** 2 - rad[:nlayers] ** 2)
 
     # Transformation matrix from outer to inner Lame parameters
     # Section 5 in the writeup
@@ -4710,14 +4693,14 @@ def extended_plane_strain(
     # m_int[kk] multiplies Lame parameter vector of layer kk (A,B,eps_z,1.0,eps_z_slip)
     # and transforms the values at the outer radius to the values at the inner radius
     for kk in range(nlayers):
-        m_int[0, 0, kk] = 1.0e0
-        m_int[1, 1, kk] = 1.0e0
-        m_int[2, 2, kk] = 1.0e0
-        m_int[3, 3, kk] = 1.0e0
-        m_int[4, 4, kk] = 1.0e0
+        m_int[0, 0, kk] = 1.0
+        m_int[1, 1, kk] = 1.0
+        m_int[2, 2, kk] = 1.0
+        m_int[3, 3, kk] = 1.0
+        m_int[4, 4, kk] = 1.0
 
-        m_int[0, 3, kk] = -0.5e0 / ey_bar_t[kk] * f_int_a[kk]
-        m_int[1, 3, kk] = 0.5e0 / ey_bar_t[kk] * f_int_b[kk]
+        m_int[0, 3, kk] = -0.5 / ey_bar_t[kk] * f_int_a[kk]
+        m_int[1, 3, kk] = 0.5 / ey_bar_t[kk] * f_int_b[kk]
 
     # Transformation matrix between layers
     # Section 6 in the writeup
@@ -4729,36 +4712,34 @@ def extended_plane_strain(
     # of layer kk-1
     for kk in range(1, nonslip_layer - 1):
         ey_fac = ey_bar_t[kk] / ey_bar_t[kk - 1]
-        m_ext[0, 2, kk] = 0.0e0
-        m_ext[0, 4, kk] = 0.5e0 * (ey_fac * nu_bar_zt[kk] - nu_bar_zt[kk - 1])
+        m_ext[0, 2, kk] = 0.0
+        m_ext[0, 4, kk] = 0.5 * (ey_fac * nu_bar_zt[kk] - nu_bar_zt[kk - 1])
 
     if nonslip_layer > 1:
         ey_fac = ey_bar_t[nonslip_layer - 1] / ey_bar_t[nonslip_layer - 2]
-        m_ext[0, 2, nonslip_layer - 1] = 0.5e0 * ey_fac * nu_bar_zt[nonslip_layer - 1]
-        m_ext[0, 4, nonslip_layer - 1] = 0.5e0 * (-nu_bar_zt[nonslip_layer - 2])
+        m_ext[0, 2, nonslip_layer - 1] = 0.5 * ey_fac * nu_bar_zt[nonslip_layer - 1]
+        m_ext[0, 4, nonslip_layer - 1] = 0.5 * (-nu_bar_zt[nonslip_layer - 2])
 
     for kk in range(nonslip_layer, nlayers):
         ey_fac = ey_bar_t[kk] / ey_bar_t[kk - 1]
-        m_ext[0, 2, kk] = 0.5e0 * (ey_fac * nu_bar_zt[kk] - nu_bar_zt[kk - 1])
-        m_ext[0, 4, kk] = 0.0e0
+        m_ext[0, 2, kk] = 0.5 * (ey_fac * nu_bar_zt[kk] - nu_bar_zt[kk - 1])
+        m_ext[0, 4, kk] = 0.0
 
     for kk in range(1, nlayers):
         ey_fac = ey_bar_t[kk] / ey_bar_t[kk - 1]
-        m_ext[0, 0, kk] = 0.5e0 * (ey_fac * (1 + nu_bar_t[kk]) + 1 - nu_bar_t[kk - 1])
-        if rad[kk] > 0e0:
+        m_ext[0, 0, kk] = 0.5 * (ey_fac * (1 + nu_bar_t[kk]) + 1 - nu_bar_t[kk - 1])
+        if rad[kk] > 0:
             m_ext[0, 1, kk] = (
-                0.5e0
-                / rad[kk] ** 2
-                * (1 - nu_bar_t[kk - 1] - ey_fac * (1 - nu_bar_t[kk]))
+                0.5 / rad[kk] ** 2 * (1 - nu_bar_t[kk - 1] - ey_fac * (1 - nu_bar_t[kk]))
             )
 
         m_ext[1, 0, kk] = rad[kk] ** 2 * (1 - m_ext[0, 0, kk])
         m_ext[1, 1, kk] = 1 - rad[kk] ** 2 * m_ext[0, 1, kk]
         m_ext[1, 2, kk] = -(rad[kk] ** 2) * m_ext[0, 2, kk]
         m_ext[1, 4, kk] = -(rad[kk] ** 2) * m_ext[0, 4, kk]
-        m_ext[2, 2, kk] = 1.0e0
-        m_ext[3, 3, kk] = 1.0e0
-        m_ext[4, 4, kk] = 1.0e0
+        m_ext[2, 2, kk] = 1.0
+        m_ext[3, 3, kk] = 1.0
+        m_ext[4, 4, kk] = 1.0
 
     # Total transformation matrix, from Lame parmeters at outside to
     # Lame parameters at inside of each layer
@@ -4788,19 +4769,19 @@ def extended_plane_strain(
     )
 
     # Axial stiffness inner product, for layers which carry axial force
-    rad_row_helper[0, :] = [rad[nlayers] ** 2, 1e0, 0e0, 0e0, 0e0]
+    rad_row_helper[0, :] = [rad[nlayers] ** 2, 1, 0, 0, 0]
     v_force_row[:, :] = (
-        2e0 * np.pi * ey_bar_z[nlayers - 1] * nu_bar_tz[nlayers - 1] * rad_row_helper
+        2 * np.pi * ey_bar_z[nlayers - 1] * nu_bar_tz[nlayers - 1] * rad_row_helper
     )
-    rad_row_helper[0, :] = [rad[nonslip_layer - 1] ** 2, 1e0, 0e0, 0e0, 0e0]
-    v_force_row[:, :] = v_force_row - 2e0 * np.pi * ey_bar_z[
+    rad_row_helper[0, :] = [rad[nonslip_layer - 1] ** 2, 1, 0, 0, 0]
+    v_force_row[:, :] = v_force_row - 2 * np.pi * ey_bar_z[
         nonslip_layer - 1
     ] * nu_bar_tz[nonslip_layer - 1] * (
         rad_row_helper @ np.ascontiguousarray(m_tot[:, :, nonslip_layer - 1])
     )
     for kk in range(nonslip_layer, nlayers):
-        rad_row_helper[0, :] = [rad[kk] ** 2, 1e0, 0e0, 0e0, 0e0]
-        v_force_row[:, :] = v_force_row + 2e0 * np.pi * (
+        rad_row_helper[0, :] = [rad[kk] ** 2, 1, 0, 0, 0]
+        v_force_row[:, :] = v_force_row + 2 * np.pi * (
             ey_bar_z[kk - 1] * nu_bar_tz[kk - 1] - ey_bar_z[kk] * nu_bar_tz[kk]
         ) * (rad_row_helper @ np.ascontiguousarray(m_tot[:, :, kk]))
 
@@ -4809,26 +4790,26 @@ def extended_plane_strain(
 
     # Axial stiffness inner product, for layers which DON'T carry force
     if nonslip_layer > 1:
-        rad_row_helper[0, :] = [rad[nonslip_layer - 1] ** 2, 1e0, 0e0, 0e0, 0e0]
+        rad_row_helper[0, :] = [rad[nonslip_layer - 1] ** 2, 1, 0, 0, 0]
         v_force_row_slip[:, :] = (
-            2e0
+            2
             * np.pi
             * ey_bar_z[nonslip_layer - 2]
             * nu_bar_tz[nonslip_layer - 2]
             * (rad_row_helper @ np.ascontiguousarray(m_tot[:, :, nonslip_layer - 1]))
         )
-        rad_row_helper[0, :] = [rad[0] ** 2, 1e0, 0e0, 0e0, 0e0]
+        rad_row_helper[0, :] = [rad[0] ** 2, 1, 0, 0, 0]
         v_force_row_slip[:, :] -= (
-            2e0
+            2
             * np.pi
             * ey_bar_z[0]
             * nu_bar_tz[0]
             * (rad_row_helper @ np.ascontiguousarray(m_tot[:, :, 0]))
         )
         for kk in range(1, nonslip_layer - 1):
-            rad_row_helper[0, :] = [rad[kk] ** 2, 1e0, 0e0, 0e0, 0e0]
+            rad_row_helper[0, :] = [rad[kk] ** 2, 1, 0, 0, 0]
             v_force_row_slip[:, :] += (
-                2e0
+                2
                 * np.pi
                 * (ey_bar_z[kk - 1] * nu_bar_tz[kk - 1] - ey_bar_z[kk] * nu_bar_tz[kk])
                 * (rad_row_helper @ np.ascontiguousarray(m_tot[:, :, kk]))
@@ -4838,7 +4819,7 @@ def extended_plane_strain(
     else:
         # If there's no inner slip layer, still need a finite 5th
         # element to ensure no singular matrix
-        v_force_row_slip[0, :] = [0e0, 0e0, 0e0, 0e0, 1e0]
+        v_force_row_slip[0, :] = [0, 0, 0, 0, 1]
 
     # Boundary condition matrix. Multiply this with the
     # outermost solution vector, (A,B,eps_z,1.0,eps_z_slip),
@@ -4848,29 +4829,29 @@ def extended_plane_strain(
     # ***
     # Outer boundary condition row, zero radial stress
     m_bc[0, :] = [
-        (1e0 + nu_bar_t[nlayers - 1]) * rad[nlayers] ** 2,
-        -1e0 + nu_bar_t[nlayers - 1],
+        (1 + nu_bar_t[nlayers - 1]) * rad[nlayers] ** 2,
+        -1 + nu_bar_t[nlayers - 1],
         nu_bar_zt[nlayers - 1] * rad[nlayers] ** 2,
-        0e0,
-        0e0,
+        0,
+        0,
     ]
     # Inner boundary condition row, zero radial stress
     # or zero displacement if rad(1)=0
     if nonslip_layer > 1:
         m_bc[1, :] = [
-            (1e0 + nu_bar_t[0]) * rad[0] ** 2,
-            -1e0 + nu_bar_t[0],
-            0e0,
-            0e0,
+            (1 + nu_bar_t[0]) * rad[0] ** 2,
+            -1 + nu_bar_t[0],
+            0,
+            0,
             nu_bar_zt[0] * rad[0] ** 2,
         ]
     else:
         m_bc[1, :] = [
-            (1e0 + nu_bar_t[0]) * rad[0] ** 2,
-            -1e0 + nu_bar_t[0],
+            (1 + nu_bar_t[0]) * rad[0] ** 2,
+            -1 + nu_bar_t[0],
             nu_bar_zt[0] * rad[0] ** 2,
-            0e0,
-            0e0,
+            0,
+            0,
         ]
 
     m_bc[1, :] = np.ascontiguousarray(m_bc[1, :]) @ np.ascontiguousarray(m_tot[:, :, 0])
@@ -4908,14 +4889,14 @@ def extended_plane_strain(
         for jj in range(ii * n_radial_array, (ii + 1) * n_radial_array):
             rradius[jj] = rad[ii] + dradius * (jj - (n_radial_array * ii))
 
-            f_int_a_plot = 0.5e0 * f_lin_fac[ii] * (
+            f_int_a_plot = 0.5 * f_lin_fac[ii] * (
                 rad[ii + 1] ** 2 - rradius[jj] ** 2
             ) + f_rec_fac[ii] * np.log(rad[ii + 1] / (rradius[jj]))
-            f_int_b_plot = 0.25e0 * f_lin_fac[ii] * (
+            f_int_b_plot = 0.25 * f_lin_fac[ii] * (
                 rad[ii + 1] ** 4 - rradius[jj] ** 4
-            ) + 0.5e0 * f_rec_fac[ii] * (rad[ii + 1] ** 2 - rradius[jj] ** 2)
-            a_plot = a_layer - 0.5e0 / ey_bar_t[ii] * f_int_a_plot
-            b_plot = b_layer + 0.5e0 / ey_bar_t[ii] * f_int_b_plot
+            ) + 0.5 * f_rec_fac[ii] * (rad[ii + 1] ** 2 - rradius[jj] ** 2)
+            a_plot = a_layer - 0.5 / ey_bar_t[ii] * f_int_a_plot
+            b_plot = b_layer + 0.5 / ey_bar_t[ii] * f_int_b_plot
 
             # Radial displacement
             r_deflect[jj] = a_plot * rradius[jj] + b_plot / rradius[jj]
@@ -5010,12 +4991,12 @@ def plane_stress(nu, rad, ey, j, nlayers, n_radial_array):
     kk = ey / (1 - nu**2)
 
     # Lorentz forces parameterisation coeficients (array equation)
-    alpha = 0.5e0 * constants.RMU0 * j**2 / kk
+    alpha = 0.5 * constants.RMU0 * j**2 / kk
 
-    inner_layer_curr = 0.0e0
+    inner_layer_curr = 0.0
     for ii in range(nlayers):
         beta[ii] = (
-            0.5e0
+            0.5
             * constants.RMU0
             * j[ii]
             * (inner_layer_curr - np.pi * j[ii] * rad[ii] ** 2)
@@ -5030,32 +5011,32 @@ def plane_stress(nu, rad, ey, j, nlayers, n_radial_array):
     # ***
 
     # Null radial stress at R(1)
-    aa[0, 0] = kk[0] * (1.0e0 + nu[0])
-    aa[0, 1] = -kk[0] * (1.0e0 - nu[0]) / (rad[0] ** 2)
+    aa[0, 0] = kk[0] * (1.0 + nu[0])
+    aa[0, 1] = -kk[0] * (1.0 - nu[0]) / (rad[0] ** 2)
 
     # Inter-layer boundary conditions
     if nlayers != 1:
         for ii in range(nlayers - 1):
             # Continuous radial normal stress at R(ii+1)
-            aa[2 * ii + 1, 2 * ii] = kk[ii] * (1.0e0 + nu[ii])
-            aa[2 * ii + 1, 2 * ii + 1] = -kk[ii] * (1.0e0 - nu[ii]) / rad[ii + 1] ** 2
-            aa[2 * ii + 1, 2 * ii + 2] = -kk[ii + 1] * (1.0e0 + nu[ii + 1])
+            aa[2 * ii + 1, 2 * ii] = kk[ii] * (1.0 + nu[ii])
+            aa[2 * ii + 1, 2 * ii + 1] = -kk[ii] * (1.0 - nu[ii]) / rad[ii + 1] ** 2
+            aa[2 * ii + 1, 2 * ii + 2] = -kk[ii + 1] * (1.0 + nu[ii + 1])
             aa[2 * ii + 1, 2 * ii + 3] = (
-                kk[ii + 1] * (1.0e0 - nu[ii + 1]) / rad[ii + 1] ** 2
+                kk[ii + 1] * (1.0 - nu[ii + 1]) / rad[ii + 1] ** 2
             )
 
             # Continuous displacement at R(ii+1)
             aa[2 * ii + 2, 2 * ii] = rad[ii + 1]
-            aa[2 * ii + 2, 2 * ii + 1] = 1.0e0 / rad[ii + 1]
+            aa[2 * ii + 2, 2 * ii + 1] = 1.0 / rad[ii + 1]
             aa[2 * ii + 2, 2 * ii + 2] = -rad[ii + 1]
-            aa[2 * ii + 2, 2 * ii + 3] = -1.0e0 / rad[ii + 1]
+            aa[2 * ii + 2, 2 * ii + 3] = -1.0 / rad[ii + 1]
 
     # Radial stress = 0
     aa[2 * (nlayers - 1) + 1, 2 * (nlayers - 1)] = kk[nlayers - 1] * (
-        1.0e0 + nu[nlayers - 1]
+        1.0 + nu[nlayers - 1]
     )
     aa[2 * (nlayers - 1) + 1, 2 * (nlayers - 1) + 1] = (
-        -kk[nlayers - 1] * (1.0e0 - nu[nlayers - 1]) / rad[nlayers] ** 2
+        -kk[nlayers - 1] * (1.0 - nu[nlayers - 1]) / rad[nlayers] ** 2
     )
     # ***
 
@@ -5063,8 +5044,8 @@ def plane_stress(nu, rad, ey, j, nlayers, n_radial_array):
     # ***
     # Null radial stress at R(1)
     bb[0] = -kk[0] * (
-        0.125e0 * alpha[0] * (3.0e0 + nu[0]) * rad[0] ** 2
-        + 0.5e0 * beta[0] * (1.0e0 + (1.0e0 + nu[0]) * np.log(rad[0]))
+        0.125 * alpha[0] * (3.0 + nu[0]) * rad[0] ** 2
+        + 0.5 * beta[0] * (1.0 + (1.0 + nu[0]) * np.log(rad[0]))
     )
 
     # Inter-layer boundary conditions
@@ -5072,29 +5053,27 @@ def plane_stress(nu, rad, ey, j, nlayers, n_radial_array):
         for ii in range(nlayers - 1):
             # Continuous radial normal stress at R[ii+1]
             bb[2 * ii + 1] = -kk[ii] * (
-                0.125e0 * alpha[ii] * (3.0e0 + nu[ii]) * rad[ii + 1] ** 2
-                + 0.5e0 * beta[ii] * (1.0e0 + (1.0e0 + nu[ii]) * np.log(rad[ii + 1]))
+                0.125 * alpha[ii] * (3.0 + nu[ii]) * rad[ii + 1] ** 2
+                + 0.5 * beta[ii] * (1.0 + (1.0 + nu[ii]) * np.log(rad[ii + 1]))
             ) + kk[ii + 1] * (
-                0.125e0 * alpha[ii + 1] * (3.0e0 + nu[ii + 1]) * rad[ii + 1] ** 2
-                + 0.5e0
-                * beta[ii + 1]
-                * (1.0e0 + (1.0e0 + nu[ii + 1]) * np.log(rad[ii + 1]))
+                0.125 * alpha[ii + 1] * (3.0 + nu[ii + 1]) * rad[ii + 1] ** 2
+                + 0.5 * beta[ii + 1] * (1.0 + (1.0 + nu[ii + 1]) * np.log(rad[ii + 1]))
             )
 
             # Continuous displacement at R(ii+1)
             bb[2 * ii + 2] = (
-                -0.125e0 * alpha[ii] * rad[ii + 1] ** 3
-                - 0.5e0 * beta[ii] * rad[ii + 1] * np.log(rad[ii + 1])
-                + 0.125e0 * alpha[ii + 1] * rad[ii + 1] ** 3
-                + 0.5e0 * beta[ii + 1] * rad[ii + 1] * np.log(rad[ii + 1])
+                -0.125 * alpha[ii] * rad[ii + 1] ** 3
+                - 0.5 * beta[ii] * rad[ii + 1] * np.log(rad[ii + 1])
+                + 0.125 * alpha[ii + 1] * rad[ii + 1] ** 3
+                + 0.5 * beta[ii + 1] * rad[ii + 1] * np.log(rad[ii + 1])
             )
 
     # Null radial stress at R(nlayers+1)
     bb[2 * (nlayers - 1) + 1] = -kk[nlayers - 1] * (
-        0.125e0 * alpha[nlayers - 1] * (3.0e0 + nu[nlayers - 1]) * rad[nlayers] ** 2
-        + 0.5e0
+        0.125 * alpha[nlayers - 1] * (3.0 + nu[nlayers - 1]) * rad[nlayers] ** 2
+        + 0.5
         * beta[nlayers - 1]
-        * (1.0e0 + (1.0e0 + nu[nlayers - 1]) * np.log(rad[nlayers]))
+        * (1.0 + (1.0 + nu[nlayers - 1]) * np.log(rad[nlayers]))
     )
     # ***
 
@@ -5146,26 +5125,26 @@ def plane_stress(nu, rad, ey, j, nlayers, n_radial_array):
 
             # Radial stress radial distribution [Pa]
             sigr[jj] = kk[ii] * (
-                (1.0e0 + nu[ii]) * c1[ii]
-                - ((1.0e0 - nu[ii]) * c2[ii]) / rad_c**2
-                + 0.125e0 * (3.0e0 + nu[ii]) * alpha[ii] * rad_c**2
-                + 0.5e0 * beta[ii] * (1.0e0 + (1.0e0 + nu[ii]) * np.log(rad_c))
+                (1.0 + nu[ii]) * c1[ii]
+                - ((1.0 - nu[ii]) * c2[ii]) / rad_c**2
+                + 0.125 * (3.0 + nu[ii]) * alpha[ii] * rad_c**2
+                + 0.5 * beta[ii] * (1.0 + (1.0 + nu[ii]) * np.log(rad_c))
             )
 
             # Radial stress radial distribution [Pa]
             sigt[jj] = kk[ii] * (
-                (1.0e0 + nu[ii]) * c1[ii]
-                + (1.0e0 - nu[ii]) * c2[ii] / rad_c**2
-                + 0.125e0 * (1.0e0 + 3.0e0 * nu[ii]) * alpha[ii] * rad_c**2
-                + 0.5e0 * beta[ii] * (nu[ii] + (1.0e0 + nu[ii]) * np.log(rad_c))
+                (1.0 + nu[ii]) * c1[ii]
+                + (1.0 - nu[ii]) * c2[ii] / rad_c**2
+                + 0.125 * (1.0 + 3.0 * nu[ii]) * alpha[ii] * rad_c**2
+                + 0.5 * beta[ii] * (nu[ii] + (1.0 + nu[ii]) * np.log(rad_c))
             )
 
             #  Deflection [m]
             r_deflect[jj] = (
                 c1[ii] * rad_c
                 + c2[ii] / rad_c
-                + 0.125e0 * alpha[ii] * rad_c**3
-                + 0.5e0 * beta[ii] * rad_c * np.log(rad_c)
+                + 0.125 * alpha[ii] * rad_c**3
+                + 0.5 * beta[ii] * rad_c * np.log(rad_c)
             )
 
     return sigr, sigt, r_deflect, rradius

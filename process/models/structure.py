@@ -31,9 +31,9 @@ def _fence_and_intercoil_mass(
         1.4e6
         * (ai / 2.2e7)
         * b0
-        / 4.85e0
+        / 4.85
         * (dr_tf_inner_bore + dr_tf_outboard + dr_tf_inboard) ** 2
-        / 50.0e0
+        / 50.0
     )
     if np.isinf(aintmass):
         logger.error("aintmass is inf. Kludging to 1e10.")
@@ -58,7 +58,7 @@ def _coil_gravity_mass(coilmass: float, r0: float) -> float:
     """Calculate coil gravity support mass in kg."""
     dens = 7.8e3
     sigal = 2.5e7
-    return coilmass * (r0 / 6.0e0) * 9.1e0 * 9.807e0 * dens / sigal
+    return coilmass * (r0 / 6.0) * 9.1 * 9.807 * dens / sigal
 
 
 def _torus_leg_mass(
@@ -69,7 +69,7 @@ def _torus_leg_mass(
     sigal = 2.5e7
     # Gravity support masses scaled from Spears algorithms (9/90).
     ws1 = coolant + first_wall + blanket + shield + divertor
-    gsm1 = 5.0e0 * 9.807e0 * ws1 * dens / sigal
+    gsm1 = 5.0 * 9.807 * ws1 * dens / sigal
     return ws1, gsm1
 
 
@@ -85,9 +85,9 @@ def _ring_support_masses(
     """Calculate ring beam and leg masses in kg."""
     dens = 7.8e3
     ws2 = ws1 + tfmass + pfmass + aintmass + clgsmass
-    gsm2 = 1.0e-3 * 34.77e0 * (r0 + 1.0e0) * math.sqrt(0.001e0 * ws2) * dens
+    gsm2 = 1.0e-3 * 34.77 * (r0 + 1.0) * math.sqrt(0.001 * ws2) * dens
     # Ring legs (JG: this term may be too big, need to check).
-    gsm3 = 1.0e-6 * 0.3e0 * (tfhmax + 2.0e0) * ws2 * dens
+    gsm3 = 1.0e-6 * 0.3 * (tfhmax + 2.0) * ws2 * dens
     return gsm2, gsm3
 
 
