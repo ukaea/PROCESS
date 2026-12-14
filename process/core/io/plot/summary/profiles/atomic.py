@@ -779,7 +779,7 @@ def plot_plasma_equilibration_power_density_profile(
     )
 
     axis.set_yscale("log")
-    axis.set_ylabel("Equilibration Power Density [MW/m^3]")
+    axis.set_ylabel("Equilibration Power Density [MW/m³]")
     axis.set_xlabel("$\\rho \\ [r/a]$")
     axis.grid(True, which="both", linestyle="--", alpha=0.5)
     axis.minorticks_on()

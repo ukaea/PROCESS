@@ -513,6 +513,7 @@ def main_plot(
     plot_detailed_plasma_parameters(
         pages["detailed_params"].add_subplot(233), mfile=m_file, scan=scan
     )
+    pages["detailed_params"].subplots_adjust(wspace=0.45)
 
     ax_electron_freq = _add_page("freq").add_subplot(211)
     plot_electron_frequency_profile(ax_electron_freq, m_file, scan)
