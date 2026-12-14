@@ -1,7 +1,6 @@
 """Module containing vacuum system routines"""
 
 import logging
-import math
 
 import numpy as np
 
@@ -14,6 +13,8 @@ from process.models.build import FwBlktVVShape
 from process.models.engineering.ivc_functions import dshellvol, eshellvol
 
 logger = logging.getLogger(__name__)
+
+_INITIAL_GOVERNING_SPECIES = 1
 
 
 def _steady_pump_count(fuelling, pump_throughput):
@@ -32,7 +33,7 @@ def _pumpdown_count(
     plasma_area, outgasfactor, base_pressure, dwell, outgasindex, pumpspeed
 ):
     """Calculate the number of pumps required for pump-down."""
-    wallarea = (plasma_area / 1084.0e0) * 2000.0e0
+    wallarea = (plasma_area / 1084.0) * 2000.0
     pumpdownspeed = (outgasfactor * wallarea / base_pressure) * dwell ** (-outgasindex)
     return pumpdownspeed / pumpspeed
 
@@ -69,33 +70,37 @@ def vacuum_simple(
 
 def _fuel_gas_load(fuelling, fuel_mass, atomic_mass):
     """Calculate the total fuel gas load (kg/s)."""
-    return 2.0e0 * fuelling * fuel_mass * atomic_mass
+    return 2.0 * fuelling * fuel_mass * atomic_mass
+
+
+def _radius_inside_layer(outer_radius: float, radial_thickness: float) -> float:
+    """Subtract a layer or gap from an outer radius (m)."""
+    return outer_radius - radial_thickness
+
+
+def _rounded_pump_count(pump_count: float) -> int:
+    """Round the legacy high-vacuum pump count to an integer."""
+    return np.floor(pump_count + 0.5)
 
 
 def _dwell_pumping_speed(volume, tpump, pend, pstart):
     """Calculate the pump-down speed between burns (m³/s)."""
-    return volume / tpump * math.log(pend / pstart)
+    return volume / tpump * np.log(pend / pstart)
 
 
-def _pumping_time(i_vac_pump_dwell, t_plant_pulse_dwell, t_precharge):
-    """Calculate the allowable pumping time between burns (s)."""
-    match i_vac_pump_dwell:
-        case 1:
-            tpump = t_precharge
-        case 2:
-            tpump = t_plant_pulse_dwell + t_precharge
-        case _:
-            tpump = t_plant_pulse_dwell
-    tpump = t_precharge if t_plant_pulse_dwell == 0 else t_plant_pulse_dwell
-    return tpump  # noqa: RET504
+def _dwell_with_precharge(dwell: float, precharge: float) -> float:
+    """Calculate the combined dwell and coil-precharge time (s)."""
+    return dwell + precharge
 
 
-def _duct_area_limit(ntf, r0, aw, ritf, thcsh):
-    """Calculate available duct area and equivalent diameter."""
-    theta = math.pi / ntf
-    a1max = (r0 + aw - ritf - thcsh / math.tan(theta)) ** 2 * math.tan(theta)
-    d1max = math.sqrt(4.0 * a1max / math.pi)
-    return a1max, d1max
+def _duct_area_check(
+    ntf: int, r0: float, aw: float, ritf: float, thcsh: float, aperture_area: float
+) -> tuple[bool, float]:
+    """Check inter-coil area and calculate its equivalent diameter (m)."""
+    theta = np.pi / ntf
+    a1max = (r0 + aw - ritf - thcsh / np.tan(theta)) ** 2 * np.tan(theta)
+    d1max = np.sqrt(4.0 * a1max / np.pi)
+    return aperture_area < a1max, d1max
 
 
 def _newton_relative_change(diameter, next_diameter):
@@ -103,17 +108,39 @@ def _newton_relative_change(diameter, next_diameter):
     return abs((diameter - next_diameter) / diameter)
 
 
+def _newton_converged(relative_change: float) -> bool:
+    """Check whether the Newton diameter change is within tolerance."""
+    return relative_change <= 0.01
+
+
+def _legacy_pump_preparation(
+    pfusmw: float,
+    n_tf_coils: float,
+    gasld: float,
+    qtorus: float,
+    thshldi: float,
+    ndiv: int,
+) -> tuple[float, int, float, float, int]:
+    """Calculate fusion power (W), TF count, D-T feed, coil shielding and ducts."""
+    pfus = pfusmw * 1.0e6
+    ntf = int(n_tf_coils)
+    frate = gasld + qtorus * 6.64e-27
+    thcsh = thshldi / 3.0
+    nduct = ntf * ndiv
+    return pfus, ntf, frate, thcsh, nduct
+
+
 def _base_pumping_load(plasma_sarea, aw, dsol, outgrat_fw, base_pressure):
     """Calculate outgassing and the required base-pressure pumping speed."""
     area = plasma_sarea * (aw + dsol) / aw
-    ogas = outgrat_fw * area * 10.0e0
+    ogas = outgrat_fw * area * 10.0
     return ogas, ogas / base_pressure
 
 
 def _burn_pumping_load(nplasma, k, temperature, plasma_vol, aw, dsol):
     """Calculate end and start pressures and chamber volume."""
-    pend = 0.5e0 * nplasma * k * temperature
-    pstart = 0.01e0 * pend
+    pend = 0.5 * nplasma * k * temperature
+    pstart = 0.01 * pend
     volume = plasma_vol * (aw + dsol) * (aw + dsol) / (aw * aw)
     return pend, pstart, volume
 
@@ -123,23 +150,69 @@ def _fuel_pumping_loads(pfus, frate, pressure):
     source = pfus * 1.47e-09
     fhe = source / (frate * 4.985e5)
     helium_speed = source / pressure / fhe
-    fuel_speed = (frate * 4.985e5 - source) / (pressure * (1.0e0 - fhe))
+    fuel_speed = (frate * 4.985e5 - source) / (pressure * (1.0 - fhe))
     return fhe, helium_speed, fuel_speed
 
 
-def _duct_candidate(nduct, sp_i, pumpn, cmax, xmult_i, xmult_max):
-    """Calculate the net pumping speed available for one gas species."""
-    return nduct / (1.0e0 / sp_i / pumpn + 1.0e0 / cmax * xmult_i / xmult_max)
+def _duct_lengths(thshldo: float, thtf: float) -> tuple[float, float, float, float]:
+    """Calculate the passage, duct sections and total duct length (m)."""
+    l1 = thshldo + thtf  # Length of passage from divertor to ducts (m)
+    l2 = thshldo + 4.0  # Length of ducts from divertor passage to elbow (m)
+    l3 = 2.0  # Length of ducts from elbow to hi-vac pumps (m)
+    return l1, l2, l3, l1 + l2 + l3
 
 
-def _duct_requirements(s_i, nduct, sp_i, pumpn):
-    """Calculate the per-duct pump count and required conductance."""
-    ccc = 2.0e0 * s_i / nduct
-    pumpn1 = 1.0e0 / (sp_i * (nduct / s_i - 1.0e0 / ccc))
-    pumpn2 = 1.01e0 * s_i / (sp_i * nduct)
-    pumpn = max(pumpn, pumpn1, pumpn2)
-    ceff = 1.0e0 / (nduct / s_i - 1.0e0 / (sp_i * pumpn))
-    return pumpn, ceff
+def _next_duct_candidate(
+    previous_species: int,
+    nduct: int,
+    pumpn: float,
+    cmax: float,
+    s: list[float],
+    sp: list[float],
+    xmult: list[float],
+) -> tuple[int, float, float] | None:
+    """Find the next gas species that needs a duct solve.
+
+    Return its index, per-duct pump count and required conductance, or
+    ``None`` if the remaining species are already served. Before the
+    first solve, ``previous_species`` is -1.
+    """
+    governing_species = (
+        _INITIAL_GOVERNING_SPECIES if previous_species == -1 else previous_species
+    )
+    xmult_max = xmult[governing_species]
+    for i in range(previous_species + 1, 4):
+        sp_i = sp[i]
+        xmult_i = xmult[i]
+        available_speed = nduct / (1.0 / sp_i / pumpn + 1.0 / cmax * xmult_i / xmult_max)
+        s_i = s[i]
+        if available_speed > s_i:
+            continue
+
+        ccc = 2.0 * s_i / nduct
+        pumpn1 = 1.0 / (sp_i * (nduct / s_i - 1.0 / ccc))
+        pumpn2 = 1.01 * s_i / (sp_i * nduct)
+        next_pumpn = max(pumpn, pumpn1, pumpn2)
+        conductance = 1.0 / (nduct / s_i - 1.0 / (sp_i * next_pumpn))
+        return i, next_pumpn, conductance
+    return None
+
+
+def _pump_count_with_regeneration(
+    pump_count: float, regeneration_multiplier: float = 2.0
+) -> float:
+    """Calculate the installed count including pumps reserved for regeneration."""
+    return pump_count * regeneration_multiplier
+
+
+def _reduced_duct_conductance(conductance: float) -> float:
+    """Reduce duct conductance for the next area-limit retry."""
+    return conductance * 0.9
+
+
+def _duct_conductance_too_low(conductance: float, required_speed: float) -> bool:
+    """Check whether conductance has reached the retry floor."""
+    return conductance <= (1.1 * required_speed)
 
 
 def _provided_pumping_speeds(ceff1, xmult_max, xmult, sp, pumpn):
@@ -149,10 +222,27 @@ def _provided_pumping_speeds(ceff1, xmult_max, xmult, sp, pumpn):
     ]
 
 
+def _installed_duct_performance(
+    pumpn: float,
+    nduct: int,
+    d: np.ndarray,
+    ceff: np.ndarray,
+    imax: int,
+    xmult: list[float],
+    sp: list[float],
+) -> tuple[float, float, list[float]]:
+    """Calculate total pump count, outlet diameter (m) and net gas speeds (m³/s)."""
+    total_pumpn = pumpn * nduct
+    dout = d[imax] * 1.2
+    ceff1 = ceff[imax] * nduct
+    snet = _provided_pumping_speeds(ceff1, xmult[imax], xmult, sp, total_pumpn)
+    return total_pumpn, dout, snet
+
+
 def _duct_costing(l1, ltot, diameter, thdsh, densh, fsolid):
     """Calculate duct length equivalent and shielding mass."""
-    dlscalc = l1 * diameter**1.4e0 + (ltot - l1) * (diameter * 1.2e0) ** 1.4e0
-    arsh = 0.25e0 * math.pi * ((diameter * 1.2e0 + thdsh) ** 2 - (diameter * 1.2e0) ** 2)
+    dlscalc = l1 * diameter**1.4 + (ltot - l1) * (diameter * 1.2) ** 1.4
+    arsh = 0.25 * np.pi * ((diameter * 1.2 + thdsh) ** 2 - (diameter * 1.2) ** 2)
     return dlscalc, arsh * (ltot - l1) * densh * fsolid
 
 
@@ -171,30 +261,23 @@ def _vessel_bottom(z_tf_inside_half, dz_shld_vv_gap, dz_vv_lower):
     return z_tf_inside_half - dz_shld_vv_gap - dz_vv_lower
 
 
-def _vessel_symmetric_height(z_bottom):
-    """Calculate the average half-height for a symmetric vessel (m)."""
-    z_top = z_bottom
-    return 0.5 * (z_top + z_bottom)
-
-
-def _vessel_asymmetric_height(
-    z_bottom, dz_blkt_upper, dz_shld_upper, z_plasma_xpoint_upper, radial_gaps
-):
-    """Calculate the average half-height for an asymmetric vessel (m)."""
-    (
-        dr_fw_plasma_gap_inboard,
-        dr_fw_plasma_gap_outboard,
-        dr_fw_inboard,
-        dr_fw_outboard,
-    ) = radial_gaps
+def _vessel_asymmetric_top(
+    dz_blkt_upper: float,
+    dz_shld_upper: float,
+    z_plasma_xpoint_upper: float,
+    dr_fw_plasma_gap_inboard: float,
+    dr_fw_plasma_gap_outboard: float,
+    dr_fw_inboard: float,
+    dr_fw_outboard: float,
+) -> float:
+    """Calculate the upper half-height of an asymmetric vessel (m)."""
     z_top = z_plasma_xpoint_upper + 0.5 * (
         dr_fw_plasma_gap_inboard
         + dr_fw_plasma_gap_outboard
         + dr_fw_inboard
         + dr_fw_outboard
     )
-    z_top = z_top + dz_blkt_upper + dz_shld_upper
-    return 0.5 * (z_top + z_bottom)
+    return z_top + dz_blkt_upper + dz_shld_upper
 
 
 def _dshaped_vessel_volumes(
@@ -220,17 +303,18 @@ def _dshaped_vessel_volumes(
 
 
 def _elliptical_vessel_volumes(
-    plasma_geometry,
+    rmajor,
+    rminor,
+    triang,
     r_shld_inboard_inner,
     r_shld_outboard_outer,
     dz_vv_half,
     dr_vv_inboard,
     dr_vv_outboard,
-    vertical_thicknesses,
+    dz_vv_upper,
+    dz_vv_lower,
 ):
     """Calculate inboard, outboard and total elliptical vessel volumes (m³)."""
-    rmajor, rminor, triang = plasma_geometry
-    dz_vv_upper, dz_vv_lower = vertical_thicknesses
     r_1 = rmajor - rminor * triang
     r_2 = r_1 - r_shld_inboard_inner
     r_3 = r_shld_outboard_outer - r_1
@@ -247,7 +331,7 @@ def _elliptical_vessel_volumes(
 
 def _newton_duct_step(d_i, l1, l2, l3, xmult_i, ceff_i) -> tuple[float, float]:
     """Calculate one Newton duct-diameter step and aperture area."""
-    a1 = 0.25 * math.pi * d_i * d_i  # Area of aperture and duct (m^2)
+    a1 = 0.25 * np.pi * d_i * d_i  # Area of aperture and duct (m^2)
     a2 = 1.44 * a1
     a3 = a2
     k1 = 4 / 3 * d_i / (l1 + 4 / 3 * d_i)
@@ -286,23 +370,22 @@ def _newton_method_duct_diameter(
     converged = True
 
     while True:
-        d_i = type(d_i)(1.0e0)
+        d_i = type(d_i)(1.0)
         for _ in range(100):
             dnew, a1 = _newton_duct_step(d_i, l1, l2, l3, xmult_i, ceff_i)
             dd = _newton_relative_change(d_i, dnew)
             d_i = dnew
-            if dd <= 0.01:
+            if _newton_converged(dd):
                 break
         else:
-            # Logger statement used to be here.
             converged = False
 
-        a1max, d1max = _duct_area_limit(ntf, r0, aw, ritf, thcsh)
-        if a1 < a1max:
+        aperture_fits, d1max = _duct_area_check(ntf, r0, aw, ritf, thcsh, a1)
+        if aperture_fits:
             break
 
-        ceff_i *= 0.9
-        if ceff_i <= (1.1 * s_i):
+        ceff_i = _reduced_duct_conductance(ceff_i)
+        if _duct_conductance_too_low(ceff_i, s_i):
             nflag = 1
             break
     return d_i, ceff_i, nflag, d1max, converged
@@ -325,38 +408,25 @@ def vacuum(  # noqa: PLR0917
     ndiv,
     qtorus,
     gasld,
-    i_vacuum_pump_type,
-    i_vac_pump_dwell,
-    t_plant_pulse_dwell,
-    t_precharge,
+    sp,
+    tpump,
+    pump_multiplier,
     outgrat_fw,
     pres_vv_chamber_base,
     pres_div_chamber_burn,
     temp_vv_chamber_gas_burn_end,
 ):
     """Calculate the vacuum pumping-system parameters."""
-    dsol = 0.5e0 * (dr_fw_plasma_gap_inboard + dr_fw_plasma_gap_outboard)
+    dsol = np.mean([dr_fw_plasma_gap_inboard, dr_fw_plasma_gap_outboard])
     k = 1.38e-23
-    densh = 7900.0e0
-    fsolid = 0.9e0
-    pfus = pfusmw * 1.0e6
-    ntf = int(n_tf_coils)
-    frate = gasld + qtorus * 6.64e-27
-    thdsh = 0.0e0
-    thcsh = thshldi / 3.0e0
-    xmult = [1.0e0, 0.423e0, 0.378e0, 0.423e0]
-    nduct = ntf * ndiv
-    sp = (
-        [1.95, 1.8, 1.8, 1.8]
-        if VacuumPumpType(i_vacuum_pump_type) == VacuumPumpType.TURBOMOLECULAR
-        else [9.0, 25.0, 5.0, 25.0]
+    densh = 7900.0
+    fsolid = 0.9
+    pfus, ntf, frate, thcsh, nduct = _legacy_pump_preparation(
+        pfusmw, n_tf_coils, gasld, qtorus, thshldi, ndiv
     )
-    tpump = _pumping_time(i_vac_pump_dwell, t_plant_pulse_dwell, t_precharge)
-    pump_multiplier = (
-        2.0
-        if VacuumPumpType(i_vacuum_pump_type) == VacuumPumpType.COMPOUND_CRYOPUMP
-        else 1.0
-    )
+    thdsh = 0.0
+    # Conductance multipliers in N₂, D-T, He, D-T order.
+    xmult = [1.0, 0.423, 0.378, 0.423]
 
     ogas, base_speed = _base_pumping_load(
         plasma_sarea, aw, dsol, outgrat_fw, pres_vv_chamber_base
@@ -370,34 +440,31 @@ def vacuum(  # noqa: PLR0917
     )
     s.extend((helium_speed, fuel_speed))
 
-    imax = 1
-    cmax = 0.01e0
-    pumpn = 1.0e0
-    l1 = thshldo + thtf
-    l2 = thshldo + 4.0e0
-    l3 = 2.0e0
-    ltot = l1 + l2 + l3
+    imax = _INITIAL_GOVERNING_SPECIES
+    cmax = 0.01
+    pumpn = 1.0
+    l1, l2, l3, ltot = _duct_lengths(thshldo, thtf)
     ceff = np.full(4, 1e-6)
     d = np.full(4, 1e-6)
     converged = True
 
-    for i in range(4):
-        sss = _duct_candidate(nduct, sp[i], pumpn, cmax, xmult[i], xmult[imax])
-        if sss > s[i]:
-            continue
+    i = -1
+    while i < 3:
+        candidate = _next_duct_candidate(i, nduct, pumpn, cmax, s, sp, xmult)
+        if candidate is None:
+            break
+        i, pumpn, ceff_i = candidate
         imax = i
-        pumpn, ceff_i = _duct_requirements(s[i], nduct, sp[i], pumpn)
         d[i], ceff[i], nflag, d1max, duct_converged = _newton_method_duct_diameter(
             d[i], s[i], xmult[i], l1, l2, l3, ntf, r0, aw, ritf, thcsh, ceff_i
         )
         converged = converged and duct_converged
         cmax = ceff[i]
 
-    pumpn *= nduct
-    dout = d[imax] * 1.2e0
-    ceff1 = ceff[imax] * nduct
-    snet = _provided_pumping_speeds(ceff1, xmult[imax], xmult, sp, pumpn)
-    pumpn *= pump_multiplier
+    pumpn, dout, snet = _installed_duct_performance(
+        pumpn, nduct, d, ceff, imax, xmult, sp
+    )
+    pumpn = _pump_count_with_regeneration(pumpn, pump_multiplier)
     dlscalc, mvdsh = _duct_costing(l1, ltot, d[imax], thdsh, densh, fsolid)
     dimax = d[imax]
     return (
@@ -454,7 +521,7 @@ class Vacuum(Model):
         """
         # (should be) NBI gas load (deuterons/second)
 
-        qtorus = 0.0e0
+        qtorus = 0.0
 
         #  Total fuel gas load (kg/s)
         #  2 nuclei * nucleus-pairs/sec * mass/nucleus
@@ -489,9 +556,12 @@ class Vacuum(Model):
                     bld.dr_shld_outboard,
                     bld.dr_shld_inboard,
                     bld.dr_tf_inboard,
-                    bld.r_shld_inboard_inner
-                    - bld.dr_shld_vv_gap_inboard
-                    - bld.dr_vv_inboard,
+                    _radius_inside_layer(
+                        _radius_inside_layer(
+                            bld.r_shld_inboard_inner, bld.dr_shld_vv_gap_inboard
+                        ),
+                        bld.dr_vv_inboard,
+                    ),
                     self.data.tfcoil.n_tf_coils,
                     self.data.times.t_plant_pulse_dwell,
                     phy.nd_plasma_electrons_vol_avg,
@@ -501,7 +571,7 @@ class Vacuum(Model):
                     output=output,
                 )
                 # MDK pumpn is real: convert to integer by rounding.
-                vp.n_vac_pumps_high = math.floor(pumpn + 0.5e0)
+                vp.n_vac_pumps_high = _rounded_pump_count(pumpn)
             case "simple":
                 n_iter_vacuum_pumps, npumpdown, vp.n_iter_vacuum_pumps = vacuum_simple(
                     self.data.physics.molflow_plasma_fuelling,
@@ -524,31 +594,6 @@ class Vacuum(Model):
                 ProcessValueError(
                     f"i_vacuum_pumping is invalid: {self.data.vacuum.i_vacuum_pumping}"
                 )
-
-    def vacuum_simple(self, output=False) -> float:
-        """Simple model of vacuum pumping system
-
-        Returns
-        -------
-        npump :
-            Number of pumps for pumpdown and steady-state.
-        """
-        n_iter_vacuum_pumps, npumpdown, npump = vacuum_simple(
-            self.data.physics.molflow_plasma_fuelling,
-            self.data.vacuum.molflow_vac_pumps,
-            self.data.vacuum.volflow_vac_pumps_max,
-            self.data.vacuum.f_a_vac_pump_port_plasma_surface,
-            self.data.vacuum.f_volflow_vac_pumps_impedance,
-            self.data.physics.a_plasma_surface,
-            self.data.tfcoil.n_tf_coils,
-            self.data.vacuum.outgasfactor,
-            self.data.vacuum.pres_vv_chamber_base,
-            self.data.times.t_plant_pulse_dwell,
-            self.data.vacuum.outgasindex,
-        )
-        if output:
-            self._vacuum_simple_output(n_iter_vacuum_pumps, npumpdown, npump)
-        return npump
 
     def _vacuum_simple_output(self, n_iter_vacuum_pumps, npumpdown, npump):
         process_output.oheadr(self.outfile, "Vacuum System")
@@ -619,6 +664,25 @@ class Vacuum(Model):
         output,
     ):
         """Calculate the vacuum-system parameters with the pure kernel."""
+        pump_type = VacuumPumpType(self.data.vacuum.i_vacuum_pump_type)
+        sp = (
+            [1.95, 1.8, 1.8, 1.8]
+            if pump_type == VacuumPumpType.TURBOMOLECULAR
+            else [9.0, 25.0, 5.0, 25.0]
+        )
+        # Cryopump regeneration requires twice the installed pump count.
+        pump_multiplier = 2.0 if pump_type == VacuumPumpType.COMPOUND_CRYOPUMP else 1.0
+        t_precharge = self.data.times.t_plant_pulse_coil_precharge
+        match self.data.vacuum.i_vac_pump_dwell:
+            case 1:
+                tpump = t_precharge
+            case 2:
+                tpump = _dwell_with_precharge(t_plant_pulse_dwell, t_precharge)
+            case _:
+                tpump = t_plant_pulse_dwell
+        if t_plant_pulse_dwell == 0:
+            tpump = t_precharge
+
         (pumpn, nduct, dlscalc, mvdsh, dimax, converged, output_values) = vacuum(
             pfusmw,
             r0,
@@ -636,10 +700,9 @@ class Vacuum(Model):
             ndiv,
             qtorus,
             gasld,
-            self.data.vacuum.i_vacuum_pump_type,
-            self.data.vacuum.i_vac_pump_dwell,
-            t_plant_pulse_dwell,
-            self.data.times.t_plant_pulse_coil_precharge,
+            sp,
+            tpump,
+            pump_multiplier,
             self.data.vacuum.outgrat_fw,
             self.data.vacuum.pres_vv_chamber_base,
             self.data.vacuum.pres_div_chamber_burn,
@@ -916,7 +979,7 @@ class VacuumVessel(Model):
                 self.data.blanket.vol_vv_inboard,
                 self.data.blanket.vol_vv_outboard,
                 self.data.fwbs.vol_vv,
-            ) = self.calculate_dshaped_vessel_volumes(
+            ) = _dshaped_vessel_volumes(
                 r_shld_inboard_inner=self.data.build.r_shld_inboard_inner,
                 r_shld_outboard_outer=self.data.build.r_shld_outboard_outer,
                 dz_vv_half=self.data.blanket.dz_vv_half,
@@ -930,7 +993,7 @@ class VacuumVessel(Model):
                 self.data.blanket.vol_vv_inboard,
                 self.data.blanket.vol_vv_outboard,
                 self.data.fwbs.vol_vv,
-            ) = self.calculate_elliptical_vessel_volumes(
+            ) = _elliptical_vessel_volumes(
                 rmajor=self.data.physics.rmajor,
                 rminor=self.data.physics.rminor,
                 triang=self.data.physics.triang,
@@ -994,106 +1057,17 @@ class VacuumVessel(Model):
         """
         z_bottom = _vessel_bottom(z_tf_inside_half, dz_shld_vv_gap, dz_vv_lower)
         if n_divertors == 2:
-            return _vessel_symmetric_height(z_bottom)
-        return _vessel_asymmetric_height(
-            z_bottom,
+            return z_bottom
+        z_top = _vessel_asymmetric_top(
             dz_blkt_upper,
             dz_shld_upper,
             z_plasma_xpoint_upper,
-            (
-                dr_fw_plasma_gap_inboard,
-                dr_fw_plasma_gap_outboard,
-                dr_fw_inboard,
-                dr_fw_outboard,
-            ),
+            dr_fw_plasma_gap_inboard,
+            dr_fw_plasma_gap_outboard,
+            dr_fw_inboard,
+            dr_fw_outboard,
         )
-
-    @staticmethod
-    def calculate_dshaped_vessel_volumes(
-        r_shld_inboard_inner: float,
-        r_shld_outboard_outer: float,
-        dz_vv_half: float,
-        dr_vv_inboard: float,
-        dr_vv_outboard: float,
-        dz_vv_upper: float,
-        dz_vv_lower: float,
-    ) -> tuple[float, float, float]:
-        """Calculate volumes of D-shaped vacuum vessel segments
-
-        Parameters
-        ----------
-        r_shld_inboard_inner :
-
-        r_shld_outboard_outer :
-
-        dz_vv_half :
-
-        dr_vv_inboard :
-
-        dr_vv_outboard :
-
-        dz_vv_upper :
-
-        dz_vv_lower :
-
-        """
-        return _dshaped_vessel_volumes(
-            r_shld_inboard_inner,
-            r_shld_outboard_outer,
-            dz_vv_half,
-            dr_vv_inboard,
-            dr_vv_outboard,
-            dz_vv_upper,
-            dz_vv_lower,
-        )
-
-    @staticmethod
-    def calculate_elliptical_vessel_volumes(
-        rmajor: float,
-        rminor: float,
-        triang: float,
-        r_shld_inboard_inner: float,
-        r_shld_outboard_outer: float,
-        dz_vv_half: float,
-        dr_vv_inboard: float,
-        dr_vv_outboard: float,
-        dz_vv_upper: float,
-        dz_vv_lower: float,
-    ) -> tuple[float, float, float]:
-        """Calculate volumes of elliptical vacuum vessel segments
-
-        Parameters
-        ----------
-        rmajor :
-
-        rminor :
-
-        triang :
-
-        r_shld_inboard_inner :
-
-        r_shld_outboard_outer :
-
-        dz_vv_half :
-
-        dr_vv_inboard :
-
-        dr_vv_outboard :
-
-        dz_vv_upper :
-
-        dz_vv_lower :
-
-        """
-        return _elliptical_vessel_volumes(
-            (rmajor, rminor, triang),
-            r_shld_inboard_inner,
-            r_shld_outboard_outer,
-            dz_vv_half,
-            dr_vv_inboard,
-            dr_vv_outboard,
-            (dz_vv_upper, dz_vv_lower),
-        )
+        return np.mean([z_top, z_bottom])
 
     def output(self):
         """Output shield areas and volumes to log."""
