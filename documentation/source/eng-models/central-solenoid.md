@@ -27,19 +27,19 @@ This method calculates the CS geometry parameters. The CS is assumed to be a per
 1. The mean radius of the middle of the CS is given by:
 
     $$
-    \overbrace{r_{\text{CS,middle}}}^{\texttt{r_cs_middle}} = dr_{\text{bore}} + \frac{dr_{\text{CS}}}{2}
+    \overbrace{r_{\text{CS,middle}}}^{\texttt{r\_cs\_middle}} = dr_{\text{bore}} + \frac{dr_{\text{CS}}}{2}
     $$
 
 2. The half height of the CS is set relative to that of the inside height of the TF and can be scaled by changing the input value of `f_z_cs_tf_internal`:
 
     $$
-    \overbrace{z_{\text{CS,half}}}^{\texttt{z_cs_half}} = \overbrace{z_{\text{TF,inside-half}}}^{\texttt{z_tf_inside_half}} \times \texttt{f_z_cs_tf_internal}
+    \overbrace{z_{\text{CS,half}}}^{\texttt{z\_cs\_half}} = \overbrace{z_{\text{TF,inside-half}}}^{\texttt{z\_tf\_inside\_half}} \times \texttt{f\_z\_cs\_tf\_internal}
     $$
 
 3. The full height of the CS is thus simply given by
 
     $$
-    \overbrace{dz_{\text{CS}}}^{\texttt{dz_cs_full}} = z_{\text{CS,half}} \times 2
+    \overbrace{dz_{\text{CS}}}^{\texttt{dz\_cs\_full}} = z_{\text{CS,half}} \times 2
     $$
 
     Along with the upper and lower dimensions:
@@ -76,13 +76,13 @@ This method calculates the CS geometry parameters. The CS is assumed to be a per
 7. The full poloidal cross-sectional area is given by:
 
     $$
-    \overbrace{A_{\text{CS,poloidal}}}^{\texttt{a_cs_poloidal}} = dr_{\text{CS}} \times dz_{\text{CS}}
+    \overbrace{A_{\text{CS,poloidal}}}^{\texttt{a\_cs\_poloidal}} = dr_{\text{CS}} \times dz_{\text{CS}}
     $$
 
 8. The full top-down toroidal cross-sectional area is given by:
 
     $$
-    \overbrace{A_{\text{CS,toroidal}}}^{\texttt{a_cs_toroidal}} = \pi \left(r_{\text{CS,outer}}^2 - r_{\text{CS,inner}}^2 \right)
+    \overbrace{A_{\text{CS,toroidal}}}^{\texttt{a\_cs\_toroidal}} = \pi \left(r_{\text{CS,outer}}^2 - r_{\text{CS,inner}}^2 \right)
     $$
 
 ------------
@@ -99,22 +99,22 @@ The turn geometry is calculated as follows:
 1. The vertical height of the turn is given by:
 
     $$
-    dz_{\text{CS,turn}} = \sqrt{\frac{A_{\text{CS,turn}}}{\texttt{f_dr_dz_cs_turn}}}
+    dz_{\text{CS,turn}} = \sqrt{\frac{A_{\text{CS,turn}}}{\texttt{f\_dr\_dz\_cs\_turn}}}
     $$
 
-    $\texttt{f_dr_dz_cs_turn}$ is the intended length to height ratio of the turn
+    $\texttt{f\_dr\_dz\_cs\_turn}$ is the intended length to height ratio of the turn
 
 2. The radial width or length of the turn is now given by:
 
     $$
-    dr_{\text{CS,turn}} = \texttt{f_dr_dz_cs_turn} \times dz_{\text{CS,turn}}
+    dr_{\text{CS,turn}} = \texttt{f\_dr\_dz\_cs\_turn} \times dz_{\text{CS,turn}}
     $$
 
 3. The radius of the corners of the cable space is given by:
 
     $$
     r_{\text{CS,cable space corner}} = - \frac{dr_{\text{CS,turn}}-dz_{\text{CS,turn}}}{\pi}
-    + \sqrt{\left(\frac{dr_{\text{CS,turn}}-dz_{\text{CS,turn}}}{\pi}\right)^2+ \frac{dr_{\text{CS,turn}}dz_{\text{CS,turn}}(4-\pi)r_{\text{CS,turn corners}}^2 - (A_{\text{CS,turn}}\times \texttt{f_a_cs_turn_steel})}{\pi}}
+    + \sqrt{\left(\frac{dr_{\text{CS,turn}}-dz_{\text{CS,turn}}}{\pi}\right)^2+ \frac{dr_{\text{CS,turn}}dz_{\text{CS,turn}}(4-\pi)r_{\text{CS,turn corners}}^2 - (A_{\text{CS,turn}}\times \texttt{f\_a\_cs\_turn\_steel})}{\pi}}
     $$
 
 4. The thickness of the conduit around the cable space is given by:
@@ -134,11 +134,85 @@ The turn geometry is calculated as follows:
 
 ### CS Current Filaments | `place_cs_filaments()`
 
+For the start-up PF field fit, the CS is represented by
+`2 * n_cs_current_filaments` circular loops at `r_cs_middle`, equally spaced
+and symmetric about the midplane. Each carries an equal share of the
+beginning-of-pulse CS current. The PF currents are then fitted to cancel the
+field from these fixed filaments at points along the plasma midplane; see
+the [PF current calculation](pf-coil.md#start-up-cancellation).
+
 ----------
 
 ### General calculations | `ohcalc()`
 
+Once the currents are established, `ohcalc()` calculates the CS turn count and
+turn geometry, fields, stresses, conductor properties and associated masses.
+It evaluates the CS self-field and the contributions of the PF coils and
+plasma at the beginning of pulse and end of flat-top. These engineering
+calculations do not themselves solve the PF field-matching problem.
+
 -----------
+
+### Current and flux swing calculation
+
+`PFCoil.pfcoil()` determines the CS current waveform together with the PF
+currents. The inputs `j_cs_flat_top_end` and
+`f_j_cs_start_pulse_end_flat_top` specify the magnitude of the overall CS
+current density at end of flat-top and its positive beginning-of-pulse ratio,
+respectively. With the code's current sign convention, and writing
+$A_{\rm CS}$ for `a_cs_poloidal`,
+
+$$
+I_{\rm EOF}=-A_{\rm CS}j_{\rm EOF}, \qquad
+I_{\rm BOP}=-f_{\rm BOP}I_{\rm EOF}.
+$$
+
+The currents here are total ampere-turns. The code first estimates the
+plasma-linked flux from the equilibrium PF currents:
+
+$$
+\Psi_{\rm PF,eq}=\sum_i \frac{M_{i,p}}{N_i} I_{{\rm PF,eq},i},
+\qquad
+\Delta\Psi_{\rm CS}=-\texttt{vs\_plasma\_ramp\_required}-\Psi_{\rm PF,eq}.
+$$
+
+The sum is over individual PF coils, $M_{i,p}$ is the coil-to-plasma mutual
+inductance including coil turns, and $N_i$ is the coil's turn count. The
+physics model supplies `vs_plasma_ramp_required` as the sum of the plasma
+resistive and self-inductive ramp-up requirements. On the first call, before
+the inductance matrix and turn counts have been calculated, `pfcoil()` uses
+approximate initial values; later calls can use the matrix calculated by
+`induct()` on the preceding call.
+
+For `i_cs_use = 1`, the code estimates the CS current change during ramp-up as
+
+$$
+\Delta I_{\rm CS}=\frac{\Delta\Psi_{\rm CS}}{K_{\rm CS}},\qquad
+K_{\rm CS}=\frac{4\times10^{-7}\pi^2}{dz_{\rm CS}}
+\left(r_{\rm bore}^2+\frac{dr_{\rm CS}^2}{6}
++\frac{dr_{\rm CS}r_{\rm bore}}{2}\right).
+$$
+
+This is an approximate coupling coefficient used in the waveform calculation,
+not the CS/plasma mutual inductance subsequently calculated by `induct()`.
+The beginning-of-flat-top current and its ratio to the signed EOF current are
+
+$$
+I_{\rm BOF}=I_{\rm BOP}+\Delta I_{\rm CS}, \qquad
+\texttt{f\_j\_cs\_start\_end\_flat\_top}=\frac{I_{\rm BOF}}{I_{\rm EOF}}.
+$$
+
+The code warns if the absolute value of this ratio exceeds one. When
+`i_cs_use = 0`, the CS current change is set to zero and the code logs an error
+to flag that the volt-second calculation needs checking.
+
+After constructing the PF and CS waveforms, `induct()` and `vsec()` calculate
+the signed available flux changes for ramp-up and burn, including contributions
+from both PF coils and CS. The burn requirement is computed separately by the
+physics model from the loop voltage and the fusion-ramp plus burn durations.
+Thus meeting the ramp-up estimate alone does not establish that the full pulse
+has sufficient volt-seconds; the relevant PROCESS constraints and engineering
+limits must also be satisfied.
 
 ### Self peak bore magnetic field | `calculate_cs_bore_magnetic_field()`
 
