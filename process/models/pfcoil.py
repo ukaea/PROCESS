@@ -660,18 +660,6 @@ def _pf_plasma_vertical_edges(rminor: float, kappa: float) -> tuple[float, float
     return rminor * kappa, -rminor * kappa
 
 
-def _pf_sample_turn_current(
-    waveform: float, peak_per_turn: float, signed_coil_peak: float
-) -> float:
-    """Return the signed, waveform-scaled current per turn (A)."""
-    return waveform * np.copysign(peak_per_turn, signed_coil_peak)
-
-
-def _pf_sum_peak_current(total: float, peak_current_ma: float) -> float:
-    """Accumulate the absolute peak current (MA) of a winding."""
-    return total + abs(peak_current_ma)
-
-
 def _cs_near_density_limit(
     current_density: float, limit_factor: float, critical_density: float
 ) -> bool:
@@ -1568,16 +1556,10 @@ class PFCoil(Model):
             self.cs_coil.ohcalc()
 
         # Summation of weights and current
-        self.data.pf_coil.m_pf_coil_conductor_total = 0.0
-        self.data.pf_coil.m_pf_coil_structure_total = 0.0
-        self.data.pf_coil.cur_pf_cs_peak_sum_ma = 0.0
-
-        for i in range(self.data.pf_coil.n_cs_pf_coils):
-            pf.m_pf_coil_conductor_total += pf.m_pf_coil_conductor[i]
-            pf.m_pf_coil_structure_total += pf.m_pf_coil_structure[i]
-            pf.cur_pf_cs_peak_sum_ma = _pf_sum_peak_current(
-                pf.cur_pf_cs_peak_sum_ma, pf.c_pf_cs_coils_peak_ma[i]
-            )
+        n_coils = pf.n_cs_pf_coils
+        pf.m_pf_coil_conductor_total = np.sum(pf.m_pf_coil_conductor[:n_coils])
+        pf.m_pf_coil_structure_total = np.sum(pf.m_pf_coil_structure[:n_coils])
+        pf.cur_pf_cs_peak_sum_ma = np.sum(np.abs(pf.c_pf_cs_coils_peak_ma[:n_coils]))
 
         # Plasma size and shape
         z_upper, z_lower = _pf_plasma_vertical_edges(
@@ -1597,13 +1579,14 @@ class PFCoil(Model):
         # user-provided waveforms etc.
         # (c_pf_coil_turn_peak_input, f_j_cs_start_pulse_end_flat_top,
         #  f_j_cs_start_end_flat_top)
-        for k in range(6):  # time points
-            for i in range(self.data.pf_coil.n_pf_cs_plasma_circuits - 1):
-                pf.c_pf_coil_turn[i, k] = _pf_sample_turn_current(
-                    pf.f_c_pf_cs_peak_time_array[i, k],
-                    pf.c_pf_coil_turn_peak_input[i],
-                    pf.c_pf_cs_coils_peak_ma[i],
-                )
+        n_windings = pf.n_pf_cs_plasma_circuits - 1
+        signed_peak = np.copysign(
+            pf.c_pf_coil_turn_peak_input[:n_windings],
+            pf.c_pf_cs_coils_peak_ma[:n_windings],
+        )
+        pf.c_pf_coil_turn[:n_windings, :6] = (
+            pf.f_c_pf_cs_peak_time_array[:n_windings, :6] * signed_peak[:, None]
+        )
 
         # Plasma wave form
         self.data.pf_coil.c_pf_coil_turn[
@@ -3495,34 +3478,30 @@ def _cs_filaments(
     f_j_cs_start_pulse_end_flat_top: float,
     n_cs_current_filaments_total: int,
 ) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
-    """Return symmetric CS filament radii, heights (m) and currents (A)."""
+    """Return symmetric CS filament radii, heights (m) and currents (A).
+
+    Raises
+    ------
+    IndexError
+        If the mirrored filaments exceed the allocated filament slots.
+    """
     r_pf_cs_current_filaments = np.zeros(NFIXMX)
     z_pf_cs_current_filaments = np.zeros(NFIXMX)
     c_pf_cs_current_filaments = np.zeros(NFIXMX)
 
-    for filament in range(n_cs_current_filaments):
-        # Set the R coordinate of the filaments
-        r_pf_cs_current_filaments[filament] = r_cs_middle
-        r_pf_cs_current_filaments[filament + n_cs_current_filaments] = (
-            r_pf_cs_current_filaments[filament]
-        )
+    n = n_cs_current_filaments
+    if n > 0:
+        if 2 * n > NFIXMX:
+            raise IndexError("Too many CS current filaments")
 
-        # Set the Z coordinate of the filaments
-        z_pf_cs_current_filaments[filament] = (
-            z_cs_inside_half / n_cs_current_filaments * ((filament + 1) - 0.5)
-        )
-        z_pf_cs_current_filaments[
-            filament + n_cs_current_filaments
-        ] = -z_pf_cs_current_filaments[filament]
-
-        # Assign currents to the filaments
-        c_pf_cs_current_filaments[filament] = (
+        r_pf_cs_current_filaments[: 2 * n] = r_cs_middle
+        z = (z_cs_inside_half / n) * (np.arange(n) + 0.5)
+        z_pf_cs_current_filaments[:n] = z
+        z_pf_cs_current_filaments[n : 2 * n] = -z
+        c_pf_cs_current_filaments[: 2 * n] = (
             -c_cs_flat_top_end
             / n_cs_current_filaments_total
             * f_j_cs_start_pulse_end_flat_top
-        )
-        c_pf_cs_current_filaments[filament + n_cs_current_filaments] = (
-            c_pf_cs_current_filaments[filament]
         )
 
     return (
