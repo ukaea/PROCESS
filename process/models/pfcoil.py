@@ -266,12 +266,10 @@ def _cs_inductance_segments(
     radius: float, z_upper: float, count: int
 ) -> tuple[np.ndarray, np.ndarray, float]:
     """Return the centres and height (m) of equal segments of the CS winding."""
-    roh = np.zeros(count)
-    zoh = np.zeros(count)
-    roh[:] = radius
+    roh = np.full(count, radius)
+    zoh = np.arange(count)
     delzoh = _cs_full_height(z_upper) / count
-    for i in range(count):
-        zoh[i] = z_upper - delzoh * (0.5 + i)
+    zoh = z_upper - delzoh * (0.5 + zoh)
     return roh, zoh, delzoh
 
 
@@ -318,10 +316,7 @@ def _pf_field_inductance_sum(
 ) -> float:
     """Sum the first ``count`` mutual inductances seen at a coil (H)."""
     xc, _, _, _ = calculate_b_field_at_point(rc, zc, cc, rp, zp)
-    total = 0.0
-    for i in range(count):
-        total += xc[i]
-    return total
+    return xc[:count].sum()
 
 
 def _plasma_mutual_inductance(mean_inductance: float, turns: float) -> float:
@@ -421,10 +416,7 @@ def _pf_midplane_field_point_radii(
     """Return radial samples (m) across the plasma midplane."""
     step = 2.0 * rminor / (count - 1)
     first = rmajor - rminor
-    radii = np.zeros(count)
-    for i in range(count):
-        radii[i] = first + i * step
-    return radii
+    return first + np.arange(count) * step
 
 
 def _pf_st_divertor_current(aspect_ratio: float, plasma_current: float) -> float:
@@ -453,17 +445,11 @@ def _pf_flux_from_vertical_field(
     plasma_index: int,
 ) -> float:
     """Return PF vertical-field flux swing (V·s) in legacy coil order."""
-    pfflux = 0.0
-    nocoil = 0
-    for ccount in range(n_groups):
-        for _i in range(group_size[ccount]):
-            pfflux += (
-                equilibrium_current[ccount]
-                * mutual_inductance[nocoil, plasma_index]
-                / turns[nocoil]
-            )
-            nocoil += 1
-    return pfflux
+    coil_currents = np.repeat(equilibrium_current[:n_groups], group_size[:n_groups])
+    n_coils = coil_currents.size
+    return np.sum(
+        coil_currents * mutual_inductance[:n_coils, plasma_index] / turns[:n_coils]
+    )
 
 
 def _cs_required_flux_swing(vs_plasma_ramp_required: float, pfflux: float) -> float:
