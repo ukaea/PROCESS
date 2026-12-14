@@ -1166,4 +1166,7 @@ INPUT_VARIABLES = {
         "physics", float, range=(0.01, 2.0)
     ),
     "molflow_plasma_fuelling": InputVariable("physics", float, range=(1.0e18, 1.0e23)),
+    "f_b_div_outboard_lower_flux_expansion": InputVariable(
+        "physics", float, range=(0.1, 10.0)
+    ),
 }

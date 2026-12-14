@@ -8,7 +8,10 @@ from process.core import constants
 from process.core import process_output as po
 from process.core.exceptions import ProcessValueError
 from process.core.model import Model
-from process.data_structure.divertor_variables import DivertorHeatLoadModel
+from process.data_structure.divertor_variables import (
+    DivertorFluxExpansionModel,
+    DivertorHeatLoadModel,
+)
 from process.data_structure.physics_variables import DivertorNumberModels
 
 
@@ -370,6 +373,14 @@ class Divertor(Model):
         output :
             Indicate whether output should be written to the output file, or not.
         """
+        if (
+            DivertorFluxExpansionModel(self.data.divertor.i_b_div_flux_expansion)
+            == DivertorFluxExpansionModel.USER_INPUT
+        ):
+            self.data.physics.f_b_div_outboard_lower_flux_expansion = (
+                self.data.physics.f_b_div_outboard_lower_flux_expansion
+            )
+
         self.data.divertor.deg_div_poloidal_plasma = self.single_divertor_angle
         self.data.fwbs.f_ster_div_single = _divertor_solid_angle_fraction(
             self.data.divertor.deg_div_poloidal_plasma
