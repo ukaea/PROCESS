@@ -2,17 +2,12 @@ from typing import Any, NamedTuple
 
 import pytest
 
-from process.models.shield import Shield
-
-
-@pytest.fixture
-def shield():
-    """Provides Shield object for testing.
-
-    :return shield: initialised Shield object
-    :type shield: process.shield.Shield
-    """
-    return Shield()
+from process.models.shield import (
+    _dshaped_shield_areas,
+    _dshaped_shield_volumes,
+    _elliptical_shield_areas,
+    _elliptical_shield_volumes,
+)
 
 
 class EllipticalShieldVolumes(NamedTuple):
@@ -52,7 +47,7 @@ class EllipticalShieldVolumes(NamedTuple):
         )
     ],
 )
-def test_elliptical_shield_volumes(shield, elliptical_shield_volumes, expected):
+def test_elliptical_shield_volumes(elliptical_shield_volumes, expected):
     """Tests `elliptical_shield_volumes` function.
 
     :param elliptical_shield_volumes: input parameters for the function
@@ -60,18 +55,16 @@ def test_elliptical_shield_volumes(shield, elliptical_shield_volumes, expected):
 
     """
 
-    vol_shield_inboard, vol_shield_outboard, vol_shield = (
-        shield.calculate_elliptical_shield_volumes(
-            r_shld_inboard_inner=elliptical_shield_volumes.r_shld_inboard_inner,
-            r_shld_outboard_outer=elliptical_shield_volumes.r_shld_outboard_outer,
-            rmajor=elliptical_shield_volumes.rmajor,
-            triang=elliptical_shield_volumes.triang,
-            dr_shld_inboard=elliptical_shield_volumes.dr_shield_inboard,
-            rminor=elliptical_shield_volumes.rminor,
-            dz_shld_half=elliptical_shield_volumes.dz_shield_half,
-            dr_shld_outboard=elliptical_shield_volumes.dr_shield_outboard,
-            dz_shld_upper=elliptical_shield_volumes.dz_shield_upper,
-        )
+    vol_shield_inboard, vol_shield_outboard, vol_shield = _elliptical_shield_volumes(
+        r_shld_inboard_inner=elliptical_shield_volumes.r_shld_inboard_inner,
+        r_shld_outboard_outer=elliptical_shield_volumes.r_shld_outboard_outer,
+        rmajor=elliptical_shield_volumes.rmajor,
+        triang=elliptical_shield_volumes.triang,
+        dr_shld_inboard=elliptical_shield_volumes.dr_shield_inboard,
+        rminor=elliptical_shield_volumes.rminor,
+        dz_shld_half=elliptical_shield_volumes.dz_shield_half,
+        dr_shld_outboard=elliptical_shield_volumes.dr_shield_outboard,
+        dz_shld_upper=elliptical_shield_volumes.dz_shield_upper,
     )
 
     assert vol_shield_inboard == expected[0]
@@ -115,24 +108,22 @@ class EllipticalShieldAreas(NamedTuple):
         )
     ],
 )
-def test_elliptical_shield_areas(shield, elliptical_shield_areas, expected):
+def test_elliptical_shield_areas(elliptical_shield_areas, expected):
     """Tests `elliptical_shield_areas` function.
     :param elliptical_shield_areas: input parameters for the function
     :type elliptical_shield_areas: EllipticalShieldAreas
 
     """
 
-    a_shield_inboard, a_shield_outboard, a_shield = (
-        shield.calculate_elliptical_shield_areas(
-            r_shld_inboard_inner=elliptical_shield_areas.r_shld_inboard_inner,
-            r_shld_outboard_outer=elliptical_shield_areas.r_shld_outboard_outer,
-            rmajor=elliptical_shield_areas.rmajor,
-            triang=elliptical_shield_areas.triang,
-            dr_shld_inboard=elliptical_shield_areas.dr_shield_inboard,
-            rminor=elliptical_shield_areas.rminor,
-            dz_shld_half=elliptical_shield_areas.dz_shield_half,
-            dr_shld_outboard=elliptical_shield_areas.dr_shield_outboard,
-        )
+    a_shield_inboard, a_shield_outboard, a_shield = _elliptical_shield_areas(
+        r_shld_inboard_inner=elliptical_shield_areas.r_shld_inboard_inner,
+        r_shld_outboard_outer=elliptical_shield_areas.r_shld_outboard_outer,
+        rmajor=elliptical_shield_areas.rmajor,
+        triang=elliptical_shield_areas.triang,
+        dr_shld_inboard=elliptical_shield_areas.dr_shield_inboard,
+        rminor=elliptical_shield_areas.rminor,
+        dz_shld_half=elliptical_shield_areas.dz_shield_half,
+        dr_shld_outboard=elliptical_shield_areas.dr_shield_outboard,
     )
 
     assert a_shield_inboard == expected[0]
@@ -181,7 +172,7 @@ class DShapedShieldVolumes(NamedTuple):
         )
     ],
 )
-def test_dshaped_shield_volumes(shield, dshaped_shield_volumes, expected):
+def test_dshaped_shield_volumes(dshaped_shield_volumes, expected):
     """Tests `dshaped_shield_volumes` function.
 
     :param dshaped_shield_volumes: input parameters for the function
@@ -189,21 +180,19 @@ def test_dshaped_shield_volumes(shield, dshaped_shield_volumes, expected):
 
     """
 
-    vol_shield_inboard, vol_shield_outboard, vol_shield = (
-        shield.calculate_dshaped_shield_volumes(
-            r_shld_inboard_inner=dshaped_shield_volumes.r_shld_inboard_inner,
-            dr_shld_inboard=dshaped_shield_volumes.dr_shld_inboard,
-            dr_fw_inboard=dshaped_shield_volumes.dr_fw_inboard,
-            dr_fw_plasma_gap_inboard=dshaped_shield_volumes.dr_fw_plasma_gap_inboard,
-            rminor=dshaped_shield_volumes.rminor,
-            dr_fw_plasma_gap_outboard=dshaped_shield_volumes.dr_fw_plasma_gap_outboard,
-            dr_fw_outboard=dshaped_shield_volumes.dr_fw_outboard,
-            dr_blkt_inboard=dshaped_shield_volumes.dr_blkt_inboard,
-            dr_blkt_outboard=dshaped_shield_volumes.dr_blkt_outboard,
-            dz_shld_half=dshaped_shield_volumes.dz_shld_half,
-            dr_shld_outboard=dshaped_shield_volumes.dr_shld_outboard,
-            dz_shld_upper=dshaped_shield_volumes.dz_shld_upper,
-        )
+    vol_shield_inboard, vol_shield_outboard, vol_shield = _dshaped_shield_volumes(
+        r_shld_inboard_inner=dshaped_shield_volumes.r_shld_inboard_inner,
+        dr_shld_inboard=dshaped_shield_volumes.dr_shld_inboard,
+        dr_fw_inboard=dshaped_shield_volumes.dr_fw_inboard,
+        dr_fw_plasma_gap_inboard=dshaped_shield_volumes.dr_fw_plasma_gap_inboard,
+        rminor=dshaped_shield_volumes.rminor,
+        dr_fw_plasma_gap_outboard=dshaped_shield_volumes.dr_fw_plasma_gap_outboard,
+        dr_fw_outboard=dshaped_shield_volumes.dr_fw_outboard,
+        dr_blkt_inboard=dshaped_shield_volumes.dr_blkt_inboard,
+        dr_blkt_outboard=dshaped_shield_volumes.dr_blkt_outboard,
+        dz_shld_half=dshaped_shield_volumes.dz_shld_half,
+        dr_shld_outboard=dshaped_shield_volumes.dr_shld_outboard,
+        dz_shld_upper=dshaped_shield_volumes.dz_shld_upper,
     )
 
     assert vol_shield_inboard == expected[0]
@@ -248,7 +237,7 @@ class DShapedShieldAreas(NamedTuple):
         )
     ],
 )
-def test_dshaped_shield_areas(shield, dshaped_shield_areas, expected):
+def test_dshaped_shield_areas(dshaped_shield_areas, expected):
     """Tests `dshaped_shield_areas` function.
 
     :param dshaped_shield_areas: input parameters for the function
@@ -256,19 +245,17 @@ def test_dshaped_shield_areas(shield, dshaped_shield_areas, expected):
 
     """
 
-    a_shield_inboard, a_shield_outboard, a_shield = (
-        shield.calculate_dshaped_shield_areas(
-            r_shld_inboard_inner=dshaped_shield_areas.r_shld_inboard_inner,
-            dr_shld_inboard=dshaped_shield_areas.dr_shld_inboard,
-            dr_fw_inboard=dshaped_shield_areas.dr_fw_inboard,
-            dr_fw_plasma_gap_inboard=dshaped_shield_areas.dr_fw_plasma_gap_inboard,
-            rminor=dshaped_shield_areas.rminor,
-            dr_fw_plasma_gap_outboard=dshaped_shield_areas.dr_fw_plasma_gap_outboard,
-            dr_fw_outboard=dshaped_shield_areas.dr_fw_outboard,
-            dr_blkt_inboard=dshaped_shield_areas.dr_blkt_inboard,
-            dr_blkt_outboard=dshaped_shield_areas.dr_blkt_outboard,
-            dz_shld_half=dshaped_shield_areas.dz_shld_half,
-        )
+    a_shield_inboard, a_shield_outboard, a_shield = _dshaped_shield_areas(
+        r_shld_inboard_inner=dshaped_shield_areas.r_shld_inboard_inner,
+        dr_shld_inboard=dshaped_shield_areas.dr_shld_inboard,
+        dr_fw_inboard=dshaped_shield_areas.dr_fw_inboard,
+        dr_fw_plasma_gap_inboard=dshaped_shield_areas.dr_fw_plasma_gap_inboard,
+        rminor=dshaped_shield_areas.rminor,
+        dr_fw_plasma_gap_outboard=dshaped_shield_areas.dr_fw_plasma_gap_outboard,
+        dr_fw_outboard=dshaped_shield_areas.dr_fw_outboard,
+        dr_blkt_inboard=dshaped_shield_areas.dr_blkt_inboard,
+        dr_blkt_outboard=dshaped_shield_areas.dr_blkt_outboard,
+        dz_shld_half=dshaped_shield_areas.dz_shld_half,
     )
 
     assert a_shield_inboard == expected[0]
