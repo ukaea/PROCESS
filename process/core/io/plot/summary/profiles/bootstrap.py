@@ -11,12 +11,12 @@ from process.core.io.plot.summary.profiles.misc import profiles_with_pedestal
 from process.models.physics.bootstrap_current import SauterBootstrapCurrent
 
 if TYPE_CHECKING:
-    import matplotlib.pyplot as plt
+    from matplotlib.figure import Figure
 
     from process.core.io.mfile import MFile
 
 
-def plot_sauter_bootstrap_summary(fig: plt.Figure, mfile: MFile, scan: int):
+def plot_sauter_bootstrap_summary(fig: Figure, mfile: MFile, scan: int):
     """Plot the Sauter bootstrap current summary for a given MFile and scan."""
     rho, nd_electron_profile, temp_electron_profile_kev = profiles_with_pedestal(
         mfile=mfile, scan=scan

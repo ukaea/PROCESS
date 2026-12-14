@@ -81,7 +81,7 @@ def plasma_main_page(
     plasma_square:
         The plasma squareness.
     big_q_plasma:
-        The plasma fusion gain [Q].
+        The plasma fusion gain, Q.
     p_fw_alpha_mw:
         The alpha power escaping the plasma and reaching the first wall [MW].
     f_p_alpha_plasma_deposited:
