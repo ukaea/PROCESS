@@ -4,6 +4,7 @@ import numpy as np
 import pytest
 
 from process.data_structure.pfcoil_variables import PFConductorModel
+from process.models.pulse import _burn_time
 
 
 @pytest.fixture
@@ -1245,7 +1246,11 @@ def test_tohswg(tohswgparam, monkeypatch, pulse):
 
     monkeypatch.setattr(pulse.data.pulse, "i_pulsed_plant", tohswgparam.i_pulsed_plant)
 
-    pulse.tohswg(output=False)
+    # Needs to be non-zero to avoid divide by 0 error, does not change
+    # t_current_ramp_up_min
+    monkeypatch.setattr(pulse.data.physics, "v_plasma_loop_burn", 1e-6)
+
+    pulse.run()
 
     assert pulse.data.constraints.t_current_ramp_up_min == pytest.approx(
         tohswgparam.expected_tohsmn
@@ -1268,7 +1273,7 @@ def test_tohswg(tohswgparam, monkeypatch, pulse):
 def test_calculate_burn_time_valid(
     vs_cs_pf_total_burn, v_plasma_loop_burn, t_plant_pulse_fusion_ramp, expected, pulse
 ):
-    result = pulse.calculate_burn_time(
+    result = _burn_time(
         vs_cs_pf_total_burn=vs_cs_pf_total_burn,
         v_plasma_loop_burn=v_plasma_loop_burn,
         t_plant_pulse_fusion_ramp=t_plant_pulse_fusion_ramp,
