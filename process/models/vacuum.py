@@ -78,11 +78,6 @@ def _radius_inside_layer(outer_radius: float, radial_thickness: float) -> float:
     return outer_radius - radial_thickness
 
 
-def _rounded_pump_count(pump_count: float) -> int:
-    """Round the legacy high-vacuum pump count to an integer."""
-    return np.floor(pump_count + 0.5)
-
-
 def _dwell_pumping_speed(volume, tpump, pend, pstart):
     """Calculate the pump-down speed between burns (m³/s)."""
     return volume / tpump * np.log(pend / pstart)
@@ -113,7 +108,7 @@ def _newton_converged(relative_change: float) -> bool:
     return relative_change <= 0.01
 
 
-def _legacy_pump_preparation(
+def _pump_preparation(
     pfusmw: float,
     n_tf_coils: float,
     gasld: float,
@@ -202,7 +197,7 @@ def _pump_count_with_regeneration(
     pump_count: float, regeneration_multiplier: float = 2.0
 ) -> float:
     """Calculate the installed count including pumps reserved for regeneration."""
-    return pump_count * regeneration_multiplier
+    return np.floor(pump_count * regeneration_multiplier + 0.5).astype(int)
 
 
 def _reduced_duct_conductance(conductance: float) -> float:
@@ -421,7 +416,7 @@ def vacuum(  # noqa: PLR0917
     k = 1.38e-23
     densh = 7900.0
     fsolid = 0.9
-    pfus, ntf, frate, thcsh, nduct = _legacy_pump_preparation(
+    pfus, ntf, frate, thcsh, nduct = _pump_preparation(
         pfusmw, n_tf_coils, gasld, qtorus, thshldi, ndiv
     )
     thdsh = 0.0
@@ -464,6 +459,7 @@ def vacuum(  # noqa: PLR0917
     pumpn, dout, snet = _installed_duct_performance(
         pumpn, nduct, d, ceff, imax, xmult, sp
     )
+    # MDK pumpn is real: convert to integer by rounding.
     pumpn = _pump_count_with_regeneration(pumpn, pump_multiplier)
     dlscalc, mvdsh = _duct_costing(l1, ltot, d[imax], thdsh, densh, fsolid)
     dimax = d[imax]
@@ -540,7 +536,7 @@ class Vacuum(Model):
         match vp.i_vacuum_pumping:
             case "old":
                 (
-                    pumpn,
+                    vp.n_vac_pumps_high,
                     vp.n_vv_vacuum_ducts,
                     vp.dlscal,
                     vp.m_vv_vacuum_duct_shield,
@@ -570,8 +566,6 @@ class Vacuum(Model):
                     gasld,
                     output=output,
                 )
-                # MDK pumpn is real: convert to integer by rounding.
-                vp.n_vac_pumps_high = _rounded_pump_count(pumpn)
             case "simple":
                 self.vacuum_simple(output=output)
             case _:

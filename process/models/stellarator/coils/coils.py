@@ -223,7 +223,7 @@ def intersect(x1, y1, x2, y2, xin):
 
     #  Finite difference dx
 
-    dx = 0.01e0 / max(n1, n2) * (xmax - xmin)
+    dx = 0.01 / max(n1, n2) * (xmax - xmin)
 
     for _i in range(100):
         #  Find difference in y values at x
@@ -249,7 +249,7 @@ def intersect(x1, y1, x2, y2, xin):
 
         #  Adjust x using Newton-Raphson method
 
-        x -= 2.0e0 * dx * y / (yright - yleft)
+        x -= 2.0 * dx * y / (yright - yleft)
 
         if x < xmin:
             logger.error(

@@ -44,18 +44,8 @@ def _bottom_height(
         + dz_xpoint_divertor
         + dz_divertor
         - dz_blkt_upper
-        - 0.5e0 * (dr_fw_inboard + dr_fw_outboard)
+        - 0.5 * (dr_fw_inboard + dr_fw_outboard)
     )
-
-
-def _top_height(z_plasma_xpoint_upper: float, dz_fw_plasma_gap: float) -> float:
-    """Return the upper extent from the X-point and wall gap (m)."""
-    return z_plasma_xpoint_upper + dz_fw_plasma_gap
-
-
-def _half_height(z_top: float, z_bottom: float) -> float:
-    """Return half the internal height from resolved extents (m)."""
-    return 0.5e0 * (z_top + z_bottom)
 
 
 def calculate_first_wall_half_height(
@@ -81,12 +71,10 @@ def calculate_first_wall_half_height(
         dr_fw_inboard,
         dr_fw_outboard,
     )
-    z_top = (
-        z_bottom
-        if n_divertors == 2
-        else _top_height(z_plasma_xpoint_upper, dz_fw_plasma_gap)
-    )
-    return _half_height(z_top, z_bottom)
+    if n_divertors == 2:
+        return z_bottom
+
+    return np.mean((z_plasma_xpoint_upper + dz_fw_plasma_gap, z_bottom))
 
 
 def calculate_dshaped_first_wall_areas(
@@ -129,10 +117,8 @@ def _covered_areas(
 ) -> tuple[float, float, float]:
     """Return the covered inboard, outboard and total areas (m²)."""
     f_blocked = n_divertors * f_ster_div_single
-    a_fw_outboard = a_fw_outboard_full_coverage * (
-        1.0e0 - f_blocked - f_a_fw_outboard_hcd
-    )
-    a_fw_inboard = a_fw_inboard_full_coverage * (1.0e0 - f_blocked)
+    a_fw_outboard = a_fw_outboard_full_coverage * (1.0 - f_blocked - f_a_fw_outboard_hcd)
+    a_fw_inboard = a_fw_inboard_full_coverage * (1.0 - f_blocked)
     return a_fw_inboard, a_fw_outboard, a_fw_inboard + a_fw_outboard
 
 
@@ -175,7 +161,7 @@ def apply_first_wall_coverage_factors(
         a_fw_inboard_full_coverage,
         a_fw_outboard_full_coverage,
     )
-    if areas[1] <= 0.0e0:
+    if areas[1] <= 0.0:
         raise ProcessValueError(
             "fhole+f_ster_div_single+f_a_fw_outboard_hcd is too high "
             "for a credible outboard wall area",
@@ -214,7 +200,7 @@ def _surface_flux(power_mw: float, area: float) -> float:
 
 def _escaped_alpha_power(p_alpha_total_mw: float, f_deposited: float) -> float:
     """Return the alpha power (MW) not deposited in the plasma."""
-    return p_alpha_total_mw * (1.0e0 - f_deposited)
+    return p_alpha_total_mw * (1.0 - f_deposited)
 
 
 def _applied_heat(
@@ -234,28 +220,25 @@ def _applied_heat(
     return a_fw_channel, pden_fw_nuclear, nuclear_heat_per_area, pflux_fw_rad
 
 
-def _mean(first: float, second: float) -> float:
-    """Return the arithmetic mean of two values."""
-    return (first + second) / 2
-
-
 def _channel_heat_balance(
     nuclear_heat_per_area: float,
     pflux_fw_rad: float,
     dx_fw_module: float,
     len_fw_channel: float,
-    heat_capacity: float,
+    specific_heat_in: float,
+    specific_heat_out: float,
     temp_out: float,
     temp_in: float,
-) -> tuple[float, float]:
+) -> tuple[float, float, float]:
     """Return mean linear heat load [W/m] and channel mass flow [kg/s].
 
     The two heat fluxes are in W/m², module width and channel length in m,
     mean coolant heat capacity in J/(kg K), and temperatures in K.
     """
+    heat_capacity = np.mean((specific_heat_in, specific_heat_out))
     load = (nuclear_heat_per_area + pflux_fw_rad) * dx_fw_module
     flow_times_rise = len_fw_channel * load / heat_capacity
-    return load, flow_times_rise / (temp_out - temp_in)
+    return load, flow_times_rise / (temp_out - temp_in), heat_capacity
 
 
 def _coolant_outlet_flow(
@@ -461,7 +444,7 @@ class FirstWall(Model):
         prad_incident: float,
         pnuc_deposited: float,
         label: str,
-    ) -> tuple:
+    ) -> tuple[float, float, float, float]:
         """Thermo-hydraulic calculations for the first wall.
 
         Parameters
@@ -523,19 +506,13 @@ class FirstWall(Model):
             pressure=self.data.fwbs.pres_fw_coolant,
         )
 
-        den_fw_coolant_average = _mean(
-            inlet_coolant_properties.density, outlet_coolant_properties.density
-        )
-        heatcap_fw_coolant_average = _mean(
-            inlet_coolant_properties.specific_heat_const_p,
-            outlet_coolant_properties.specific_heat_const_p,
-        )
-        load, mflow_fw_coolant = _channel_heat_balance(
+        load, mflow_fw_coolant, heatcap_fw_coolant_average = _channel_heat_balance(
             nuclear_heat_per_area,
             pflux_fw_rad,
             self.data.fwbs.dx_fw_module,
             self.data.fwbs.len_fw_channel,
-            heatcap_fw_coolant_average,
+            inlet_coolant_properties.specific_heat_const_p,
+            outlet_coolant_properties.specific_heat_const_p,
             self.data.fwbs.temp_fw_coolant_out,
             self.data.fwbs.temp_fw_coolant_in,
         )
@@ -544,7 +521,10 @@ class FirstWall(Model):
         )
 
         # Wall material mean uses the previous peak estimate under the armour.
-        temp_k = _mean(self.data.fwbs.temp_fw_coolant_out, self.data.fwbs.temp_fw_peak)
+        temp_k = np.mean((
+            self.data.fwbs.temp_fw_coolant_out,
+            self.data.fwbs.temp_fw_peak,
+        ))
 
         # Print debug info if temperature too low/high or NaN/Inf
         if np.isnan(temp_k):
@@ -698,7 +678,10 @@ class FirstWall(Model):
         return (
             tpeakfw,
             heatcap_fw_coolant_average,
-            den_fw_coolant_average,
+            np.mean((
+                inlet_coolant_properties.density,
+                outlet_coolant_properties.density,
+            )),
             mflow_fw_coolant,
         )
 

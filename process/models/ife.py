@@ -116,24 +116,45 @@ def vertical_build_top(zu6, v3dzu):
     return zu6 + v3dzu
 
 
-def generic_build_volumes(radii, zl, zu):
+def generic_build_volumes(
+    radii: tuple[float, ...], zl: tuple[float, ...], zu: tuple[float, ...]
+) -> tuple[
+    float,
+    tuple[float, float, float],
+    tuple[float, float, float],
+    tuple[float, float, float],
+    tuple[float, float, float],
+    tuple[float, float, float],
+    tuple[float, float, float],
+]:
     """Component volumes of the generic (ifetyp other than 1-4) build.
 
     Parameters
     ----------
-    radii : tuple[float, ...]
+    radii :
         (r1, ..., r7) radial build [m].
-    zl : tuple[float, ...]
+    zl :
         (zl1, ..., zl7) vertical build below the midplane [m].
-    zu : tuple[float, ...]
+    zu :
         (zu1, ..., zu7) vertical build above the midplane [m].
 
     Returns
     -------
-    tuple
-        (chvol, fwvol, v1vol, blvol, v2vol, shvol, v3vol) where chvol
-        is a float and each other entry is a 3-tuple (side, top, bottom)
+    chvol:
         [m3].
+    fwvol:
+         3-tuple (side, top, bottom) [m3].
+    v1vol:
+         3-tuple (side, top, bottom)[m3].
+    blvol:
+        3-tuple (side, top, bottom)[m3].
+    v2vol:
+        3-tuple (side, top, bottom)[m3].
+    shvol:
+        3-tuple (side, top, bottom)[m3].
+    v3vol:
+         3-tuple (side, top, bottom) [m3].
+
     """
     r1, r2, r3, r4, r5, r6, r7 = radii
     zl1, zl2, zl3, zl4, zl5, zl6, zl7 = zl
@@ -201,13 +222,8 @@ def sombrero_first_wall_volumes(r1, r2, chcylh, chrad, fwdzu, fwdzl):
     return side, top, bottom
 
 
-def sombrero_first_void_volumes(r2, r3, chcylh, chrad, fwdz, v1dz):
-    """SOMBRERO first void volumes (side, top, bottom) (m3).
-
-    ``fwdz`` and ``v1dz`` are (upper, lower) vertical thicknesses.
-    """
-    fwdzu, fwdzl = fwdz
-    v1dzu, v1dzl = v1dz
+def sombrero_first_void_volumes(r2, r3, chcylh, chrad, fwdzu, fwdzl, v1dzu, v1dzl):
+    """Return side, top and bottom first-void volumes [m³]."""
     side = np.pi * (r3 * r3 - r2 * r2) * chcylh
     top = (
         (1.0 / 3.0)
@@ -245,15 +261,8 @@ def sombrero_blanket_bottom_base(r3, r4, chrad, fwdzl, v1dzl, bldzl):
     )
 
 
-def sombrero_cap_height(chrad, vertical, radial, cap_radius):
-    """Height of a SOMBRERO blanket cap cylinder, by similar triangles (m).
-
-    vertical is (fwdz, v1dz, bldz) and radial is (fwdr, v1dr, bldr).
-    Raises ZeroDivisionError for a zero radial denominator, as the
-    original expression does.
-    """
-    fwdz, v1dz, bldz = vertical
-    fwdr, v1dr, bldr = radial
+def sombrero_cap_height(chrad, fwdz, v1dz, bldz, fwdr, v1dr, bldr, cap_radius):
+    """Return the blanket cap cylinder height [m] by similar triangles."""
     return (chrad + fwdz + v1dz + bldz) / (chrad + fwdr + v1dr + bldr) * cap_radius
 
 
@@ -262,17 +271,10 @@ def sombrero_cap_volume(cap_radius, cap_height):
     return 2.0 * (1.0 / 3.0) * np.pi * cap_radius * cap_radius * cap_height
 
 
-def sombrero_second_void_volumes(radii, zl, zu, chamber, fwvol, v1vol, blvol):
-    """SOMBRERO second void volumes (side, top, bottom) (m3).
-
-    chamber is (chdzu, chdzl, chrad, chcylh). fwvol, v1vol and
-    blvol are read-only (side, top, bottom) sequences; the blanket values
-    must already include the cap corrections.
-    """
-    r1, _r2, _r3, r4, r5, _r6, _r7 = radii
-    zu5 = zu[4]
-    zl5 = zl[4]
-    chdzu, chdzl, chrad, chcylh = chamber
+def sombrero_second_void_volumes(
+    r1, r4, r5, zu5, zl5, chdzu, chdzl, chrad, chcylh, fwvol, v1vol, blvol
+):
+    """Return side, top and bottom second-void volumes [m³]."""
     side = np.pi * (r5 * r5 - r4 * r4) * chcylh
     top = np.pi * r5 * r5 * (zu5 - chdzu + chrad) - (
         fwvol[1] + v1vol[1] + blvol[1] + ((1.0 / 3.0) * np.pi * r1 * r1 * chrad)
@@ -422,16 +424,10 @@ def bld2019_third_void_height(zu6, zl6, trcl, stcl):
     return (zu6 + zl6) + trcl + stcl + 5.1 + 9.41e-6 * 1.0e5
 
 
-def bld2019_build_volumes(radii, zl, zu, flirad, chrad, chdz, shield_dims):
-    """Component volumes of the 2019 build.
-
-    chdz is (chdzl, chdzu) and shield_dims is
-    (shdr, shdzu, bldzu). Returns
-    (chvol, fwvol, v1vol, blvol, v2vol, shvol, v3vol); the 2019 build
-    sets v2vol top and bottom to zero.
-    """
-    chdzl, chdzu = chdz
-    shdr, shdzu, bldzu = shield_dims
+def bld2019_build_volumes(
+    radii, zl, zu, flirad, chrad, chdzl, chdzu, shdr, shdzu, bldzu
+):
+    """Return the seven component volumes [m³] for the 2019 build."""
     r1, r2, r3, r4, r5, r6, r7 = radii
     zl1, zl2, zl3, zl4, zl5, zl6, zl7 = zl
     zu1, zu2, zu3, _zu4, zu5, zu6, zu7 = zu
@@ -545,34 +541,53 @@ def driver_gain_efficiency(edrive, gainve, etave):
 
     Parameters
     ----------
-    edrive : float
+    edrive :
         Driver energy [J].
-    gainve : array-like, shape (10,)
-        Gain vs driver energy data at 1 MJ to 10 MJ.
-    etave : array-like, shape (10,)
-        Driver efficiency vs driver energy data at 1 MJ to 10 MJ.
+    gainve :
+        Gain vs energy data
+    etave :
+        Driver efficiency vs energy data
 
     Returns
     -------
-    gain:
+    gain :
+        Target gain.
+    etadrv :
+        Driver efficiency.
 
-    etadrv:
+    Notes
+    -----
+    This routine calculates the parameters of a generic driver
+    suitable for inertial fusion energy.
+    Gain and driver efficiency data are interpolated from input data.
+    F/MI/PJK/LOGBOOK12, p.85
     """
     return _interpolate_gain_efficiency(edrive, gainve, etave)
 
 
-def laser_driver_gain_efficiency(edrive):
+def laser_driver_gain_efficiency(edrive: float) -> tuple[float, float]:
     """Target gain and driver efficiency of a laser driver (Meier and Rosenberg).
 
     Parameters
     ----------
-    edrive : float
+    edrive :
         Driver energy [J].
 
     Returns
     -------
-    tuple[float, float]
-        (gain, etadrv).
+    gain:
+        Target gain
+    etadrv:
+        Diver efficiency
+
+    Notes
+    -----
+    This routine calculates the parameters of a laser driver
+    suitable for inertial fusion energy.
+    Gain and driver efficiency data are taken from Figures 1 and 2 of
+    Meier and Rosenberg.
+    Meier and Rosenberg, Fusion Technology vol.21 (1992) p.1552
+    F/MI/PJK/LOGBOOK12, p.86
     """
     # GVE(K): target gain at EDRIVE = K MegaJoules
     gve = [63.0, 95.0, 112.0, 125.0, 136.0, 144.0, 151.0, 157.0, 162.0, 166.0]
@@ -583,18 +598,29 @@ def laser_driver_gain_efficiency(edrive):
     return _interpolate_gain_efficiency(edrive, gve, eve)
 
 
-def ion_driver_gain_efficiency(edrive):
+def ion_driver_gain_efficiency(edrive: float) -> tuple[float, float]:
     """Target gain and driver efficiency of a heavy-ion driver (OSIRIS design).
 
     Parameters
     ----------
-    edrive : float
+    edrive :
         Driver energy [J].
 
     Returns
     -------
-    tuple[float, float]
-        (gain, etadrv).
+    gain   :
+        Target gain
+    etadrv :
+        Driver efficiency
+
+    Notes
+    -----
+    This routine calculates the parameters of a heavy ion driver
+    suitable for inertial fusion energy.
+
+    Heavy-ion Driver Design and Scaling, R. Bieri et al.,
+    Fusion Technology, vol.21 (1992) 1583
+    Meier and Bieri, Fusion Technology, vol.21 (1992) 1547
     """
     # NOTE: TN and SM agree that the "incomplete" IONDRV model should
     # be removed. It is impossible to use without modifications to the
@@ -775,14 +801,25 @@ def cryogenic_helium_power(p_cryo_plant_electric_mw):
     return 1.0e6 * p_cryo_plant_electric_mw * (0.13 * 4.5) / (constants.TEMP_ROOM - 4.5)
 
 
-def pulsed_power_load_mw(terms):
-    """Total pulsed power system load (MW).
-
-    terms are summed left to right in the order: cryogenic plant, vacuum
-    pumps, target delivery, target factory, heat transport pumps, tritium
-    plant, driver wall plug, base load, floor load, lithium pump.
-    """
-    return reduce(operator.add, terms)
+def pulsed_power_load_mw(
+    cryogenic, vacuum, delivery, factory, pumps, tritium, driver, base, floor, lithium
+):
+    """Return the total pulsed load [MW]"""
+    return reduce(
+        operator.add,
+        (
+            cryogenic,
+            vacuum,
+            delivery,
+            factory,
+            pumps,
+            tritium,
+            driver,
+            base,
+            floor,
+            lithium,
+        ),
+    )
 
 
 def heat_transport_pump_power_mw(htpmw_ife, reprat):
@@ -819,14 +856,32 @@ def watts_to_megawatts(power_w):
     return power_w * 1e-6
 
 
-def secondary_heat_mw(terms):
-    """Total secondary heat removal (MW).
-
-    terms are summed left to right in the order: driver heat loss, nuclear
-    loss, facilities, vacuum pumps, tritium plant, delivery system, target
-    factory, cryogenic plant, heat transport pumps.
-    """
-    return reduce(operator.add, terms)
+def secondary_heat_mw(
+    driver_loss,
+    nuclear_loss,
+    facilities,
+    vacuum,
+    tritium,
+    delivery,
+    factory,
+    cryogenic,
+    pumps,
+):
+    """Return total secondary heat removal [MW]."""
+    return reduce(
+        operator.add,
+        (
+            driver_loss,
+            nuclear_loss,
+            facilities,
+            vacuum,
+            tritium,
+            delivery,
+            factory,
+            cryogenic,
+            pumps,
+        ),
+    )
 
 
 def gross_electric_power_mw(p_plant_primary_heat_mw, eta_turbine):
@@ -869,14 +924,10 @@ def reactor_building_volumes(r7, zl7, zu7, rbwt, rbrt, fndt):
     return vrci, rbv
 
 
-def maintenance_building_volumes(r6, zl6, zu6, dims, shield):
-    """Maintenance building and warm shop volumes (m3).
-
-    dims is (trcl, hccl, hcwt, stcl, fndt) and shield is
-    (wgt2, whtshld). Returns (rmbv, wsv).
-    """
-    trcl, hccl, hcwt, stcl, fndt = dims
-    wgt2, whtshld = shield
+def maintenance_building_volumes(
+    r6, zl6, zu6, trcl, hccl, hcwt, stcl, fndt, wgt2, whtshld
+):
+    """Return maintenance building and warm shop volumes [m³]."""
     shh = zl6 + zu6
 
     tcw = r6 + 4.0 * trcl
@@ -910,13 +961,11 @@ def cryogenic_building_volume(helpow):
     return 55.0 * np.sqrt(helpow)
 
 
-def effective_floor_area(volumes):
-    """Effective floor area for the AC power module (m2).
-
-    volumes is (rbv, rmbv, wsv, triv, elev, conv, cryv, admv, shov)
-    (m3), summed left to right.
-    """
-    return reduce(operator.add, volumes) / 6.0
+def effective_floor_area(rbv, rmbv, wsv, triv, elev, conv, cryv, admv, shov):
+    """Return the effective floor area [m²]."""
+    return (
+        reduce(operator.add, (rbv, rmbv, wsv, triv, elev, conv, cryv, admv, shov)) / 6.0
+    )
 
 
 def total_nuclear_building_volume(vrci, rmbv, wsv, triv, cryv):
@@ -924,19 +973,19 @@ def total_nuclear_building_volume(vrci, rmbv, wsv, triv, cryv):
     return vrci + rmbv + wsv + triv + cryv
 
 
-def clipped_material_volume(volume, fractions):
+def clipped_material_volume(volume: float, fractions: np.ndarray) -> np.ndarray:
     """Material volumes max(0, volume * fraction) for one region (m3).
 
     Parameters
     ----------
-    volume : float
+    volume :
         Volume of the region [m3].
-    fractions : array, shape (n_materials,)
+    fractions :
         Material fractions of the region.
 
     Returns
     -------
-    numpy.ndarray, shape (n_materials,)
+    :
         Non-negative material volumes [m3].
     """
     material_volumes = volume * np.asarray(fractions)
@@ -1373,12 +1422,7 @@ class IFE(Model):
 
         # First void
         ife.v1vol[:] = sombrero_first_void_volumes(
-            ife.r2,
-            ife.r3,
-            chcylh,
-            ife.chrad,
-            (ife.fwdzu, ife.fwdzl),
-            (ife.v1dzu, ife.v1dzl),
+            ife.r2, ife.r3, chcylh, ife.chrad, ife.fwdzu, ife.fwdzl, ife.v1dzu, ife.v1dzl
         )
 
         # Blanket:  SOMTDR and SOMBDR are the radii of the cylindrical
@@ -1391,8 +1435,12 @@ class IFE(Model):
         )
         ddz = sombrero_cap_height(
             ife.chrad,
-            (ife.fwdzu, ife.v1dzu, ife.bldzu),
-            (ife.fwdr, ife.v1dr, ife.bldr),
+            ife.fwdzu,
+            ife.v1dzu,
+            ife.bldzu,
+            ife.fwdr,
+            ife.v1dr,
+            ife.bldr,
             ife.somtdr,
         )
         ife.blvol[1] += sombrero_cap_volume(ife.somtdr, ddz)
@@ -1403,8 +1451,12 @@ class IFE(Model):
         )
         ddz = sombrero_cap_height(
             ife.chrad,
-            (ife.fwdzl, ife.v1dzl, ife.bldzl),
-            (ife.fwdr, ife.v1dr, ife.bldr),
+            ife.fwdzl,
+            ife.v1dzl,
+            ife.bldzl,
+            ife.fwdr,
+            ife.v1dr,
+            ife.bldr,
             ife.sombdr,
         )
         ife.blvol[2] += sombrero_cap_volume(ife.sombdr, ddz)
@@ -1413,15 +1465,15 @@ class IFE(Model):
         """SOMBRERO second void, shield, third void, materials and wall area."""
         ife = self.data.ife
 
-        # Second void
+        # Second void: take the same build snapshots before reading chamber data.
+        radii = self._radii()
+        zl = self._zl()
+        zu = self._zu()
+        chdzu, chdzl, chrad = ife.chdzu, ife.chdzl, ife.chrad
+        fwvol, v1vol, blvol = ife.fwvol, ife.v1vol, ife.blvol
+        r1, _r2, _r3, r4, r5, _r6, _r7 = radii
         ife.v2vol[:] = sombrero_second_void_volumes(
-            self._radii(),
-            self._zl(),
-            self._zu(),
-            (ife.chdzu, ife.chdzl, ife.chrad, chcylh),
-            ife.fwvol,
-            ife.v1vol,
-            ife.blvol,
+            r1, r4, r5, zu[4], zl[4], chdzu, chdzl, chrad, chcylh, fwvol, v1vol, blvol
         )
 
         # Shield
@@ -1688,8 +1740,11 @@ class IFE(Model):
             self._zu(),
             ife.flirad,
             ife.chrad,
-            (ife.chdzl, ife.chdzu),
-            (ife.shdr, ife.shdzu, ife.bldzu),
+            ife.chdzl,
+            ife.chdzu,
+            ife.shdr,
+            ife.shdzu,
+            ife.bldzu,
         )
         self._store_region_volumes(fwvol, v1vol, blvol, v2vol, shvol, v3vol)
 
@@ -1837,95 +1892,6 @@ class IFE(Model):
             "(pflux_fw_neutron_mw)",
             physics.pflux_fw_neutron_mw,
         )
-
-    @staticmethod
-    def driver(edrive, gainve, etave):
-        """Routine to calculate parameters of a generic driver
-        suitable for inertial fusion energy
-
-        Parameters
-        ----------
-        edrive :
-            Driver energy [J].
-        gainve(10):
-            Gain vs energy data
-        etave(10):
-            Driver efficiency vs energy data
-
-        Returns
-        -------
-        gain :
-            Target gain.
-        etadrv :
-            Driver efficiency.
-
-        Notes
-        -----
-        This routine calculates the parameters of a generic driver
-        suitable for inertial fusion energy.
-        Gain and driver efficiency data are interpolated from input data.
-        F/MI/PJK/LOGBOOK12, p.85
-        """
-        # Thin compatibility wrapper around the module-level kernel.
-        return driver_gain_efficiency(edrive, gainve, etave)
-
-    @staticmethod
-    def lasdrv(edrive):
-        """Routine to calculate parameters of a laser driver
-        suitable for inertial fusion energy
-
-        Parameters
-        ----------
-        edrive :
-            Driver energy [J].
-
-        Returns
-        -------
-        gain   : output
-            Target gain
-        etadrv : output
-            Driver efficiency
-
-        Notes
-        -----
-        This routine calculates the parameters of a laser driver
-        suitable for inertial fusion energy.
-        Gain and driver efficiency data are taken from Figures 1 and 2 of
-        Meier and Rosenberg.
-        Meier and Rosenberg, Fusion Technology vol.21 (1992) p.1552
-        F/MI/PJK/LOGBOOK12, p.86
-        """
-        # Thin compatibility wrapper around the module-level kernel.
-        return laser_driver_gain_efficiency(edrive)
-
-    @staticmethod
-    def iondrv(edrive):
-        """Routine to calculate parameters of a heavy ion driver
-        suitable for inertial fusion energy
-
-        Parameters
-        ----------
-        edrive :
-            Driver energy [J].
-
-        Returns
-        -------
-        gain   : output
-            Target gain
-        etadrv : output
-            Driver efficiency
-
-        Notes
-        -----
-        This routine calculates the parameters of a heavy ion driver
-        suitable for inertial fusion energy.
-
-        Heavy-ion Driver Design and Scaling, R. Bieri et al.,
-        Fusion Technology, vol.21 (1992) 1583
-        Meier and Bieri, Fusion Technology, vol.21 (1992) 1547
-        """
-        # Thin compatibility wrapper around the module-level kernel.
-        return ion_driver_gain_efficiency(edrive)
 
     def ifestr(self):
         """Routine to calculate the support structural masses for the core of
@@ -2187,7 +2153,7 @@ class IFE(Model):
         heat.fachtmw = heat.p_plant_electric_base_total_mw
 
         # Total secondary heat
-        heat.p_plant_secondary_heat_mw = secondary_heat_mw((
+        heat.p_plant_secondary_heat_mw = secondary_heat_mw(
             heat.p_hcd_electric_loss_mw,
             fwbs.pnucloss,
             heat.fachtmw,
@@ -2197,7 +2163,7 @@ class IFE(Model):
             ife.tfacmw,
             heat.p_cryo_plant_electric_mw,
             ife.htpmw_ife,
-        ))
+        )
 
         # Calculate powers relevant to a power-producing plant
         if self.data.costs.ireactor == 1:
@@ -2394,7 +2360,7 @@ class IFE(Model):
         pump_power_mw = heat_transport_pump_power_mw(ife.htpmw_ife, ife.reprat)
 
         # Total pulsed power system load, MW
-        heat.pacpmw = pulsed_power_load_mw((
+        heat.pacpmw = pulsed_power_load_mw(
             heat.p_cryo_plant_electric_mw,
             heat.vachtmw,
             ife.tdspmw,
@@ -2405,7 +2371,7 @@ class IFE(Model):
             basemw,
             floor_load_mw,
             ife.lipmw,
-        ))
+        )
 
         # Total baseline power to facility loads, MW
         heat.p_plant_electric_base_total_mw = base_facility_power_mw(
@@ -2569,7 +2535,7 @@ class IFE(Model):
         elev = buildings.pibv
 
         # Calculate effective floor area for ac power module
-        buildings.a_plant_floor_effective = effective_floor_area((
+        buildings.a_plant_floor_effective = effective_floor_area(
             rbv,
             rmbv,
             wsv,
@@ -2579,7 +2545,7 @@ class IFE(Model):
             cryv,
             buildings.admv,
             buildings.shov,
-        ))
+        )
 
         return vrci, rbv, rmbv, wsv, cryv, elev
 
@@ -2605,14 +2571,13 @@ class IFE(Model):
             ife.r6,
             ife.zl6,
             ife.zu6,
-            (
-                buildings.trcl,
-                buildings.hccl,
-                buildings.hcwt,
-                buildings.stcl,
-                buildings.fndt,
-            ),
-            (buildings.wgt2, self.data.fwbs.whtshld),
+            buildings.trcl,
+            buildings.hccl,
+            buildings.hcwt,
+            buildings.stcl,
+            buildings.fndt,
+            buildings.wgt2,
+            self.data.fwbs.whtshld,
         )
 
         return rmbv, wsv

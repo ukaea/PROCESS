@@ -225,12 +225,12 @@ class PlasmaGeom(Model):
         ProcessValueError
             If the value of `i_plasma_geometry` is illegal.
         """
-        xsi = 0.0e0
-        xso = 0.0e0
-        thetai = 0.0e0
-        thetao = 0.0e0
-        xi = 0.0e0
-        xo = 0.0e0
+        xsi = 0.0
+        xso = 0.0
+        thetai = 0.0
+        thetao = 0.0
+        xi = 0.0
+        xo = 0.0
 
         # Define plasma minor radius from major radius and aspect ratio
         self.data.physics.rminor = minor_radius(
@@ -1003,7 +1003,7 @@ def inverse_aspect_ratio(aspect: float) -> float:
     float
         Inverse aspect ratio.
     """
-    return 1.0e0 / aspect
+    return 1.0 / aspect
 
 
 def scrape_off_layer_thickness(rminor: float) -> float:
@@ -1019,7 +1019,7 @@ def scrape_off_layer_thickness(rminor: float) -> float:
     float
         Scrape-off layer thickness [m].
     """
-    return 0.1e0 * rminor
+    return 0.1 * rminor
 
 
 def x_point_to_95_shape(kappa: float, triang: float) -> tuple[float, float]:
@@ -1037,7 +1037,7 @@ def x_point_to_95_shape(kappa: float, triang: float) -> tuple[float, float]:
     tuple
         (kappa95, triang95)
     """
-    return kappa / 1.12e0, triang / 1.50e0
+    return kappa / 1.12, triang / 1.50
 
 
 def zohm_iter_kappa(fkzohm: float, aspect: float) -> float:
@@ -1055,7 +1055,7 @@ def zohm_iter_kappa(fkzohm: float, aspect: float) -> float:
     float
         Plasma separatrix elongation.
     """
-    return fkzohm * min(2.0e0, 1.5e0 + 0.5e0 / (aspect - 1.0e0))
+    return fkzohm * min(2.0, 1.5 + 0.5 / (aspect - 1.0))
 
 
 def geometry_star_fiesta(eps: float) -> tuple[float, float, float, float, float]:
@@ -1071,14 +1071,14 @@ def geometry_star_fiesta(eps: float) -> tuple[float, float, float, float, float]
     tuple
         (q95_min, kappa, triang, kappa95, triang95)
     """
-    q95_min = 3.0e0 * (1.0e0 + 2.6e0 * eps**2.8e0)
+    q95_min = 3.0 * (1.0 + 2.6 * eps**2.8)
 
-    kappa = 2.05e0 * (1.0e0 + 0.44e0 * eps**2.1e0)
-    triang = 0.53e0 * (1.0e0 + 0.77e0 * eps**3)
+    kappa = 2.05 * (1.0 + 0.44 * eps**2.1)
+    triang = 0.53 * (1.0 + 0.77 * eps**3)
 
     # Fit to FIESTA (Issue #1086)
-    kappa95 = (kappa - 0.39467e0) / 0.90698e0
-    triang95 = (triang - 0.048306e0) / 1.3799e0
+    kappa95 = (kappa - 0.39467) / 0.90698
+    triang95 = (triang - 0.048306) / 1.3799
 
     return q95_min, kappa, triang, kappa95, triang95
 
@@ -1147,9 +1147,9 @@ def geometry_zohm_iter_95(
     kappa = zohm_iter_kappa(fkzohm=fkzohm, aspect=aspect)
 
     # ITER Physics Design Guidelines: 1989 (Uckan et al. 1990)
-    triang = 1.5e0 * triang95
+    triang = 1.5 * triang95
 
-    kappa95 = kappa / 1.12e0
+    kappa95 = kappa / 1.12
     return kappa, triang, kappa95
 
 
@@ -1168,7 +1168,7 @@ def geometry_ipdg89_95(kappa95: float, triang95: float) -> tuple[float, float]:
     tuple
         (kappa, triang)
     """
-    return 1.12e0 * kappa95, 1.5e0 * triang95
+    return 1.12 * kappa95, 1.5 * triang95
 
 
 def geometry_mast_data_95(kappa95: float, triang95: float) -> tuple[float, float]:
@@ -1186,8 +1186,8 @@ def geometry_mast_data_95(kappa95: float, triang95: float) -> tuple[float, float
     tuple
         (kappa, triang)
     """
-    kappa = 0.91300e0 * kappa95 + 0.38654e0
-    triang = 0.77394e0 * triang95 + 0.18515e0
+    kappa = 0.91300 * kappa95 + 0.38654
+    triang = 0.77394 * triang95 + 0.18515
     return kappa, triang
 
 
@@ -1206,8 +1206,8 @@ def geometry_mast_data_x_point(kappa: float, triang: float) -> tuple[float, floa
     tuple
         (kappa95, triang95)
     """
-    kappa95 = (kappa - 0.38654e0) / 0.91300e0
-    triang95 = (triang - 0.18515e0) / 0.77394e0
+    kappa95 = (kappa - 0.38654) / 0.91300
+    triang95 = (triang - 0.18515) / 0.77394
     return kappa95, triang95
 
 
@@ -1226,8 +1226,8 @@ def geometry_fiesta_runs_95(kappa95: float, triang95: float) -> tuple[float, flo
     tuple
         (kappa, triang)
     """
-    kappa = 0.90698e0 * kappa95 + 0.39467e0
-    triang = 1.3799e0 * triang95 + 0.048306e0
+    kappa = 0.90698 * kappa95 + 0.39467
+    triang = 1.3799 * triang95 + 0.048306
     return kappa, triang
 
 
@@ -1246,8 +1246,8 @@ def geometry_fiesta_runs_x_point(kappa: float, triang: float) -> tuple[float, fl
     tuple
         (kappa95, triang95)
     """
-    kappa95 = (kappa - 0.39467e0) / 0.90698e0
-    triang95 = (triang - 0.048306e0) / 1.3799e0
+    kappa95 = (kappa - 0.39467) / 0.90698
+    triang95 = (triang - 0.048306) / 1.3799
     return kappa95, triang95
 
 
@@ -1270,7 +1270,7 @@ def geometry_inductance_scaling_x_point(
     tuple
         (kappa, kappa95, triang95)
     """
-    kappa = (1.09e0 + 0.26e0 / ind_plasma_internal_norm) * (1.5e0 / aspect) ** 0.4e0
+    kappa = (1.09 + 0.26 / ind_plasma_internal_norm) * (1.5 / aspect) ** 0.4
 
     kappa95, triang95 = x_point_to_95_shape(kappa=kappa, triang=triang)
     return kappa, kappa95, triang95
@@ -1300,32 +1300,32 @@ def geometry_create_eu_demo_x_point(
         applied above 1.77. A negative square root gives NaN and a NumPy
         RuntimeWarning, as in the original calculation.
     """
-    a = 3.68436807e0
-    b = -0.27706527e0
-    c = 0.87040251e0
-    d = -18.83740952e0
-    e = -0.27267618e0
-    f = 20.5141261e0
+    a = 3.68436807
+    b = -0.27706527
+    c = 0.87040251
+    d = -18.83740952
+    e = -0.27267618
+    f = 20.5141261
 
     kappa95 = (
         -d
         - c * aspect
         - np.sqrt(
-            (c**2.0e0 - 4.0e0 * a * b) * aspect**2.0e0
-            + (2.0e0 * d * c - 4.0e0 * a * e) * aspect
-            + d**2.0e0
-            - 4.0e0 * a * f
-            + 4.0e0 * a * m_s_limit
+            (c**2.0 - 4.0 * a * b) * aspect**2.0
+            + (2.0 * d * c - 4.0 * a * e) * aspect
+            + d**2.0
+            - 4.0 * a * f
+            + 4.0 * a * m_s_limit
         )
-    ) / (2.0e0 * a)
+    ) / (2.0 * a)
 
     if kappa95 > 1.77:
         ratio = 1.77 / kappa95
         corner_fudge = 0.3 * (kappa95 - 1.77) / ratio
         kappa95 = kappa95 ** (ratio) + corner_fudge
 
-    kappa = 1.12e0 * kappa95
-    triang95 = triang / 1.50e0
+    kappa = 1.12 * kappa95
+    triang95 = triang / 1.50
     return kappa95, kappa, triang95
 
 
@@ -1346,7 +1346,7 @@ def geometry_menard_2016_x_point(
     tuple
         (kappa, kappa95, triang95)
     """
-    kappa = 0.95e0 * (1.9e0 + 1.9e0 / aspect**1.4e0)
+    kappa = 0.95 * (1.9 + 1.9 / aspect**1.4)
     kappa95, triang95 = x_point_to_95_shape(kappa=kappa, triang=triang)
     return kappa, kappa95, triang95
 
@@ -1368,7 +1368,7 @@ def geometry_menard_1997_x_point(
     tuple
         (kappa, kappa95, triang95)
     """
-    kappa = 2.93e0 * (1.8e0 / aspect) ** 0.4e0
+    kappa = 2.93 * (1.8 / aspect) ** 0.4
     kappa95, triang95 = x_point_to_95_shape(kappa=kappa, triang=triang)
     return kappa, kappa95, triang95
 
@@ -1393,17 +1393,17 @@ def arc_angles_and_radii(
         (xi, thetai, xo, thetao): inboard arc radius [m], inboard half-angle,
         outboard arc radius [m], outboard half-angle.
     """
-    t = 1.0e0 - triang
-    denomi = (kappa**2 - t**2) / (2.0e0 * t)
+    t = 1.0 - triang
+    denomi = (kappa**2 - t**2) / (2.0 * t)
     thetai = np.arctan(kappa / denomi)
-    xi = a * (denomi + 1.0e0 - triang)
+    xi = a * (denomi + 1.0 - triang)
 
     #  Find radius and half-angle of outboard arc
 
-    n = 1.0e0 + triang
-    denomo = (kappa**2 - n**2) / (2.0e0 * n)
+    n = 1.0 + triang
+    denomo = (kappa**2 - n**2) / (2.0 * n)
     thetao = np.arctan(kappa / denomo)
-    xo = a * (denomo + 1.0e0 + triang)
+    xo = a * (denomo + 1.0 + triang)
 
     return xi, thetai, xo, thetao
 
@@ -1427,7 +1427,7 @@ def surface_areas(
     tuple
         (xsi, xso): inboard and outboard surface areas [m^2].
     """
-    fourpi = 4.0e0 * np.pi
+    fourpi = 4.0 * np.pi
 
     rc = rmajor - rminor + xi
     xsi = fourpi * xi * (rc * thetai - xi * np.sin(thetai))
@@ -1469,7 +1469,7 @@ def poloidal_perimeter(xi: float, thetai: float, xo: float, thetao: float) -> fl
     float
         Poloidal perimeter [m].
     """
-    return 2.0e0 * (xo * thetao + xi * thetai)
+    return 2.0 * (xo * thetao + xi * thetai)
 
 
 def arc_plasma_volume(
@@ -1491,7 +1491,7 @@ def arc_plasma_volume(
     float
         Plasma volume [m^3].
     """
-    third = 1.0e0 / 3.0e0
+    third = 1.0 / 3.0
 
     rc = rmajor - rminor + xi
     vin = (
@@ -1501,7 +1501,7 @@ def arc_plasma_volume(
         * (
             rc**2 * np.sin(thetai)
             - rc * xi * thetai
-            - 0.5e0 * rc * xi * np.sin(2.0e0 * thetai)
+            - 0.5 * rc * xi * np.sin(2.0 * thetai)
             + xi * xi * np.sin(thetai)
             - third * xi * xi * (np.sin(thetai)) ** 3
         )
@@ -1515,7 +1515,7 @@ def arc_plasma_volume(
         * (
             rc**2 * np.sin(thetao)
             + rc * xo * thetao
-            + 0.5e0 * rc * xo * np.sin(2.0e0 * thetao)
+            + 0.5 * rc * xo * np.sin(2.0 * thetao)
             + xo * xo * np.sin(thetao)
             - third * xo * xo * (np.sin(thetao)) ** 3
         )
@@ -1605,7 +1605,7 @@ def sauter_geometry_values(
 
     # Poloidal perimeter (named Lp in Sauter)
     len_plasma_poloidal = (
-        2.0e0
+        2.0
         * np.pi
         * a
         * (1 + 0.55 * (kappa - 1))
@@ -1614,15 +1614,13 @@ def sauter_geometry_values(
     )
 
     # Surface area (named Ap in Sauter)
-    a_plasma_surface = (
-        2.0e0 * np.pi * r0 * (1 - 0.32 * triang * eps) * len_plasma_poloidal
-    )
+    a_plasma_surface = 2.0 * np.pi * r0 * (1 - 0.32 * triang * eps) * len_plasma_poloidal
 
     # Cross-section area (named S_phi in Sauter)
     a_plasma_poloidal = np.pi * a**2 * kappa * (1 + 0.52 * (w07 - 1))
 
     # Volume
-    vol_plasma = 2.0e0 * np.pi * r0 * (1 - 0.25 * triang * eps) * a_plasma_poloidal
+    vol_plasma = 2.0 * np.pi * r0 * (1 - 0.25 * triang * eps) * a_plasma_poloidal
 
     return (len_plasma_poloidal, a_plasma_surface, a_plasma_poloidal, vol_plasma)
 
@@ -1686,16 +1684,16 @@ def surfa(a: float, r: float, k: float, d: float) -> tuple[float, float]:
     - J D Galambos, STAR Code : Spherical Tokamak Analysis and Reactor Code,
     unpublished internal Oak Ridge document
     """
-    radco = a * (1.0e0 + (k**2 + d**2 - 1.0e0) / (2.0e0 * (1.0e0 + d)))
+    radco = a * (1.0 + (k**2 + d**2 - 1.0) / (2.0 * (1.0 + d)))
     b = k * a
     thto = np.arcsin(b / radco)
-    so = 4.0e0 * np.pi * radco * ((r + a - radco) * thto + b)
+    so = 4.0 * np.pi * radco * ((r + a - radco) * thto + b)
 
     #  Inboard side
 
-    radci = a * (1.0e0 + (k**2 + d**2 - 1.0e0) / (2.0e0 * (1.0e0 - d)))
+    radci = a * (1.0 + (k**2 + d**2 - 1.0) / (2.0 * (1.0 - d)))
     thti = np.arcsin(b / radci)
-    si = 4.0e0 * np.pi * radci * ((r - a + radci) * thti - b)
+    si = 4.0 * np.pi * radci * ((r - a + radci) * thti - b)
 
     sa = so + si
 
@@ -1730,17 +1728,17 @@ def perim(a: float, kap: float, tri: float) -> float:
     """
     #  Inboard arc
 
-    denomi = (tri**2 + kap**2 - 1.0e0) / (2.0e0 * (1.0e0 - tri)) + tri
+    denomi = (tri**2 + kap**2 - 1.0) / (2.0 * (1.0 - tri)) + tri
     thetai = np.arctan(kap / denomi)
-    xli = a * (denomi + 1.0e0 - tri)
+    xli = a * (denomi + 1.0 - tri)
 
     #  Outboard arc
 
-    denomo = (tri**2 + kap**2 - 1.0e0) / (2.0e0 * (1.0e0 + tri)) - tri
+    denomo = (tri**2 + kap**2 - 1.0) / (2.0 * (1.0 + tri)) - tri
     thetao = np.arctan(kap / denomo)
-    xlo = a * (denomo + 1.0e0 + tri)
+    xlo = a * (denomo + 1.0 + tri)
 
-    return 2.0e0 * (xlo * thetao + xli * thetai)
+    return 2.0 * (xlo * thetao + xli * thetai)
 
 
 def fvol(r: float, a: float, kap: float, tri: float) -> float:
@@ -1774,23 +1772,23 @@ def fvol(r: float, a: float, kap: float, tri: float) -> float:
     """
     zn = kap * a
 
-    c1 = ((r + a) ** 2 - (r - tri * a) ** 2 - zn**2) / (2.0e0 * (1.0e0 + tri) * a)
+    c1 = ((r + a) ** 2 - (r - tri * a) ** 2 - zn**2) / (2.0 * (1.0 + tri) * a)
     rc1 = r + a - c1
     vout = (
-        -0.66666666e0 * np.pi * zn**3
-        + 2.0e0 * np.pi * zn * (c1**2 + rc1**2)
-        + 2.0e0
+        -0.66666666 * np.pi * zn**3
+        + 2.0 * np.pi * zn * (c1**2 + rc1**2)
+        + 2.0
         * np.pi
         * c1
         * (zn * np.sqrt(rc1**2 - zn**2) + rc1**2 * np.arcsin(zn / rc1))
     )
 
-    c2 = (-((r - a) ** 2) + (r - tri * a) ** 2 + zn**2) / (2.0e0 * (1.0e0 - tri) * a)
+    c2 = (-((r - a) ** 2) + (r - tri * a) ** 2 + zn**2) / (2.0 * (1.0 - tri) * a)
     rc2 = c2 - r + a
     vin = (
-        -0.66666e0 * np.pi * zn**3
-        + 2.0e0 * np.pi * zn * (rc2**2 + c2**2)
-        - 2.0e0
+        -0.66666 * np.pi * zn**3
+        + 2.0 * np.pi * zn * (rc2**2 + c2**2)
+        - 2.0
         * np.pi
         * c2
         * (zn * np.sqrt(rc2**2 - zn**2) + rc2**2 * np.arcsin(zn / rc2))
@@ -1825,18 +1823,18 @@ def xsect0(a: float, kap: float, tri: float) -> float:
     - F/MI/PJK/LOGBOOK14, p.41
     - F/PL/PJK/PROCESS/CODE/047
     """
-    denomi = (tri**2 + kap**2 - 1.0e0) / (2.0e0 * (1.0e0 - tri)) + tri
+    denomi = (tri**2 + kap**2 - 1.0) / (2.0 * (1.0 - tri)) + tri
     thetai = np.arctan(kap / denomi)
-    xli = a * (denomi + 1.0e0 - tri)
+    xli = a * (denomi + 1.0 - tri)
 
     cti = np.cos(thetai)
     sti = np.sin(thetai)
 
     #  Find radius and half-angle of outboard arc
 
-    denomo = (tri**2 + kap**2 - 1.0e0) / (2.0e0 * (1.0e0 + tri)) - tri
+    denomo = (tri**2 + kap**2 - 1.0) / (2.0 * (1.0 + tri)) - tri
     thetao = np.arctan(kap / denomo)
-    xlo = a * (denomo + 1.0e0 + tri)
+    xlo = a * (denomo + 1.0 + tri)
 
     cto = np.cos(thetao)
     sto = np.sin(thetao)

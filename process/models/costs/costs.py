@@ -364,7 +364,7 @@ def _tf_instrumentation_cost(uctfic: float, n_tf_coils: float) -> float:
 def _pf_burn_supply_cost(ucpfbs: float, pfckts: float, srcktpm: float) -> float:
     """Return pf burn supply cost."""
     if pfckts != 0.0:  # noqa: RUF069
-        return 1.0e-6 * ucpfbs * pfckts * (srcktpm / pfckts) ** 0.7e0
+        return 1.0e-6 * ucpfbs * pfckts * (srcktpm / pfckts) ** 0.7
     return 0.0
 
 
@@ -474,7 +474,7 @@ def _atmospheric_recovery_cost(
 ) -> float:
     """Return atmospheric recovery cost."""
     if f_tritium > 1.0e-3:
-        return 1.0e-6 * ucdtc * ((1.0e5 / 1.0e4) ** 0.6e0 * (volrci + wsvol))
+        return 1.0e-6 * ucdtc * ((1.0e5 / 1.0e4) ** 0.6 * (volrci + wsvol))
     return 0.0
 
 
@@ -1583,7 +1583,7 @@ class Costs(Model):
         including the costs of associated cryostats.
         """
         if self.data.ife.ife == 1:
-            self.data.costs.c222 = 0.0e0
+            self.data.costs.c222 = 0.0
             return
 
         #  Account 222.1 : TF magnet assemblies
@@ -1608,7 +1608,7 @@ class Costs(Model):
         This routine evaluates the Account 225 (power conditioning) costs.
         """
         if self.data.ife.ife == 1:
-            self.data.costs.c225 = 0.0e0
+            self.data.costs.c225 = 0.0
         else:
             #  Account 225.1 : TF coil power conditioning
 
@@ -1640,7 +1640,7 @@ class Costs(Model):
         Allowances are used for site improvements and for miscellaneous
         buildings and land costs.
         """
-        cmlsa = [0.6800e0, 0.8400e0, 0.9200e0, 1.0000e0]
+        cmlsa = [0.6800, 0.8400, 0.9200, 1.0000]
         self._cost_primary_buildings(cmlsa)
 
         self._cost_other_buildings(cmlsa)
@@ -1681,7 +1681,7 @@ class Costs(Model):
                 self.data.costs.cturbb, cmlsa[self.data.costs.lsa - 1]
             )
         else:
-            self.data.costs.c213 = 0.0e0
+            self.data.costs.c213 = 0.0
 
         #  Account 214 : Reactor maintenance and warm shops buildings
 
@@ -1762,7 +1762,7 @@ class Costs(Model):
         If ifueltyp = 2, initial first wall is included as a capital cost,
         and the replacement first wall cost is treated as a fuel costs.
         """
-        cmlsa = [0.5000e0, 0.7500e0, 0.8750e0, 1.0000e0]
+        cmlsa = [0.5000, 0.7500, 0.8750, 1.0000]
 
         if self.data.ife.ife != 1:
             self.data.costs.c2211 = _magnetic_first_wall_cost(
@@ -1786,11 +1786,11 @@ class Costs(Model):
 
         if self.data.costs.ifueltyp == 1:
             self.data.costs.fwallcst = self.data.costs.c2211
-            self.data.costs.c2211 = 0.0e0
+            self.data.costs.c2211 = 0.0
         elif self.data.costs.ifueltyp == 2:
             self.data.costs.fwallcst = self.data.costs.c2211
         else:
-            self.data.costs.fwallcst = 0.0e0
+            self.data.costs.fwallcst = 0.0
 
     def acc2212(self):
         """Account 221.2 : Blanket
@@ -1800,7 +1800,7 @@ class Costs(Model):
         If ifueltyp = 2, the initial blanket is included as a capital cost
         and the replacement blanket costs are treated as a fuel cost.
         """
-        cmlsa = [0.5000e0, 0.7500e0, 0.8750e0, 1.0000e0]
+        cmlsa = [0.5000, 0.7500, 0.8750, 1.0000]
 
         if self.data.ife.ife != 1:
             self._cost_magnetic_blanket_materials()
@@ -1822,11 +1822,11 @@ class Costs(Model):
 
         if self.data.costs.ifueltyp == 1:
             self.data.costs.blkcst = self.data.costs.c2212
-            self.data.costs.c2212 = 0.0e0
+            self.data.costs.c2212 = 0.0
         elif self.data.costs.ifueltyp == 2:
             self.data.costs.blkcst = self.data.costs.c2212
         else:
-            self.data.costs.blkcst = 0.0e0
+            self.data.costs.blkcst = 0.0
 
     def _cost_magnetic_blanket_materials(self):
         #  Solid blanket (Li2O + Be)
@@ -1845,22 +1845,22 @@ class Costs(Model):
         self.data.costs.c22124 = _equipment_cost(
             self.data.fwbs.m_blkt_vanadium, self.data.costs.ucblvd
         )
-        self.data.costs.c22125 = 0.0e0
-        self.data.costs.c22126 = 0.0e0
-        self.data.costs.c22127 = 0.0e0
+        self.data.costs.c22125 = 0.0
+        self.data.costs.c22126 = 0.0
+        self.data.costs.c22127 = 0.0
 
     def _cost_ife_blanket_materials(self):
         #  IFE blanket; materials present are Li2O, steel, carbon, concrete,
         #  FLiBe and lithium
 
-        self.data.costs.c22121 = 0.0e0
+        self.data.costs.c22121 = 0.0
         self.data.costs.c22122 = _equipment_cost(
             self.data.fwbs.m_blkt_li2o, self.data.costs.ucblli2o
         )
         self.data.costs.c22123 = _equipment_cost(
             self.data.fwbs.m_blkt_steel_total, self.data.costs.ucblss
         )
-        self.data.costs.c22124 = 0.0e0
+        self.data.costs.c22124 = 0.0
         self.data.costs.c22125 = _ife_blanket_carbon_cost(
             self.data.ife.uccarb, self.data.ife.blmatm
         )
@@ -1908,7 +1908,7 @@ class Costs(Model):
         """Account 221.3 : Shield
         This routine evaluates the Account 221.3 (shield) costs.
         """
-        cmlsa = [0.5000e0, 0.7500e0, 0.8750e0, 1.0000e0]
+        cmlsa = [0.5000, 0.7500, 0.8750, 1.0000]
 
         if self.data.ife.ife != 1:
             self.data.costs.c22131 = _scale_cost(
@@ -1936,7 +1936,7 @@ class Costs(Model):
                 cmlsa[self.data.costs.lsa - 1],
             )
         else:
-            self.data.costs.c22132 = 0.0e0
+            self.data.costs.c22132 = 0.0
 
         self.data.costs.c22132 = _scale_cost(
             self.data.costs.fkind, self.data.costs.c22132
@@ -1951,7 +1951,7 @@ class Costs(Model):
         This routine evaluates the Account 221.4 (reactor structure) costs.
         The structural items are costed as standard steel elements.
         """
-        cmlsa = [0.6700e0, 0.8350e0, 0.9175e0, 1.0000e0]
+        cmlsa = [0.6700, 0.8350, 0.9175, 1.0000]
 
         self.data.costs.c2214 = _scale_cost(
             _equipment_cost(self.data.structure.gsmass, self.data.costs.UCGSS),
@@ -1981,15 +1981,15 @@ class Costs(Model):
 
             if self.data.costs.ifueltyp == 1:
                 self.data.costs.divcst = self.data.costs.c2215
-                self.data.costs.c2215 = 0.0e0
+                self.data.costs.c2215 = 0.0
             elif self.data.costs.ifueltyp == 2:
                 self.data.costs.divcst = self.data.costs.c2215
             else:
-                self.data.costs.divcst = 0.0e0
+                self.data.costs.divcst = 0.0
 
         else:
-            self.data.costs.c2215 = 0.0e0
-            self.data.costs.divcst = 0.0e0
+            self.data.costs.c2215 = 0.0
+            self.data.costs.divcst = 0.0
 
     def acc2221(self):
         """Account 222.1 : TF magnet assemblies
@@ -2002,7 +2002,7 @@ class Costs(Model):
         If ifueltyp = 2, the  initial centrepost is included as a capital cost
         and the replacement TART centrepost costs are treated as a fuel
         """
-        cmlsa = [0.6900e0, 0.8450e0, 0.9225e0, 1.0000e0]
+        cmlsa = [0.6900, 0.8450, 0.9225, 1.0000]
 
         if (
             self.data.tfcoil.i_tf_sup != TFConductorModel.SUPERCONDUCTING
@@ -2025,10 +2025,10 @@ class Costs(Model):
             self.data.costs.fkind, self.data.costs.c22211
         )
 
-        self.data.costs.cpstcst = 0.0e0  # TART centrepost
+        self.data.costs.cpstcst = 0.0  # TART centrepost
         if (self.data.physics.itart == 1) and (self.data.costs.ifueltyp == 1):
             self.data.costs.cpstcst = self.data.costs.c22211
-            self.data.costs.c22211 = 0.0e0
+            self.data.costs.c22211 = 0.0
         elif (self.data.physics.itart == 1) and (self.data.costs.ifueltyp == 2):
             self.data.costs.cpstcst = self.data.costs.c22211
 
@@ -2174,7 +2174,7 @@ class Costs(Model):
         Maximum values for current, current density and field
         are used.
         """
-        cmlsa = [0.6900e0, 0.8450e0, 0.9225e0, 1.0000e0]
+        cmlsa = [0.6900, 0.8450, 0.9225, 1.0000]
 
         #  Total length of PF coil windings (m)
 
@@ -2203,7 +2203,7 @@ class Costs(Model):
         else:
             npf = self.data.pf_coil.n_cs_pf_coils
 
-        self.data.costs.c22221 = 0.0e0
+        self.data.costs.c22221 = 0.0
 
         for i in range(npf):
             self._cost_pf_conductor_segment(i, costpfsh)
@@ -2272,7 +2272,7 @@ class Costs(Model):
                     ).material.density,
                 )
             else:
-                costpfsc = 0.0e0
+                costpfsc = 0.0
         elif self.data.pf_coil.i_pf_conductor == PFConductorModel.SUPERCONDUCTING:
             costpfsc = _conductor_current_density_cost_per_m(
                 self.data.costs.sc_mat_cost_0[self.data.pf_coil.i_pf_superconductor - 1],
@@ -2346,7 +2346,7 @@ class Costs(Model):
                     ).material.density,
                 )
             else:
-                costpfsc = 0.0e0
+                costpfsc = 0.0
         elif self.data.pf_coil.i_pf_conductor == PFConductorModel.SUPERCONDUCTING:
             costpfsc = _conductor_current_density_cost_per_m(
                 self.data.costs.sc_mat_cost_0[self.data.pf_coil.i_cs_superconductor - 1],
@@ -2354,7 +2354,7 @@ class Costs(Model):
                 self.data.pf_coil.j_crit_str_cs,
             )
         else:
-            costpfsc = 0.0e0
+            costpfsc = 0.0
 
         return costpfsc
 
@@ -2405,7 +2405,7 @@ class Costs(Model):
         """Account 222.3 : Vacuum vessel
         This routine evaluates the Account 222.3 (vacuum vessel) costs.
         """
-        cmlsa = [0.6900e0, 0.8450e0, 0.9225e0, 1.0000e0]
+        cmlsa = [0.6900, 0.8450, 0.9225, 1.0000]
 
         self.data.costs.c2223 = _equipment_cost(
             self.data.fwbs.m_vv, self.data.costs.uccryo
@@ -2535,9 +2535,9 @@ class Costs(Model):
             self.data.costs.c2231 = _scale_cost(
                 self.data.costs.fkind, self.data.costs.c2231
             )
-            self.data.costs.c2232 = 0.0e0
-            self.data.costs.c2233 = 0.0e0
-            self.data.costs.c2234 = 0.0e0
+            self.data.costs.c2232 = 0.0
+            self.data.costs.c2233 = 0.0
+            self.data.costs.c2234 = 0.0
 
     def acc224(self):
         """Account 224 : Vacuum system
@@ -2637,7 +2637,7 @@ class Costs(Model):
                 self.data.costs.uctfsw,
             )
         else:
-            self.data.costs.c22512 = 0.0e0
+            self.data.costs.c22512 = 0.0
 
         self.data.costs.c22512 = _scale_cost(
             self.data.costs.fkind, self.data.costs.c22512
@@ -2795,7 +2795,7 @@ class Costs(Model):
         """Account 2261 : Reactor cooling system
         This routine evaluates the Account 2261 -
         """
-        cmlsa = [0.4000e0, 0.7000e0, 0.8500e0, 1.0000e0]
+        cmlsa = [0.4000, 0.7000, 0.8500, 1.0000]
 
         #  Pumps and piping system
         #  N.B. with blktmodel > 0, the blanket is assumed to be helium-cooled,
@@ -2830,7 +2830,7 @@ class Costs(Model):
         """Account 2262 : Auxiliary component cooling
         This routine evaluates the Account 2262 - Auxiliary component cooling
         """
-        cmlsa = 0.4000e0, 0.7000e0, 0.8500e0, 1.0000e0
+        cmlsa = 0.4000, 0.7000, 0.8500, 1.0000
 
         #  Pumps and piping system
         self.data.costs.cppa = _auxiliary_pump_and_piping_cost(
@@ -2862,7 +2862,7 @@ class Costs(Model):
         """Account 2263 : Cryogenic system
         This routine evaluates the Account 2263 - Cryogenic system
         """
-        cmlsa = 0.4000e0, 0.7000e0, 0.8500e0, 1.0000e0
+        cmlsa = 0.4000, 0.7000, 0.8500, 1.0000
 
         self.data.costs.c2263 = _cryogenic_system_cost(
             self.data.costs.uccry,
@@ -2905,7 +2905,7 @@ class Costs(Model):
             #  Previous calculation, using molflow_plasma_fuelling in Amps:
             #  1.3 should have been
             # self.data.physics.m_fuel_amu*umass/electron_charge*1000*s/day = 2.2
-            # wtgpd = burnup * molflow_plasma_fuelling * 1.3e0
+            # wtgpd = burnup * molflow_plasma_fuelling * 1.3
 
             #  New calculation: 2 nuclei * reactions/sec * kg/nucleus * g/kg * sec/day
             self.data.physics.wtgpd = _magnetic_fuel_burn_per_day(
@@ -2997,7 +2997,7 @@ class Costs(Model):
         """Account 241 : Electric plant equipment - switchyard
         This routine evaluates the Account 241 - switchyard
         """
-        cmlsa = 0.5700e0, 0.7850e0, 0.8925e0, 1.0000e0
+        cmlsa = 0.5700, 0.7850, 0.8925, 1.0000
 
         #  Account 241 : Switchyard
         self.data.costs.c241 = _scale_cost(
@@ -3008,7 +3008,7 @@ class Costs(Model):
         """Account 242 : Electric plant equipment - Transformers
         This routine evaluates the Account 242 - Transformers
         """
-        cmlsa = 0.5700e0, 0.7850e0, 0.8925e0, 1.0000e0
+        cmlsa = 0.5700, 0.7850, 0.8925, 1.0000
 
         #  Account 242 : Transformers
         self.data.costs.c242 = _transformer_cost(
@@ -3027,7 +3027,7 @@ class Costs(Model):
         """Account 243 : Electric plant equipment - Low voltage
         This routine evaluates the Account 243 - Low voltage
         """
-        cmlsa = 0.5700e0, 0.7850e0, 0.8925e0, 1.0000e0
+        cmlsa = 0.5700, 0.7850, 0.8925, 1.0000
 
         #  Account 243 : Low voltage
         #  (include 0.8 factor for transformer efficiency)
@@ -3042,7 +3042,7 @@ class Costs(Model):
         """Account 244 : Electric plant equipment - Diesel generators
         This routine evaluates the Account 244 - Diesel generators
         """
-        cmlsa = [0.5700e0, 0.7850e0, 0.8925e0, 1.0000e0]
+        cmlsa = [0.5700, 0.7850, 0.8925, 1.0000]
 
         #  Account 244 : Diesel generator (8 MW per generator,  assume 4 )
         self.data.costs.c244 = _scale_cost(
@@ -3054,7 +3054,7 @@ class Costs(Model):
         """Account 245 : Electric plant equipment - Aux facility power
         This routine evaluates the Account 245 - Aux facility power
         """
-        cmlsa = 0.5700e0, 0.7850e0, 0.8925e0, 1.0000e0
+        cmlsa = 0.5700, 0.7850, 0.8925, 1.0000
 
         #  Account 245 : Auxiliary facility power needs
         self.data.costs.c245 = _scale_cost(
@@ -3067,7 +3067,7 @@ class Costs(Model):
         This routine evaluates the Account 25 (miscellaneous plant
         equipment) costs, such as waste treatment.
         """
-        cmlsa = 0.7700e0, 0.8850e0, 0.9425e0, 1.0000e0
+        cmlsa = 0.7700, 0.8850, 0.9425, 1.0000
 
         self.data.costs.c25 = _scale_cost(
             _million_dollars(self.data.costs.ucmisc), cmlsa[self.data.costs.lsa - 1]
@@ -3081,7 +3081,7 @@ class Costs(Model):
         commercial systems.
         J. Delene, private communication, ORNL, June 1990
         """
-        cmlsa = [0.8000e0, 0.9000e0, 0.9500e0, 1.0000e0]
+        cmlsa = [0.8000, 0.9000, 0.9500, 1.0000]
 
         # Calculate rejected heat for non-reactor (==0) and reactor (==1)
         if self.data.costs.ireactor == 0:
@@ -3136,7 +3136,7 @@ class Costs(Model):
         ProcessValueError
             If illegal value used for istore",
         """
-        self.data.costs.c2253 = 0.0e0
+        self.data.costs.c2253 = 0.0
 
         #  Thermal storage options for a pulsed reactor
         #  See F/MPE/MOD/CAG/PROCESS/PULSE/0008 and 0014
@@ -3157,7 +3157,7 @@ class Costs(Model):
                 #  self.data.pulse.dtstor is the maximum allowable temperature change in
                 # the stainless steel block (input)
 
-                shcss = 520.0e0
+                shcss = 520.0
                 self.data.costs.c2253 = _steel_energy_storage_cost(
                     self.data.costs.ucblss,
                     self.data.heat_transport.p_plant_primary_heat_mw,
@@ -3191,7 +3191,7 @@ class Costs(Model):
         #  Pulsed Fusion Reactor Study : AEA FUS 205
 
         #  Increased condensate tank capacity
-        self.data.costs.c2253 = 0.1e0
+        self.data.costs.c2253 = 0.1
 
         #  Additional electrically-driven feedpump (50 per cent duty)
         self.data.costs.c2253 = _add_costs(self.data.costs.c2253, 0.8)
@@ -3213,7 +3213,7 @@ class Costs(Model):
         #  Pulsed Fusion Reactor Study : AEA FUS 205
 
         #  Increased condensate tank capacity
-        self.data.costs.c2253 = 0.1e0
+        self.data.costs.c2253 = 0.1
 
         #  Additional electrically-driven feedpump (50 per cent duty)
         self.data.costs.c2253 = _add_costs(self.data.costs.c2253, 0.8)
@@ -3379,8 +3379,8 @@ class Costs(Model):
         #  =============================
 
         if self.data.ife.ife == 1:
-            anndiv = 0.0e0
-            coediv = 0.0e0
+            anndiv = 0.0
+            coediv = 0.0
         else:
             #  Compound interest factor
 
@@ -3462,8 +3462,8 @@ class Costs(Model):
             coecp = _electricity_unit_cost(anncp, kwhpy)
 
         else:
-            anncp = 0.0e0
-            coecp = 0.0e0
+            anncp = 0.0
+            coecp = 0.0
         return coecp
 
     def _coe_drive(self, kwhpy):
@@ -3483,7 +3483,7 @@ class Costs(Model):
         #  Annual cost of replacements
 
         if self.data.costs.ifueltyp == 0:
-            anncdr = 0.0e0
+            anncdr = 0.0
         else:
             anncdr = _scale_cost(
                 _scale_cost(

@@ -587,8 +587,8 @@ class DCLL(InboardBlanket, OutboardBlanket):
         # Nuclear heating in the first wall (MW)
         (
             self.data.fwbs.p_fw_nuclear_heat_total_mw,
-            p_blkt_nuclear_heat_total_mw,
-            p_blkt_multiplication_mw,
+            self.data.fwbs.p_blkt_nuclear_heat_total_mw,
+            self.data.fwbs.p_blkt_multiplication_mw,
         ) = _nuclear_power(
             p_neutron_total_mw=self.data.physics.p_neutron_total_mw,
             pnuc_fw_ratio_dcll=self.data.fwbs.pnuc_fw_ratio_dcll,
@@ -598,10 +598,6 @@ class DCLL(InboardBlanket, OutboardBlanket):
 
         # Nuclear heating in the blanket with energy multiplication (MW)
         self.data.fwbs.pnuc_blkt_ratio_dcll = 1 - self.data.fwbs.pnuc_fw_ratio_dcll
-        self.data.fwbs.p_blkt_nuclear_heat_total_mw = p_blkt_nuclear_heat_total_mw
-
-        # Energy multiplication energy (MW)
-        self.data.fwbs.p_blkt_multiplication_mw = p_blkt_multiplication_mw
 
         # HCD Apparatus
 
