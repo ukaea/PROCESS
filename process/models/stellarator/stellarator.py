@@ -784,9 +784,7 @@ class Stellarator(Model):
         self.vacuum.run(output=False)
         self.power.acpow(output=False)
         self.power.plant_electric_production()
-        # TODO: should availability.run be called
-        # rather than availability.avail?
-        self.availability.avail(output=False)
+        self.availability.run(output=False)
         self.costs.run()
 
         # This call is comparably time consuming..

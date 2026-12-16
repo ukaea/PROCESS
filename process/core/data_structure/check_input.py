@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import logging
 from dataclasses import MISSING
+from typing import TYPE_CHECKING
 
 from process.core.exceptions import ProcessValidationError
 from process.data_structure.blanket_variables import BlktModelTypes
@@ -24,6 +25,7 @@ from process.data_structure.superconducting_tf_coil_variables import (
     StrainTFSuperconductorType,
     TFWPIntegerTurnType,
 )
+from process.models.availability import AvailabilityModel
 from process.models.pfcoil import PFLocationTypes
 from process.models.physics.profiles import (
     DensityProfilePedestalType,
@@ -40,10 +42,13 @@ from process.models.tfcoil.superconducting import (
     SuperconductingTFWPShapeType,
 )
 
+if TYPE_CHECKING:
+    from process.core.data_structure.base import DataStructure
+
 logger = logging.getLogger(__name__)
 
 
-def check_process(data, _inputs):
+def check_process(data: DataStructure, _inputs):
     """Routine to reset specific variables if certain options are
     being used
 
@@ -1119,4 +1124,15 @@ def check_process(data, _inputs):
     ):
         raise ProcessValidationError(
             "Can't use constraint 88 if i_strain_tf == RESIDUAL_MANUFACTURING_STRAIN"
+        )
+
+    if (
+        data.ife.ife == 1 or data.stellarator.istell
+    ) and data.costs.i_plant_availability not in {
+        AvailabilityModel.USER_INPUT,
+        AvailabilityModel.WARD_TAYLOR,
+    }:
+        raise ProcessValidationError(
+            "IFE/Stellarator only supports user-input availability or the"
+            " Ward Taylor model."
         )

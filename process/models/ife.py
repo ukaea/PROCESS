@@ -1086,9 +1086,7 @@ class IFE(Model):
         self.ifepw2(output=output)
 
         # Plant availability
-        # TODO: should availability.run be called
-        # rather than availability.avail?
-        self.availability.avail(output=output)
+        self.availability.run(output=output)
 
         # Costs
         self.costs.run()
