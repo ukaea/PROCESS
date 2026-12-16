@@ -8,6 +8,47 @@ import numpy as np
 
 
 @unique
+class PlasmaSOLRadiationFractionModel(IntEnum):
+    """Enum for plasma scrape-off layer radiation fraction models."""
+
+    USER_INPUT = (0, "User input")
+    """User input for SOL radiation fraction"""
+
+    def __new__(cls, value: int, description: str):
+        """Create a new PlasmaSOLRadiationFractionModel enum member with value and
+        description.
+
+        Parameters
+        ----------
+        value :
+            The numeric value of the enum member.
+        description :
+            The description of the SOL radiation fraction model.
+
+        Returns
+        -------
+        PlasmaSOLRadiationFractionModel
+            A new enum member with the specified value and description.
+        """
+        obj = int.__new__(cls, value)
+        obj._value_ = value
+        obj._description = description
+        return obj
+
+    @DynamicClassAttribute
+    def description(self):
+        """The description of the SOL radiation fraction model."""
+        return self._description
+
+    @classmethod
+    def _missing_(cls, value):
+        try:
+            return cls[value]
+        except KeyError:
+            raise ValueError(f"Illegal value of i_f_p_plasma_sol_rad: {value}") from None
+
+
+@unique
 class PlasmaConfinementTransitionModel(IntEnum):
     """Enum for plasma L -> H and L -> I transition power threshold models."""
 
