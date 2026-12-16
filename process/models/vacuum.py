@@ -197,7 +197,7 @@ def _pump_count_with_regeneration(
     pump_count: float, regeneration_multiplier: float = 2.0
 ) -> float:
     """Calculate the installed count including pumps reserved for regeneration."""
-    return np.floor(pump_count * regeneration_multiplier + 0.5)
+    return np.floor(pump_count * regeneration_multiplier + 0.5).astype(int)
 
 
 def _reduced_duct_conductance(conductance: float) -> float:
