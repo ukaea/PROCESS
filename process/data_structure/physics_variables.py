@@ -541,7 +541,7 @@ class PhysicsData:
     err243: int = 0
 
     f_p_plasma_separatrix_rad: float = 0.0
-    """Separatrix radiation fraction"""
+    """Separatrix radiation fraction [-]"""
 
     e_plasma_beta: float = 0.0
     """[J]"""
@@ -1564,8 +1564,8 @@ class PhysicsData:
     qstar: float = 0.0
     """Plasma cylindrical safety factor (qcyl)"""
 
-    rad_fraction_sol: float = 0.8
-    """SoL radiation fraction"""
+    f_p_plasma_sol_rad: float = 0.8
+    """Plasma scrape-off layer radiation fraction [-]"""
 
     rad_fraction_total: float = 0.0
     """Radiation fraction total = SoL + LCFS radiation / total power deposited in plasma"""

@@ -708,11 +708,12 @@ def _separatrix_radial_separation(f_p_div_lower_separatrix: float) -> float:
 
 
 def _total_radiation_fraction(
-    f_p_plasma_separatrix_rad: float, rad_fraction_sol: float
+    f_p_plasma_separatrix_rad: float, f_p_plasma_sol_rad: float
 ) -> float:
     """Return combined plasma and SOL radiation fraction [-]."""
     return (
-        f_p_plasma_separatrix_rad + (1.0 - f_p_plasma_separatrix_rad) * rad_fraction_sol
+        f_p_plasma_separatrix_rad
+        + (1.0 - f_p_plasma_separatrix_rad) * f_p_plasma_sol_rad
     )
 
 
@@ -1973,10 +1974,11 @@ class Physics(Model):
 
         self.data.physics.rad_fraction_total = _total_radiation_fraction(
             self.data.physics.f_p_plasma_separatrix_rad,
-            self.data.physics.rad_fraction_sol,
+            self.data.physics.f_p_plasma_sol_rad,
         )
         self.data.physics.pradsolmw = _divertor_power(
-            self.data.physics.rad_fraction_sol, self.data.physics.p_plasma_separatrix_mw
+            self.data.physics.f_p_plasma_sol_rad,
+            self.data.physics.p_plasma_separatrix_mw,
         )
 
         if 78 in self.data.numerics.icc:

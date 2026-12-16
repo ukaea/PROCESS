@@ -225,7 +225,7 @@ For the purposes of this model, the following are inputs:
 - Flux expansion $F_{exp}$  (`f_div_flux_expansion`, default = 2)  
 - Field line angle with respect to divertor target plate (degrees) $\beta_{div}$ (`deg_div_field_plate`), also 
   available as an iteration variable (170)  
-- SOL radiative fraction, $f_{rad,div}$ (`rad_fraction_sol`).
+- SOL radiative fraction, $f_{rad,div}$ (`f_p_plasma_sol_rad`).
 
 [^1]: N.A. Uckan and ITER Physics Group, 'ITER Physics Design Guidelines: 1989',
 ITER Documentation Series, No. 10, IAEA/ITER/DS/10 (1990)

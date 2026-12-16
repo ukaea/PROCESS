@@ -540,7 +540,7 @@ f_p_plasma_core_rad_reduction = 0.7
 * JUSTIFICATION: 
 * REFERENCE:     Lux et al. (2016), Plasma Phys. Control. Fusion, 58, 075001
 
-*rad_fraction_sol =
+*f_p_plasma_sol_rad =
 * DESCRIPTION:   SoL radiation fraction (default = 0.8)
 * JUSTIFICATION: Not set, using default
 

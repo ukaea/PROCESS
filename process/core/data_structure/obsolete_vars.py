@@ -494,6 +494,7 @@ OBS_VARS = {
     "str_wp": "strain_z_tf_inboard_wp",
     "i_str_wp": "i_strain_tf_superconductor",
     "str_tf_con_res": "strain_tf_superconductor_residual",
+    "rad_fraction_sol": "f_p_plasma_sol_rad",
 }
 
 OBS_VARS_HELP = {
