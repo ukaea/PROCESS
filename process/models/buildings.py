@@ -45,20 +45,25 @@ def _tf_coil_geometry(
 
     Returns
     -------
-    tuple[float, float, float, float]
-        (tfro, tfri, tf_radial_dim, tf_vertical_dim): outboard edge, inboard
-        edge, radial width, and full height of the TF coil [m].
+    tfro:
+        outboard edge [m]
+    tfri:
+        inboard edge [m]
+    tf_radial_dim:
+        radial width [m]
+    tf_vertical_dim:
+        full height of the TF coil [m].
     """
     # outboard edge: outboard mid-leg radial position + half-thickness
     # of outboard leg
-    tfro = r_tf_outboard_mid + (dr_tf_outboard * 0.5e0)
+    tfro = r_tf_outboard_mid + (dr_tf_outboard * 0.5)
     # inboard edge: inboard mid-leg radial position - half-thickness of inboard leg
-    tfri = r_tf_inboard_mid - (dr_tf_inboard * 0.5e0)
+    tfri = r_tf_inboard_mid - (dr_tf_inboard * 0.5)
     # Find width, in radial dimension, of TF coil (m)
     tf_radial_dim = tfro - tfri
     # Find full height of TF coil (m)
     #  = 2 * (mid-plane to TF coil inside edge + thickness of coil)
-    tf_vertical_dim = 2.0e0 * (z_tf_inside_half + dr_tf_outboard)
+    tf_vertical_dim = 2.0 * (z_tf_inside_half + dr_tf_outboard)
     return tfro, tfri, tf_radial_dim, tf_vertical_dim
 
 
@@ -104,7 +109,7 @@ def _iter_shield_height(
     :
         Height of attached shield [m].
     """
-    return 2.0e0 * (z_tf_inside_half - dz_shld_vv_gap) - dz_vv_upper - dz_vv_lower
+    return 2.0 * (z_tf_inside_half - dz_shld_vv_gap) - dz_vv_upper - dz_vv_lower
 
 
 def _iter_reactor_building_geometry(
@@ -129,9 +134,12 @@ def _iter_reactor_building_geometry(
 
     Returns
     -------
-    tuple[float, float, float]
-        (bmr, sectl, layl): basic machine radius [m], largest transported
-        piece [m] and laydown length [m].
+    bmr:
+         basic machine radius [m]
+    sectl:
+        largest transported piece [m]
+    layl:
+        laydown length [m].
     """
     # Determine basic machine radius (m)
     # crr  :  cryostat radius (m)
@@ -243,9 +251,12 @@ def _iter_reactor_building_internal(
 
     Returns
     -------
-    tuple[float, float, float]
-        (drbi, hrbi, vrci): length to allow laydown [m], building height [m],
-        and internal volume [m3].
+    drbi:
+        length to allow laydown [m]
+    hrbi:
+        building height [m]
+    vrci:
+        Internal volume [m3].
     """
     # Calculate length to allow PF or cryostat laydown (m)
 
@@ -256,7 +267,7 @@ def _iter_reactor_building_internal(
     ang = (wrbi - trcl - layl) / hy
 
     # Cap angle at 1
-    if abs(ang) > 1.0e0:
+    if abs(ang) > 1.0:
         ang = abs(ang) / ang
 
     # Length to allow laydown (m)
@@ -267,24 +278,24 @@ def _iter_reactor_building_internal(
     #       Calculated if 0 is input
     # shmf : fraction of shield mass per TF coil to be moved in
     #        the maximum shield lift
-    if wgt > 1.0e0:
+    if wgt > 1.0:
         wt = wgt
     else:
         wt = shmf * shm / n_tf_coils
         wt = max(wt, 1.0e3 * pfm, 1.0e3 * tfm)
 
     # Crane height (m)
-    crcl = 9.41e-6 * wt + 5.1e0
+    crcl = 9.41e-6 * wt + 5.1
 
     # Building height (m)
     # dz_tf_cryostat : clearance from TF coil to cryostat top, m
     # clh2 : clearance beneath TF coil to foundation, including basement, m
     # stcl : clearance above crane to roof, m
     # Additional tfh allows TF coil to be lifted right out
-    hrbi = clh2 + 2.0e0 * tfh + dz_tf_cryostat + trcl + crcl + stcl
+    hrbi = clh2 + 2.0 * tfh + dz_tf_cryostat + trcl + crcl + stcl
 
     # Internal volume (m3)
-    vrci = rbvfac * 2.0e0 * wrbi * drbi * hrbi
+    vrci = rbvfac * 2.0 * wrbi * drbi * hrbi
     return drbi, hrbi, vrci
 
 
@@ -325,8 +336,8 @@ def _iter_reactor_building_external_volume(
     # rbwt : reactor building wall thickness, m
     # rbrt : reactor building roof thickness, m
     # fndt : foundation thickness, m
-    rbw = 2.0e0 * wrbi + 2.0e0 * rbwt
-    rbl = drbi + 2.0e0 * rbwt
+    rbw = 2.0 * wrbi + 2.0 * rbwt
+    rbl = drbi + 2.0 * rbwt
     rbh = hrbi + rbrt + fndt
     return rbvfac * rbw * rbl * rbh
 
@@ -393,35 +404,35 @@ def _iter_maintenance_building_volumes(
 
     # Transport corridor size
     # hcwt : hot cell wall thickness, m
-    tcw = shro - shri + 4.0e0 * trcl
-    tcl = 5.0e0 * tcw + 2.0e0 * hcwt
+    tcw = shro - shri + 4.0 * trcl
+    tcl = 5.0 * tcw + 2.0 * hcwt
 
     # Decontamination cell size
-    dcw = 2.0e0 * tcw + 1.0e0
+    dcw = 2.0 * tcw + 1.0
 
     # Hot cell size
     # hccl : clearance around components in hot cell, m
-    hcw = shro - shri + 3.0e0 * hccl + 2.0e0
-    hcl = 3.0e0 * (shro - shri) + 4.0e0 * hccl + tcw
+    hcw = shro - shri + 3.0 * hccl + 2.0
+    hcl = 3.0 * (shro - shri) + 4.0 * hccl + tcw
 
     # Maintenance building dimensions
-    rmbw = hcw + dcw + 3.0e0 * hcwt
-    rmbl = hcl + 2.0e0 * hcwt
+    rmbw = hcw + dcw + 3.0 * hcwt
+    rmbl = hcl + 2.0 * hcwt
 
     # Height
     # wgt2 : hot cell crane capacity (kg)
     #        Calculated if 0 is input
-    wgts = wgt2 if wgt2 > 1.0e0 else shmf * shm / n_tf_coils
+    wgts = wgt2 if wgt2 > 1.0 else shmf * shm / n_tf_coils
 
-    cran = 9.41e-6 * wgts + 5.1e0
-    rmbh = 10.0e0 + shh + trcl + cran + stcl + fndt
+    cran = 9.41e-6 * wgts + 5.1
+    rmbh = 10.0 + shh + trcl + cran + stcl + fndt
     tch = shh + stcl + fndt
 
     # Volume
     rmbv = mbvfac * rmbw * rmbl * rmbh + tcw * tcl * tch
 
     # Warm shop and hot cell gallery
-    wsa = (rmbw + 7.0e0) * 20.0e0 + rmbl * 7.0e0
+    wsa = (rmbw + 7.0) * 20.0 + rmbl * 7.0
     wsv = wsvfac * wsa * rmbh
     return rmbv, wsv
 
@@ -439,7 +450,7 @@ def _iter_cryogenic_building_volume(helpow: float) -> float:
     :
         Volume of the cryogenic building [m3], scaled with the load.
     """
-    return 55.0e0 * helpow**0.5
+    return 55.0 * helpow**0.5
 
 
 def _iter_electrical_building_volume(
@@ -506,7 +517,7 @@ def _iter_effective_floor_area(
     :
         Effective floor area [m2], assuming a 6 m average storey height.
     """
-    return (rbv + rmbv + wsv + triv + elev + conv + cryv + admv + shov) / 6.0e0
+    return (rbv + rmbv + wsv + triv + elev + conv + cryv + admv + shov) / 6.0
 
 
 def _iter_nuclear_building_volume(
@@ -593,15 +604,15 @@ def _chapman_reactor_hall_base(
     # include clearance around reactor, transportation clearance between components,
     # clearance to building wall for crane operation
     key_width = (
-        (2.0e0 * width_reactor_piece) + reactor_clrnc + transp_clrnc + crane_clrnc_h
+        (2.0 * width_reactor_piece) + reactor_clrnc + transp_clrnc + crane_clrnc_h
     )
 
     # Width of reactor building
     # allows for laydown of large components during construction
-    reactor_hall_w = 3.0e0 * key_width
+    reactor_hall_w = 3.0 * key_width
 
     # Length of reactor building
-    reactor_hall_l = 3.0e0 * key_width
+    reactor_hall_l = 3.0 * key_width
 
     # Calculate vertical clearance required (above and below reactor):
     # include clearance around reactor, transportation clearance between components,
@@ -618,7 +629,7 @@ def _chapman_reactor_hall_base(
 
     # Height of reactor building
     # include height of TF coil *twice*, to allow for construction/maintenance
-    reactor_hall_h = (2.0e0 * tf_vertical_dim) + height_clrnc
+    reactor_hall_h = (2.0 * tf_vertical_dim) + height_clrnc
     return reactor_hall_w, reactor_hall_l, reactor_hall_h
 
 
@@ -797,8 +808,8 @@ def _chapman_reactor_building_external(
         reactor_building_area, reactor_building_vol): external length, width
         and height [m], footprint [m2] and volume [m3].
     """
-    reactor_building_l = reactor_hall_l + 2.0e0 * reactor_wall_thk
-    reactor_building_w = reactor_hall_w + 2.0e0 * reactor_wall_thk
+    reactor_building_l = reactor_hall_l + 2.0 * reactor_wall_thk
+    reactor_building_w = reactor_hall_w + 2.0 * reactor_wall_thk
     reactor_building_h = reactor_hall_h + reactor_roof_thk + reactor_fndtn_thk
 
     reactor_building_area = reactor_building_l * reactor_building_w
@@ -1217,8 +1228,8 @@ def _chapman_hotcell_envelope(
     hotcell_w = hotcell_l
 
     # external dimensions include same wall and roof thicknesses as reactor building
-    hotcell_area_ext = (hotcell_l + 2.0e0 * reactor_wall_thk) * (
-        hotcell_w + 2.0e0 * reactor_wall_thk
+    hotcell_area_ext = (hotcell_l + 2.0 * reactor_wall_thk) * (
+        hotcell_w + 2.0 * reactor_wall_thk
     )
     hotcell_vol_ext = hotcell_area_ext * (
         hotcell_h + reactor_roof_thk + reactor_fndtn_thk
@@ -1829,7 +1840,7 @@ def _chapman_buildings_total_volume(
     :
         Total volume of all Chapman buildings [m3].
     """
-    buildings_total_vol = 0.0e0
+    buildings_total_vol = 0.0
     buildings_total_vol = reactor_hall_vol + reactor_basement_vol
     buildings_total_vol += hotcell_vol
     buildings_total_vol += reactor_aux_vol
@@ -1864,7 +1875,7 @@ def _chapman_effective_floor_area(buildings_total_vol: float) -> float:
     :
         Effective floor area [m2].
     """
-    return buildings_total_vol / 6.0e0
+    return buildings_total_vol / 6.0
 
 
 def _chapman_nuclear_building_volume(
@@ -2255,8 +2266,8 @@ class Buildings(Model):
                 self.data.buildings.reactor_clrnc,
                 self.data.buildings.transp_clrnc,
             )
-            hcd_building_area = 0.0e0
-            hcd_building_vol = 0.0e0
+            hcd_building_area = 0.0
+            hcd_building_vol = 0.0
         else:
             hcd_building_area, hcd_building_vol = _chapman_hcd_building(
                 self.data.buildings.hcd_building_l,
@@ -2336,7 +2347,7 @@ class Buildings(Model):
 
         # Inboard 'component': shield, blanket, first wall:
         # find height, maximum radial dimension, maximum toroidal dimension
-        if self.data.costs.life_plant != 0.0e0:  # noqa: RUF069
+        if self.data.costs.life_plant != 0.0:  # noqa: RUF069
             ib_hotcell_vol = _chapman_inboard_hotcell_volume(
                 self.data.build.z_tf_inside_half,
                 self.data.build.dr_tf_inboard,
@@ -2374,12 +2385,12 @@ class Buildings(Model):
                 self.data.buildings.hot_sepdist,
             )
         else:
-            ib_hotcell_vol = 0.0e0
-            ob_hotcell_vol = 0.0e0
+            ib_hotcell_vol = 0.0
+            ob_hotcell_vol = 0.0
 
         # Divertor
         # Note: this estimation developed before the divertor design has been finalised
-        if self.data.costs.life_div_fpy != 0.0e0:  # noqa: RUF069
+        if self.data.costs.life_div_fpy != 0.0:  # noqa: RUF069
             div_hotcell_vol = _chapman_divertor_hotcell_volume(
                 self.data.divertor.dz_divertor,
                 self.data.physics.rminor,
@@ -2391,10 +2402,10 @@ class Buildings(Model):
                 self.data.buildings.hot_sepdist,
             )
         else:
-            div_hotcell_vol = 0.0e0
+            div_hotcell_vol = 0.0
 
         # Centre post
-        if self.data.costs.cplife != 0.0e0:  # noqa: RUF069
+        if self.data.costs.cplife != 0.0:  # noqa: RUF069
             if self.data.tfcoil.i_tf_sup != 1:
                 centre_post_thickness = self.data.build.r_cp_top
             else:
@@ -2409,7 +2420,7 @@ class Buildings(Model):
                 self.data.buildings.hot_sepdist,
             )
         else:
-            cp_hotcell_vol = 0.0e0
+            cp_hotcell_vol = 0.0
 
         # building required internal volume and footprint
         hotcell_vol = _chapman_hotcell_volume(

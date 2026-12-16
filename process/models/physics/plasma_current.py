@@ -199,7 +199,7 @@ def plasma_current_peng(
     # (Muldrew et al., Fusion Eng. Des. 154 (2020) 111530, Eq. 19). Prior to
     # #3320 the input safety factor was interpreted as qbar directly and q95
     # was derived from it with the forward relation above.
-    qbar = q95 / (1.3e0 * (1.0e0 - (1.0 / aspect)) ** 0.6e0)
+    qbar = q95 / (1.3 * (1.0 - (1.0 / aspect)) ** 0.6)
 
     ff1, ff2, d1, d2 = plascar_bpol_coefficients(
         aspect=aspect, eps=(1.0 / aspect), kappa=kappa, triang=triang
@@ -1070,18 +1070,6 @@ class PlasmaCurrent(Model):
         )
 
     @staticmethod
-    def calculate_cyclindrical_plasma_current(
-        rminor: float, rmajor: float, q95: float, b_plasma_toroidal_on_axis: float
-    ) -> float:
-        """Compatibility wrapper for :func:`cylindrical_plasma_current`."""
-        return cylindrical_plasma_current(
-            rminor=rminor,
-            rmajor=rmajor,
-            q95=q95,
-            b_plasma_toroidal_on_axis=b_plasma_toroidal_on_axis,
-        )
-
-    @staticmethod
     def plascar_bpol(
         aspect: float, eps: float, kappa: float, triang: float
     ) -> tuple[float, float, float, float]:
@@ -1290,7 +1278,7 @@ class PlasmaDiamagneticCurrent(Model):
         po.oblnkl(self.outfile)
         if (
             self.data.physics.i_diamagnetic_current == PlasmaDiamagneticCurrentModel.NONE
-            and self.data.current_drive.f_c_plasma_diamagnetic_scene > 0.01e0
+            and self.data.current_drive.f_c_plasma_diamagnetic_scene > 0.01
         ):
             # Error to show if diamagnetic current is above 1% but not used
             logger.error(

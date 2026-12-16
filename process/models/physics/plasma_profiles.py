@@ -128,15 +128,15 @@ class PlasmaProfile(Model):
                 "and 'tbeta' have all been reset to L-Mode appropriate values"
             )
 
-            self.data.physics.radius_plasma_pedestal_temp_norm = 1.0e0
-            self.data.physics.radius_plasma_pedestal_density_norm = 1.0e0
-            self.data.physics.temp_plasma_pedestal_electron_kev = 0.0e0
-            self.data.physics.temp_plasma_separatrix_electron_kev = 0.0e0
-            self.data.physics.temp_plasma_pedestal_ion_kev = 0.0e0
-            self.data.physics.temp_plasma_separatrix_ion_kev = 0.0e0
-            self.data.physics.nd_plasma_pedestal_electron = 0.0e0
-            self.data.physics.nd_plasma_separatrix_electron = 0.0e0
-            self.data.physics.tbeta = 2.0e0
+            self.data.physics.radius_plasma_pedestal_temp_norm = 1.0
+            self.data.physics.radius_plasma_pedestal_density_norm = 1.0
+            self.data.physics.temp_plasma_pedestal_electron_kev = 0.0
+            self.data.physics.temp_plasma_separatrix_electron_kev = 0.0
+            self.data.physics.temp_plasma_pedestal_ion_kev = 0.0
+            self.data.physics.temp_plasma_separatrix_ion_kev = 0.0
+            self.data.physics.nd_plasma_pedestal_electron = 0.0
+            self.data.physics.nd_plasma_separatrix_electron = 0.0
+            self.data.physics.tbeta = 2.0
         # ruff: enable[RUF069]
         # Re-calculate core and profile values
         self.teprofile.run()
@@ -438,7 +438,7 @@ def _parabolic_temperature_gradient_extrema(
             -(2.0**alphat)
             * (-1.0 + alphat) ** (-1.0 + alphat)
             * alphat
-            * (-1.0 + 2.0 * alphat) ** (0.5e0 - alphat)
+            * (-1.0 + 2.0 * alphat) ** (0.5 - alphat)
             * temp_plasma_electron_on_axis_kev
         )
         te_max = temp_plasma_electron_on_axis_kev * (1 - rho_te_max**2) ** alphat
@@ -495,7 +495,7 @@ def _parabolic_density_gradient_extrema(
             * (-1.0 + 2.0 * alphan) ** (0.5 - alphan)
             * nd_plasma_electron_on_axis
         )
-        ne_max = nd_plasma_electron_on_axis * (1e0 - rho_ne_max**2) ** alphan
+        ne_max = nd_plasma_electron_on_axis * (1 - rho_ne_max**2) ** alphan
     elif alphan <= 1.0 and alphan > 0.0:
         # This makes the profiles very 'boxy'
         # The gradient diverges here at the edge so define some 'wrong' value of
@@ -624,7 +624,7 @@ def _ion_vol_avg_temperature_kev(
     float
         Volume-averaged ion temperature [keV].
     """
-    if f_temp_plasma_ion_electron > 0.0e0:
+    if f_temp_plasma_ion_electron > 0.0:
         return f_temp_plasma_ion_electron * temp_plasma_electron_vol_avg_kev
     return temp_plasma_ion_vol_avg_kev
 
@@ -664,7 +664,7 @@ def _scrape_off_density_ratio(
     float
         prn1, the floored density ratio [dimensionless].
     """
-    return max(0.01e0, nd_plasma_separatrix_electron / nd_plasma_electrons_vol_avg)
+    return max(0.01, nd_plasma_separatrix_electron / nd_plasma_electrons_vol_avg)
 
 
 def _thermal_pressure_on_axis_pa(
@@ -910,7 +910,7 @@ def _parabolic_density_weighted_temperature_factor(
     float
         Profile factor f_temp_plasma_electron_density_vol_avg [dimensionless].
     """
-    return (1.0e0 + alphan) * (1.0e0 + alphat) / (1.0e0 + alphan + alphat)
+    return (1.0 + alphan) * (1.0 + alphat) / (1.0 + alphan + alphat)
 
 
 def _parabolic_line_average(vol_avg: float, alpha: float) -> float:

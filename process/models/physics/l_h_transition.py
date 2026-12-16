@@ -775,8 +775,8 @@ class PlasmaConfinementTransition(Model):
             PlasmaConfinementTransitionModel.SNIPES2000_UPPER,
             PlasmaConfinementTransitionModel.SNIPES2000_LOWER,
         }:
-            if (self.data.physics.b_plasma_toroidal_on_axis < 0.78e0) or (
-                self.data.physics.b_plasma_toroidal_on_axis > 7.94e0
+            if (self.data.physics.b_plasma_toroidal_on_axis < 0.78) or (
+                self.data.physics.b_plasma_toroidal_on_axis > 7.94
             ):
                 po.ocmmnt(
                     self.outfile,
@@ -786,15 +786,11 @@ class PlasmaConfinementTransition(Model):
                     "b_plasma_toroidal_on_axis outside Snipes 2000 fitted range"
                 )
 
-            if (self.data.physics.rminor < 0.15e0) or (
-                self.data.physics.rminor > 1.15e0
-            ):
+            if (self.data.physics.rminor < 0.15) or (self.data.physics.rminor > 1.15):
                 po.ocmmnt(self.outfile, "(rminor outside Snipes 2000 fitted range)")
                 logger.warning("rminor outside Snipes 2000 fitted range")
 
-            if (self.data.physics.rmajor < 0.55e0) or (
-                self.data.physics.rmajor > 3.37e0
-            ):
+            if (self.data.physics.rmajor < 0.55) or (self.data.physics.rmajor > 3.37):
                 po.ocmmnt(
                     self.outfile,
                     "(self.data.physics.rmajor outside Snipes 2000 fitted range)",
@@ -813,16 +809,14 @@ class PlasmaConfinementTransition(Model):
                     "nd_plasma_electron_line outside Snipes 2000 fitted range"
                 )
 
-            if (self.data.physics.kappa < 1.0e0) or (self.data.physics.kappa > 2.04e0):
+            if (self.data.physics.kappa < 1.0) or (self.data.physics.kappa > 2.04):
                 po.ocmmnt(
                     self.outfile,
                     "(self.data.physics.kappa outside Snipes 2000 fitted range)",
                 )
                 logger.warning("kappa outside Snipes 2000 fitted range")
 
-            if (self.data.physics.triang < 0.07e0) or (
-                self.data.physics.triang > 0.74e0
-            ):
+            if (self.data.physics.triang < 0.07) or (self.data.physics.triang > 0.74):
                 po.ocmmnt(self.outfile, "(triang outside Snipes 2000 fitted range)")
                 logger.warning("triang outside Snipes 2000 fitted range")
 

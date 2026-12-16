@@ -253,9 +253,8 @@ def _cooling_towers(
         [J/m3], energy per volume [J/m3], volume per unit energy [m3/MJ],
         evaporated water volume [m3/day], and total water withdrawal [m3/day].
     """
-    evapratio = 1.0e0 - (
-        (-0.000279e0 * airtemp**3 + 0.00109e0 * airtemp**2 - 0.345e0 * airtemp + 26.7e0)
-        / 100.0e0
+    evapratio = 1.0 - (
+        (-0.000279 * airtemp**3 + 0.00109 * airtemp**2 - 0.345 * airtemp + 26.7) / 100.0
     )
     # Diehl et al. USGS Report 2013-5188, http://dx.doi.org/10.3133/sir20135188
 
@@ -263,12 +262,12 @@ def _cooling_towers(
 
     energypervol = volheat / evapratio
 
-    volperenergy = 1.0e0 / energypervol * 1000000.0e0
+    volperenergy = 1.0 / energypervol * 1000000.0
 
     evapvol = wastetherm * volperenergy
 
     # find water withdrawn from external source
-    waterusetower = 1.4e0 * evapvol
+    waterusetower = 1.4 * evapvol
     # Estimated as a ratio to evaporated water (averaged across observed dataset)
     #  as per Diehl et al. USGS Report 2014-5184, http://dx.doi.org/10.3133/sir20145184
 
@@ -289,56 +288,56 @@ def _cooling_water_body_coeffs() -> tuple[
         # coefficients as per Brady et al. 1969:
         CoolingWaterBodyCoeffs(
             # wind function coefficients
-            a=2.47e0,
-            b=0e0,
-            c=0.12e0,
+            a=2.47,
+            b=0,
+            c=0.12,
             # fitted coefficients of heat loading
-            d=3061.331e0,
-            e=-48.810e0,
-            f=-78.559e0,
-            g=-291.820e0,
-            h=0.267e0,
-            i=-0.610e0,
-            j=33.497e0,
+            d=3061.331,
+            e=-48.810,
+            f=-78.559,
+            g=-291.820,
+            h=0.267,
+            i=-0.610,
+            j=33.497,
             # small pond as a cooling body
             # heat loading, MW/acre, based on estimations from US power plants
-            heatload=0.35e0,
+            heatload=0.35,
         ),
         # coefficients as per Webster et al. 1995:
         CoolingWaterBodyCoeffs(
             # wind function coefficients
-            a=1.04e0,
-            b=1.05e0,
-            c=0.0e0,
+            a=1.04,
+            b=1.05,
+            c=0.0,
             # fitted coefficients of heat loading
-            d=3876.843e0,
-            e=-49.071e0,
-            f=-295.246e0,
-            g=-327.935e0,
-            h=0.260e0,
-            i=10.528e0,
-            j=40.188e0,
+            d=3876.843,
+            e=-49.071,
+            f=-295.246,
+            g=-327.935,
+            h=0.260,
+            i=10.528,
+            j=40.188,
             # large lake or reservoir as a cooling body
             # heat loading, MW/acre, based on estimations from US power plants
-            heatload=0.10e0,
+            heatload=0.10,
         ),
         # coefficients as per Gulliver et al. 1986:
         CoolingWaterBodyCoeffs(
             # wind function coefficients
-            a=2.96e0,
-            b=0.64e0,
-            c=0.0e0,
+            a=2.96,
+            b=0.64,
+            c=0.0,
             # fitted coefficients of heat loading
-            d=2565.009e0,
-            e=-43.636e0,
-            f=-93.834e0,
-            g=-203.767e0,
-            h=0.257e0,
-            i=2.408e0,
-            j=20.596e0,
+            d=2565.009,
+            e=-43.636,
+            f=-93.834,
+            g=-203.767,
+            h=0.257,
+            i=2.408,
+            j=20.596,
             # stream or river as a cooling body
             # heat loading, MW/acre, based on estimations from US power plants
-            heatload=0.20e0,
+            heatload=0.20,
         ),
     )
 
@@ -398,7 +397,7 @@ def _water_body_evap_iteration(
 
     energypervol = volheat / evapratio
 
-    volperenergy = 1.0e0 / energypervol * 1000000.0e0
+    volperenergy = 1.0 / energypervol * 1000000.0
 
     evapvol = wastetherm * volperenergy
 
@@ -428,7 +427,7 @@ def _cooling_water_body(
     once-through water withdrawals (m3/day), fixed ratios of the three-way
     average evaporated volume.
     """
-    evapsum = 0.0e0
+    evapsum = 0.0
 
     for icool in icools:
         # using this method the estimates for pond, lake and river evaporation
@@ -447,10 +446,10 @@ def _cooling_water_body(
     # http://dx.doi.org/10.3133/sir20145184
 
     # recirculating water system:
-    wateruserecirc = 1.0e0 * evapsum
+    wateruserecirc = 1.0 * evapsum
 
     # once-through water system:
-    wateruseonethru = 98.0e0 * evapsum
+    wateruseonethru = 98.0 * evapsum
 
     # last iteration's shared fields (last writer wins, as in the baseline loop)
     (evapratio, volheat, energypervol, volperenergy, evapvol) = last_iteration

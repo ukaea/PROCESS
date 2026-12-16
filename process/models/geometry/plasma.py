@@ -3,7 +3,6 @@ Calculate plasma elongation and radial and vertical coordinates for the geometry
 of the plasma
 """
 
-import math
 from dataclasses import dataclass
 
 import numpy as np
@@ -52,10 +51,10 @@ def _double_arc_parameters(
     x2 = (2.0 * rmajor * (triang - 1.0) - rminor * (triang**2 + kappa**2 - 1.0)) / (
         2.0 * (triang - 1.0)
     )
-    r1 = 0.5 * math.sqrt(
+    r1 = 0.5 * np.sqrt(
         (rminor**2 * ((triang + 1.0) ** 2 + kappa**2) ** 2) / ((triang + 1.0) ** 2)
     )
-    r2 = 0.5 * math.sqrt(
+    r2 = 0.5 * np.sqrt(
         (rminor**2 * ((triang - 1.0) ** 2 + kappa**2) ** 2) / ((triang - 1.0) ** 2)
     )
     theta1 = np.arcsin((kappa * rminor) / r1)
