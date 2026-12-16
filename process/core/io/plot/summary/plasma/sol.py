@@ -9,6 +9,7 @@ import numpy as np
 
 from process.core.io.plot.summary.constants import PLASMA_COLOUR
 from process.core.io.plot.summary.plasma.physics import plot_plasma
+from process.data_structure.divertor_variables import DivertorFluxExpansionModel
 from process.data_structure.physics_variables import OutboardSOLPowerDecayLengthModel
 from process.models.physics.exhaust import calculate_brunner_divertor_power_splits
 from process.models.physics.scrape_off_layer import ScrapeOffLayer
@@ -117,11 +118,14 @@ def plot_div_lower_outboard_eich_target_profile(axis: Axes, mfile: MFile, scan: 
     axis.plot(r, pflux_target_profile)
     axis.axvline(peak_r, color="black", linestyle="--", linewidth=1)
     axis.axhline(peak_q, color="black", linestyle="--", linewidth=1)
+    flux_expansion_description = DivertorFluxExpansionModel(
+        mfile.get("i_b_div_flux_expansion", scan=scan)
+    ).description
     axis.text(
         0.8,
         0.9,
-        f"$f_x$ = {f_b_flux_expansion:.2f}\n$S$ = "
-        f"{len_div_outboard_lower_power_spreading * 1e3:.3f} mm",
+        f"$f_x$ = {f_b_flux_expansion:.2f} ({flux_expansion_description})\n"
+        f"$S$ = {len_div_outboard_lower_power_spreading * 1e3:.3f} mm",
         transform=axis.transAxes,
         ha="left",
         va="top",
