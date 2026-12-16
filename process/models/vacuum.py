@@ -78,11 +78,6 @@ def _radius_inside_layer(outer_radius: float, radial_thickness: float) -> float:
     return outer_radius - radial_thickness
 
 
-def _rounded_pump_count(pump_count: float) -> int:
-    """Round the legacy high-vacuum pump count to an integer."""
-    return np.floor(pump_count + 0.5)
-
-
 def _dwell_pumping_speed(volume, tpump, pend, pstart):
     """Calculate the pump-down speed between burns (m³/s)."""
     return volume / tpump * np.log(pend / pstart)
@@ -202,7 +197,7 @@ def _pump_count_with_regeneration(
     pump_count: float, regeneration_multiplier: float = 2.0
 ) -> float:
     """Calculate the installed count including pumps reserved for regeneration."""
-    return pump_count * regeneration_multiplier
+    return np.floor(pump_count * regeneration_multiplier + 0.5)
 
 
 def _reduced_duct_conductance(conductance: float) -> float:
@@ -465,7 +460,7 @@ def vacuum(  # noqa: PLR0917
         pumpn, nduct, d, ceff, imax, xmult, sp
     )
     # MDK pumpn is real: convert to integer by rounding.
-    pumpn = _rounded_pump_count(_pump_count_with_regeneration(pumpn, pump_multiplier))
+    pumpn = _pump_count_with_regeneration(pumpn, pump_multiplier)
     dlscalc, mvdsh = _duct_costing(l1, ltot, d[imax], thdsh, densh, fsolid)
     dimax = d[imax]
     return (
