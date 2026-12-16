@@ -1567,6 +1567,9 @@ class PhysicsData:
     f_p_plasma_sol_rad: float = 0.8
     """Plasma scrape-off layer radiation fraction [-]"""
 
+    i_f_p_plasma_sol_rad: int = 0
+    """Switch for plasma scrape-off layer radiation fraction model"""
+
     rad_fraction_total: float = 0.0
     """Radiation fraction total = SoL + LCFS radiation / total power deposited in plasma"""
 

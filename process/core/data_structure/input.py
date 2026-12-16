@@ -1169,4 +1169,5 @@ INPUT_VARIABLES = {
     "f_b_div_outboard_lower_flux_expansion": InputVariable(
         "physics", float, range=(0.1, 10.0)
     ),
+    "i_f_p_plasma_sol_rad": InputVariable("physics", int, choices=(0)),
 }
