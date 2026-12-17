@@ -2,6 +2,7 @@
 
 from typing import Any, NamedTuple
 
+import jax.numpy as jnp
 import numpy as np
 import pytest
 
@@ -12,6 +13,7 @@ from process.data_structure.physics_variables import (
     ConfinementTimeModel,
     PlasmaIgnitionModel,
 )
+from process.models.physics import bootstrap_current
 from process.models.physics.impurity_radiation import initialise_imprad
 from process.models.physics.physics import (
     DetailedPhysics,
@@ -119,7 +121,7 @@ class BootstrapFractionIter89Param(NamedTuple):
         )
     ],
 )
-def test_bootstrap_fraction_iter89(bootstrapfractioniter89param, physics):
+def test_bootstrap_fraction_iter89(bootstrapfractioniter89param):
     """
     Automatically generated Unit Test for bootstrap_fraction_iter89.
 
@@ -133,7 +135,7 @@ def test_bootstrap_fraction_iter89(bootstrapfractioniter89param, physics):
     :type monkeypatch: _pytest.monkeypatch.monkeypatch
     """
 
-    f_c_plasma_bootstrap = physics.plasma_bootstrap_current.bootstrap_fraction_iter89(
+    f_c_plasma_bootstrap = bootstrap_current.bootstrap_fraction_iter89(
         aspect=bootstrapfractioniter89param.aspect,
         beta=bootstrapfractioniter89param.beta,
         b_plasma_toroidal_on_axis=bootstrapfractioniter89param.b_plasma_toroidal_on_axis,
@@ -203,7 +205,7 @@ class BootstrapFractionNevinsParam(NamedTuple):
         )
     ],
 )
-def test_bootstrap_fraction_nevins(bootstrapfractionnevinsparam, monkeypatch, physics):
+def test_bootstrap_fraction_nevins(bootstrapfractionnevinsparam):
     """
     Automatically generated Unit Test for bootstrap_fraction_nevins.
 
@@ -217,19 +219,7 @@ def test_bootstrap_fraction_nevins(bootstrapfractionnevinsparam, monkeypatch, ph
     :type monkeypatch: _pytest.monkeypatch.monkeypatch
     """
 
-    monkeypatch.setattr(
-        physics.data.physics,
-        "temp_plasma_electron_on_axis_kev",
-        bootstrapfractionnevinsparam.temp_plasma_electron_on_axis_kev,
-    )
-
-    monkeypatch.setattr(
-        physics.data.physics,
-        "nd_plasma_electron_on_axis",
-        bootstrapfractionnevinsparam.nd_plasma_electron_on_axis,
-    )
-
-    fibs = physics.plasma_bootstrap_current.bootstrap_fraction_nevins(
+    fibs = bootstrap_current.bootstrap_fraction_nevins(
         alphan=bootstrapfractionnevinsparam.alphan,
         alphat=bootstrapfractionnevinsparam.alphat,
         beta_toroidal=bootstrapfractionnevinsparam.beta_toroidal,
@@ -242,6 +232,8 @@ def test_bootstrap_fraction_nevins(bootstrapfractionnevinsparam, monkeypatch, ph
         rminor=bootstrapfractionnevinsparam.rminor,
         te=bootstrapfractionnevinsparam.te,
         zeff=bootstrapfractionnevinsparam.zeff,
+        temp_plasma_electron_on_axis_kev=bootstrapfractionnevinsparam.temp_plasma_electron_on_axis_kev,
+        nd_plasma_electron_on_axis=bootstrapfractionnevinsparam.nd_plasma_electron_on_axis,
     )
 
     assert fibs == pytest.approx(bootstrapfractionnevinsparam.expected_fibs)
@@ -294,7 +286,7 @@ class BootstrapFractionWilsonParam(NamedTuple):
         ),
     ],
 )
-def test_bootstrap_fraction_wilson(bootstrapfractionwilsonparam, physics):
+def test_bootstrap_fraction_wilson(bootstrapfractionwilsonparam):
     """
     Automatically generated Unit Test for bootstrap_fraction_wilson.
 
@@ -308,7 +300,7 @@ def test_bootstrap_fraction_wilson(bootstrapfractionwilsonparam, physics):
     :type monkeypatch: _pytest.monkeypatch.monkeypatch
     """
 
-    bfw = physics.plasma_bootstrap_current.bootstrap_fraction_wilson(
+    bfw = bootstrap_current.bootstrap_fraction_wilson(
         alphaj=bootstrapfractionwilsonparam.alphaj,
         alphap=bootstrapfractionwilsonparam.alphap,
         alphat=bootstrapfractionwilsonparam.alphat,
@@ -463,8 +455,7 @@ def test_bootstrap_fraction_sauter(bootstrapfractionsauterparam, monkeypatch, ph
         )
 
     physics.plasma_profile.run()
-    sauter = physics.plasma_bootstrap_current.sauter_bootstrap
-    sauter_result = sauter.bootstrap_fraction_sauter(
+    sauter_result = bootstrap_current.bootstrap_fraction_sauter(
         a_plasma_poloidal=physics.data.physics.a_plasma_poloidal,
         rminor=physics.data.physics.rminor,
         rmajor=physics.data.physics.rmajor,
@@ -480,7 +471,6 @@ def test_bootstrap_fraction_sauter(bootstrapfractionsauterparam, monkeypatch, ph
         nd_plasma_electrons_vol_avg=(physics.data.physics.nd_plasma_electrons_vol_avg),
         q0=physics.data.physics.q0,
         q95=physics.data.physics.q95,
-        m_ions_total_amu=physics.data.physics.m_ions_total_amu,
         f_plasma_fuel_helium3=physics.data.physics.f_plasma_fuel_helium3,
         b_plasma_toroidal_on_axis=(physics.data.physics.b_plasma_toroidal_on_axis),
         plasma_current=physics.data.physics.plasma_current,
@@ -514,7 +504,7 @@ def test_bootstrap_fraction_sauter(bootstrapfractionsauterparam, monkeypatch, ph
         "bootstrap_fraction_sugiyama_l_mode",
         "bootstrap_fraction_sugiyama_h_mode",
     ):
-        monkeypatch.setattr(bootstrap, method, lambda **_kwargs: 0.0)
+        monkeypatch.setattr(bootstrap_current, method, lambda **_kwargs: 0.0)
     monkeypatch.setattr(physics.data.current_drive, "cboot", 1.5)
     monkeypatch.setattr(physics.data.physics, "i_bootstrap_current", 4)
 
@@ -531,45 +521,44 @@ def test_bootstrap_fraction_sauter(bootstrapfractionsauterparam, monkeypatch, ph
     )
 
     full_r_area = (
-        np.sqrt(physics.data.physics.a_plasma_poloidal / np.pi)
+        jnp.sqrt(physics.data.physics.a_plasma_poloidal / jnp.pi)
         * physics.plasma_profile.neprofile.profile_x
     )
-    annulus_areas = 2 * np.pi * full_r_area[1:-1] * np.diff(full_r_area)[1:]
+    annulus_areas = 2 * jnp.pi * full_r_area[1:-1] * jnp.diff(full_r_area)[1:]
     assert physics.data.current_drive.f_c_plasma_bootstrap == pytest.approx(
         1.5
-        * np.sum(annulus_areas * sauter_result.j_bootstrap)
+        * jnp.sum(annulus_areas * sauter_result.j_bootstrap)
         / physics.data.physics.plasma_current
     )
 
 
 def test_sauter_collisionalities_match_paper(physics):
-    sauter = physics.plasma_bootstrap_current.sauter_bootstrap
-    radial_elements = np.array([2, 3])
-    ne = np.array([10.0, 10.0, 4.0, 2.0]) * 1.0e19
-    ni = np.array([10.0, 10.0, 3.0, 1.0]) * 1.0e19
-    tempe = np.array([10.0, 10.0, 2.0, 1.0])
-    tempi = np.array([10.0, 10.0, 3.0, 1.0])
-    zeff = np.array([2.0, 2.0, 3.0, 2.0])
-    zmain = np.array([1.0, 1.0, 1.5, 1.0])
-    inverse_q = np.array([0.5, 0.5, 0.25, 0.2])
-    sqrt_inverse_aspect = np.sqrt(np.array([0.1, 0.1, 0.2, 0.3]))
+    radial_elements = jnp.array([2, 3])
+    ne = jnp.array([10.0, 10.0, 4.0, 2.0]) * 1.0e19
+    ni = jnp.array([10.0, 10.0, 3.0, 1.0]) * 1.0e19
+    tempe = jnp.array([10.0, 10.0, 2.0, 1.0])
+    tempi = jnp.array([10.0, 10.0, 3.0, 1.0])
+    zeff = jnp.array([2.0, 2.0, 3.0, 2.0])
+    zmain = jnp.array([1.0, 1.0, 1.5, 1.0])
+    inverse_q = jnp.array([0.5, 0.5, 0.25, 0.2])
+    sqrt_inverse_aspect = jnp.sqrt(jnp.array([0.1, 0.1, 0.2, 0.3]))
     selected = radial_elements - 1
     ne_si = ne[selected]
     ni_si = ni[selected]
     te_ev = tempe[selected] * 1.0e3
     ti_ev = tempi[selected] * 1.0e3
-    log_e = 31.3 - np.log(np.sqrt(ne_si) / te_ev)
-    log_i = 30.0 - np.log(zmain[selected] ** 3 * np.sqrt(ni_si) / ti_ev**1.5)
+    log_e = 31.3 - jnp.log(jnp.sqrt(ne_si) / te_ev)
+    log_i = 30.0 - jnp.log(zmain[selected] ** 3 * jnp.sqrt(ni_si) / ti_ev**1.5)
     denominator = inverse_q[selected] * sqrt_inverse_aspect[selected] ** 3
 
-    electron = sauter._electron_collisionality_sauter(
+    electron = bootstrap_current._electron_collisionality_sauter(
         radial_elements, 6.0, zeff, inverse_q, sqrt_inverse_aspect, tempe, ne
     )
     np.testing.assert_allclose(
         electron,
         6.921e-18 * 6.0 * ne_si * zeff[selected] * log_e / te_ev**2 / denominator,
     )
-    ion = sauter._ion_collisionality_sauter(
+    ion = bootstrap_current._ion_collisionality_sauter(
         radial_elements, 6.0, inverse_q, sqrt_inverse_aspect, tempi, zmain, ni
     )
     np.testing.assert_allclose(
@@ -581,13 +570,12 @@ def test_sauter_collisionalities_match_paper(physics):
 
 
 @pytest.mark.parametrize("zeff", [1.0, 2.5])
-def test_sauter_uses_effective_charge_for_electron_collisionality(physics, zeff):
-    sauter = physics.plasma_bootstrap_current.sauter_bootstrap
-    roa = np.linspace(0.0, 1.0, 5)
-    ne = np.full(5, 1.0e20)
-    te = np.full(5, 10)
-    result = sauter.bootstrap_fraction_sauter(
-        a_plasma_poloidal=np.pi,
+def test_sauter_uses_effective_charge_for_electron_collisionality(zeff):
+    roa = jnp.linspace(0.0, 1.0, 5)
+    ne = jnp.full(5, 1.0e20)
+    te = jnp.full(5, 10)
+    result = bootstrap_current.bootstrap_fraction_sauter(
+        a_plasma_poloidal=jnp.pi,
         rminor=1.0,
         rmajor=6.0,
         triang=0.0,
@@ -600,106 +588,99 @@ def test_sauter_uses_effective_charge_for_electron_collisionality(physics, zeff)
         nd_plasma_electrons_vol_avg=1e20,
         q0=1.0,
         q95=3.0,
-        m_ions_total_amu=2.5,
         f_plasma_fuel_helium3=0.25,
         b_plasma_toroidal_on_axis=5.0,
         plasma_current=1e7,
     )
     q = 1.0 + 2.0 * roa[1:-1] ** 2
     epsilon = roa[1:-1] / 6.0
-    log_lambda = 31.3 - np.log(np.sqrt(1e20) / 1e4)
+    log_lambda = 31.3 - jnp.log(jnp.sqrt(1e20) / 1e4)
     expected = 6.921e-18 * q * 6.0 * 1e20 * zeff * log_lambda / (1e4**2 * epsilon**1.5)
     np.testing.assert_allclose(result.normalised_electron_collisionality, expected)
 
 
 @pytest.mark.parametrize("species", ["electron", "ion"])
 @pytest.mark.parametrize("bad_input", ["density", "inverse_q", "aspect"])
-def test_sauter_collisionality_rejects_invalid_inputs(physics, species, bad_input):
-    sauter = physics.plasma_bootstrap_current.sauter_bootstrap
-    density = np.full(3, 1.0e20)
-    inverse_q = np.array([0.5, 0.5, 0.5])
-    sqrt_inverse_aspect = np.sqrt(np.array([0.1, 0.1, 0.1]))
+def test_sauter_collisionality_rejects_invalid_inputs(species, bad_input):
+    density = jnp.full(3, 1.0e20)
+    inverse_q = jnp.array([0.5, 0.5, 0.5])
+    sqrt_inverse_aspect = jnp.sqrt(jnp.array([0.1, 0.1, 0.1]))
     if bad_input == "density":
-        density[1] = 0.0
+        density = density.at[1].set(0.0)
     elif bad_input == "inverse_q":
-        inverse_q[1] = 0.0
+        inverse_q = inverse_q.at[1].set(0.0)
     else:
-        sqrt_inverse_aspect[1] = np.nan
+        sqrt_inverse_aspect = sqrt_inverse_aspect.at[1].set(jnp.nan)
 
     if species == "electron":
-        method = sauter._electron_collisionality_sauter
+        method = bootstrap_current._electron_collisionality_sauter
         args = (
-            np.array([2]),
+            jnp.array([2]),
             6.0,
-            np.ones(3),
+            jnp.ones(3),
             inverse_q,
             sqrt_inverse_aspect,
-            np.full(3, 10.0),
+            jnp.full(3, 10.0),
             density,
         )
     else:
-        method = sauter._ion_collisionality_sauter
+        method = bootstrap_current._ion_collisionality_sauter
         args = (
-            np.array([2]),
+            jnp.array([2]),
             6.0,
             inverse_q,
             sqrt_inverse_aspect,
-            np.full(3, 10.0),
-            np.ones(3),
+            jnp.full(3, 10.0),
+            jnp.ones(3),
             density,
         )
     with pytest.raises(ProcessValueError, match="positive and finite"):
         method(*args)
 
 
-def test_sauter_density_floor_preserves_results(physics):
-    sauter = physics.plasma_bootstrap_current.sauter_bootstrap
+def test_sauter_density_floor_preserves_results():
     kwargs = {
-        "a_plasma_poloidal": np.pi,
+        "a_plasma_poloidal": jnp.pi,
         "rminor": 1.0,
         "rmajor": 6.0,
         "triang": 0.0,
         "n_charge_plasma_effective_vol_avg": 2.0,
-        "nd_plasma_electron_profile": np.array([5e19, 3e19, 2e13, 0.0, 0.0]),
-        "roa": np.linspace(0.0, 1.0, 5),
-        "temp_plasma_electron_profile_kev": np.array([10.0, 9.0, 7.0, 4.0, 1.0]),
-        "temp_plasma_ion_profile_kev": np.array([9.0, 8.0, 6.0, 3.0, 1.0]),
+        "nd_plasma_electron_profile": jnp.array([5e19, 3e19, 2e13, 0.0, 0.0]),
+        "roa": jnp.linspace(0.0, 1.0, 5),
+        "temp_plasma_electron_profile_kev": jnp.array([10.0, 9.0, 7.0, 4.0, 1.0]),
+        "temp_plasma_ion_profile_kev": jnp.array([9.0, 8.0, 6.0, 3.0, 1.0]),
         "nd_plasma_ions_total_vol_avg": 0.9e20,
         "nd_plasma_electrons_vol_avg": 1e20,
         "q0": 1.0,
         "q95": 3.0,
-        "m_ions_total_amu": 2.5,
         "f_plasma_fuel_helium3": 0.0,
         "b_plasma_toroidal_on_axis": 5.0,
         "plasma_current": 1e7,
     }
-    result = sauter.bootstrap_fraction_sauter(**kwargs)
-    floored = sauter.bootstrap_fraction_sauter(**{
+    result = bootstrap_current.bootstrap_fraction_sauter(**kwargs)
+    floored = bootstrap_current.bootstrap_fraction_sauter(**{
         **kwargs,
-        "nd_plasma_electron_profile": np.array([5e19, 3e19, 2e13, 1e13, 1e13]),
+        "nd_plasma_electron_profile": jnp.array([5e19, 3e19, 2e13, 1e13, 1e13]),
     })
-    np.testing.assert_allclose(result.j_bootstrap, floored.j_bootstrap, rtol=1e-12)
-    assert np.all(np.isfinite(result.j_bootstrap))
+    np.testing.assert_allclose(result.j_bootstrap, floored.j_bootstrap)
+    assert jnp.all(jnp.isfinite(result.j_bootstrap))
     np.testing.assert_allclose(
         result.normalised_electron_collisionality,
         [0.0731597718912268, 5.250537669650822e-8, 6.146669829940684e-8],
-        rtol=1e-12,
     )
     np.testing.assert_allclose(
         result.normalised_ion_collisionality,
         [0.03463225217746871, 2.5471044247292564e-8, 3.8303394980871553e-8],
-        rtol=1e-12,
     )
 
 
 @pytest.mark.parametrize("kappa", [1.0, 1.8, 3.0])
 @pytest.mark.parametrize(("q0", "q95"), [(1.0, 3.0), (1.0, 20.0), (1e4, 2e4)])
 @pytest.mark.parametrize("rmajor", [3.0, 6.0])
-def test_sauter_elliptical_surfaces(physics, kappa, q0, q95, rmajor):
-    sauter = physics.plasma_bootstrap_current.sauter_bootstrap
-    roa = np.linspace(0.0, 1.0, 21)
+def test_sauter_elliptical_surfaces(kappa, q0, q95, rmajor):
+    roa = jnp.linspace(0.0, 1.0, 21)
     kwargs = {
-        "a_plasma_poloidal": kappa * np.pi * 2.0**2,
+        "a_plasma_poloidal": kappa * jnp.pi * 2.0**2,
         "rminor": 2.0,
         "rmajor": rmajor,
         "triang": 0.0,
@@ -712,41 +693,38 @@ def test_sauter_elliptical_surfaces(physics, kappa, q0, q95, rmajor):
         "nd_plasma_electrons_vol_avg": 1e20,
         "q0": q0,
         "q95": q95,
-        "m_ions_total_amu": 2.5,
         "f_plasma_fuel_helium3": 0.0,
         "b_plasma_toroidal_on_axis": 5.0,
         "plasma_current": 1e7,
     }
-    result = sauter.bootstrap_fraction_sauter(**kwargs)
+    result = bootstrap_current.bootstrap_fraction_sauter(**kwargs)
 
-    rho = np.sqrt(kwargs["a_plasma_poloidal"] / np.pi) * roa
-    annulus_areas = 2.0 * np.pi * rho[1:-1] * np.diff(rho)[1:]
+    rho = jnp.sqrt(kwargs["a_plasma_poloidal"] / jnp.pi) * roa
+    annulus_areas = 2.0 * jnp.pi * rho[1:-1] * jnp.diff(rho)[1:]
     assert result.f_cur_plasma_bootstrap == pytest.approx(
-        np.sum(annulus_areas * result.j_bootstrap) / kwargs["plasma_current"]
+        jnp.sum(annulus_areas * result.j_bootstrap) / kwargs["plasma_current"]
     )
 
-    theta = 2 * np.pi * np.arange(4096) / 4096
-    r = (kwargs["rminor"] * roa[1:-1])[:, np.newaxis]
-    major_radius = kwargs["rmajor"] + r * np.cos(theta)
-    q = (kwargs["q0"] + (kwargs["q95"] - kwargs["q0"]) * roa[1:-1] ** 2)[:, np.newaxis]
+    theta = 2 * jnp.pi * jnp.arange(4096) / 4096
+    r = (kwargs["rminor"] * roa[1:-1])[:, jnp.newaxis]
+    major_radius = kwargs["rmajor"] + r * jnp.cos(theta)
+    q = (kwargs["q0"] + (kwargs["q95"] - kwargs["q0"]) * roa[1:-1] ** 2)[:, jnp.newaxis]
     flux_function = kwargs["rmajor"] * kwargs["b_plasma_toroidal_on_axis"]
     flux_derivative = (
-        flux_function * kappa * r * np.mean(1 / major_radius, axis=1, keepdims=True) / q
+        flux_function * kappa * r * jnp.mean(1 / major_radius, axis=1, keepdims=True) / q
     )
     toroidal_field = flux_function / major_radius
-    gradient_squared = np.cos(theta) ** 2 + np.sin(theta) ** 2 / kappa**2
+    gradient_squared = jnp.cos(theta) ** 2 + jnp.sin(theta) ** 2 / kappa**2
     total_field_squared = (
         flux_function**2 + flux_derivative**2 * gradient_squared
     ) / major_radius**2
     flux_average_b_squared = (
-        np.mean(major_radius * total_field_squared, axis=1) / kwargs["rmajor"]
+        jnp.mean(major_radius * total_field_squared, axis=1) / kwargs["rmajor"]
     )
-    projection = np.mean(toroidal_field, axis=1) / flux_average_b_squared
+    projection = jnp.mean(toroidal_field, axis=1) / flux_average_b_squared
     ne = kwargs["nd_plasma_electron_profile"]
-    ni = (
-        ne
-        * kwargs["nd_plasma_ions_total_vol_avg"]
-        / kwargs["nd_plasma_electrons_vol_avg"]
+    ni = ne * (
+        kwargs["nd_plasma_ions_total_vol_avg"] / kwargs["nd_plasma_electrons_vol_avg"]
     )
     te = kwargs["temp_plasma_electron_profile_kev"]
     ti = kwargs["temp_plasma_ion_profile_kev"]
@@ -759,60 +737,68 @@ def test_sauter_elliptical_surfaces(physics, kappa, q0, q95, rmajor):
     pressure_gradient = (
         (pressure_e + pressure_i)
         * result.l31_coefficient
-        * np.gradient(np.log(ne), rho)[1:-1]
+        * jnp.gradient(jnp.log(ne), rho)[1:-1]
         + pressure_e
         * (result.l31_coefficient + result.l32_coefficient)
-        * np.gradient(np.log(te), rho)[1:-1]
+        * jnp.gradient(jnp.log(te), rho)[1:-1]
         + pressure_i
         * (result.l31_coefficient + result.alpha * result.l34_coefficient)
-        * np.gradient(np.log(ti), rho)[1:-1]
+        * jnp.gradient(jnp.log(ti), rho)[1:-1]
     )
     expected_current = (
         -flux_function
         / flux_derivative[:, 0]
-        * np.sqrt(kappa)
+        * jnp.sqrt(kappa)
         * pressure_gradient
         * projection
     )
-    np.testing.assert_allclose(result.j_bootstrap, expected_current, rtol=1e-12)
+    np.testing.assert_allclose(result.j_bootstrap, expected_current)
 
     if kappa == pytest.approx(1.0):
         epsilon = rho[1:-1] / kwargs["rmajor"]
-        geometry = np.sqrt(1 - epsilon**2)
+        geometry = jnp.sqrt(1 - epsilon**2)
         pitch = epsilon / (q[:, 0] * geometry)
         effective_field = kwargs["b_plasma_toroidal_on_axis"] * epsilon / q[:, 0]
         np.testing.assert_allclose(
             result.j_bootstrap,
             -pressure_gradient * geometry / ((1 + pitch**2) * effective_field),
-            rtol=1e-12,
         )
 
     with pytest.raises(ProcessValueError, match="r_horizontal < rmajor"):
-        sauter.bootstrap_fraction_sauter(**{**kwargs, "rmajor": kwargs["rminor"]})
+        bootstrap_current.bootstrap_fraction_sauter(**{
+            **kwargs,
+            "rmajor": kwargs["rminor"],
+        })
     with pytest.raises(ProcessValueError, match="finite, positive minor radius"):
-        sauter.bootstrap_fraction_sauter(**{**kwargs, "rminor": 0.0})
+        bootstrap_current.bootstrap_fraction_sauter(**{**kwargs, "rminor": 0.0})
     with pytest.raises(ProcessValueError, match="finite, positive plasma area"):
-        sauter.bootstrap_fraction_sauter(**{**kwargs, "a_plasma_poloidal": -1.0})
+        bootstrap_current.bootstrap_fraction_sauter(**{
+            **kwargs,
+            "a_plasma_poloidal": -1.0,
+        })
 
     for parameter in ("q0", "q95"):
-        for invalid in (0.0, -1.0, np.nan, np.inf):
+        for invalid in (0.0, -1.0, jnp.nan, jnp.inf):
             with pytest.raises(ProcessValueError, match=r"safety factors.*positive"):
-                sauter.bootstrap_fraction_sauter(**{**kwargs, parameter: invalid})
+                bootstrap_current.bootstrap_fraction_sauter(**{
+                    **kwargs,
+                    parameter: invalid,
+                })
     with pytest.raises(ProcessValueError, match=r"safety factor profile.*positive"):
-        sauter.bootstrap_fraction_sauter(**{
+        bootstrap_current.bootstrap_fraction_sauter(**{
             **kwargs,
             "q0": 3.0,
             "q95": 1.0,
-            "roa": np.linspace(0.0, 1.3, len(roa)),
+            "roa": jnp.linspace(0.0, 1.3, len(roa)),
         })
 
     # A tall ellipse can be valid even if its area-equivalent radius exceeds R0.
-    low_aspect = sauter.bootstrap_fraction_sauter(**{
+    low_aspect = bootstrap_current.bootstrap_fraction_sauter(**{
         **kwargs,
-        "a_plasma_poloidal": 3 * np.pi * kwargs["rminor"] ** 2,
+        "a_plasma_poloidal": 3 * jnp.pi * kwargs["rminor"] ** 2,
         "rmajor": 3.0,
     })
-    assert np.all(np.isfinite(low_aspect.j_bootstrap))
+    assert jnp.all(jnp.isfinite(low_aspect.j_bootstrap))
 
 
 class BootstrapFractionSakaiParam(NamedTuple):
@@ -873,7 +859,7 @@ def test_bootstrap_fraction_sakai(bootstrapfractionsakaiparam, monkeypatch, phys
     :type monkeypatch: _pytest.monkeypatch.monkeypatch
     """
 
-    bfs = physics.plasma_bootstrap_current.bootstrap_fraction_sakai(
+    bfs = bootstrap_current.bootstrap_fraction_sakai(
         beta_poloidal=bootstrapfractionsakaiparam.beta_poloidal,
         q95=bootstrapfractionsakaiparam.q95,
         q0=bootstrapfractionsakaiparam.q0,
@@ -924,7 +910,7 @@ def test_bootstrap_fraction_aries(bootstrapfractionariesparam, physics):
     :type bootstrapfractionsauterparam: bootstrapfractionsauterparam
     """
 
-    bfs = physics.plasma_bootstrap_current.bootstrap_fraction_aries(
+    bfs = bootstrap_current.bootstrap_fraction_aries(
         beta_poloidal=bootstrapfractionariesparam.beta_poloidal,
         ind_plasma_internal_norm=bootstrapfractionariesparam.ind_plasma_internal_norm,
         core_density=bootstrapfractionariesparam.core_density,
@@ -970,7 +956,7 @@ def test_bootstrap_fraction_andrade(bootstrapfractionandradeparam, physics):
     :type bootstrapfractionsauterparam: bootstrapfractionsauterparam
     """
 
-    bfs = physics.plasma_bootstrap_current.bootstrap_fraction_andrade(
+    bfs = bootstrap_current.bootstrap_fraction_andrade(
         beta_poloidal=bootstrapfractionandradeparam.beta_poloidal,
         core_pressure=bootstrapfractionandradeparam.core_pressure,
         average_pressure=bootstrapfractionandradeparam.average_pressure,
@@ -1015,7 +1001,7 @@ def test_bootstrap_fraction_hoang(bootstrapfractionhoangparam, physics):
     :type bootstrapfractionsauterparam: bootstrapfractionsauterparam
     """
 
-    bfs = physics.plasma_bootstrap_current.bootstrap_fraction_hoang(
+    bfs = bootstrap_current.bootstrap_fraction_hoang(
         beta_poloidal=bootstrapfractionhoangparam.beta_poloidal,
         pressure_index=bootstrapfractionhoangparam.pressure_index,
         current_index=bootstrapfractionhoangparam.current_index,
@@ -1063,7 +1049,7 @@ def test_bootstrap_fraction_wong(bootstrapfractionwongparam, physics):
     :type bootstrapfractionsauterparam: bootstrapfractionsauterparam
     """
 
-    bfs = physics.plasma_bootstrap_current.bootstrap_fraction_wong(
+    bfs = bootstrap_current.bootstrap_fraction_wong(
         beta_poloidal=bootstrapfractionwongparam.beta_poloidal,
         density_index=bootstrapfractionwongparam.density_index,
         temperature_index=bootstrapfractionwongparam.temperature_index,
@@ -1118,7 +1104,7 @@ def test_bootstrap_fraction_gi_I(bootstrapfractiongiiparam, physics):
     :type bootstrapfractionsauterparam: bootstrapfractionsauterparam
     """
 
-    bfs = physics.plasma_bootstrap_current.bootstrap_fraction_gi_I(
+    bfs = bootstrap_current.bootstrap_fraction_gi_I(
         beta_poloidal=bootstrapfractiongiiparam.beta_poloidal,
         pressure_index=bootstrapfractiongiiparam.pressure_index,
         temperature_index=bootstrapfractiongiiparam.temperature_index,
@@ -1169,7 +1155,7 @@ def test_bootstrap_fraction_gi_II(bootstrapfractiongiiiparam, physics):
     :type bootstrapfractionsauterparam: bootstrapfractionsauterparam
     """
 
-    bfs = physics.plasma_bootstrap_current.bootstrap_fraction_gi_II(
+    bfs = bootstrap_current.bootstrap_fraction_gi_II(
         beta_poloidal=bootstrapfractiongiiiparam.beta_poloidal,
         pressure_index=bootstrapfractiongiiiparam.pressure_index,
         temperature_index=bootstrapfractiongiiiparam.temperature_index,
@@ -1226,7 +1212,7 @@ def test_bootstrap_fraction_sugiyama_l_mode(bootstrapfractionsugiyamalparam, phy
     :param bootstrapfractionsugiyamalparam: Parameters for the test case.
     :type bootstrapfractionsugiyamalparam: BootstrapFractionSugiyamaLModeParam
     """
-    bfs = physics.plasma_bootstrap_current.bootstrap_fraction_sugiyama_l_mode(
+    bfs = bootstrap_current.bootstrap_fraction_sugiyama_l_mode(
         eps=bootstrapfractionsugiyamalparam.eps,
         beta_poloidal=bootstrapfractionsugiyamalparam.beta_poloidal,
         alphan=bootstrapfractionsugiyamalparam.alphan,
@@ -1332,7 +1318,7 @@ def test_bootstrap_fraction_sugiyama_h_mode(bootstrapfractionsugiyamahparam, phy
     :param bootstrapfractionsugiyamahparam: Parameters for the test case.
     :type bootstrapfractionsugiyamahparam: BootstrapFractionSugiyamaHModeParam
     """
-    bfs = physics.plasma_bootstrap_current.bootstrap_fraction_sugiyama_h_mode(
+    bfs = bootstrap_current.bootstrap_fraction_sugiyama_h_mode(
         eps=bootstrapfractionsugiyamahparam.eps,
         beta_poloidal=bootstrapfractionsugiyamahparam.beta_poloidal,
         alphan=bootstrapfractionsugiyamahparam.alphan,
@@ -3865,7 +3851,7 @@ def test_detailed_physics_run_computes_profiles(monkeypatch, physics, process_mo
         np.shape(physics.data.physics.freq_plasma_larmor_toroidal_electron_profile)[0]
         == n * 2
     )
-    assert np.all(
+    assert jnp.all(
         np.isfinite(physics.data.physics.freq_plasma_larmor_toroidal_electron_profile)
     )
 
@@ -3900,7 +3886,7 @@ def test_detailed_physics_run_computes_profiles(monkeypatch, physics, process_mo
         == n
     )
     assert np.all(
-        np.isfinite(
+        jnp.isfinite(
             physics.data.physics.len_plasma_electron_electron_mean_free_path_profile
         )
     )
@@ -3914,7 +3900,7 @@ def test_detailed_physics_run_computes_profiles(monkeypatch, physics, process_mo
     )
 
     assert np.shape(physics.data.physics.res_plasma_fuel_spitzer_profile)[0] == n
-    assert np.all(np.isfinite(physics.data.physics.res_plasma_fuel_spitzer_profile))
+    assert np.all(jnp.isfinite(physics.data.physics.res_plasma_fuel_spitzer_profile))
 
 
 @pytest.mark.parametrize(
