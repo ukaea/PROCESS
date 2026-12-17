@@ -44,7 +44,6 @@ def plot_sauter_bootstrap_summary(fig: plt.Figure, mfile: MFile, scan: int):
         nd_plasma_electrons_vol_avg=mfile.get("nd_plasma_electrons_vol_avg", scan=scan),
         q0=mfile.get("q0", scan=scan),
         q95=mfile.get("q95", scan=scan),
-        m_ions_total_amu=mfile.get("m_ions_total_amu", scan=scan),
         f_plasma_fuel_helium3=mfile.get("f_plasma_fuel_helium3", scan=scan),
         b_plasma_toroidal_on_axis=mfile.get("b_plasma_toroidal_on_axis", scan=scan),
         plasma_current=mfile.get("plasma_current", scan=scan),
