@@ -9,7 +9,6 @@ import logging
 from enum import IntEnum, unique
 from types import DynamicClassAttribute
 
-import numba as nb
 import numpy as np
 
 from process.core import constants
@@ -501,7 +500,6 @@ def current_coefficient_fiesta(eps: float, kappa: float, triang: float) -> float
     return 0.538 * (1.0 + 2.440 * eps**2.736) * kappa**2.154 * triang**0.060
 
 
-@nb.njit(cache=True)
 def hender_diamagnetic_fraction(beta: float) -> float:
     """Calculate the diamagnetic fraction based on the Hender fit.
 
@@ -519,7 +517,6 @@ def hender_diamagnetic_fraction(beta: float) -> float:
     return beta / 2.8
 
 
-@nb.njit(cache=True)
 def scene_diamagnetic_fraction(beta: float, q95: float, q0: float) -> float:
     """Calculate the diamagnetic fraction based on the SCENE fit by Tim Hender.
 
