@@ -87,8 +87,8 @@ class SuperconductorModel(IntEnum):
     ITER_NB3SN = (
         1,
         SuperconductorMaterial.NB3SN,
-        32.97e0,  # [T]
-        16.06e0,  # [K]
+        32.97,  # [T]
+        16.06,  # [K]
         SuperconductorShape.CABLE,
         "ITER Nb₃Sn critical surface model",
     )
@@ -103,8 +103,8 @@ class SuperconductorModel(IntEnum):
     OLD_LUBELL_NBTI = (
         3,
         SuperconductorMaterial.NBTI,
-        15.0e0,  # [T]
-        9.3e0,  # [K]
+        15.0,  # [T]
+        9.3,  # [K]
         SuperconductorShape.CABLE,
         "Old Lubell NbTi",
     )
@@ -119,40 +119,40 @@ class SuperconductorModel(IntEnum):
     WST_NB3SN = (
         5,
         SuperconductorMaterial.NB3SN,
-        32.97e0,  # [T]
-        16.06e0,  # [K]
+        32.97,  # [T]
+        16.06,  # [K]
         SuperconductorShape.CABLE,
         "Western Superconducting Nb₃Sn",
     )
     CROCO_REBCO = (
         6,
         SuperconductorMaterial.REBCO,
-        132.5e0,  # [T]
-        90.0e0,  # [K]
+        132.5,  # [T]
+        90.0,  # [K]
         SuperconductorShape.TAPE,
         "CROCO REBCO",
     )
     DURHAM_NBTI = (
         7,
         SuperconductorMaterial.NBTI,
-        14.86e0,  # [T]
-        9.2e0,  # [K]
+        14.86,  # [T]
+        9.2,  # [K]
         SuperconductorShape.CABLE,
         "Durham Ginzburg-Landau NbTi",
     )
     DURHAM_REBCO = (
         8,
         SuperconductorMaterial.REBCO,
-        430.0e0,  # [T]
-        185.0e0,  # [K]
+        430.0,  # [T]
+        185.0,  # [K]
         SuperconductorShape.TAPE,
         "Durham Ginzburg-Landau REBCO",
     )
     HAZELTON_ZHAI_REBCO = (
         9,
         SuperconductorMaterial.REBCO,
-        138.0e0,  # [T]
-        92.0e0,  # [K]
+        138.0,  # [T]
+        92.0,  # [K]
         SuperconductorShape.TAPE,
         "Hazelton-Zhai REBCO",
     )

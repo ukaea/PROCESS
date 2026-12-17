@@ -181,12 +181,12 @@ def _cs_resistance(p_cs_resistive_flat_top: float, c_pf_cs_coil_peak_ma: float) 
 
 def _pf_bus_length(rmajor: float) -> float:
     """Estimate PF bus length [m] as eight major radii plus 140 m."""
-    return 8.0e0 * rmajor + 140.0e0
+    return 8.0 * rmajor + 140.0
 
 
 def _pf_bus_area(c_pf_coil_turn_peak_input: float) -> float:
     """Return the bus cross-sectional area (cm²) from peak turn current."""
-    return abs(c_pf_coil_turn_peak_input) / 100.0e0
+    return abs(c_pf_coil_turn_peak_input) / 100.0
 
 
 def _pf_bus_resistance(rhopfbus: float, pfbusl: float, albusa: float) -> float:
@@ -203,7 +203,7 @@ def _cs_source_voltage(vpfskv: float) -> float:
 def _max_plasma_current_rate(plasma_current: float) -> float:
     """Return the maximum rate of change of plasma current (A/s)."""
     # The rate depends on plasma current (formerly a constant 0.5e6 A/s).
-    return 0.0455e0 * plasma_current
+    return 0.0455 * plasma_current
 
 
 def _ramp_up_numerator(loh: float, ioht1: float, ioht2: float) -> float:
@@ -334,7 +334,7 @@ class Pulse(Model):
                 v_plasma_loop_burn=self.data.physics.v_plasma_loop_burn,
                 t_plant_pulse_fusion_ramp=self.data.times.t_plant_pulse_fusion_ramp,
             )
-            if self.data.times.t_plant_pulse_burn < 0.0e0:
+            if self.data.times.t_plant_pulse_burn < 0.0:
                 logger.error(
                     "Negative burn time available; reduce t_plant_pulse_fusion_ramp or "
                     "raise PF coil V-s capability. t_plant_pulse_burn=%s, "

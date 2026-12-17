@@ -83,8 +83,8 @@ def superconductor(data: DataStructure):
         data.tfcoil.len_tf_coil
         * data.tfcoil.n_tf_coil_turns
         * data.tfcoil.a_tf_turn_cable_space_no_void
-        * (1.0e0 - data.tfcoil.f_a_tf_turn_cable_space_extra_void)
-        * (1.0e0 - data.tfcoil.f_a_tf_turn_cable_copper)
+        * (1.0 - data.tfcoil.f_a_tf_turn_cable_space_extra_void)
+        * (1.0 - data.tfcoil.f_a_tf_turn_cable_copper)
         - data.tfcoil.len_tf_coil * data.tfcoil.a_tf_wp_coolant_channels
     ) * SuperconductorModel(data.tfcoil.i_tf_sc_mat).material.density
 
@@ -95,7 +95,7 @@ def copper(data: DataStructure):
         data.tfcoil.len_tf_coil
         * data.tfcoil.n_tf_coil_turns
         * data.tfcoil.a_tf_turn_cable_space_no_void
-        * (1.0e0 - data.tfcoil.f_a_tf_turn_cable_space_extra_void)
+        * (1.0 - data.tfcoil.f_a_tf_turn_cable_space_extra_void)
         * data.tfcoil.f_a_tf_turn_cable_copper
         - data.tfcoil.len_tf_coil * data.tfcoil.a_tf_wp_coolant_channels
     ) * constants.DEN_COPPER

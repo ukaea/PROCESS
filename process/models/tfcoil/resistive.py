@@ -58,11 +58,6 @@ def _cpost(
         Coolant area per coil [m²], conductor volume [m³], resistive power [W],
         and the turn insulation, case, and ground insulation volumes [m³].
     """
-    yy_ins = np.zeros((101,))  # Turn insulation area (to be integrated)
-    yy_cond = np.zeros((101,))  # Conductor area (to be integrated)
-    yy_gr_ins = np.zeros((101,))  # Outer ground insulation area (to be integrated)
-    yy_casout = np.zeros((101,))  # Outer case area (to be integrated)
-
     rtop = r_cp_top - cas_out_th - gr_ins_th
 
     # Conductor outer radius at CP mid-plane [m]
@@ -86,31 +81,31 @@ def _cpost(
     # Mid-plane outter ground insulation thickness [m2]
     a_cp_gr_ins = (
         np.pi * ((rmid + gr_ins_th) ** 2 - rmid**2)
-        + 2.0e0 * gr_ins_th * (rmid - r_tfin_inleg) * n_tf_coils
+        + 2.0 * gr_ins_th * (rmid - r_tfin_inleg) * n_tf_coils
     )
 
     # Mid-plane turn layer cross-section area [m2]
     a_cp_ins = (
         np.pi * ((r_tfin_inleg + ins_th) ** 2 - r_tfin_inleg**2)  # Inner layer volume
         + np.pi * (rmid**2 - (rmid - ins_th) ** 2)  # Outter layer volume
-        + 2.0e0 * n_turns_tot * ins_th * (rmid - r_tfin_inleg - 2.0e0 * ins_th)
+        + 2.0 * n_turns_tot * ins_th * (rmid - r_tfin_inleg - 2.0 * ins_th)
     )  # inter turn separtion
 
     # Cooling pipes cross-section per coil [m2]
     a_cp_cool = fcool * (
         (np.pi * rmid**2 - a_tfin_hole - a_cp_ins) / n_tf_coils
-        - 2.0e0 * gr_ins_th * (rmid - r_tfin_inleg)
+        - 2.0 * gr_ins_th * (rmid - r_tfin_inleg)
     )  # Wedge ground insulation
     # ---------------------------
 
     #  Trivial solutions
     # ------------------
     if np.abs(fcool) < EPS:
-        vol_cond_cp = 0.0e0
-        respow = 0.0e0
-        vol_case_cp = 0.0e0
-        vol_gr_ins_cp = 0.0e0
-        vol_ins_cp = 0.0e0
+        vol_cond_cp = 0.0
+        respow = 0.0
+        vol_case_cp = 0.0
+        vol_gr_ins_cp = 0.0
+        vol_ins_cp = 0.0
         return (a_cp_cool, vol_cond_cp, respow, vol_ins_cp, vol_case_cp, vol_gr_ins_cp)
 
     if np.abs(rmid - rtop) < EPS:
@@ -120,11 +115,11 @@ def _cpost(
         )
 
         # Volumes and resistive losses calculations
-        vol_cond_cp = 2.0e0 * hmaxi * a_cond_midplane
-        vol_ins_cp = 2.0e0 * hmaxi * a_cp_ins
-        vol_gr_ins_cp = 2.0e0 * hmaxi * a_cp_gr_ins
-        respow = 2.0e0 * hmaxi * curr**2 * rho / a_cond_midplane
-        vol_case_cp = 2.0e0 * hmaxi * a_casout
+        vol_cond_cp = 2.0 * hmaxi * a_cond_midplane
+        vol_ins_cp = 2.0 * hmaxi * a_cp_ins
+        vol_gr_ins_cp = 2.0 * hmaxi * a_cp_gr_ins
+        respow = 2.0 * hmaxi * curr**2 * rho / a_cond_midplane
+        vol_case_cp = 2.0 * hmaxi * a_casout
 
         return (a_cp_cool, vol_cond_cp, respow, vol_ins_cp, vol_case_cp, vol_gr_ins_cp)
 
@@ -135,120 +130,90 @@ def _cpost(
     # Rem : The taper arc is defined using the outer radius of the
     #       conductor including turn unsulation
     # -------------------------------------------------------------
-    r1 = 0.5e0 * (rmid + rtop)
-    z1 = 0.5e0 * ztop
+    r1 = 0.5 * (rmid + rtop)
+    z1 = 0.5 * ztop
 
     x = (r1 - rmid) ** 2 + z1**2
     y = ztop**2 / ((rtop - rmid) ** 2 + ztop**2)
 
-    rc = rmid + np.sqrt(x / (1.0e0 - y))
+    rc = rmid + np.sqrt(x / (1.0 - y))
     # -------------------------------------------------------------
 
     #  Find volume of tapered section of centrepost, and the resistive
     #  power losses, by integrating along the centrepost from the midplane
     # --------------------------------------------------------------------
     #  Calculate centrepost radius and cross-sectional areas at each Z
-    dz = 0.01e0 * ztop
+    dz = 0.01 * ztop
 
-    for ii in range(101):
-        z = ii * dz
-        z = np.fmin(np.array(z), ztop)
+    z = np.fmin(np.arange(101) * dz, ztop)
+    r = rc - np.sqrt((rc - rmid) ** 2 - z * z)
 
-        r = rc - np.sqrt((rc - rmid) ** 2 - z * z)
+    # Insulation cross-sectional area at each z: inner, outer and inter-turn layers.
+    yy_ins = (
+        np.pi * ((r_tfin_inleg + ins_th) ** 2 - r_tfin_inleg**2)
+        + np.pi * (r**2 - (r - ins_th) ** 2)
+        + 2.0 * ins_th * (r - r_tfin_inleg - 2.0 * ins_th) * n_turns_tot
+    )
 
-        # Insulation cross-sectional area at z
-        yy_ins[ii] = (
-            np.pi * ((r_tfin_inleg + ins_th) ** 2 - r_tfin_inleg**2)
-            + np.pi * (r**2 - (r - ins_th) ** 2)  # Inner layer volume
-            + 2.0e0  # Outter layer volume
-            * ins_th
-            * (r - r_tfin_inleg - 2.0e0 * ins_th)
-            * n_turns_tot
-        )  # inter turn layers
+    # Wedge ground insulation subtracts from the conductor area.
+    wedge_ground_area = 2.0 * n_tf_coils * gr_ins_th * (r - r_tfin_inleg)
+    yy_cond = (
+        np.pi * r**2 - a_tfin_hole - n_tf_coils * a_cp_cool - yy_ins - wedge_ground_area
+    )
+    yy_gr_ins = np.pi * ((r + gr_ins_th) ** 2 - r**2) + wedge_ground_area
+    yy_casout = np.pi * ((r + gr_ins_th + cas_out_th) ** 2 - (r + gr_ins_th) ** 2)
 
-        #  Conductor cross-sectional area at z
-        yy_cond[ii] = (
-            np.pi * r**2
-            - a_tfin_hole
-            - n_tf_coils * a_cp_cool
-            - yy_ins[ii]
-            - 2.0e0 * n_tf_coils * gr_ins_th * (r - r_tfin_inleg)
-        )  # Wedge ground insulation
-
-        #  Outer ground insulation area at z
-        yy_gr_ins[ii] = np.pi * (
-            (r + gr_ins_th) ** 2 - r**2
-        ) + 2.0e0 * n_tf_coils * gr_ins_th * (r - r_tfin_inleg)
-
-        #  Outer casing Cross-sectional area at z
-        yy_casout[ii] = np.pi * (
-            (r + gr_ins_th + cas_out_th) ** 2 - (r + gr_ins_th) ** 2
-        )
-
-    #  Perform integrals using trapezium rule
-    sum1 = 0.0e0
-    sum2 = 0.0e0
-    sum3 = 0.0e0
-    sum4 = 0.0e0
-    sum5 = 0.0e0
-    for ii in range(1, 100):
-        sum1 += yy_cond[ii]
-        sum2 += 1.0e0 / yy_cond[ii]
-        sum3 += yy_ins[ii]
-        sum4 += yy_casout[ii]
-        sum5 += yy_gr_ins[ii]
-
-    sum1 = 0.5e0 * dz * (yy_cond[0] + yy_cond[100] + 2.0e0 * sum1)
-    sum2 = 0.5e0 * dz * (1.0e0 / yy_cond[0] + 1.0e0 / yy_cond[100] + 2.0e0 * sum2)
-    sum3 = 0.5e0 * dz * (yy_ins[0] + yy_ins[100] + 2.0e0 * sum3)
-    sum4 = 0.5e0 * dz * (yy_casout[0] + yy_casout[100] + 2.0e0 * sum4)
-    sum5 = 0.5e0 * dz * (yy_gr_ins[0] + yy_gr_ins[100] + 2.0e0 * sum5)
+    sum1 = np.trapezoid(yy_cond, dx=dz)
+    sum2 = np.trapezoid(1.0 / yy_cond, dx=dz)
+    sum3 = np.trapezoid(yy_ins, dx=dz)
+    sum4 = np.trapezoid(yy_casout, dx=dz)
+    sum5 = np.trapezoid(yy_gr_ins, dx=dz)
 
     # Turn insulation layer cross section at CP top  [m2]
     a_cp_ins = (
         np.pi * ((r_tfin_inleg + ins_th) ** 2 - r_tfin_inleg**2)
         + np.pi * (rtop**2 - (rtop - ins_th) ** 2)  # Inner layer volume
-        + 2.0e0  # Outter layer volume
+        + 2.0  # Outter layer volume
         * ins_th
-        * (rtop - r_tfin_inleg - 2.0e0 * ins_th)
+        * (rtop - r_tfin_inleg - 2.0 * ins_th)
         * n_turns_tot
     )  # turn separtion layers
 
     # Ground insulation layer cross-section at CP top [m2]
     a_cp_gr_ins = (
         np.pi * ((rtop + gr_ins_th) ** 2 - rtop**2)
-        + 2.0e0 * gr_ins_th * (rtop - r_tfin_inleg) * n_tf_coils
+        + 2.0 * gr_ins_th * (rtop - r_tfin_inleg) * n_tf_coils
     )
 
     # Outer casing cross-section area at CP top [m2]
     a_casout = np.pi * ((rmid + gr_ins_th + cas_out_th) ** 2 - (rmid + gr_ins_th) ** 2)
 
     # Centrepost volume (ignoring coolant fraction) [m3]
-    vol_cond_cp = 2.0e0 * sum1 + 2.0e0 * (  # Tapered section
+    vol_cond_cp = 2.0 * sum1 + 2.0 * (  # Tapered section
         hmaxi - ztop
     ) * (  # Straight section vertical height
         np.pi * rtop**2
         - a_tfin_hole
         - a_cp_ins
         - n_tf_coils * a_cp_cool
-        - 2.0e0 * n_tf_coils * gr_ins_th * (rtop - r_tfin_inleg)
+        - 2.0 * n_tf_coils * gr_ins_th * (rtop - r_tfin_inleg)
     )  # subtracting ground insulation wedge separation
 
     # Resistive power losses in taped section (variable radius section) [W]
     res_taped = rho * curr**2 * sum2
 
     # Centrepost insulator volume [m3]
-    vol_ins_cp = 2.0e0 * (sum3 + (hmaxi - ztop) * a_cp_ins)
+    vol_ins_cp = 2.0 * (sum3 + (hmaxi - ztop) * a_cp_ins)
 
     # Ground insulation volume [m3]
-    vol_gr_ins_cp = 2.0e0 * (
+    vol_gr_ins_cp = 2.0 * (
         sum5
         + (hmaxi - ztop) * a_cp_gr_ins
         + hmaxi * np.pi * (r_tfin_inleg**2 - (r_tfin_inleg - gr_ins_th) ** 2)
     )
 
     # CP casing volume [m3]
-    vol_case_cp = 2.0e0 * (
+    vol_case_cp = 2.0 * (
         sum4
         + (hmaxi - ztop) * a_casout
         + hmaxi
@@ -267,13 +232,13 @@ def _cpost(
                 - a_tfin_hole
                 - a_cp_ins
                 - n_tf_coils * a_cp_cool
-                - 2.0e0 * n_tf_coils * gr_ins_th * (rtop - r_tfin_inleg)
+                - 2.0 * n_tf_coils * gr_ins_th * (rtop - r_tfin_inleg)
             )
         )
     )  # ground insulation separation
 
     # Total CP resistive power [W]
-    respow = 2.0e0 * (res_cyl + res_taped)
+    respow = 2.0 * (res_cyl + res_taped)
 
     return (a_cp_cool, vol_cond_cp, respow, vol_ins_cp, vol_case_cp, vol_gr_ins_cp)
 
@@ -327,8 +292,8 @@ def _winding_pack_area_without_ground_insulation(
     return np.pi * (
         (r_tf_wp_inboard_outer - dx_tf_wp_insulation) ** 2
         - (r_tf_wp_inboard_inner + dx_tf_wp_insulation) ** 2
-    ) / n_tf_coils - 2.0e0 * dx_tf_wp_insulation * (
-        dr_tf_wp_with_insulation - 2.0e0 * dx_tf_wp_insulation
+    ) / n_tf_coils - 2.0 * dx_tf_wp_insulation * (
+        dr_tf_wp_with_insulation - 2.0 * dx_tf_wp_insulation
     )
 
 
@@ -353,15 +318,15 @@ def _inboard_conductor_area(
         (r_tf_wp_inboard_outer - dx_tf_wp_insulation - dx_tf_turn_insulation) ** 2
         - (r_tf_wp_inboard_inner + dx_tf_wp_insulation + dx_tf_turn_insulation) ** 2
     ) / n_tf_coils - (
-        dr_tf_wp_with_insulation - 2.0e0 * (dx_tf_wp_insulation + dx_tf_turn_insulation)
-    ) * 2.0e0 * (dx_tf_wp_insulation + dx_tf_turn_insulation * n_tf_coil_turns)
+        dr_tf_wp_with_insulation - 2.0 * (dx_tf_wp_insulation + dx_tf_turn_insulation)
+    ) * 2.0 * (dx_tf_wp_insulation + dx_tf_turn_insulation * n_tf_coil_turns)
 
 
 def _inboard_turn_insulation_area(
     a_tf_wp_no_insulation: float, a_res_tf_coil_conductor: float, fcoolcp: float
 ) -> float:
     """Return inter-turn insulation cross section per coil [m²]."""
-    return a_tf_wp_no_insulation - a_res_tf_coil_conductor / (1.0e0 - fcoolcp)
+    return a_tf_wp_no_insulation - a_res_tf_coil_conductor / (1.0 - fcoolcp)
 
 
 def _inboard_insulation_area(
@@ -403,12 +368,12 @@ def _leg_current_density(
 ) -> float:
     """Return current density in the TF outboard legs [A/m²]."""
     return c_tf_total / (
-        (1.0e0 - fcoolcp)
+        (1.0 - fcoolcp)
         * (
             dx_tf_inboard_out_toroidal
-            - 2.0e0 * (n_tf_coil_turns * dx_tf_turn_insulation + dx_tf_wp_insulation)
+            - 2.0 * (n_tf_coil_turns * dx_tf_turn_insulation + dx_tf_wp_insulation)
         )
-        * (dr_tf_outboard - 2.0e0 * (dx_tf_turn_insulation + dx_tf_wp_insulation))
+        * (dr_tf_outboard - 2.0 * (dx_tf_turn_insulation + dx_tf_wp_insulation))
     )
 
 
@@ -419,14 +384,14 @@ def _turn_count_is_tiny(n_tf_coil_turns: float) -> bool | np.bool_:
 
 def _solid_fraction(fcoolcp: float) -> float:
     """Return the area fraction not occupied by coolant."""
-    return 1.0e0 - fcoolcp
+    return 1.0 - fcoolcp
 
 
 def _glidcop_resistivity(resistivity_factor: float, temperature: float) -> float:
     """Return Glidcop AL-15 resistivity [ohm m] at temperature [K]."""
     # 1.86 is the resistivity at 20°C for GLIDCOP AL-15.
     # 0.00393 is the temperature coefficient of resistivity for copper.
-    return resistivity_factor * (1.86e0 + 0.00393e0 * (temperature - 293.15e0)) * 1.0e-8
+    return resistivity_factor * (1.86 + 0.00393 * (temperature - 293.15)) * 1.0e-8
 
 
 def _aluminium_resistivity(resistivity_factor: float, temperature: float) -> float:
@@ -467,8 +432,8 @@ def _leg_ground_insulation_area(
 ) -> float:
     """Return leg ground insulation cross section per coil [m²]."""
     return a_tf_leg_outboard - (
-        dx_tf_inboard_out_toroidal - 2.0e0 * dx_tf_wp_insulation
-    ) * (dr_tf_outboard - 2.0e0 * dx_tf_wp_insulation)
+        dx_tf_inboard_out_toroidal - 2.0 * dx_tf_wp_insulation
+    ) * (dr_tf_outboard - 2.0 * dx_tf_wp_insulation)
 
 
 def _leg_turn_insulation_area(
@@ -479,10 +444,10 @@ def _leg_turn_insulation_area(
     dr_tf_outboard: float,
 ) -> float:
     """Return leg turn insulation cross section per coil [m²]."""
-    return 2.0e0 * dx_tf_turn_insulation * (
-        dx_tf_inboard_out_toroidal - 2.0e0 * dx_tf_wp_insulation
-    ) + 2.0e0 * dx_tf_turn_insulation * n_tf_coil_turns * (
-        dr_tf_outboard - 2.0e0 * (dx_tf_turn_insulation + dx_tf_wp_insulation)
+    return 2.0 * dx_tf_turn_insulation * (
+        dx_tf_inboard_out_toroidal - 2.0 * dx_tf_wp_insulation
+    ) + 2.0 * dx_tf_turn_insulation * n_tf_coil_turns * (
+        dr_tf_outboard - 2.0 * (dx_tf_turn_insulation + dx_tf_wp_insulation)
     )
 
 
@@ -493,9 +458,7 @@ def _leg_conductor_area(
     a_leg_ins: float,
 ) -> float:
     """Return cooled leg conductor cross section per coil [m²]."""
-    return (1.0e0 - f_a_tf_cool_outboard) * (
-        a_tf_leg_outboard - a_leg_gr_ins - a_leg_ins
-    )
+    return (1.0 - f_a_tf_cool_outboard) * (a_tf_leg_outboard - a_leg_gr_ins - a_leg_ins)
 
 
 def _leg_resistance(rho_tf_leg: float, len_tf_coil: float, a_leg_cond: float) -> float:
@@ -609,21 +572,21 @@ def _radius_after_half_winding(
     radius: float, winding_thickness: float, ground_insulation: float
 ) -> float:
     """Advance the radial build past a half winding [m]."""
-    return radius + 0.5e0 * winding_thickness - ground_insulation
+    return radius + 0.5 * winding_thickness - ground_insulation
 
 
 def _midplane_half_winding_thickness(
     winding_thickness: float, ground_insulation: float
 ) -> float:
     """Return the mid-plane half-winding thickness in the build record [m]."""
-    return winding_thickness / 2e0 - ground_insulation
+    return winding_thickness / 2 - ground_insulation
 
 
 def _top_half_winding_thickness(
     winding_thickness: float, ground_insulation: float
 ) -> float:
     """Return the top half-winding thickness in the build record [m]."""
-    return 0.5e0 * winding_thickness - ground_insulation
+    return 0.5 * winding_thickness - ground_insulation
 
 
 def _midplane_build_is_consistent(
@@ -632,7 +595,7 @@ def _midplane_build_is_consistent(
     """Test whether the mid-plane radial build closes within roundoff."""
     return (
         abs(radius - r_tf_inboard_in - dr_tf_inboard)
-        < 10.0e0 * np.finfo(float(radius)).eps
+        < 10.0 * np.finfo(float(radius)).eps
     )
 
 
@@ -766,7 +729,7 @@ class ResistiveTFCoil(TFCoil):
         # Set by user (no turn structure by default, i.e.
         # self.data.tfcoil.n_tf_coil_turns = 1 )
         if _turn_count_is_tiny(self.data.tfcoil.n_tf_coil_turns):
-            self.data.tfcoil.n_tf_coil_turns = 1.0e0
+            self.data.tfcoil.n_tf_coil_turns = 1.0
 
         # Total mid-plane cross-sectional area of winding pack, [m2]
         # including the surrounding ground-wall insulation layer
@@ -868,14 +831,14 @@ class ResistiveTFCoil(TFCoil):
         )
 
         # Reporting negative WP areas issues
-        if self.data.superconducting_tfcoil.a_tf_wp_with_insulation < 0.0e0:
+        if self.data.superconducting_tfcoil.a_tf_wp_with_insulation < 0.0:
             logger.error(
                 f"Winding pack cross-section problem... "
                 f"{self.data.superconducting_tfcoil.a_tf_wp_with_insulation=} "
                 f"{self.data.tfcoil.dr_tf_wp_with_insulation=}"
             )
 
-        elif self.data.superconducting_tfcoil.a_tf_wp_no_insulation < 0.0e0:
+        elif self.data.superconducting_tfcoil.a_tf_wp_no_insulation < 0.0:
             logger.error(
                 f"Negative cable space dimension. "
                 f"{self.data.superconducting_tfcoil.a_tf_wp_no_insulation=}"
@@ -918,7 +881,7 @@ class ResistiveTFCoil(TFCoil):
         if self.data.physics.itart == 1:
             # Tricky trick to make the leg / CP temperatures the same
             if (
-                abs(self.data.tfcoil.temp_tf_legs_outboard + 1.0e0)
+                abs(self.data.tfcoil.temp_tf_legs_outboard + 1.0)
                 < np.finfo(float(self.data.tfcoil.temp_tf_legs_outboard)).eps
             ):
                 self.data.superconducting_tfcoil.is_leg_cp_temp_same = 1
@@ -937,7 +900,7 @@ class ResistiveTFCoil(TFCoil):
 
             # Tricky trick to make the leg / CP temperatures the same
             if self.data.superconducting_tfcoil.is_leg_cp_temp_same == 1:
-                self.data.tfcoil.temp_tf_legs_outboard = -1.0e0
+                self.data.tfcoil.temp_tf_legs_outboard = -1.0
 
             # Centrepost resisitivity and conductor/insulation volume
 
@@ -948,7 +911,7 @@ class ResistiveTFCoil(TFCoil):
                 self.data.superconducting_tfcoil.vol_ins_cp,
                 self.data.superconducting_tfcoil.vol_case_cp,
                 self.data.superconducting_tfcoil.vol_gr_ins_cp,
-            ) = self.cpost(
+            ) = _cpost(
                 self.data.build.r_tf_inboard_in,
                 self.data.build.r_tf_inboard_out,
                 self.data.build.r_cp_top,
@@ -1033,7 +996,7 @@ class ResistiveTFCoil(TFCoil):
                 )
             else:
                 # Joints resistance to be evaluated for SC
-                self.data.tfcoil.p_tf_joints_resistive = 0.0e0
+                self.data.tfcoil.p_tf_joints_resistive = 0.0
 
             # ---
 
@@ -1051,20 +1014,20 @@ class ResistiveTFCoil(TFCoil):
 
             # self.data.tfcoil.p_cp_resistive contains the the total resistive
             # power losses
-            self.data.tfcoil.p_tf_leg_resistive = 0.0e0
+            self.data.tfcoil.p_tf_leg_resistive = 0.0
 
             # No joints if self.data.physics.itart = 0
-            self.data.tfcoil.p_tf_joints_resistive = 0.0e0
+            self.data.tfcoil.p_tf_joints_resistive = 0.0
 
     def resistive_tf_coil_areas_and_masses(self):
         """Calculate the areas and masses of the resistive TF coil"""
-        vol_case = 0.0e0  # Total TF case volume [m3]
-        vol_ins = 0.0e0  # Total leg turn insulation volume [m3]
-        vol_gr_ins = 0.0e0  # Total leg turn insulation volume [m3]
-        vol_cond = 0.0e0  # Total conductor insulator volume [m3]
-        vol_ins_leg = 0.0e0  # Outboard leg turn insulation volume [m3]
-        vol_gr_ins_leg = 0.0e0  # Outboard leg turn insulation volume [m3]
-        vol_cond_leg = 0.0e0  # Outboard leg conductor insulator volume [m3]
+        vol_case = 0.0  # Total TF case volume [m3]
+        vol_ins = 0.0  # Total leg turn insulation volume [m3]
+        vol_gr_ins = 0.0  # Total leg turn insulation volume [m3]
+        vol_cond = 0.0  # Total conductor insulator volume [m3]
+        vol_ins_leg = 0.0  # Outboard leg turn insulation volume [m3]
+        vol_gr_ins_leg = 0.0  # Outboard leg turn insulation volume [m3]
+        vol_cond_leg = 0.0  # Outboard leg conductor insulator volume [m3]
 
         # Volumes
         # -------
@@ -1155,7 +1118,7 @@ class ResistiveTFCoil(TFCoil):
                 self.data.tfcoil.m_tf_coil_copper = _mass_per_coil(
                     constants.DEN_COPPER, vol_cond, self.data.tfcoil.n_tf_coils
                 )
-                self.data.tfcoil.whtconal = 0.0e0
+                self.data.tfcoil.whtconal = 0.0
 
                 # Outer legs/CP weights
                 if self.data.physics.itart == 1:
@@ -1187,7 +1150,7 @@ class ResistiveTFCoil(TFCoil):
                 self.data.tfcoil.m_tf_coil_case = _mass_per_coil(
                     constants.DEN_ALUMINIUM, vol_case, self.data.tfcoil.n_tf_coils
                 )
-                self.data.tfcoil.m_tf_coil_copper = 0.0e0
+                self.data.tfcoil.m_tf_coil_copper = 0.0
                 self.data.tfcoil.whtconal = _mass_per_coil(
                     constants.DEN_ALUMINIUM, vol_cond, self.data.tfcoil.n_tf_coils
                 )

@@ -2,6 +2,52 @@
 
 from dataclasses import dataclass
 from enum import IntEnum, unique
+from types import DynamicClassAttribute
+
+
+@unique
+class DivertorFluxExpansionModel(IntEnum):
+    """Divertor flux expansion model (fₓ) enumeration, controlled by
+    `i_b_div_flux_expansion`
+    """
+
+    USER_INPUT = (0, "User input")
+    """User input for divertor flux expansion"""
+
+    def __new__(cls, value: int, description: str):
+        """Create a new DivertorFluxExpansionModel enum member with value and
+        description.
+
+        Parameters
+        ----------
+        value :
+            The numeric value of the enum member.
+        description :
+            The description of the divertor flux expansion model.
+
+        Returns
+        -------
+        DivertorFluxExpansionModel
+            A new enum member with the specified value and description.
+        """
+        obj = int.__new__(cls, value)
+        obj._value_ = value
+        obj._description = description
+        return obj
+
+    @DynamicClassAttribute
+    def description(self):
+        """The description of the divertor flux expansion model."""
+        return self._description
+
+    @classmethod
+    def _missing_(cls, value):
+        try:
+            return cls[value]
+        except KeyError:
+            raise ValueError(
+                f"Illegal value of i_b_div_flux_expansion: {value}"
+            ) from None
 
 
 @unique
@@ -97,6 +143,9 @@ class DivertorData:
 
     deg_div_poloidal_plasma: float = 0.0
     """Divertor poloidal angle subtended by plasma (degrees)"""
+
+    i_b_div_flux_expansion: int = 0
+    """Divertor flux expansion model selection"""
 
 
 CREATE_DICTS_FROM_DATACLASS = DivertorData

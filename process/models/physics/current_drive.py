@@ -330,33 +330,18 @@ def _sigbeam(
     z = np.array([2.0, 6.0, 8.0, 26.0])
     nn = np.array([rnhe, rnc, rno, rnfe])
 
-    nen = ne * 1e-19
+    log_eb = np.log(eb)
+    log_nen = np.log(ne * 1e-19)
+    log_te = np.log(te)
+    eb_powers = np.array([1.0, log_eb, log_eb**2])
+    nen_powers = np.array([1.0, log_nen, log_nen**2])
+    te_powers = np.array([1.0, log_te])
 
-    s1 = 0.0
-    for k in range(2):
-        for j in range(3):
-            for i in range(2):
-                s1 += (
-                    a[i, j, k]
-                    * (np.log(eb)) ** i
-                    * (np.log(nen)) ** j
-                    * (np.log(te)) ** k
-                )
-
-    sz = 0.0
-    for l_ in range(4):
-        for k in range(2):
-            for j in range(2):
-                for i in range(3):
-                    sz += (
-                        b[i, j, k, l_]
-                        * (np.log(eb)) ** i
-                        * (np.log(nen)) ** j
-                        * (np.log(te)) ** k
-                        * nn[l_]
-                        * z[l_]
-                        * (z[l_] - 1.0)
-                    )
+    s1 = np.einsum("ijk,i,j,k->", a, eb_powers[:2], nen_powers, te_powers)
+    impurity_weights = nn * z * (z - 1.0)
+    sz = np.einsum(
+        "ijkl,i,j,k,l->", b, eb_powers, nen_powers[:2], te_powers, impurity_weights
+    )
 
     return max(1e-20 * (np.exp(s1) / eb * (1.0 + sz)), 1e-23)
 
@@ -426,7 +411,7 @@ def _electron_cyclotron_fenstermacher(
     [1] T.C. Hender et al., 'Physics Assessment of the European Reactor Study',
     AEA FUS 172, 1992.
     """
-    return (0.21e0 * temp_plasma_electron_density_weighted_kev) / (
+    return (0.21 * temp_plasma_electron_density_weighted_kev) / (
         rmajor * dene20 * dlamee
     )
 
@@ -470,17 +455,17 @@ def _legend(zlocal, arg):
         If the solution does not converge within the maximum number of iterations.
 
     """
-    if abs(arg) > (1.0e0 + 1.0e-10):
+    if abs(arg) > (1.0 + 1.0e-10):
         raise ProcessValueError("Invalid argument", arg=arg)
 
-    arg2 = min(arg, (1.0e0 - 1.0e-10))
-    sinsq = 0.5e0 * (1.0e0 - arg2)
-    xisq = 0.25e0 * (32.0e0 * zlocal / (zlocal + 1.0e0) - 1.0e0)
-    palpha = 1.0e0
-    pold = 1.0e0
-    pterm = 1.0e0
-    palphap = 0.0e0
-    poldp = 0.0e0
+    arg2 = min(arg, (1.0 - 1.0e-10))
+    sinsq = 0.5 * (1.0 - arg2)
+    xisq = 0.25 * (32.0 * zlocal / (zlocal + 1.0) - 1.0)
+    palpha = 1.0
+    pold = 1.0
+    pterm = 1.0
+    palphap = 0.0
+    poldp = 0.0
 
     for n in range(10000):
         #  Check for convergence every 20 iterations
@@ -495,11 +480,9 @@ def _legend(zlocal, arg):
             pold = palpha
             poldp = palphap
 
-        pterm = (
-            pterm * (4.0e0 * xisq + (2.0e0 * n - 1.0e0) ** 2) / (2.0e0 * n) ** 2 * sinsq
-        )
+        pterm = pterm * (4.0 * xisq + (2.0 * n - 1.0) ** 2) / (2.0 * n) ** 2 * sinsq
         palpha += pterm
-        palphap -= n * pterm / (1.0e0 - arg2)
+        palphap -= n * pterm / (1.0 - arg2)
     raise ProcessError("legend: Solution has not converged")
 
 
@@ -545,9 +528,9 @@ def _ion_cyclotron_ipdg89(
     [2] T.C. Hender et al., 'Physics Assessment of the European Reactor Study',
     AEA FUS 172, 1992.
     """
-    return (
-        (0.63e0 * 0.1e0 * temp_plasma_electron_density_weighted_kev) / (2.0e0 + zeff)
-    ) / (rmajor * dene20)
+    return ((0.63 * 0.1 * temp_plasma_electron_density_weighted_kev) / (2.0 + zeff)) / (
+        rmajor * dene20
+    )
 
 
 def _electron_bernstein_freethy(
@@ -596,7 +579,7 @@ def _electron_bernstein_freethy(
     [1] Freethy, S., PROCESS issue #1262.
     """
     # Normalised current drive efficiency gamma
-    eta_cd_norm = (xi_ebw / 32.7e0) * te
+    eta_cd_norm = (xi_ebw / 32.7) * te
 
     # Absolute current drive efficiency
     eta_cd = eta_cd_norm / (dene20 * rmajor)
@@ -604,11 +587,11 @@ def _electron_bernstein_freethy(
     # EBWs can only couple to plasma if cyclotron harmonic is above plasma
     # density cut-off; this behavior is captured in the following function: constant
     # 'a' controls sharpness of transition
-    a = 0.1e0
+    a = 0.1
 
     fc = (
-        1.0e0
-        / (2.0e0 * np.pi)
+        1.0
+        / (2.0 * np.pi)
         * n_ecrh_harmonic
         * constants.ELECTRON_CHARGE
         * b_plasma_toroidal_on_axis
@@ -616,8 +599,8 @@ def _electron_bernstein_freethy(
     )
 
     fp = (
-        1.0e0
-        / (2.0e0 * np.pi)
+        1.0
+        / (2.0 * np.pi)
         * np.sqrt(
             dene20
             * 1.0e20
@@ -626,7 +609,7 @@ def _electron_bernstein_freethy(
         )
     )
 
-    density_factor = 0.5e0 * (1.0e0 + np.tanh((2.0e0 / a) * ((fp - fc) / fp - a)))
+    density_factor = 0.5 * (1.0 + np.tanh((2.0 / a) * ((fp - fc) / fp - a)))
 
     return eta_cd * density_factor
 
@@ -662,7 +645,7 @@ def _lower_hybrid_fenstermacher(te: float, rmajor: float, dene20: float) -> floa
 
     [2] R.L.Reid et al, Oak Ridge Report ORNL/FEDC-87-7, 1988
     """
-    return (0.36e0 * (1.0e0 + (te / 25.0e0) ** 1.16e0)) / (rmajor * dene20)
+    return (0.36 * (1.0 + (te / 25.0) ** 1.16)) / (rmajor * dene20)
 
 
 def _lower_hybrid_ehst(
@@ -927,7 +910,7 @@ def _nb_power_partition(
     p_orbit_loss_mw = f_p_beam_orbit_loss * (p_total_injected_mw - p_shine_through_mw)
     p_coupled_mw = p_total_injected_mw - p_shine_through_mw - p_orbit_loss_mw
     p_ions_mw = p_coupled_mw * f_p_beam_injected_ions
-    p_electrons_mw = p_coupled_mw * (1.0e0 - f_p_beam_injected_ions)
+    p_electrons_mw = p_coupled_mw * (1.0 - f_p_beam_injected_ions)
     return p_shine_through_mw, p_orbit_loss_mw, p_coupled_mw, p_ions_mw, p_electrons_mw
 
 
@@ -952,10 +935,10 @@ def _cfnbi_ion_fraction(
 
     xlmbdai = _xlmbdabi(afast, atmdt, efast, te, ne)
     sumln = n_charge_plasma_effective_mass_weighted_vol_avg * xlmbdai / xlmbda
-    xlnrat = (3.0e0 * np.sqrt(np.pi) / 4.0e0 * me / constants.PROTON_MASS * sumln) ** (
-        2.0e0 / 3.0e0
+    xlnrat = (3.0 * np.sqrt(np.pi) / 4.0 * me / constants.PROTON_MASS * sumln) ** (
+        2.0 / 3.0
     )
-    ve = c * np.sqrt(2.0e0 * te / 511.0e0)
+    ve = c * np.sqrt(2.0 * te / 511.0)
 
     ecritfi = (
         afast
@@ -963,25 +946,25 @@ def _cfnbi_ion_fraction(
         * ve
         * ve
         * xlnrat
-        / (2.0e0 * constants.ELECTRON_CHARGE * 1.0e3)
+        / (2.0 * constants.ELECTRON_CHARGE * 1.0e3)
     )
 
     x = np.sqrt(efast / ecritfi)
-    t1 = np.log((x * x - x + 1.0e0) / ((x + 1.0e0) ** 2))
-    thx = (2.0e0 * x - 1.0e0) / np.sqrt(3.0e0)
-    t2 = 2.0e0 * np.sqrt(3.0e0) * (np.arctan(thx) + np.pi / 6.0e0)
+    t1 = np.log((x * x - x + 1.0) / ((x + 1.0) ** 2))
+    thx = (2.0 * x - 1.0) / np.sqrt(3.0)
+    t2 = 2.0 * np.sqrt(3.0) * (np.arctan(thx) + np.pi / 6.0)
 
-    return (t1 + t2) / (3.0e0 * x * x)
+    return (t1 + t2) / (3.0 * x * x)
 
 
 def _ecrh_coulomb_logarithm(dlocal: float, tlocal: float) -> float:
     """Coulomb logarithm for ion-electron collisions [-]."""
-    return 15.2e0 - 0.5e0 * np.log(dlocal) + np.log(tlocal)
+    return 15.2 - 0.5 * np.log(dlocal) + np.log(tlocal)
 
 
 def _ecrh_lams(epsloc: float) -> float:
     """Legendre argument lambda_s for the local inverse aspect ratio [-]."""
-    return np.sqrt(2.0e0 * epsloc / (1.0e0 + epsloc))
+    return np.sqrt(2.0 * epsloc / (1.0 + epsloc))
 
 
 def _eccdef_efficiency(
@@ -990,12 +973,13 @@ def _eccdef_efficiency(
     zlocal: float,
     cosang: float,
     coulog: float,
-    legend_lam: tuple[float, float],
+    palpha: float,
+    palphap: float,
     palphas: float,
 ) -> float:
     """Normalised ECCD efficiency at one poloidal angle [A/W m^-2], given the
-    Legendre function value and derivative at lambda = 1 (legend_lam) and the
-    value at lambda_s (palphas).
+    Legendre function value and derivative at lambda = 1 (palpha and palphap)
+    and the value at lambda_s (palphas).
 
     Raises
     ------
@@ -1003,28 +987,27 @@ def _eccdef_efficiency(
         If the calculated normalised current drive efficiency is negative.
     """
     mcsq = constants.ELECTRON_MASS * 2.9979e8**2 / (1.0e3 * constants.ELECTRON_VOLT)
-    f = 16.0e0 * (tlocal / mcsq) ** 2
-    fp = 16.0e0 * tlocal / mcsq
+    f = 16.0 * (tlocal / mcsq) ** 2
+    fp = 16.0 * tlocal / mcsq
 
-    palpha, palphap = legend_lam
-    lam = 1.0e0
+    lam = 1.0
     lams = _ecrh_lams(epsloc)
 
-    h = -4.0e0 * lam / (zlocal + 5.0e0) * (1.0e0 - lams * palpha / (lam * palphas))
-    hp = -4.0e0 / (zlocal + 5.0e0) * (1.0e0 - lams * palphap / palphas)
+    h = -4.0 * lam / (zlocal + 5.0) * (1.0 - lams * palpha / (lam * palphas))
+    hp = -4.0 / (zlocal + 5.0) * (1.0 - lams * palphap / palphas)
 
-    facm = 1.5e0
-    y = mcsq / (2.0e0 * tlocal) * (1.0e0 + epsloc * cosang)
+    facm = 1.5
+    y = mcsq / (2.0 * tlocal) * (1.0 + epsloc * cosang)
 
     ecgam = (
-        -7.8e0
+        -7.8
         * facm
-        * np.sqrt((1.0e0 + epsloc) / (1.0e0 - epsloc))
+        * np.sqrt((1.0 + epsloc) / (1.0 - epsloc))
         / coulog
-        * (h * fp - 0.5e0 * y * f * hp)
+        * (h * fp - 0.5 * y * f * hp)
     )
 
-    if ecgam < 0.0e0:
+    if ecgam < 0.0:
         raise ProcessValueError("Negative normalised current drive efficiency")
     return ecgam
 
@@ -1038,15 +1021,15 @@ def _culecd_efficiency(
     rmajor: float,
 ) -> float:
     """Current drive efficiency [A/W] averaged over four poloidal angles."""
-    ecgam = 0.25e0 * (ecgam1 + ecgam2 + ecgam3 + ecgam4)
+    ecgam = 0.25 * (ecgam1 + ecgam2 + ecgam3 + ecgam4)
     return ecgam / (dlocal * rmajor)
 
 
 def _ecrh_freethy_eta_cd(te: float, zeff: float, rmajor: float, nd: float) -> float:
     """Freethy ECCD efficiency before plasma coupling is applied [A/W]."""
-    xi_CD = 0.18e0  # Tuned to the results of a GRAY study
-    xi_CD *= 4.8e0 / (2 + zeff)  # Zeff correction
-    return xi_CD * te / (3.27e0 * rmajor * (nd / 1.0e19))
+    xi_CD = 0.18  # Tuned to the results of a GRAY study
+    xi_CD *= 4.8 / (2 + zeff)  # Zeff correction
+    return xi_CD * te / (3.27 * rmajor * (nd / 1.0e19))
 
 
 def _ecrh_freethy_frequencies(b_plasma_toroidal_on_axis: float, nd: float):
@@ -1088,7 +1071,7 @@ def _ecrh_freethy_coupling(
 
 def _lh_drfind(temp_plasma_electron_on_axis_kev: float) -> float:
     """Correction to the parallel refractive index, bounded to [0.1, 0.7]."""
-    return min(0.7e0, max(0.1e0, 12.5e0 / temp_plasma_electron_on_axis_kev))
+    return min(0.7, max(0.1, 12.5 / temp_plasma_electron_on_axis_kev))
 
 
 def _lh_newton_step(
@@ -1099,8 +1082,8 @@ def _lh_newton_step(
     """
     dgdr = (g2 - g1) / (r2 - r1)
     rat1 = rat0 - g0 / dgdr
-    rat1 = max(0.0001e0, rat1)
-    return min(0.9999e0, rat1)
+    rat1 = max(0.0001, rat1)
+    return min(0.9999, rat1)
 
 
 def _lh_energy_residual(
@@ -1116,12 +1099,12 @@ def _lh_energy_residual(
     blocal = b_plasma_toroidal_on_axis * rmajor / (rmajor - rratio * rminor)
 
     frac = np.sqrt(dlocal) / blocal
-    nplacc = frac + np.sqrt(1.0e0 + frac * frac)
+    nplacc = frac + np.sqrt(1.0 + frac * frac)
 
     refind = nplacc + drfind
 
-    e1 = 511.0e0 * (np.sqrt(1.0e0 + 1.0e0 / (refind * refind)) - 1.0e0)
-    e2 = 7.0e0 * tlocal
+    e1 = 511.0 * (np.sqrt(1.0 + 1.0 / (refind * refind)) - 1.0)
+    e2 = 7.0 * tlocal
 
     return e1 - e2
 
@@ -1146,14 +1129,14 @@ def _lh_normalised_efficiency(
     blocal = b_plasma_toroidal_on_axis * rmajor / (rmajor - rpenet)
 
     frac = np.sqrt(dlocal) / blocal
-    nplacc = frac + np.sqrt(1.0e0 + frac * frac)
+    nplacc = frac + np.sqrt(1.0 + frac * frac)
 
-    x = 24.0e0 / (nplacc * np.sqrt(tlocal))
+    x = 24.0 / (nplacc * np.sqrt(tlocal))
 
-    term01 = 6.1e0 / (nplacc * nplacc * (n_charge_plasma_effective_vol_avg + 5.0e0))
-    term02 = 1.0e0 + (tlocal / 25.0e0) ** 1.16e0
-    term03 = epslh**0.77e0 * np.sqrt(12.25e0 + x * x)
-    term04 = 3.5e0 * epslh**0.77e0 + x
+    term01 = 6.1 / (nplacc * nplacc * (n_charge_plasma_effective_vol_avg + 5.0))
+    term02 = 1.0 + (tlocal / 25.0) ** 1.16
+    term03 = epslh**0.77 * np.sqrt(12.25 + x * x)
+    term04 = 3.5 * epslh**0.77 + x
 
     if term03 > term04:
         raise ProcessValueError(
@@ -1162,9 +1145,9 @@ def _lh_normalised_efficiency(
             term04=term04,
         )
 
-    gamlh = term01 * term02 * (1.0e0 - term03 / term04)
+    gamlh = term01 * term02 * (1.0 - term03 / term04)
 
-    return gamlh / ((0.1e0 * dlocal) * rmajor)
+    return gamlh / ((0.1 * dlocal) * rmajor)
 
 
 def _driven_current_a(eta_cd_hcd: float, p_hcd_injected_mw: float) -> float:
@@ -1472,7 +1455,7 @@ class ElectronCyclotron(Model):
         ----------
         [1] AEA FUS 172: Physics Assessment for the European Reactor Study
         """
-        rrr = 1.0e0 / 3.0e0
+        rrr = 1.0 / 3.0
 
         #  Temperature
         tlocal = self.plasma_profile.teprofile.calculate_profile_y(
@@ -1509,13 +1492,13 @@ class ElectronCyclotron(Model):
         #  poloidal angles, and average.
         #  cosang = cosine of the poloidal angle at which ECCD takes place
         #         = +1 outside, -1 inside.
-        cosang = 1.0e0
+        cosang = 1.0
         ecgam1 = self.eccdef(tlocal, epsloc, zlocal, cosang, coulog)
-        cosang = 0.5e0
+        cosang = 0.5
         ecgam2 = self.eccdef(tlocal, epsloc, zlocal, cosang, coulog)
-        cosang = -0.5e0
+        cosang = -0.5
         ecgam3 = self.eccdef(tlocal, epsloc, zlocal, cosang, coulog)
-        cosang = -1.0e0
+        cosang = -1.0
         ecgam4 = self.eccdef(tlocal, epsloc, zlocal, cosang, coulog)
 
         #  Current drive efficiency (A/W)
@@ -1523,8 +1506,9 @@ class ElectronCyclotron(Model):
             ecgam1, ecgam2, ecgam3, ecgam4, dlocal, self.data.physics.rmajor
         )
 
+    @staticmethod
     def eccdef(
-        self, tlocal: float, epsloc: float, zlocal: float, cosang: float, coulog: float
+        tlocal: float, epsloc: float, zlocal: float, cosang: float, coulog: float
     ) -> float:
         """Calculate Electron Cyclotron current drive efficiency.
 
@@ -1578,14 +1562,14 @@ class ElectronCyclotron(Model):
         #  Here alpha satisfies alpha(alpha+1) = -8/(1+zlocal). alpha is of the
         #  form  (-1/2 + ix), with x a real number and i = sqrt(-1).
 
-        lam = 1.0e0
-        palpha, palphap = self.legend(zlocal, lam)
+        lam = 1.0
+        palpha, palphap = _legend(zlocal, lam)
 
         lams = _ecrh_lams(epsloc)
-        palphas, _ = self.legend(zlocal, lams)
+        palphas, _ = _legend(zlocal, lams)
 
         return _eccdef_efficiency(
-            tlocal, epsloc, zlocal, cosang, coulog, (palpha, palphap), palphas
+            tlocal, epsloc, zlocal, cosang, coulog, palpha, palphap, palphas
         )
 
     @staticmethod
@@ -1658,10 +1642,6 @@ class ElectronCyclotron(Model):
 
         return _ecrh_freethy_coupling(eta_cd, n_ecrh_harmonic, fc, fp, f_cutoff)
 
-    electron_cyclotron_fenstermacher = staticmethod(_electron_cyclotron_fenstermacher)
-
-    legend = staticmethod(_legend)
-
 
 class IonCyclotron:
     """Class to calculate Ion Cyclotron heating efficiency."""
@@ -1669,8 +1649,6 @@ class IonCyclotron:
     def __init__(self, plasma_profile: PlasmaProfile):
         self.outfile = constants.NOUT
         self.plasma_profile = plasma_profile
-
-    ion_cyclotron_ipdg89 = staticmethod(_ion_cyclotron_ipdg89)
 
 
 class ElectronBernstein:
@@ -1773,7 +1751,7 @@ class LowerHybrid(Model):
 
         #  Initial guess for the minor radius ratio
 
-        rat0 = 0.8e0
+        rat0 = 0.8
 
         for _ in range(100):
             #  Minor radius ratios either side of the latest guess
@@ -1791,7 +1769,7 @@ class LowerHybrid(Model):
 
             rat1 = _lh_newton_step(rat0, g0, g1, g2, r1, r2)
 
-            if abs(g0) <= 0.01e0:
+            if abs(g0) <= 0.01:
                 break
             rat0 = rat1
 
@@ -1800,7 +1778,7 @@ class LowerHybrid(Model):
                 "LH penetration radius not found after lapno iterations, "
                 "using 0.8*rminor"
             )
-            rat0 = 0.8e0
+            rat0 = 0.8
 
         return rat0
 
@@ -1862,10 +1840,6 @@ class LowerHybrid(Model):
             self.data.physics.rminor,
         )
 
-    lower_hybrid_fenstermacher = staticmethod(_lower_hybrid_fenstermacher)
-
-    lower_hybrid_ehst = staticmethod(_lower_hybrid_ehst)
-
 
 class CurrentDrive(Model):
     """Model to calculate current drive power requirements."""
@@ -1907,13 +1881,13 @@ class CurrentDrive(Model):
         ht = self.data.heat_transport
         ph = self.data.physics
 
-        cd.p_hcd_ecrh_injected_total_mw = 0.0e0
-        cd.p_hcd_beam_injected_total_mw = 0.0e0
-        cd.p_hcd_lowhyb_injected_total_mw = 0.0e0
-        cd.p_hcd_icrh_injected_total_mw = 0.0e0
-        cd.p_hcd_ebw_injected_total_mw = 0.0e0
-        cd.c_beam_total = 0.0e0
-        cd.p_beam_orbit_loss_mw = 0.0e0
+        cd.p_hcd_ecrh_injected_total_mw = 0.0
+        cd.p_hcd_beam_injected_total_mw = 0.0
+        cd.p_hcd_lowhyb_injected_total_mw = 0.0
+        cd.p_hcd_icrh_injected_total_mw = 0.0
+        cd.p_hcd_ebw_injected_total_mw = 0.0
+        cd.c_beam_total = 0.0
+        cd.p_beam_orbit_loss_mw = 0.0
 
         p_hcd_primary_ions_mw = 0.0
         p_hcd_primary_electrons_mw = 0.0
@@ -1943,13 +1917,13 @@ class CurrentDrive(Model):
             # models
             hcd_models = {
                 1: lambda: (
-                    self.lower_hybrid.lower_hybrid_fenstermacher(
+                    _lower_hybrid_fenstermacher(
                         ph.temp_plasma_electron_vol_avg_kev, ph.rmajor, dene20
                     )
                     * cd.feffcd
                 ),
                 2: lambda: (
-                    self.ion_cyclotron.ion_cyclotron_ipdg89(
+                    _ion_cyclotron_ipdg89(
                         temp_plasma_electron_density_weighted_kev=ph.temp_plasma_electron_density_weighted_kev,
                         zeff=ph.n_charge_plasma_effective_vol_avg,
                         rmajor=ph.rmajor,
@@ -1958,7 +1932,7 @@ class CurrentDrive(Model):
                     * cd.feffcd
                 ),
                 3: lambda: (
-                    self.electron_cyclotron.electron_cyclotron_fenstermacher(
+                    _electron_cyclotron_fenstermacher(
                         temp_plasma_electron_density_weighted_kev=ph.temp_plasma_electron_density_weighted_kev,
                         rmajor=ph.rmajor,
                         dene20=dene20,
@@ -1967,7 +1941,7 @@ class CurrentDrive(Model):
                     * cd.feffcd
                 ),
                 4: lambda: (
-                    self.lower_hybrid.lower_hybrid_ehst(
+                    _lower_hybrid_ehst(
                         te=ph.temp_plasma_electron_vol_avg_kev,
                         beta=ph.beta_total_vol_avg,
                         rmajor=ph.rmajor,
@@ -1982,7 +1956,7 @@ class CurrentDrive(Model):
                 8: lambda: self.neutral_beam.culnbi()[0] * cd.feffcd,
                 10: lambda: cd.eta_cd_norm_ecrh / (dene20 * ph.rmajor),
                 12: lambda: (
-                    self.electron_bernstein.electron_bernstein_freethy(
+                    _electron_bernstein_freethy(
                         te=ph.temp_plasma_electron_vol_avg_kev,
                         rmajor=ph.rmajor,
                         dene20=dene20,
@@ -2447,11 +2421,7 @@ class CurrentDrive(Model):
 
             # Reset injected power to zero for ignited plasma (fudge)
             if PlasmaIgnitionModel(ph.i_plasma_ignited) == PlasmaIgnitionModel.IGNITED:
-                ht.p_hcd_electric_total_mw = 0.0e0
-
-    calculate_normalised_current_drive_efficiency = staticmethod(
-        _calculate_normalised_current_drive_efficiency
-    )
+                ht.p_hcd_electric_total_mw = 0.0
 
     calculate_dimensionless_current_drive_efficiency = staticmethod(
         _calculate_dimensionless_current_drive_efficiency

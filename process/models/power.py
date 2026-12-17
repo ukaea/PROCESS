@@ -1,7 +1,6 @@
 """Module containing the Power class for fusion reactor power calculations."""
 
 import logging
-import math
 from enum import IntEnum, unique
 from functools import reduce
 from operator import add
@@ -118,7 +117,7 @@ def _tf_stored_energy_per_coil_mj(
 
 def _pf_circuit_count(n_pf_cs_plasma_circuits: float) -> float:
     """Calculate pf circuit count."""
-    return (n_pf_cs_plasma_circuits - 2) + 6.0e0
+    return (n_pf_cs_plasma_circuits - 2) + 6.0
 
 
 def _pf_total_bus_length(pfbusl: float, pfckts: float) -> float:
@@ -150,13 +149,13 @@ def _tf_charge_system(
     rho_tf_bus: float,
 ) -> tuple[float, ...]:
     """Calculate TF inductance and bus quantities from the coil geometry."""
-    ncpbkr = 1.0e0  # coils per circuit breaker
-    djmka = 0.125e0  # design bus current density, kA/cm2
+    ncpbkr = 1.0  # coils per circuit breaker
+    djmka = 0.125  # design bus current density, kA/cm2
     #  Stored energy of all TF coils, MJ
     ettfc = ntfc * ettfmj
 
     #  Inductance of all TF coils, Henries
-    ltfth = 2.0e0 * ettfc / itfka**2
+    ltfth = 2.0 * ettfc / itfka**2
 
     #  Number of circuit breakers
     ntfbkr = ntfc / ncpbkr
@@ -169,20 +168,20 @@ def _tf_charge_system(
 
     #  Total TF system bus length, m
     len_tf_bus = (
-        8.0e0 * np.pi * rmajor
-        + (1.0e0 + ntfbkr) * (12.0e0 * rmajor + 80.0e0)
-        + 0.2e0 * itfka * np.sqrt(ntfc * rptfc * 1000.0e0)
+        8.0 * np.pi * rmajor
+        + (1.0 + ntfbkr) * (12.0 * rmajor + 80.0)
+        + 0.2 * itfka * np.sqrt(ntfc * rptfc * 1000.0)
     )
 
     #  Aluminium bus weight, tonnes
-    albuswt = 2.7e0 * albusa * len_tf_bus / 1.0e4
+    albuswt = 2.7 * albusa * len_tf_bus / 1.0e4
 
     #  Total resistance of TF bus, ohms
     # rtfbus = 2.62e-4 * len_tf_bus / albusa
     rtfbus = rho_tf_bus * len_tf_bus / (albusa / 10000)
 
     #  Total voltage drop across TF bus, volts
-    vtfbus = 1000.0e0 * itfka * rtfbus
+    vtfbus = 1000.0 * itfka * rtfbus
 
     #  Total resistance of the TF coils, ohms
     rcoils = ntfc * rptfc
@@ -211,15 +210,15 @@ def _tf_charge_supply(
     module_factor: float,
 ) -> tuple[float, ...]:
     """Calculate charge voltage, module ratings and supply ratings [kW]."""
-    rtfps = 1.05e0  # power supply rating factor
+    rtfps = 1.05  # power supply rating factor
     #  Total impedance, ohms
-    ztotal = rtfbus + rcoils + ltfth / (3600.0e0 * tchghr)
+    ztotal = rtfbus + rcoils + ltfth / (3600.0 * tchghr)
 
     #  Charging voltage for the TF coils, volts
-    tfcv = 1000.0e0 * itfka * ztotal
+    tfcv = 1000.0 * itfka * ztotal
 
     #  Number of TF power modules
-    ntfpm = (itfka * module_factor) / 5.0e0
+    ntfpm = (itfka * module_factor) / 5.0
 
     #  TF coil power module voltage, volts
     tfpmv = rtfps * tfcv / module_factor
@@ -240,7 +239,7 @@ def _tf_charge_supply(
     tfckw = tfpmkw * ntfpm
 
     #  Peak AC power needed to charge coils, kW
-    tfackw = tfckw / 0.9e0
+    tfackw = tfckw / 0.9
 
     return tfcv, ntfpm, tfpsv, tfpska, tfpmkw, tfckw, tfackw
 
@@ -254,21 +253,21 @@ def _tf_sc_dump(
     ettfc: float,
 ) -> tuple[float, ...]:
     """Calculate the sc TF dump circuit quantities."""
-    ncpbkr = 1.0e0  # coils per circuit breaker
+    ncpbkr = 1.0  # coils per circuit breaker
     #  Resistance of dump resistor, ohms
-    r1dump = 1.0e0 * v_tf_coil_dump_quench_kv * ncpbkr / itfka
+    r1dump = 1.0 * v_tf_coil_dump_quench_kv * ncpbkr / itfka
 
     #  Time constant, s
-    ttfsec = lptfcs * ncpbkr / (r1dump * 1.0e0 + rptfc * 0.0e0)
+    ttfsec = lptfcs * ncpbkr / (r1dump * 1.0 + rptfc * 0.0)
 
     #  Number of dump resistors
-    ndumpr = ntfbkr * 4.0e0
+    ndumpr = ntfbkr * 4.0
 
     #  Peak power to a dump resistor during quench, MW
-    r1ppmw = 1.0e0 * r1dump * (itfka / 2.0e0) ** 2
+    r1ppmw = 1.0 * r1dump * (itfka / 2.0) ** 2
 
     #  Energy to dump resistor during quench, MJ
-    r1emj = 1.0e0 * ettfc / (ndumpr + 0.0001e0)
+    r1emj = 1.0 * ettfc / (ndumpr + 0.0001)
 
     return r1dump, ttfsec, ndumpr, r1ppmw, r1emj
 
@@ -282,21 +281,21 @@ def _tf_resistive_dump(
     ettfc: float,
 ) -> tuple[float, ...]:
     """Calculate the resistive TF dump circuit quantities."""
-    ncpbkr = 1.0e0  # coils per circuit breaker
+    ncpbkr = 1.0  # coils per circuit breaker
     #  Resistance of dump resistor, ohms
-    r1dump = 0.0e0 * v_tf_coil_dump_quench_kv * ncpbkr / itfka
+    r1dump = 0.0 * v_tf_coil_dump_quench_kv * ncpbkr / itfka
 
     #  Time constant, s
-    ttfsec = lptfcs * ncpbkr / (r1dump * 0.0e0 + rptfc * 1.0e0)
+    ttfsec = lptfcs * ncpbkr / (r1dump * 0.0 + rptfc * 1.0)
 
     #  Number of dump resistors
-    ndumpr = ntfbkr * 4.0e0
+    ndumpr = ntfbkr * 4.0
 
     #  Peak power to a dump resistor during quench, MW
-    r1ppmw = 0.0e0 * r1dump * (itfka / 2.0e0) ** 2
+    r1ppmw = 0.0 * r1dump * (itfka / 2.0) ** 2
 
     #  Energy to dump resistor during quench, MJ
-    r1emj = 0.0e0 * ettfc / (ndumpr + 0.0001e0)
+    r1emj = 0.0 * ettfc / (ndumpr + 0.0001)
 
     return r1dump, ttfsec, ndumpr, r1ppmw, r1emj
 
@@ -308,31 +307,31 @@ def _tf_conversion_space(
     dump_voltage_current: float,
     tfackw: float,
     load_centre_kv: float,
-    dump_resistors: tuple[float, float],
+    ndumpr: float,
+    r1emj: float,
 ) -> tuple[float, float, float]:
     """Calculate floor areas [m2] and building volume [m3]."""
-    ndumpr, r1emj = dump_resistors
-    fspc1 = 0.15e0  # power supply floor space coefficient
-    fspc2 = 0.8e0  # circuit breaker floor space coefficient
-    fspc3 = 0.4e0  # load centre floor space coefficient
+    fspc1 = 0.15  # power supply floor space coefficient
+    fspc2 = 0.8  # circuit breaker floor space coefficient
+    fspc3 = 0.4  # load centre floor space coefficient
     #  Building space:
     #  Power modules floor space, m2
-    part1 = fspc1 * ntfpm * tfpmkw**0.667e0
+    part1 = fspc1 * ntfpm * tfpmkw**0.667
 
     #  Circuit breakers floor space, m2
-    part2 = fspc2 * ntfbkr * dump_voltage_current**0.667e0
+    part2 = fspc2 * ntfbkr * dump_voltage_current**0.667
 
     #  Load centres floor space, m2
-    part3 = fspc3 * (tfackw / load_centre_kv) ** 0.667e0
+    part3 = fspc3 * (tfackw / load_centre_kv) ** 0.667
 
     #  Power conversion building floor area, m2
     tfcfsp = part1 + part2 + part3
 
     #  Dump resistor floor area, m2
-    drarea = 0.5e0 * ndumpr * (1.0e0 + r1emj) ** 0.667e0
+    drarea = 0.5 * ndumpr * (1.0 + r1emj) ** 0.667
 
     #  Total TF coil power conversion building volume, m3
-    tfcbv = 6.0e0 * tfcfsp
+    tfcbv = 6.0 * tfcfsp
 
     return tfcfsp, drarea, tfcbv
 
@@ -345,19 +344,19 @@ def _tf_peak_power(
     rpower = (ntfc * rptfc + rtfbus) * itfka**2
 
     #  Total TF coil peak inductive power demand, MVA
-    xpower = ltfth / (3600.0e0 * tchghr) * itfka**2
+    xpower = ltfth / (3600.0 * tchghr) * itfka**2
 
     return rpower, xpower
 
 
 def _tf_ac_inductive_mw(xpower: float) -> float:
     """Calculate AC inductive demand [MW]."""
-    return xpower / 0.9e0
+    return xpower / 0.9
 
 
 def _tf_sc_supply_mw(rpower: float, etatf: float) -> float:
     """Calculate steady-state AC TF supply demand [MW]."""
-    return 0.0e0 + rpower / etatf
+    return 0.0 + rpower / etatf
 
 
 def _tf_dump_voltage_current(v_tf_coil_dump_quench_kv: float, itfka: float) -> float:
@@ -417,7 +416,7 @@ def _pf_loss_power_supply_j(
     :
         Power supply electrical energy loss over interval [J].
     """
-    e_loss_pf_psu_j = 0.0e0
+    e_loss_pf_psu_j = 0.0
 
     # Exclude plasma circuit from power supply sum: circuits 0..(n-2)
     for idx_circuit in range(n_pf_cs_plasma_circuits - 1):
@@ -426,7 +425,7 @@ def _pf_loss_power_supply_j(
             + c_pf_coil_turn[idx_circuit, idx_time_interval]
         )
 
-        delta_flux_linkage_wb = 0.0e0
+        delta_flux_linkage_wb = 0.0
         for idx_coupled_circuit in range(n_pf_cs_plasma_circuits):
             delta_flux_linkage_wb += ind_pf_cs_plasma_mutual[
                 idx_circuit, idx_coupled_circuit
@@ -436,7 +435,7 @@ def _pf_loss_power_supply_j(
             )
 
         e_loss_pf_psu_j += (
-            0.5e0 * f_p_pf_psu_loss * abs(c_pf_sum_a * delta_flux_linkage_wb)
+            0.5 * f_p_pf_psu_loss * abs(c_pf_sum_a * delta_flux_linkage_wb)
         )
 
     return e_loss_pf_psu_j
@@ -463,11 +462,11 @@ def _pf_loss_busbar_j(
         Duration of pulse interval [s].
     n_pf_coil_groups :
         Number of PF coil groups/circuits.
-    pf_group_circuit_index : np.ndarray
+    pf_group_circuit_index :
         Mapping from PF group to representative circuit index.
-    c_pf_coil_turn : np.ndarray
+    c_pf_coil_turn :
         PF circuit current per turn at pulse times [A].
-    res_pf_bus : np.ndarray
+    res_pf_bus :
         PF busbar resistance for each circuit/group [ohm].
 
     Returns
@@ -475,11 +474,11 @@ def _pf_loss_busbar_j(
     :
         Busbar electrical energy loss over interval [J].
     """
-    e_loss_pf_bus_j = 0.0e0
+    e_loss_pf_bus_j = 0.0
 
     for idx_group in range(n_pf_coil_groups):
         idx_group_circuit = pf_group_circuit_index[idx_group]
-        c_pf_mean_a = 0.5e0 * (
+        c_pf_mean_a = 0.5 * (
             c_pf_coil_turn[idx_group_circuit, idx_time_interval + 1]
             + c_pf_coil_turn[idx_group_circuit, idx_time_interval]
         )
@@ -509,12 +508,12 @@ def _pf_coil_resistance(
     """Calculate pf coil resistance."""
     return (
         rho_pf_coil
-        * 2.0e0
+        * 2.0
         * np.pi
         * r_pf_coil_middle
         * abs(
             j_pf_coil_wp_peak
-            / ((1.0e0 - f_a_pf_coil_void) * 1.0e6 * c_pf_cs_coils_peak_ma)
+            / ((1.0 - f_a_pf_coil_void) * 1.0e6 * c_pf_cs_coils_peak_ma)
         )
         * n_pf_coil_turns**2
         * n_pf_coils_in_group
@@ -553,7 +552,7 @@ def _pf_interval_power_w(
 
     Return 9.9e9 W when the duration magnitude is at most one second.
     """
-    if abs(times[idx + 1] - times[idx]) > 1.0e0:
+    if abs(times[idx + 1] - times[idx]) > 1.0:
         return (poloidalenergy[idx + 1] - poloidalenergy[idx]) / (
             times[idx + 1] - times[idx]
         )
@@ -567,10 +566,10 @@ def _pf_interval_duration_s(times: tuple[float, ...], interval: int) -> float:
 
 def _pf_mean_loss_mw(pfdissipation: np.ndarray, times: tuple[float, ...]) -> float:
     """Calculate mean pulse losses [MW] relative to the flat-top duration."""
-    if times[4] - times[3] > 1.0e0:
+    if times[4] - times[3] > 1.0:
         pfpower = sum(pfdissipation[:]) / (times[4] - times[3])
     else:
-        pfpower = 0.0e0
+        pfpower = 0.0
     return pfpower / 1.0e6
 
 
@@ -609,33 +608,6 @@ def _pf_sum_losses(storage_j: float, supply_j: float, bus_j: float) -> float:
     return storage_j + supply_j + bus_j
 
 
-def _pf_circuit_induction(
-    idx_pf_coil: int,
-    n_pf_cs_plasma_circuits: int,
-    c_pf_coil_turn: np.ndarray,
-    ind_pf_cs_plasma_mutual: np.ndarray,
-    timing: tuple[int, float],
-) -> tuple[float, float, np.ndarray]:
-    """Sum coupled voltages [V], MVA and flux linkage [Wb] for one coil."""
-    n_points, delktim = timing
-    voltage_mva = np.zeros(2)
-    inductxcurrent = np.zeros(n_points)
-    for idx_circuit in range(n_pf_cs_plasma_circuits):
-        vpfij = (
-            ind_pf_cs_plasma_mutual[idx_pf_coil, idx_circuit]
-            * (c_pf_coil_turn[idx_circuit, 2] - c_pf_coil_turn[idx_circuit, 1])
-            / delktim
-        )
-        voltage_mva[0] += vpfij
-        voltage_mva[1] += vpfij * c_pf_coil_turn[idx_pf_coil, 2] / 1.0e6
-        for idx_time in range(n_points):
-            inductxcurrent[idx_time] += (
-                ind_pf_cs_plasma_mutual[idx_pf_coil, idx_circuit]
-                * c_pf_coil_turn[idx_circuit, idx_time]
-            )
-    return voltage_mva[0], voltage_mva[1], inductxcurrent
-
-
 def _pf_inductive_demand(
     n_pf_cs_plasma_circuits: int,
     group_sizes: np.ndarray,
@@ -643,64 +615,45 @@ def _pf_inductive_demand(
     c_pf_coil_turn: np.ndarray,
     ind_pf_cs_plasma_mutual: np.ndarray,
     res_pf_circuit_total: np.ndarray,
-    timing: tuple[int, float],
+    n_points: int,
+    delktim: float,
 ) -> tuple[np.ndarray, np.ndarray, float, float, float]:
-    """Calculate PF voltages, stored energies [J] and peak supply terms."""
-    n_points, _ = timing
-    n_pf_coil_groups = len(group_sizes)
-    powpfii = np.zeros((NGC2,))
-    vpfi = np.zeros((NGC2,))
-    poloidalenergy = np.zeros(n_points)
-    powpfi = 0.0e0
-    powpfr = 0.0e0
-    powpfr2 = 0.0e0
+    """Calculate PF voltages, stored energies [J] and peak supply terms.
 
-    # Initialize circuit slots, including the plasma; keep the bounds check.
-    for idx_circuit in range(n_pf_cs_plasma_circuits):
-        powpfii[idx_circuit] = 0.0e0
-        vpfi[idx_circuit] = 0.0e0
+    Raises
+    ------
+    ValueError
+        If the active circuit count exceeds the allocated circuit slots.
+    """
+    coil_groups = np.repeat(np.arange(len(group_sizes)), group_sizes)
+    n_coils = coil_groups.size
+    if max(n_coils, n_pf_cs_plasma_circuits) > NGC2:
+        raise ValueError("Too many PF/CS/plasma circuits")
 
-    idx_pf_coil = -1
-    poloidalenergy[:] = 0.0e0
-    for idx_group in range(n_pf_coil_groups):  # Loop over all groups of PF coils.
-        for _ in range(group_sizes[idx_group]):  # Loop over all coils in each group
-            idx_pf_coil += 1
-            vpfi[idx_pf_coil], powpfii[idx_pf_coil], inductxcurrent = (
-                _pf_circuit_induction(
-                    idx_pf_coil,
-                    n_pf_cs_plasma_circuits,
-                    c_pf_coil_turn,
-                    ind_pf_cs_plasma_mutual,
-                    timing,
-                )
-            )
+    vpfi = np.zeros(NGC2)
+    if n_coils == 0:
+        return vpfi, np.zeros(n_points), 0.0, 0.0, 0.0
 
-            # Stored poloidal field energy at each pulse point [J].
-            for idx_time in range(n_points):
-                poloidalenergy[idx_time] += (
-                    0.5e0
-                    * inductxcurrent[idx_time]
-                    * c_pf_coil_turn[idx_pf_coil, idx_time]
-                )
+    # Sum coupling from every active circuit, including the plasma, but only
+    # compute voltages and energy contributions for the grouped PF coils.
+    coupled_currents = c_pf_coil_turn[:n_pf_cs_plasma_circuits]
+    mutual = ind_pf_cs_plasma_mutual[:n_coils, :n_pf_cs_plasma_circuits]
+    coil_currents = c_pf_coil_turn[:n_coils]
+    flux_linkage = mutual @ coupled_currents[:, :n_points]
+    poloidalenergy = np.sum(0.5 * flux_linkage * coil_currents[:, :n_points], axis=0)
 
-            powpfr += _pf_resistive_mw(
-                n_pf_coil_turns[idx_pf_coil],
-                c_pf_coil_turn[idx_pf_coil, 2],
-                res_pf_circuit_total[idx_group],
-            )
-            powpfr2 += _pf_resistive_mw(
-                n_pf_coil_turns[idx_pf_coil],
-                c_pf_coil_turn[idx_pf_coil, 4],
-                res_pf_circuit_total[idx_group],
-            )
-            powpfi += powpfii[idx_pf_coil]
+    # Difference the currents before applying the mutual inductance matrix to
+    # avoid subtracting nearly equal total flux linkages.
+    ramp_current_change = coupled_currents[:, 2] - coupled_currents[:, 1]
+    vpfi[:n_coils] = (mutual @ ramp_current_change) / delktim
+    powpfi = np.sum(vpfi[:n_coils] * coil_currents[:, 2] / 1.0e6)
 
+    # Preserve the legacy signed resistive power terms at pulse points 2 and 4.
+    resistances = res_pf_circuit_total[coil_groups]
+    turns = n_pf_coil_turns[:n_coils]
+    powpfr = np.sum(turns * coil_currents[:, 2] * resistances / 1.0e6)
+    powpfr2 = np.sum(turns * coil_currents[:, 4] * resistances / 1.0e6)
     return vpfi, poloidalenergy, powpfr, powpfi, powpfr2
-
-
-def _pf_resistive_mw(turns: float, current_a: float, resistance: float) -> float:
-    """Calculate the legacy resistive power term at a pulse point [MW]."""
-    return turns * current_a * resistance / 1.0e6
 
 
 def _fw_blkt_pump_mw(
@@ -874,17 +827,17 @@ def _hcd_secondary_heat_mw(
 
 def _primary_heat_exchanger_count(p_plant_primary_heat_mw: float) -> int:
     """Calculate primary heat exchanger count."""
-    return math.ceil(p_plant_primary_heat_mw / 1000.0e0)
+    return np.ceil(p_plant_primary_heat_mw / 1000.0)
 
 
 def _ccfe_divertor_efficiency(delta_eta: float) -> float:
     """Calculate ccfe divertor efficiency."""
-    return 0.411e0 - delta_eta
+    return 0.411 - delta_eta
 
 
 def _rankine_efficiency(temp_turbine_coolant_in: float, delta_eta: float) -> float:
     """Calculate rankine efficiency."""
-    return 0.1802e0 * np.log(temp_turbine_coolant_in) - 0.7823 - delta_eta
+    return 0.1802 * np.log(temp_turbine_coolant_in) - 0.7823 - delta_eta
 
 
 def _aluminium_cryo_heat_w(
@@ -916,7 +869,7 @@ def _conduction_heat_w(coldmass: float) -> float:
 
 def _tf_shell_heat_w(tfcryoarea: float) -> float:
     """Calculate tf shell heat w."""
-    return 2.0e0 * tfcryoarea
+    return 2.0 * tfcryoarea
 
 
 def _tf_nuclear_heat_w(p_tf_nuclear_heat_mw: float) -> float:
@@ -936,7 +889,7 @@ def _tf_current_lead_heat_w(n_tf_coils: float, c_tf_turn: float) -> float:
 
 def _misc_cryo_heat_w(qss: float, qnuc: float, qac: float, qcl: float) -> float:
     """Calculate misc cryo heat w."""
-    return 0.45e0 * (qss + qnuc + qac + qcl)
+    return 0.45 * (qss + qnuc + qac + qcl)
 
 
 def _pump_electrical_mw(power_mw: float, eta: float) -> float:
@@ -958,12 +911,12 @@ def _primary_heat_with_divertor_mw(
 
 def _turbine_inlet_k(outlet_temperature_k: float) -> float:
     """Apply the 20 K approach temperature to the coolant outlet."""
-    return outlet_temperature_k - 20.0e0
+    return outlet_temperature_k - 20.0
 
 
 def _sco2_efficiency(temp_turbine_coolant_in: float) -> float:
     """Calculate the Harrington supercritical CO2 cycle efficiency."""
-    return 0.4347e0 * np.log(temp_turbine_coolant_in) - 2.5043e0
+    return 0.4347 * np.log(temp_turbine_coolant_in) - 2.5043
 
 
 def _cryo_electrical_mw(temp_cryo: float, eff_tf_cryo: float, helpow: float) -> float:
@@ -987,7 +940,7 @@ def _total_cryo_heat_w(
     qmisc: float, qss: float, qnuc: float, qac: float, qcl: float
 ) -> float:
     """Sum cryogenic heat components [W], clamped at zero."""
-    return max(0.0e0, qmisc + qss + qnuc + qac + qcl)
+    return max(0.0, qmisc + qss + qnuc + qac + qcl)
 
 
 def _pf_resistive_power_mw(srcktpm: float) -> float:
@@ -996,15 +949,16 @@ def _pf_resistive_power_mw(srcktpm: float) -> float:
 
 
 def _pulsed_ac_load_mw(
-    coil_loads_mw: tuple[float, float, float],
+    ppfmw: float,
+    bdvmw: float,
+    ptfmw: float,
     crymw: float,
     vachtmw: float,
     p_coolant_pump_elec_total_mw: float,
     p_tritium_plant_electric_mw: float,
     pheatingmw: float,
 ) -> float:
-    """Sum pulsed AC loads [MW]; coil loads are PF, divertor, and TF."""
-    ppfmw, bdvmw, ptfmw = coil_loads_mw
+    """Sum pulsed AC loads [MW] in their original order."""
     return (
         ppfmw
         + bdvmw
@@ -1031,7 +985,7 @@ def _low_voltage_load_mw(
         + p_tritium_plant_electric_mw
         + p_coolant_pump_elec_total_mw
         + vachtmw
-        + 0.5e0 * (crymw + ppfmw)
+        + 0.5 * (crymw + ppfmw)
     )
 
 
@@ -1043,7 +997,7 @@ def _base_electric_load_mw(
     """Calculate base electric load mw."""
     return (
         p_plant_electric_base * 1.0e-6
-        + a_plant_floor_effective * (pflux_plant_floor_electric * 1.0e-3) / 1000.0e0
+        + a_plant_floor_effective * (pflux_plant_floor_electric * 1.0e-3) / 1000.0
     )
 
 
@@ -1073,13 +1027,12 @@ def _plant_secondary_heat_mw(
     p_plasma_ohmic_mw: float,
     p_hcd_electric_loss_mw: float,
     p_coolant_pump_loss_total_mw: float,
-    secondary_heat_mw: tuple[float, float, float],
+    p_div_secondary_heat_mw: float,
+    p_shld_secondary_heat_mw: float,
+    p_hcd_secondary_heat_mw: float,
     p_tf_nuclear_heat_mw: float,
 ) -> float:
-    """Sum secondary heat; the cooling loads are divertor, shield, and HCD [MW]."""
-    p_div_secondary_heat_mw, p_shld_secondary_heat_mw, p_hcd_secondary_heat_mw = (
-        secondary_heat_mw
-    )
+    """Sum secondary heat [MW] in the original order."""
     return (
         p_plant_core_systems_elec_mw
         - p_plasma_ohmic_mw
@@ -1143,30 +1096,19 @@ def _recirculating_fraction(
     ) / p_plant_electric_gross_mw
 
 
-def _pulse_power_profiles(
+def _phase_power_profiles(
     n_steps: int,
-    steady_loads_mw: tuple[float, float, float, float, float],
     p_pf_electric_supplies_mw: float,
-    burn_powers_mw: tuple[float, float, float, float],
-) -> tuple[np.ndarray, ...]:
-    """Build pulse profiles [MW] from steady and phase-dependent loads.
-
-    Steady loads are base, cryogenic, tritium, vacuum, and TF, in order.
-    Burn powers are coolant pumps, HCD, fusion, and gross electric power.
-    """
-    pump_mw, hcd_mw, fusion_mw, gross_mw = burn_powers_mw
-    fusion = _burn_phase_profile(n_steps, fusion_mw)
-    base, cryo, tritium, vacuum, tf = (
-        _constant_load_profile(n_steps, load_mw) for load_mw in steady_loads_mw
-    )
+    pump_mw: float,
+    hcd_mw: float,
+    gross_mw: float,
+) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
+    """Build PF, coolant pump, HCD and gross electric pulse profiles [MW]."""
     pf = _pf_supply_profile(n_steps, p_pf_electric_supplies_mw)
     pump = _burn_phase_profile(n_steps, -pump_mw)
     hcd = _burn_phase_profile(n_steps, -hcd_mw)
     gross = _burn_phase_profile(n_steps, gross_mw)
-    net = _net_electric_profile_mw(
-        gross, (base, cryo, tritium, vacuum, tf, pf, pump, hcd)
-    )
-    return base, gross, net, hcd, pump, tf, pf, vacuum, tritium, cryo, fusion
+    return pf, pump, hcd, gross
 
 
 def _constant_load_profile(n_steps: int, load_mw: float) -> np.ndarray:
@@ -1189,11 +1131,23 @@ def _pf_supply_profile(n_steps: int, supply_mw: float) -> np.ndarray:
     return profile
 
 
-def _net_electric_profile_mw(
-    gross_mw: np.ndarray, load_profiles_mw: tuple[np.ndarray, ...]
+def _net_with_steady_loads_mw(
+    gross: np.ndarray,
+    base: np.ndarray,
+    cryo: np.ndarray,
+    tritium: np.ndarray,
+    vacuum: np.ndarray,
+    tf: np.ndarray,
 ) -> np.ndarray:
-    """Apply the signed loads in order to the gross profile without mutation."""
-    return reduce(add, load_profiles_mw, gross_mw)
+    """Apply signed steady loads to the gross profile [MW]."""
+    return reduce(add, (gross, base, cryo, tritium, vacuum, tf))
+
+
+def _net_with_pulse_loads_mw(
+    net_steady: np.ndarray, pf: np.ndarray, pump: np.ndarray, hcd: np.ndarray
+) -> np.ndarray:
+    """Apply signed pulse loads [MW] to the running total."""
+    return reduce(add, (net_steady, pf, pump, hcd))
 
 
 def _pulse_net_electric_energy(
@@ -1208,10 +1162,17 @@ def _pulse_net_electric_energy(
     return energy_made_kwh, energy_made_mj
 
 
-def _power_profiles_adapter(
-    steady_loads_mw: tuple[float, float, float, float, float],
+def power_profiles_over_time(
+    p_plant_electric_base_total_mw: float,
+    p_cryo_plant_electric_mw: float,
+    p_tritium_plant_electric_mw: float,
+    vachtmw: float,
+    p_tf_electric_supplies_mw: float,
     p_pf_electric_supplies_mw: float,
-    burn_powers_mw: tuple[float, float, float, float],
+    p_coolant_pump_elec_total_mw: float,
+    p_hcd_electric_total_mw: float,
+    p_fusion_total_mw: float,
+    p_plant_electric_gross_mw: float,
     p_plant_electric_net_mw: float,
     pulse_timings: PulseTimings,
 ) -> tuple[
@@ -1229,14 +1190,85 @@ def _power_profiles_adapter(
     np.ndarray,
     np.ndarray,
 ]:
-    """Check the burn mismatch before integrating the newly built profiles."""
-    profiles = _pulse_power_profiles(
-        pulse_timings.n_pulse_points_total,
-        steady_loads_mw,
+    """Calculate time-dependent power profiles for different electric systems
+
+    Parameters
+    ----------
+    p_plant_electric_base_total_mw :
+        Plant base electric load [MW].
+    p_cryo_plant_electric_mw :
+        Cryogenic plant electric load [MW].
+    p_tritium_plant_electric_mw :
+        Tritium plant electric load [MW].
+    vachtmw :
+        Vacuum pumps electric load [MW].
+    p_tf_electric_supplies_mw :
+        TF coil electric supplies [MW].
+    p_pf_electric_supplies_mw :
+        PF coil electric supplies [MW].
+    p_coolant_pump_elec_total_mw :
+        Total coolant pump electric load [MW].
+    p_hcd_electric_total_mw :
+        HCD electric total [MW].
+    p_fusion_total_mw :
+        Fusion power [MW].
+    p_plant_electric_gross_mw :
+        Gross electric power produced [MW].
+    p_plant_electric_net_mw :
+        Net electric power produced [MW].
+    pulse_timings :
+        Object containing pulse timing information.
+
+    Returns
+    -------
+    :
+        Total net electric energy produced over the pulse [kWh].
+    :
+        Total net electric energy produced over the pulse [MJ].
+    :
+        Plant base electric load profile [MW].
+    :
+        Plant gross electric power profile [MW].
+    :
+        Plant net electric power profile [MW].
+    :
+        HCD electric total profile [MW].
+    :
+        Total coolant pump electric load profile [MW].
+    :
+        TF coil electric supplies profile [MW].
+    :
+        PF coil electric supplies profile [MW].
+    :
+        Vacuum pumps electric load profile [MW].
+    :
+        Tritium plant electric load profile [MW].
+    :
+        Cryogenic plant electric load profile [MW].
+    :
+        Fusion power profile [MW].
+
+    Notes
+    -----
+    - Assumes step-function changes in power at each phase transition.
+    - Negative values indicate power consumption (loads).
+    """
+    n_steps = pulse_timings.n_pulse_points_total
+    fusion = _burn_phase_profile(n_steps, p_fusion_total_mw)
+    base = _constant_load_profile(n_steps, p_plant_electric_base_total_mw)
+    cryo = _constant_load_profile(n_steps, p_cryo_plant_electric_mw)
+    tritium = _constant_load_profile(n_steps, p_tritium_plant_electric_mw)
+    vacuum = _constant_load_profile(n_steps, vachtmw)
+    tf = _constant_load_profile(n_steps, p_tf_electric_supplies_mw)
+    pf, pump, hcd, gross = _phase_power_profiles(
+        n_steps,
         p_pf_electric_supplies_mw,
-        burn_powers_mw,
+        p_coolant_pump_elec_total_mw,
+        p_hcd_electric_total_mw,
+        p_plant_electric_gross_mw,
     )
-    p_plant_electric_net_profile_mw = profiles[2]
+    net_steady = _net_with_steady_loads_mw(gross, base, cryo, tritium, vacuum, tf)
+    p_plant_electric_net_profile_mw = _net_with_pulse_loads_mw(net_steady, pf, pump, hcd)
     if not np.isclose(p_plant_electric_net_profile_mw[3], p_plant_electric_net_mw):
         logger.error(
             "Calculated net electric power during burn does not match input value."
@@ -1247,7 +1279,21 @@ def _power_profiles_adapter(
     energy_made_kwh, energy_made_mj = _pulse_net_electric_energy(
         p_plant_electric_net_profile_mw, pulse_timings.total_pulse_cumulative
     )
-    return energy_made_kwh, energy_made_mj, *profiles
+    return (
+        energy_made_kwh,
+        energy_made_mj,
+        base,
+        gross,
+        p_plant_electric_net_profile_mw,
+        hcd,
+        pump,
+        tf,
+        pf,
+        vacuum,
+        tritium,
+        cryo,
+        fusion,
+    )
 
 
 class Power(Model):
@@ -1308,112 +1354,6 @@ class Power(Model):
         # Cryoplant loads
         self.calculate_cryo_loads()
 
-    @staticmethod
-    def _pf_loss_storage_j(
-        e_pf_delta_j: float, f_p_pf_energy_store_loss: float
-    ) -> float:
-        """
-        Energy storage loss over an interval [J]
-
-        Loss = f_p_pf_energy_store_loss * |ΔE_PF|
-        Ref: M. Kovari, "PF power supplies accounting 2, Issue #972"
-
-        Parameters
-        ----------
-        e_pf_delta_j :
-            Change in stored poloidal magnetic energy over interval [J].
-        f_p_pf_energy_store_loss :
-
-        Returns
-        -------
-        float
-            Energy storage electrical loss over interval [J].
-        """
-        return _pf_loss_storage_j(e_pf_delta_j, f_p_pf_energy_store_loss)
-
-    @staticmethod
-    def _pf_loss_power_supply_j(
-        idx_time_interval: int,
-        n_pf_cs_plasma_circuits: int,
-        c_pf_coil_turn: np.ndarray,
-        ind_pf_cs_plasma_mutual: np.ndarray,
-        f_p_pf_psu_loss: float,
-    ) -> float:
-        """
-        Power supply conversion loss over interval idx_time_interval
-        -> idx_time_interval+1 [J]
-        Implements: sum_i (k_ps/2) * | (I_i[n+1] + I_i[n])
-        * sum_j M_ij (I_j[n+1] - I_j[n]) |
-        Ref: M. Kovari, "PF power supplies accounting 2, Issue #972"
-
-        Parameters
-        ----------
-        idx_time_interval :
-            Index of time interval (n -> n+1).
-        n_pf_cs_plasma_circuits :
-        c_pf_coil_turn :
-            PF circuit current per turn at pulse times [A].
-        ind_pf_cs_plasma_mutual :
-            Mutual inductance matrix between PF circuits [H].
-        f_p_pf_psu_loss :
-            Fraction of inductive power flow lost in the PF power supplies/converters.
-
-        Returns
-        -------
-        :
-            Power supply electrical energy loss over interval [J].
-        """
-        return _pf_loss_power_supply_j(
-            idx_time_interval,
-            n_pf_cs_plasma_circuits,
-            c_pf_coil_turn,
-            ind_pf_cs_plasma_mutual,
-            f_p_pf_psu_loss,
-        )
-
-    @staticmethod
-    def _pf_loss_busbar_j(
-        idx_time_interval: int,
-        dt_pulse_phase_s: float,
-        n_pf_coil_groups: int,
-        pf_group_circuit_index: np.ndarray,
-        c_pf_coil_turn: np.ndarray,
-        res_pf_bus: np.ndarray,
-    ) -> float:
-        """
-        Busbar resistive loss over interval idx_time_interval -> idx_time_interval+1 [J]
-        Loss = Δt * sum_groups (I_mean^2 * R_bus)
-        Ref: M. Kovari, "PF power supplies accounting 2, Issue #972"
-
-        Parameters
-        ----------
-        idx_time_interval :
-            Index of time interval (n -> n+1).
-        dt_pulse_phase_s :
-            Duration of pulse interval [s].
-        n_pf_coil_groups :
-            Number of PF coil groups/circuits.
-        pf_group_circuit_index : np.ndarray
-            Mapping from PF group to representative circuit index.
-        c_pf_coil_turn : np.ndarray
-            PF circuit current per turn at pulse times [A].
-        res_pf_bus : np.ndarray
-            PF busbar resistance for each circuit/group [ohm].
-
-        Returns
-        -------
-        float
-            Busbar electrical energy loss over interval [J].
-        """
-        return _pf_loss_busbar_j(
-            idx_time_interval,
-            dt_pulse_phase_s,
-            n_pf_coil_groups,
-            pf_group_circuit_index,
-            c_pf_coil_turn,
-            res_pf_bus,
-        )
-
     def _pf_loss_interval_total_j(
         self,
         idx_time_interval: int,
@@ -1459,15 +1399,15 @@ class Power(Model):
         float
             Total PF electrical energy dissipated over interval [J].
         """
-        if dt_pulse_phase_s <= 0.0e0:
-            return 0.0e0
+        if dt_pulse_phase_s <= 0.0:
+            return 0.0
 
         e_pf_delta_j = _pf_interval_delta_j(poloidalenergy, idx_time_interval)
-        e_loss_pf_store_j = self._pf_loss_storage_j(
+        e_loss_pf_store_j = _pf_loss_storage_j(
             e_pf_delta_j=e_pf_delta_j, f_p_pf_energy_store_loss=f_p_pf_energy_store_loss
         )
 
-        e_loss_pf_psu_j = self._pf_loss_power_supply_j(
+        e_loss_pf_psu_j = _pf_loss_power_supply_j(
             idx_time_interval=idx_time_interval,
             n_pf_cs_plasma_circuits=n_pf_cs_plasma_circuits,
             c_pf_coil_turn=c_pf_coil_turn,
@@ -1475,7 +1415,7 @@ class Power(Model):
             f_p_pf_psu_loss=self.data.pf_power.f_p_pf_psu_loss,
         )
 
-        e_loss_pf_bus_j = self._pf_loss_busbar_j(
+        e_loss_pf_bus_j = _pf_loss_busbar_j(
             idx_time_interval=idx_time_interval,
             dt_pulse_phase_s=dt_pulse_phase_s,
             n_pf_coil_groups=n_pf_coil_groups,
@@ -1533,8 +1473,8 @@ class Power(Model):
         # Map PF group to representative circuit index (used for busbar I^2R per circuit)
         pf_group_circuit_index = np.zeros((n_pf_coil_groups,), dtype=int)
 
-        self.data.pf_power.srcktpm = 0.0e0
-        pfbuspwr = 0.0e0
+        self.data.pf_power.srcktpm = 0.0
+        pfbuspwr = 0.0
 
         for a_pf_bus_cm in range(n_pf_coil_groups):
             ic += self.data.pf_coil.n_pf_coils_in_group[a_pf_bus_cm]
@@ -1549,7 +1489,7 @@ class Power(Model):
 
             #  Resistance of bussing for circuit (ohm)
             #  pfbusl : bus length for each PF circuit (m)
-            #  res_pf_bus[a_pf_bus_cm] = 1.5e0 * 2.62e-4 * pfbusl / albusa[a_pf_bus_cm]
+            #  res_pf_bus[a_pf_bus_cm] = 1.5 * 2.62e-4 * pfbusl / albusa[a_pf_bus_cm]
             #  I have removed the fudge factor of 1.5 but included it in the value
             # of rhopfbus
             res_pf_bus[a_pf_bus_cm] = _pf_bus_resistance(
@@ -1603,7 +1543,8 @@ class Power(Model):
             c_pf_coil_turn,
             ind_pf_cs_plasma_mutual,
             res_pf_circuit_total,
-            (pulse_timings.n_pf_active_points_total, delktim),
+            pulse_timings.n_pf_active_points_total,
+            delktim,
         )
 
         for idx_time_interval in range(pulse_timings.n_pf_active_points_intervals):
@@ -1650,15 +1591,15 @@ class Power(Model):
         #  Maximum total MVA requirements
         self.data.heat_transport.peakmva = _pf_peak_mva(powpfr, powpfi, powpfr2)
 
-        self.data.pf_power.vpfskv = 20.0e0
+        self.data.pf_power.vpfskv = 20.0
         self.data.pf_power.pfckts = _pf_circuit_count(
             self.data.pf_coil.n_pf_cs_plasma_circuits
         )
         self.data.pf_power.spfbusl = _pf_total_bus_length(
             pfbusl, self.data.pf_power.pfckts
         )
-        self.data.pf_power.acptmax = 0.0e0
-        self.data.pf_power.spsmva = 0.0e0
+        self.data.pf_power.acptmax = 0.0
+        self.data.pf_power.spsmva = 0.0
 
         for idx_circuit in range(self.data.pf_coil.n_pf_cs_plasma_circuits - 1):
             #  Power supply MVA for each PF circuit
@@ -1764,7 +1705,7 @@ class Power(Model):
                 self.data.pf_power.maxpoloidalpower,
             )
 
-        if any(poloidalenergy < 0.0e0):
+        if any(poloidalenergy < 0.0):
             po.oheadr(self.outfile, "ERROR Negative stored energy in poloidal field")
             logger.error(f"{'ERROR Negative stored energy in poloidal field'}")
 
@@ -1800,11 +1741,13 @@ class Power(Model):
         crymw = self.data.heat_transport.p_cryo_plant_electric_mw
 
         #  Power to divertor coil supplies, MW
-        bdvmw = 0.0e0
+        bdvmw = 0.0
 
         #  Total pulsed power system load, MW
         self.data.heat_transport.pacpmw = _pulsed_ac_load_mw(
-            (ppfmw, bdvmw, ptfmw),
+            ppfmw,
+            bdvmw,
+            ptfmw,
             crymw,
             self.data.heat_transport.vachtmw,
             self.data.heat_transport.p_coolant_pump_elec_total_mw,
@@ -2077,7 +2020,7 @@ class Power(Model):
                 )
             )
             #  Secondary thermal power deposited in divertor (MW)
-            self.data.heat_transport.p_div_secondary_heat_mw = 0.0e0
+            self.data.heat_transport.p_div_secondary_heat_mw = 0.0
             # Divertor primary/secondary power switch: contributes to energy
             # generation cycle
             self.data.power.i_div_primary_heat = 1
@@ -2129,10 +2072,10 @@ class Power(Model):
         #  Cryogenic power
         # ---
         # Initialisation (unchanged if all coil resistive)
-        self.data.heat_transport.helpow = 0.0e0
-        self.data.heat_transport.p_cryo_plant_electric_mw = 0.0e0
-        p_tf_cryoal_cryo = 0.0e0
-        self.data.tfcoil.cryo_cool_req = 0.0e0
+        self.data.heat_transport.helpow = 0.0
+        self.data.heat_transport.p_cryo_plant_electric_mw = 0.0
+        p_tf_cryoal_cryo = 0.0
+        self.data.tfcoil.cryo_cool_req = 0.0
 
         # Superconductors TF/PF cryogenic cooling
         if (
@@ -2721,7 +2664,7 @@ class Power(Model):
                 self.data.tfcoil.p_cp_coolant_pump_elec
             )
         else:
-            self.data.power.p_cp_coolant_pump_elec_mw = 0.0e0
+            self.data.power.p_cp_coolant_pump_elec_mw = 0.0
 
         #  Total baseline power to facility loads, MW
         self.data.heat_transport.p_plant_electric_base_total_mw = _base_electric_load_mw(
@@ -2757,11 +2700,9 @@ class Power(Model):
             self.data.physics.p_plasma_ohmic_mw,
             self.data.heat_transport.p_hcd_electric_loss_mw,
             self.data.heat_transport.p_coolant_pump_loss_total_mw,
-            (
-                self.data.heat_transport.p_div_secondary_heat_mw,
-                self.data.heat_transport.p_shld_secondary_heat_mw,
-                self.data.heat_transport.p_hcd_secondary_heat_mw,
-            ),
+            self.data.heat_transport.p_div_secondary_heat_mw,
+            self.data.heat_transport.p_shld_secondary_heat_mw,
+            self.data.heat_transport.p_hcd_secondary_heat_mw,
             self.data.fwbs.p_tf_nuclear_heat_mw,
         )
 
@@ -2830,7 +2771,7 @@ class Power(Model):
             self.data.power.p_tritium_plant_electric_profile_mw,
             self.data.power.p_cryo_plant_electric_profile_mw,
             self.data.power.p_fusion_total_profile_mw,
-        ) = self.power_profiles_over_time(
+        ) = power_profiles_over_time(
             p_plant_electric_base_total_mw=self.data.heat_transport.p_plant_electric_base_total_mw,
             p_cryo_plant_electric_mw=self.data.heat_transport.p_cryo_plant_electric_mw,
             p_tritium_plant_electric_mw=self.data.heat_transport.p_tritium_plant_electric_mw,
@@ -2915,7 +2856,7 @@ class Power(Model):
         if i_tf_sup == 1:
             self.data.power.qcl = _tf_current_lead_heat_w(n_tf_coils, c_tf_turn)
         else:
-            self.data.power.qcl = 0.0e0
+            self.data.power.qcl = 0.0
 
         #  45% extra miscellaneous, piping and reserves
         self.data.power.qmisc = _misc_cryo_heat_w(
@@ -3048,7 +2989,7 @@ class Power(Model):
                     # Part 2: Engineering
                     # https://www.sciencedirect.com/science/article/pii/S0920379616300072
                     # Feedheat & reheat cycle assumed
-                    eta_turbine = 0.411e0
+                    eta_turbine = 0.411
                 else:
                     logger.log(f"{'i_blanket_type is not equal to 1'}")
 
@@ -3088,8 +3029,8 @@ class Power(Model):
                     self.data.heat_transport.temp_turbine_coolant_in = _turbine_inlet_k(
                         self.data.fwbs.temp_blkt_coolant_out
                     )
-                    if (self.data.heat_transport.temp_turbine_coolant_in < 657.0e0) or (
-                        self.data.heat_transport.temp_turbine_coolant_in > 915.0e0
+                    if (self.data.heat_transport.temp_turbine_coolant_in < 657.0) or (
+                        self.data.heat_transport.temp_turbine_coolant_in > 915.0
                     ):
                         logger.warning(
                             "Turbine temperature temp_turbine_coolant_in out of range "
@@ -3120,8 +3061,8 @@ class Power(Model):
                 self.data.heat_transport.temp_turbine_coolant_in = _turbine_inlet_k(
                     self.data.fwbs.temp_blkt_coolant_out
                 )
-                if (self.data.heat_transport.temp_turbine_coolant_in < 408.0e0) or (
-                    self.data.heat_transport.temp_turbine_coolant_in > 1023.0e0
+                if (self.data.heat_transport.temp_turbine_coolant_in < 408.0) or (
+                    self.data.heat_transport.temp_turbine_coolant_in > 1023.0
                 ):
                     logger.warning(
                         "Turbine temperature temp_turbine_coolant_in out of range "
@@ -3166,8 +3107,8 @@ class Power(Model):
             self.data.heat_transport.temp_turbine_coolant_in = _turbine_inlet_k(
                 self.data.fwbs.outlet_temp_liq
             )
-            if (self.data.heat_transport.temp_turbine_coolant_in < 408.0e0) or (
-                self.data.heat_transport.temp_turbine_coolant_in > 1023.0e0
+            if (self.data.heat_transport.temp_turbine_coolant_in < 408.0) or (
+                self.data.heat_transport.temp_turbine_coolant_in > 1023.0
             ):
                 logger.warning(
                     "Turbine temperature temp_turbine_coolant_in out of range of "
@@ -3256,7 +3197,7 @@ class Power(Model):
             # + t_plant_pulse_coil_precharge)
             # estotf(=e_tf_magnetic_stored_total_gj/self.data.tfcoil.n_tf_coils)
             # has been removed (#199 #847)
-            tfreacmw = 0.0e0
+            tfreacmw = 0.0
 
             # Total power consumption (MW)
             self.data.tfcoil.tfcmw = _tf_resistive_power_mw(
@@ -3419,14 +3360,14 @@ class Power(Model):
         rptfc :
 
         """
-        if rptfc == 0.0e0:  # noqa: RUF069
-            tchghr = 4.0e0  # charge time of the coils, hours
-            module_factor = 2.0e0
+        if rptfc == 0.0:  # noqa: RUF069
+            tchghr = 4.0  # charge time of the coils, hours
+            module_factor = 2.0
             load_centre_kv = 2.4
             dump_quantities = _tf_sc_dump
         else:
-            tchghr = 0.16667e0  # charge time of the coils, hours
-            module_factor = 1.0e0
+            tchghr = 0.16667  # charge time of the coils, hours
+            module_factor = 1.0
             load_centre_kv = 13.8
             dump_quantities = _tf_resistive_dump
 
@@ -3459,7 +3400,8 @@ class Power(Model):
             _tf_dump_voltage_current(v_tf_coil_dump_quench_kv, itfka),
             tfackw,
             load_centre_kv,
-            (ndumpr, r1emj),
+            ndumpr,
+            r1emj,
         )
         xpwrmw = _tf_ac_inductive_mw(xpower)
         p_tf_electric_supplies_mw = _tf_sc_supply_mw(
@@ -3598,117 +3540,6 @@ class Power(Model):
             )
 
         return (tfckw, len_tf_bus, drarea, tfcbv, p_tf_electric_supplies_mw)
-
-    @staticmethod
-    def power_profiles_over_time(
-        p_plant_electric_base_total_mw: float,
-        p_cryo_plant_electric_mw: float,
-        p_tritium_plant_electric_mw: float,
-        vachtmw: float,
-        p_tf_electric_supplies_mw: float,
-        p_pf_electric_supplies_mw: float,
-        p_coolant_pump_elec_total_mw: float,
-        p_hcd_electric_total_mw: float,
-        p_fusion_total_mw: float,
-        p_plant_electric_gross_mw: float,
-        p_plant_electric_net_mw: float,
-        pulse_timings: PulseTimings,
-    ) -> tuple[
-        float,
-        float,
-        np.ndarray,
-        np.ndarray,
-        np.ndarray,
-        np.ndarray,
-        np.ndarray,
-        np.ndarray,
-        np.ndarray,
-        np.ndarray,
-        np.ndarray,
-        np.ndarray,
-        np.ndarray,
-    ]:
-        """Calculate time-dependent power profiles for different electric systems
-
-        Parameters
-        ----------
-        p_plant_electric_base_total_mw :
-            Plant base electric load [MW].
-        p_cryo_plant_electric_mw :
-            Cryogenic plant electric load [MW].
-        p_tritium_plant_electric_mw :
-            Tritium plant electric load [MW].
-        vachtmw :
-            Vacuum pumps electric load [MW].
-        p_tf_electric_supplies_mw :
-            TF coil electric supplies [MW].
-        p_pf_electric_supplies_mw :
-            PF coil electric supplies [MW].
-        p_coolant_pump_elec_total_mw :
-            Total coolant pump electric load [MW].
-        p_hcd_electric_total_mw :
-            HCD electric total [MW].
-        p_fusion_total_mw :
-            Fusion power [MW].
-        p_plant_electric_gross_mw :
-            Gross electric power produced [MW].
-        p_plant_electric_net_mw :
-            Net electric power produced [MW].
-        pulse_timings :
-            Object containing pulse timing information.
-
-        Returns
-        -------
-        :
-            Total net electric energy produced over the pulse [kWh].
-        :
-            Total net electric energy produced over the pulse [MJ].
-        :
-            Plant base electric load profile [MW].
-        :
-            Plant gross electric power profile [MW].
-        :
-            Plant net electric power profile [MW].
-        :
-            HCD electric total profile [MW].
-        :
-            Total coolant pump electric load profile [MW].
-        :
-            TF coil electric supplies profile [MW].
-        :
-            PF coil electric supplies profile [MW].
-        :
-            Vacuum pumps electric load profile [MW].
-        :
-            Tritium plant electric load profile [MW].
-        :
-            Cryogenic plant electric load profile [MW].
-        :
-            Fusion power profile [MW].
-
-        Notes
-        -----
-        - Assumes step-function changes in power at each phase transition.
-        - Negative values indicate power consumption (loads).
-        """
-        return _power_profiles_adapter(
-            (
-                p_plant_electric_base_total_mw,
-                p_cryo_plant_electric_mw,
-                p_tritium_plant_electric_mw,
-                vachtmw,
-                p_tf_electric_supplies_mw,
-            ),
-            p_pf_electric_supplies_mw,
-            (
-                p_coolant_pump_elec_total_mw,
-                p_hcd_electric_total_mw,
-                p_fusion_total_mw,
-                p_plant_electric_gross_mw,
-            ),
-            p_plant_electric_net_mw,
-            pulse_timings,
-        )
 
     def output_power_profiles_over_time(self):
         """Outputs the time-dependent power profiles to the output file"""

@@ -2,6 +2,8 @@
 
 import logging
 
+import numpy as np
+
 from process.core import constants
 from process.core import process_output as po
 from process.core.model import Model
@@ -42,11 +44,6 @@ def _shield_upper_height(
     return z_top
 
 
-def _shield_half_height(z_top: float, z_bottom: float) -> float:
-    """Return the average of the resolved top and bottom heights (m)."""
-    return 0.5 * (z_top + z_bottom)
-
-
 def _calculate_shield_half_height(
     z_plasma_xpoint_lower: float,
     dz_xpoint_divertor: float,
@@ -65,17 +62,18 @@ def _calculate_shield_half_height(
     )
     # If a double null machine then symmetric
     if n_divertors == 2:
-        z_top = z_bottom
-    else:
-        z_top = _shield_upper_height(
+        return z_bottom
+    return np.mean((
+        _shield_upper_height(
             z_plasma_xpoint_upper,
             dr_fw_plasma_gap_inboard,
             dr_fw_plasma_gap_outboard,
             dr_fw_inboard,
             dr_fw_outboard,
             dz_blkt_upper,
-        )
-    return _shield_half_height(z_top, z_bottom)
+        ),
+        z_bottom,
+    ))
 
 
 def _dshaped_shield_volumes(

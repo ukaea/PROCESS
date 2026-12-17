@@ -5,6 +5,12 @@ from typing import Any, NamedTuple
 import numpy as np
 import pytest
 
+from process.models.ife import (
+    driver_gain_efficiency,
+    ion_driver_gain_efficiency,
+    laser_driver_gain_efficiency,
+)
+
 
 @pytest.fixture
 def ife(process_models):
@@ -615,7 +621,7 @@ class DriverParam(NamedTuple):
         )
     ],
 )
-def test_driver(driverparam, ife):
+def test_driver(driverparam):
     """
     Automatically generated Unit Test for driver.
 
@@ -625,7 +631,7 @@ def test_driver(driverparam, ife):
     :type driverparam: driverparam
     """
 
-    gain, etadrv = ife.driver(
+    gain, etadrv = driver_gain_efficiency(
         edrive=driverparam.edrive, etave=driverparam.etave, gainve=driverparam.gainve
     )
 
@@ -647,7 +653,7 @@ class LasdrvParam(NamedTuple):
         )
     ],
 )
-def test_lasdrv(lasdrvparam, ife):
+def test_lasdrv(lasdrvparam):
     """
     Automatically generated Unit Test for lasdrv.
 
@@ -657,7 +663,7 @@ def test_lasdrv(lasdrvparam, ife):
     :type lasdrvparam: lasdrvparam
     """
 
-    gain, etadrv = ife.lasdrv(edrive=lasdrvparam.edrive)
+    gain, etadrv = laser_driver_gain_efficiency(edrive=lasdrvparam.edrive)
 
     assert etadrv == pytest.approx(lasdrvparam.expected_etadrv)
     assert gain == pytest.approx(lasdrvparam.expected_gain)
@@ -1143,7 +1149,7 @@ class IondrvParam(NamedTuple):
         )
     ],
 )
-def test_iondrv(iondrvparam, ife):
+def test_iondrv(iondrvparam):
     """
     Automatically generated Unit Test for iondrv.
 
@@ -1153,7 +1159,7 @@ def test_iondrv(iondrvparam, ife):
     :type iondrvparam: iondrvparam
     """
 
-    gain, etadrv = ife.iondrv(edrive=iondrvparam.edrive)
+    gain, etadrv = ion_driver_gain_efficiency(edrive=iondrvparam.edrive)
 
     assert gain == pytest.approx(iondrvparam.expected_gain)
     assert etadrv == pytest.approx(iondrvparam.expected_etadrv)

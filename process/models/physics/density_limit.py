@@ -541,11 +541,6 @@ class PlasmaDensityLimit(Model):
         )
 
     @staticmethod
-    def calculate_greenwald_density_limit(c_plasma: float, rminor: float) -> float:
-        """Calculate the Greenwald density limit (see _greenwald_density_limit)."""
-        return _greenwald_density_limit(c_plasma=c_plasma, rminor=rminor)
-
-    @staticmethod
     def calculate_asdex_new_density_limit(
         p_hcd_injected_total_mw: float, c_plasma: float, q95: float, prn1: float
     ) -> float:

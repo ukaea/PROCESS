@@ -1,10 +1,10 @@
 """Module containing plant availability routines"""
 
 import logging
-import math
 from enum import IntEnum, unique
 from types import DynamicClassAttribute
 
+import numpy as np
 from scipy.special import comb as combinations
 
 from process.core import constants
@@ -83,7 +83,7 @@ def _dpa_fpy(p_fusion_total_mw: float) -> float:
     """
     ref_fusion_power = 2.0e3  # (MW) fusion power for EU-DEMO
     f_scale = p_fusion_total_mw / ref_fusion_power
-    ref_dpa_fpy = 10.0e0  # dpa per fpy from T. Franke 2020 states up to 10 dpa/FPY
+    ref_dpa_fpy = 10.0  # dpa per fpy from T. Franke 2020 states up to 10 dpa/FPY
     return f_scale * ref_dpa_fpy
 
 
@@ -111,7 +111,7 @@ def _blanket_lifetime_fluence(
     :
         First wall / blanket lifetime [years].
     """
-    if life_fw_fpy < 0.0001e0:
+    if life_fw_fpy < 0.0001:
         return (
             life_plant
             if pflux_fw_neutron_mw == 0.0  # noqa: RUF069
@@ -144,7 +144,7 @@ def _blanket_lifetime_dpa(
     :
         First wall / blanket lifetime [years].
     """
-    if life_fw_fpy < 0.0001e0:
+    if life_fw_fpy < 0.0001:
         return min(life_dpa / dpa_fpy, life_plant)
     return min(life_fw_fpy, life_dpa / dpa_fpy, life_plant)  # DEMO
 
@@ -330,7 +330,7 @@ def _ward_taylor_planned_unavailability(
         td = t_blkt_replace_yrs
 
     # Number of outages between each combined outage
-    n = math.ceil(lb / ld) - 1
+    n = np.ceil(lb / ld) - 1
 
     # Planned unavailability
     return (n * td + tcomrepl) / ((n + 1) * ld + (n * td + tcomrepl))
@@ -372,12 +372,12 @@ def _ward_taylor_unplanned_unavailability(
     # Rather than simply summing the individual terms, the following protects
     # against the total availability becoming zero or negative
     uutot = uubop  # balance of plant
-    uutot += (1.0e0 - uutot) * uucd  # current drive
-    uutot += (1.0e0 - uutot) * uudiv  # divertor
-    uutot += (1.0e0 - uutot) * uufuel  # fuel system
-    uutot += (1.0e0 - uutot) * uufw  # first wall + blanket
-    uutot += (1.0e0 - uutot) * uumag  # magnets
-    uutot += (1.0e0 - uutot) * uuves  # vacuum vessel
+    uutot += (1.0 - uutot) * uucd  # current drive
+    uutot += (1.0 - uutot) * uudiv  # divertor
+    uutot += (1.0 - uutot) * uufuel  # fuel system
+    uutot += (1.0 - uutot) * uufw  # first wall + blanket
+    uutot += (1.0 - uutot) * uumag  # magnets
+    uutot += (1.0 - uutot) * uuves  # vacuum vessel
     return uutot
 
 
@@ -397,7 +397,7 @@ def _ward_taylor_total_availability(uplanned: float, uutot: float) -> float:
         Total plant availability fraction.
     """
     # Total availability
-    return 1.0e0 - (uplanned + uutot - (uplanned * uutot))
+    return 1.0 - (uplanned + uutot - (uplanned * uutot))
 
 
 def _capacity_factor(
@@ -464,7 +464,7 @@ def _operational_time(life_plant: float, u_planned: float) -> float:
     :
         Total DT operational time [years].
     """
-    return life_plant * (1.0e0 - u_planned)
+    return life_plant * (1.0 - u_planned)
 
 
 def _mttr_blanket(num_rh_systems: float) -> float:
@@ -485,7 +485,7 @@ def _mttr_blanket(num_rh_systems: float) -> float:
     :
         Mean time to repair blanket [years].
     """
-    return (21.0e0 * num_rh_systems ** (-0.9e0) + 2.0e0) / 12.0e0
+    return (21.0 * num_rh_systems ** (-0.9) + 2.0) / 12.0
 
 
 def _mttr_divertor(mttr_blanket: float) -> float:
@@ -504,7 +504,7 @@ def _mttr_divertor(mttr_blanket: float) -> float:
     :
         Mean time to repair divertor [years].
     """
-    return 0.7e0 * mttr_blanket
+    return 0.7 * mttr_blanket
 
 
 def _planned_unavailability(
@@ -541,7 +541,7 @@ def _planned_unavailability(
         mttr_shortest = mttr_blanket
 
     # Number of outages between each combined outage
-    n = math.ceil(lifetime_longest / lifetime_shortest) - 1
+    n = np.ceil(lifetime_longest / lifetime_shortest) - 1
 
     # Planned unavailability
     return (n * mttr_shortest + mttr_blanket) / (
@@ -585,7 +585,7 @@ def _unplanned_unavailability_magnets(
     tmargmin = min(temp_tf_superconductor_margin_min, temp_cs_superconductor_margin_min)
 
     # Magnet maintenance time (years)
-    mag_main_time = 0.5e0
+    mag_main_time = 0.5
 
     # Minimum unplanned unavailability
     mag_min_u_unplanned = mag_main_time / (t_plant_operational_total_yrs + mag_main_time)
@@ -602,7 +602,7 @@ def _unplanned_unavailability_magnets(
     else:
         # Linear decrease in expected lifetime when approaching the limit
         t_life = max(
-            0.0e0,
+            0.0,
             (t_plant_operational_total_yrs / (start_of_risk - tmargmin))
             * (temp_tf_superconductor_margin - tmargmin),
         )
@@ -649,7 +649,7 @@ def _unplanned_unavailability_divertor(
 
     # The probability of failure in one pulse cycle (before the reference cycle life)
     pf = (div_prob_fail / constants.DAY_SECONDS) * t_plant_pulse_total
-    a0 = 1.0e0 - pf * div_umain_time * constants.YEAR_SECONDS / t_plant_pulse_total
+    a0 = 1.0 - pf * div_umain_time * constants.YEAR_SECONDS / t_plant_pulse_total
 
     # Integrating the instantaneous availability gives the mean
     # availability over the planned cycle life N
@@ -662,16 +662,16 @@ def _unplanned_unavailability_divertor(
 
     # Greater than cycle number with 100% failure rate
     elif n >= div_nu:
-        div_avail = 0.0e0
+        div_avail = 0.0
 
     # Else number of cycles is inbetween and is given by formula below
     else:
         div_avail = (a0 / (div_nu - div_nref)) * (
-            div_nu - 0.5e0 * div_nref**2.0e0 / n - 0.5e0 * n
+            div_nu - 0.5 * div_nref**2.0 / n - 0.5 * n
         )
 
     # Unplanned unavailability for divertor
-    u_unplanned_div = 1.0e0 - div_avail
+    u_unplanned_div = 1.0 - div_avail
 
     return u_unplanned_div, n
 
@@ -719,21 +719,21 @@ def _unplanned_unavailability_fwbs(
     # The probability of failure in one pulse cycle
     # (before the reference cycle life)
     pf = (fwbs_prob_fail / constants.DAY_SECONDS) * t_plant_pulse_total
-    a0 = 1.0e0 - pf * fwbs_umain_time * constants.YEAR_SECONDS / t_plant_pulse_total
+    a0 = 1.0 - pf * fwbs_umain_time * constants.YEAR_SECONDS / t_plant_pulse_total
 
     # Integrating the instantaneous availability gives the mean
     # availability over the planned cycle life N
     if n <= fwbs_nref:
         fwbs_avail = a0
     elif n >= fwbs_nu:
-        fwbs_avail = 0.0e0
+        fwbs_avail = 0.0
     else:
         fwbs_avail = (a0 / (fwbs_nu - fwbs_nref)) * (
-            fwbs_nu - 0.5e0 * fwbs_nref**2.0e0 / n - 0.5e0 * n
+            fwbs_nu - 0.5 * fwbs_nref**2.0 / n - 0.5 * n
         )
 
     # First wall / blanket unplanned unavailability
-    u_unplanned_fwbs = 1.0e0 - fwbs_avail
+    u_unplanned_fwbs = 1.0 - fwbs_avail
 
     return u_unplanned_fwbs, n
 
@@ -764,13 +764,13 @@ def _unplanned_unavailability_bop(
     bop_fail_rate = 9.39e-5
 
     # Number of balance of plant failures in plant operational lifetime
-    bop_num_failures = math.ceil(
-        bop_fail_rate * constants.DAYS_IN_YEAR * 24.0e0 * t_plant_operational_total_yrs
+    bop_num_failures = np.ceil(
+        bop_fail_rate * constants.DAYS_IN_YEAR * 24.0 * t_plant_operational_total_yrs
     )
 
     # Balance of plant mean time to repair (years)
     # ENEA study WP13-DTM02-T01
-    bop_mttr = 96.0e0 / (24.0e0 * constants.DAYS_IN_YEAR)
+    bop_mttr = 96.0 / (24.0 * constants.DAYS_IN_YEAR)
 
     # Unplanned downtime balance of plant
     u_unplanned_bop = (bop_mttr * bop_num_failures) / (t_plant_operational_total_yrs)
@@ -794,7 +794,7 @@ def _unplanned_unavailability_hcd() -> float:
     # Currently just a fixed value until more information available or Q.
     # Tran's response provides useful data.
 
-    return 0.02e0
+    return 0.02
 
 
 def _unplanned_unavailability_vacuum(
@@ -834,14 +834,14 @@ def _unplanned_unavailability_vacuum(
     # Number of shutdowns
     n_shutdown: int = round(
         (life_plant - t_plant_operational_total_yrs)
-        / ((21.0e0 * num_rh_systems ** (-0.9e0) + 2.0e0) / 12.0e0)
+        / ((21.0 * num_rh_systems ** (-0.9) + 2.0) / 12.0)
     )
 
     # Operational time between shutdowns
-    t_op_bt = t_plant_operational_total_yrs / (n_shutdown + 1.0e0)
+    t_op_bt = t_plant_operational_total_yrs / (n_shutdown + 1.0)
 
     # Cryopump maintenance time (y) = 2 months
-    cryo_main_time = 1.0e0 / 6.0e0
+    cryo_main_time = 1.0 / 6.0
 
     # Total pumps = pumps + redundant pumps
     total_pumps = n_vac_pumps_high + redun_vac
@@ -851,12 +851,12 @@ def _unplanned_unavailability_vacuum(
     # safety assessment tasks", Cadwallader (1994)
 
     # probability of pump failure per operational period
-    cryo_failure_rate = 2.0e-6 * constants.DAYS_IN_YEAR * 24.0e0 * t_op_bt
+    cryo_failure_rate = 2.0e-6 * constants.DAYS_IN_YEAR * 24.0 * t_op_bt
 
     # probability of no pump failure per operational period
-    cryo_nfailure_rate = 1.0e0 - cryo_failure_rate
+    cryo_nfailure_rate = 1.0 - cryo_failure_rate
 
-    sum_prob = 0.0e0
+    sum_prob = 0.0
 
     for n in range(redun_vac + 1, total_pumps + 1):
         # Probability for n failures in the operational period, n > number
@@ -871,7 +871,7 @@ def _unplanned_unavailability_vacuum(
         )
 
     # Total down-time in reactor life
-    t_down = (n_shutdown + 1.0e0) * cryo_main_time * sum_prob
+    t_down = (n_shutdown + 1.0) * cryo_main_time * sum_prob
 
     # Total vacuum unplanned unavailability
     u_unplanned_vacuum = max(0.005, t_down / (t_plant_operational_total_yrs + t_down))
@@ -897,7 +897,7 @@ def _unplanned_unavailability_total(*unavailabilities: float) -> float:
     total = unavailabilities[0]
     for value in unavailabilities[1:]:
         total += value
-    return min(1.0e0, total)
+    return min(1.0, total)
 
 
 def _plant_availability(u_planned: float, u_unplanned: float) -> float:
@@ -914,7 +914,7 @@ def _plant_availability(u_planned: float, u_unplanned: float) -> float:
     -------
     Total plant availability fraction
     """
-    return max(1.0e0 - (u_planned + u_unplanned + u_planned * u_unplanned), 0.0e0)
+    return max(1.0 - (u_planned + u_unplanned + u_planned * u_unplanned), 0.0)
 
 
 def _redundant_pump_count(n_vac_pumps_high: int, redun_vacp: float) -> int:
@@ -931,7 +931,7 @@ def _redundant_pump_count(n_vac_pumps_high: int, redun_vacp: float) -> int:
     -------
     Number of redundant pumps
     """
-    return math.floor(n_vac_pumps_high * redun_vacp / 100.0 + 0.5e0)
+    return np.floor(n_vac_pumps_high * redun_vacp / 100.0 + 0.5)
 
 
 def _st_maintenance_cycling(
@@ -978,13 +978,13 @@ def _st_maintenance_cycling(
     n_cycles_main = life_plant / maint_cycle
 
     # Number of centre columns over plant lifetime
-    n_centre_cols = math.ceil(n_cycles_main)
+    n_centre_cols = np.ceil(n_cycles_main)
 
     # Planned unavailability
     u_planned = tmain / maint_cycle
 
     # Operational time (years)
-    t_plant_operational_total_yrs = life_plant * (1.0e0 - u_planned)
+    t_plant_operational_total_yrs = life_plant * (1.0 - u_planned)
 
     return (
         maint_cycle,
@@ -1072,8 +1072,6 @@ class Availability(Model):
         About a relatively "constant" reference point, we can reasonably assume
         they all equal to 1.0.
         """
-        dpa_fpy = _dpa_fpy(self.data.physics.p_fusion_total_mw)
-
         # First wall / blanket lifetime (years)
         # TODO MDK Do this calculation whatever the value of blktmodel
         # (whatever that is)
@@ -1090,7 +1088,7 @@ class Availability(Model):
             self.data.fwbs.life_blkt_fpy = _blanket_lifetime_dpa(
                 self.data.fwbs.life_fw_fpy,
                 self.data.costs.life_dpa,
-                dpa_fpy,
+                _dpa_fpy(self.data.physics.p_fusion_total_mw),
                 self.data.costs.life_plant,
             )
 
@@ -1936,7 +1934,7 @@ class Availability(Model):
             self.data.costs.t_plant_operational_total_yrs,
             self.data.costs.num_rh_systems,
             self.data.vacuum.n_vac_pumps_high,
-            self.data.costs.redun_vac,
+            int(self.data.costs.redun_vac),
         )
 
         # Output
@@ -2016,8 +2014,6 @@ class Availability(Model):
         "The EU DEMO equatorial outboard limiter — Design and port integration concept"
           https://www.sciencedirect.com/science/article/pii/S0920379620301952#bib0075
         """
-        dpa_fpy = _dpa_fpy(self.data.physics.p_fusion_total_mw)
-
         # Calculate blanket lifetime using neutron fluence model (ibkt_life=0)
         # or DEMO fusion power model (ibkt_life=1)
         if self.data.costs.ibkt_life == 0:
@@ -2028,7 +2024,9 @@ class Availability(Model):
             )
         else:
             self.data.fwbs.life_blkt_fpy = _blanket_lifetime_from_dpa(
-                self.data.costs.life_dpa, dpa_fpy, self.data.costs.life_plant
+                self.data.costs.life_dpa,
+                _dpa_fpy(self.data.physics.p_fusion_total_mw),
+                self.data.costs.life_plant,
             )  # DEMO
 
         # Divertor lifetime (years)
@@ -2073,7 +2071,7 @@ class Availability(Model):
         u_unplanned_bop = self.calc_u_unplanned_bop(output)
 
         # Heating and current drive
-        u_unplanned_hcd = self.calc_u_unplanned_hcd()
+        u_unplanned_hcd = _unplanned_unavailability_hcd()
 
         # Vacuum systems
 

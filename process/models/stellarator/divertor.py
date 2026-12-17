@@ -52,7 +52,7 @@ def island_width(bmn: float, r: float, shear: float, n_res: float) -> float:
     """
     # Island size (m)
 
-    return 4.0e0 * np.sqrt(bmn * r / (shear * n_res))
+    return 4.0 * np.sqrt(bmn * r / (shear * n_res))
 
 
 def x_point_to_plate_distance(f_w: float, w_r: float) -> float:
@@ -166,7 +166,7 @@ def channel_broadening_factor(
 
     # Channel broadening factor
 
-    return 1.0e0 + (l_b / (l_p * theta))
+    return 1.0 + (l_b / (l_p * theta))
 
 
 def divertor_plate_length(f_x: float, l_p: float, theta: float, alpha: float) -> float:
@@ -226,7 +226,7 @@ def divertor_plate_area_and_heat_load(
     """
     # Total length of divertor plates (m)
 
-    l_t = 2.0e0 * n_res * l_d
+    l_t = 2.0 * n_res * l_d
 
     # Wetted area (m2)
 
@@ -353,7 +353,7 @@ def _divertor_output_records(plate_geometry, data: DataStructure):
     pflux_div_heat_load_mw = data.divertor.pflux_div_heat_load_mw
     return [
         ("Power to divertor (MW)", "(p_plasma_separatrix_mw.)", p_div),
-        ("Angle of incidence (deg)", "(anginc)", anginc * 180.0e0 / np.pi),
+        ("Angle of incidence (deg)", "(anginc)", anginc * 180.0 / np.pi),
         ("Perp. heat transport coefficient (m2/s)", "(xpertin)", xpertin),
         ("Divertor plasma temperature (eV)", "(tdiv)", tdiv),
         ("Radiated power fraction in SOL", "(f_rad)", f_rad),
@@ -369,7 +369,7 @@ def _divertor_output_records(plate_geometry, data: DataStructure):
         ("Divertor plate length (m)", "(L_d)", l_d),
         ("Divertor plate width (m)", "(L_w)", l_w),
         ("Flux channel broadening factor", "(F_x)", f_x),
-        ("Power decay width (cm)", "(100*l_q)", 100.0e0 * l_q),
+        ("Power decay width (cm)", "(100*l_q)", 100.0 * l_q),
         ("Island width (m)", "(w_r)", w_r),
         ("Perp. distance from X-point to plate (m)", "(Delta)", Delta),
         ("Peak heat load (MW/m2)", "(pflux_div_heat_load_mw)", pflux_div_heat_load_mw),

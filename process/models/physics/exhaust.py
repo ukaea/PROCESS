@@ -182,7 +182,7 @@ class PlasmaExhaust(Model):
             "OP ",
         )
 
-        if self.data.physics.p_plasma_separatrix_mw <= 0.001e0:
+        if self.data.physics.p_plasma_separatrix_mw <= 0.001:
             logger.error(
                 "Possible problem with high radiation power, forcing "
                 "p_plasma_separatrix_mw to odd values. "
@@ -240,38 +240,6 @@ class PlasmaExhaust(Model):
         po.oblnkl(self.outfile)
         po.ocmmnt(self.outfile, "----------------------------")
         self.output_brunner_divertor_power_splits()
-
-    @staticmethod
-    def calculate_separatrix_power(
-        f_p_alpha_plasma_deposited: float,
-        p_alpha_total_mw: float,
-        p_non_alpha_charged_mw: float,
-        p_hcd_injected_total_mw: float,
-        p_plasma_ohmic_mw: float,
-        p_plasma_rad_mw: float,
-    ) -> float:
-        """Calculate the power crossing the separatrix (Pₛₑₚ) [MW].
-
-        Compatibility wrapper for `_separatrix_power`.
-        """
-        return _separatrix_power(
-            f_p_alpha_plasma_deposited,
-            p_alpha_total_mw,
-            p_non_alpha_charged_mw,
-            p_hcd_injected_total_mw,
-            p_plasma_ohmic_mw,
-            p_plasma_rad_mw,
-        )
-
-    @staticmethod
-    def calculate_psep_over_r_metric(
-        p_plasma_separatrix_mw: float, rmajor: float
-    ) -> float:
-        """Calculate Pₛₑₚ / R₀ [MW/m].
-
-        Compatibility wrapper for `_psep_over_r_metric`.
-        """
-        return _psep_over_r_metric(p_plasma_separatrix_mw, rmajor)
 
     @staticmethod
     def calculate_eu_demo_re_attachment_metric(
@@ -453,8 +421,8 @@ def calculate_brunner_divertor_power_splits(
     Mar. 2001, doi: https://doi.org/10.1016/S0022-3115(00)00492-X
     """
     # Fraction of the power to the inner divertors at δR_sep = 0 and δR_sep → ∞
-    f_p_inner_sep_0 = 0.16e0
-    f_p_inner_sep_infinity = 0.41e0
+    f_p_inner_sep_0 = 0.16
+    f_p_inner_sep_infinity = 0.41
 
     # Fractions of total outboard power going to each target
     # Outboard lower divertor
@@ -473,11 +441,11 @@ def calculate_brunner_divertor_power_splits(
     )
 
     f_p_total_inboard = f_p_inner_sep_0 + (f_p_inner_sep_0 - f_p_inner_sep_infinity) * (
-        1.0e0
+        1.0
         - (
-            2.0e0
+            2.0
             / (
-                1.0e0
+                1.0
                 + np.exp(
                     -(
                         (dr_outboard_midplane_sep / len_plasma_sol_outboard_power_decay)
@@ -488,10 +456,10 @@ def calculate_brunner_divertor_power_splits(
         )
     )
 
-    f_p_total_outboard = 1.0e0 - f_p_total_inboard
+    f_p_total_outboard = 1.0 - f_p_total_inboard
 
-    f_p_inboard_upper = f_p_total_inboard * (1.0e0 - f_p_inboard_lower)
-    f_p_outboard_upper = f_p_total_outboard * (1.0e0 - f_p_outboard_lower)
+    f_p_inboard_upper = f_p_total_inboard * (1.0 - f_p_inboard_lower)
+    f_p_outboard_upper = f_p_total_outboard * (1.0 - f_p_outboard_lower)
     f_p_inboard_lower = f_p_total_inboard * f_p_inboard_lower
     f_p_outboard_lower = f_p_total_outboard * f_p_outboard_lower
 

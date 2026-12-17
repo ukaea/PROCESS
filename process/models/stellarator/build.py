@@ -69,7 +69,7 @@ def _upper_shield_thickness(dr_shld_inboard: float, dr_shld_outboard: float) -> 
     -------
     upper shield thickness [m]
     """
-    return 0.5e0 * (dr_shld_inboard + dr_shld_outboard)
+    return 0.5 * (dr_shld_inboard + dr_shld_outboard)
 
 
 def _top_bottom_blanket_thickness(
@@ -88,7 +88,7 @@ def _top_bottom_blanket_thickness(
     -------
     top/bottom blanket thickness [m]
     """
-    return 0.5e0 * (dr_blkt_inboard + dr_blkt_outboard)
+    return 0.5 * (dr_blkt_inboard + dr_blkt_outboard)
 
 
 def _first_wall_radial_thickness(radius_fw_channel: float, dr_fw_wall: float) -> float:
@@ -107,7 +107,7 @@ def _first_wall_radial_thickness(radius_fw_channel: float, dr_fw_wall: float) ->
     -------
     radial first wall thickness [m]
     """
-    return 2.0e0 * radius_fw_channel + 2.0e0 * dr_fw_wall
+    return 2.0 * radius_fw_channel + 2.0 * dr_fw_wall
 
 
 def _dr_bore(rmajor: float, inboard_terms: tuple[float, ...]) -> float:
@@ -185,7 +185,7 @@ def _required_radial_space(
     required radial space [m]
     """
     return (
-        dr_tf_inboard / 2.0e0
+        dr_tf_inboard / 2.0
         + dr_shld_vv_gap_inboard
         + dr_vv_inboard
         + dr_shld_inboard
@@ -322,7 +322,7 @@ def _outboard_tf_leg_mid_radius(
         r_shld_outboard_outer
         + dr_vv_outboard
         + dr_shld_vv_gap_outboard
-        + 0.5e0 * dr_tf_outboard
+        + 0.5 * dr_tf_outboard
     )
 
 
@@ -349,7 +349,7 @@ def _tf_inside_half_height(
     -------
     height to inside edge of TF coil [m]
     """
-    return 0.5e0 * (
+    return 0.5 * (
         _left_associative_sum(inboard_terms) + _left_associative_sum(outboard_terms)
     )
 
@@ -378,7 +378,7 @@ def _first_wall_gross_area(
     gross first wall area [m^2]
     """
     # Average minor radius of the first wall
-    awall = rminor + 0.5e0 * (dr_fw_plasma_gap_inboard + dr_fw_plasma_gap_outboard)
+    awall = rminor + 0.5 * (dr_fw_plasma_gap_inboard + dr_fw_plasma_gap_outboard)
     return a_plasma_surface * awall / rminor
 
 
@@ -396,7 +396,7 @@ def _first_wall_area_fhole_only(a_fw_total: float, fhole: float) -> float:
     -------
     reduced first wall area [m^2]
     """
-    return (1.0e0 - fhole) * a_fw_total
+    return (1.0 - fhole) * a_fw_total
 
 
 def _first_wall_area_fhole_divertor_hcd(
@@ -420,7 +420,7 @@ def _first_wall_area_fhole_divertor_hcd(
     -------
     reduced first wall area [m^2]
     """
-    return (1.0e0 - fhole - f_ster_div_single - f_a_fw_outboard_hcd) * a_fw_total
+    return (1.0 - fhole - f_ster_div_single - f_a_fw_outboard_hcd) * a_fw_total
 
 
 def st_build(stellarator, f_output: bool, data: DataStructure):
@@ -613,8 +613,8 @@ def output(stellarator, data):
         data.build.available_radial_space / data.physics.rminor,
     )
 
-    radius = 0.0e0
-    po.obuild(stellarator.outfile, "Device centreline", 0.0e0, radius)
+    radius = 0.0
+    po.obuild(stellarator.outfile, "Device centreline", 0.0, radius)
 
     drbild = data.build.dr_bore + data.build.dr_cs + data.build.dr_cs_tf_gap
     radius += drbild
