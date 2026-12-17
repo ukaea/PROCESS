@@ -992,6 +992,7 @@ def _nevins_fraction_from_integral(
     return 1.0e6 * aibs / plasma_current
 
 
+@jax.jit
 def bootstrap_fraction_nevins(
     alphan: float,
     alphat: float,
