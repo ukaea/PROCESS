@@ -7,7 +7,6 @@ import os
 import traceback
 import warnings
 
-import jax
 import matplotlib as mpl
 import pytest
 from _pytest.fixtures import SubRequest
@@ -18,8 +17,6 @@ from process import main
 from process.core.data_structure.base import DataStructure
 from process.core.log import logging_model_handler
 from process.main import Models
-
-jax.config.update("jax_enable_x64", True)
 
 
 def pytest_addoption(parser):
