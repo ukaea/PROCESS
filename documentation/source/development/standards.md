@@ -640,19 +640,20 @@ def function_name(param1: Any, param2: Any) -> Any:
     Brief description of what the function does.
 
     Detailed description of the function. This can include information about the algorithm,
-    any important notes, and other relevant details.
+    any important notes, and other relevant details. Include the units and variable symbol
+    where applicable.
 
     Parameters
     ----------
     param1:
-        Description of the first parameter.
+        Description of the first parameter (symbol) [units].
     param2:
-        Description of the second parameter.
+        Description of the second parameter (symbol) [units].
 
     Returns
     -------
     :
-        Description of the return value.
+        Description of the return value (symbol) [units].
 
     Raises
     ------
