@@ -8,10 +8,10 @@ from enum import IntEnum, unique
 from types import DynamicClassAttribute
 from typing import TYPE_CHECKING
 
-import numba as nb
-import numpy as np
+import jax
+import jax.numpy as jnp
 import scipy
-from scipy import integrate
+from jax import lax
 
 from process.core import constants
 from process.core import process_output as po
@@ -69,7 +69,7 @@ class BootstrapCurrentFractionModel(IntEnum):
         return self._full_name_
 
 
-@nb.njit(cache=True)
+@jax.jit
 def bootstrap_fraction_iter89(
     aspect: float,
     beta: float,
@@ -120,7 +120,7 @@ def bootstrap_fraction_iter89(
     c_bs = 1.32 - 0.235 * (q95 / q0) + 0.0185 * (q95 / q0) ** 2
 
     # Calculate the average minor radius
-    average_a = np.sqrt(vol_plasma / (2 * np.pi**2 * rmajor))
+    average_a = jnp.sqrt(vol_plasma / (2 * jnp.pi**2 * rmajor))
 
     b_pa = (plasma_current / 1e6) / (5 * average_a)
 
@@ -128,14 +128,22 @@ def bootstrap_fraction_iter89(
     betapbs = beta * (b_plasma_toroidal_on_axis / b_pa) ** 2
 
     # Ensure betapbs is positive
-    if betapbs <= 0.0:
-        return 0.0
+    betapbs = jnp.maximum(0.0, betapbs)
 
     # Calculate and return the bootstrap current fraction
-    return c_bs * (betapbs / np.sqrt(aspect)) ** 1.3
+    return c_bs * (betapbs / jnp.sqrt(aspect)) ** 1.3
 
 
-@nb.njit(cache=True)
+def _bootstrap_fraction_wilson_illegal(aj, alfpnw, alftnw):
+    def _raise(aj, alfpnw, alftnw):
+        raise ProcessValueError(
+            "Illegal profile value found", aj=aj, alfpnw=alfpnw, alftnw=alftnw
+        )
+
+    return jax.debug.callback(_raise, aj, alfpnw, alftnw)
+
+
+@jax.jit
 def bootstrap_fraction_wilson(
     alphaj: float,
     alphap: float,
@@ -187,8 +195,8 @@ def bootstrap_fraction_wilson(
     [1] AEA FUS 172: Physics Assessment for the European Reactor Study, 1989.
     [2] H. R. Wilson, Nuclear Fusion 32 (1992) 257.
     """
-    term1 = np.log(0.5)
-    term2 = np.log(q0 / q95)
+    term1 = jnp.log(0.5)
+    term2 = jnp.log(q0 / q95)
 
     # Re-arranging of parabolic profile to be equal to (r/a)^2 where the profile
     # value is half of the core value
@@ -203,15 +211,19 @@ def bootstrap_fraction_wilson(
     # profiles into q profile when values is 50% of core value. Take natural log of
     # q profile over q95 and q0 to get the profile index
 
-    alfpnw = term1 / np.log(np.log((q0 + (q95 - q0) * termp) / q95) / term2)
-    alftnw = term1 / np.log(np.log((q0 + (q95 - q0) * termt) / q95) / term2)
-    aj = term1 / np.log(np.log((q0 + (q95 - q0) * termj) / q95) / term2)
+    alfpnw = term1 / jnp.log(jnp.log((q0 + (q95 - q0) * termp) / q95) / term2)
+    alftnw = term1 / jnp.log(jnp.log((q0 + (q95 - q0) * termt) / q95) / term2)
+    aj = term1 / jnp.log(jnp.log((q0 + (q95 - q0) * termj) / q95) / term2)
 
     # Crude check for NaN errors or other illegal values.
-    if np.isnan(aj) or np.isnan(alfpnw) or np.isnan(alftnw) or aj < 0:
-        raise ProcessValueError(
-            "Illegal profile value found", aj=aj, alfpnw=alfpnw, alftnw=alftnw
-        )
+    lax.cond(
+        jnp.isnan(aj) | jnp.isnan(alfpnw) | jnp.isnan(alftnw) | (aj < 0),
+        _bootstrap_fraction_wilson_illegal,
+        lambda *_: None,
+        aj,
+        alfpnw,
+        alftnw,
+    )
 
     # Ratio of ionic charge to electron charge
 
@@ -226,9 +238,9 @@ def bootstrap_fraction_wilson(
     # Coefficients fitted using least squares techniques
 
     # Square root of current profile index term
-    saj = np.sqrt(aj)
+    saj = jnp.sqrt(aj)
 
-    a = np.array([
+    a = jnp.array([
         1.41 * (1.0 - 0.28 * saj) * (1.0 + 0.12 / z),
         0.36 * (1.0 - 0.59 * saj) * (1.0 + 0.8 / z),
         -0.27 * (1.0 - 0.47 * saj) * (1.0 + 3.0 / z),
@@ -243,9 +255,9 @@ def bootstrap_fraction_wilson(
         -0.0069,
     ])
 
-    seps1 = np.sqrt(eps1)
+    seps1 = jnp.sqrt(eps1)
 
-    b = np.array([
+    b = jnp.array([
         1.0,
         alfpnw,
         alftnw,
@@ -264,7 +276,7 @@ def bootstrap_fraction_wilson(
     return seps1 * betpth * (a * b).sum()
 
 
-@nb.njit(cache=True)
+@jax.jit
 def bootstrap_fraction_sakai(
     beta_poloidal: float,
     q95: float,
@@ -331,7 +343,7 @@ def bootstrap_fraction_sakai(
     )
 
 
-@nb.njit(cache=True)
+@jax.jit
 def bootstrap_fraction_aries(
     beta_poloidal: float,
     ind_plasma_internal_norm: float,
@@ -377,10 +389,10 @@ def bootstrap_fraction_aries(
 
     c_bs = a_1 + b_1 * (core_density / average_density)
 
-    return c_bs * np.sqrt(inverse_aspect) * beta_poloidal
+    return c_bs * jnp.sqrt(inverse_aspect) * beta_poloidal
 
 
-@nb.njit(cache=True)
+@jax.jit
 def bootstrap_fraction_andrade(
     beta_poloidal: float,
     core_pressure: float,
@@ -427,10 +439,10 @@ def bootstrap_fraction_andrade(
     # Error +- 0.0007
     c_bs = 0.2340
 
-    return c_bs * np.sqrt(inverse_aspect) * beta_poloidal * c_p**0.8
+    return c_bs * jnp.sqrt(inverse_aspect) * beta_poloidal * c_p**0.8
 
 
-@nb.njit(cache=True)
+@jax.jit
 def bootstrap_fraction_hoang(
     beta_poloidal: float,
     pressure_index: float,
@@ -483,9 +495,9 @@ def bootstrap_fraction_hoang(
     # This could lead to large changes in the value depending on interpretation of
     # the profile index
 
-    c_bs = np.sqrt((pressure_index + 1) / (current_index + 1))
+    c_bs = jnp.sqrt((pressure_index + 1) / (current_index + 1))
 
-    return 0.4 * np.sqrt(inverse_aspect) * beta_poloidal**0.9 * c_bs
+    return 0.4 * jnp.sqrt(inverse_aspect) * beta_poloidal**0.9 * c_bs
 
 
 def bootstrap_fraction_wong(
@@ -542,10 +554,10 @@ def bootstrap_fraction_wong(
 
     c_bs = 0.773 + 0.019 * elongation
 
-    return c_bs * f_peak**0.25 * beta_poloidal * np.sqrt(inverse_aspect)
+    return c_bs * f_peak**0.25 * beta_poloidal * jnp.sqrt(inverse_aspect)
 
 
-@nb.njit(cache=True)
+@jax.jit
 def bootstrap_fraction_gi_I(  # noqa: N802
     beta_poloidal: float,
     pressure_index: float,
@@ -613,10 +625,10 @@ def bootstrap_fraction_gi_I(  # noqa: N802
         * (q95 / q0) ** -0.133
     )
 
-    return c_bs * np.sqrt(inverse_aspect) * beta_poloidal
+    return c_bs * jnp.sqrt(inverse_aspect) * beta_poloidal
 
 
-@nb.njit(cache=True)
+@jax.jit
 def bootstrap_fraction_gi_II(  # noqa: N802
     beta_poloidal: float,
     pressure_index: float,
@@ -678,10 +690,10 @@ def bootstrap_fraction_gi_II(  # noqa: N802
         * effective_charge**0.178
     )
 
-    return c_bs * np.sqrt(inverse_aspect) * beta_poloidal
+    return c_bs * jnp.sqrt(inverse_aspect) * beta_poloidal
 
 
-@nb.njit(cache=True)
+@jax.jit
 def bootstrap_fraction_sugiyama_l_mode(
     eps: float,
     beta_poloidal: float,
@@ -819,7 +831,7 @@ def bootstrap_fraction_sugiyama_h_mode(
     )
 
 
-@nb.njit(cache=True)
+@jax.jit
 def _nevins_integral(
     y: float,
     nd_plasma_electrons_vol_avg: float,
@@ -887,8 +899,8 @@ def _nevins_integral(
         / (b_plasma_toroidal_on_axis**2 / (2.0 * constants.RMU0))
     )
 
-    nabla = rminor * np.sqrt(y) / rmajor
-    x = (1.46 * np.sqrt(nabla) + 2.4 * nabla) / (1.0 - nabla) ** 1.5
+    nabla = rminor * jnp.sqrt(y) / rmajor
+    x = (1.46 * jnp.sqrt(nabla) + 2.4 * nabla) / (1.0 - nabla) ** 1.5
     z = zeff
     d = (
         1.414 * z
@@ -910,6 +922,7 @@ def _nevins_integral(
     return (q / q95) * (al1 * (a1 + (pratio * (a1 + alphai * a2))) + al2 * a2)
 
 
+@jax.jit
 def _nevins_peak_electron_beta(
     nd_plasma_electron_on_axis: float,
     temp_plasma_electron_on_axis_kev: float,
@@ -941,6 +954,7 @@ def _nevins_peak_electron_beta(
     )
 
 
+@jax.jit
 def _nevins_fraction_from_integral(
     betae0: float,
     rmajor: float,
@@ -977,6 +991,113 @@ def _nevins_fraction_from_integral(
     return 1.0e6 * aibs / plasma_current
 
 
+def bootstrap_fraction_nevins(
+    alphan: float,
+    alphat: float,
+    beta_toroidal: float,
+    b_plasma_toroidal_on_axis: float,
+    nd_plasma_electrons_vol_avg: float,
+    plasma_current: float,
+    q95: float,
+    q0: float,
+    rmajor: float,
+    rminor: float,
+    te: float,
+    zeff: float,
+    nd_plasma_electron_on_axis: float,
+    temp_plasma_electron_on_axis_kev: float,
+) -> float:
+    """Calculate the bootstrap current fraction from Nevins et al scaling.
+
+    Parameters
+    ----------
+    alphan :
+        Density profile index (αₙ) [-].
+    alphat :
+        Temperature profile index (αₜ) [-].
+    beta_toroidal :
+        Toroidal plasma beta (βᴛ) [-].
+    b_plasma_toroidal_on_axis :
+        Toroidal field on axis (Bᴛ(R₀)) [T].
+    nd_plasma_electrons_vol_avg :
+        Electron density (⟨nₑ⟩) [/m³].
+    plasma_current :
+        Plasma current (Iₚ) [A].
+    q95 :
+        Safety factor at 95% surface (q₉₅) [-].
+    q0 :
+        Central safety factor (q₀) [-].
+    rmajor :
+        Plasma major radius (R₀) [m].
+    rminor :
+        Plasma minor radius (a) [m].
+    te :
+        Volume averaged plasma temperature (⟨Tₑ⟩) [keV].
+    zeff :
+        Plasma effective charge (Zₑff) [-].
+    nd_plasma_electron_on_axis :
+        Electron density at the plasma centre (nₑ₀) [/m³].
+    temp_plasma_electron_on_axis_kev :
+        Electron temperature at the plasma centre (Tₑ₀) [keV].
+
+
+    Returns
+    -------
+    :
+        The bootstrap current fraction.
+
+    Notes
+    -----
+    - This function calculates the bootstrap current fraction using the Nevins et al
+    method.
+
+    References
+    ----------
+    [1] K. Gi, M. Nakamura, Kenji Tobita, and Y. Ono, "Bootstrap current fraction
+    scaling for a tokamak reactor design study," Fusion Engineering and Design,
+    vol. 89, no. 11, pp. 2709-2715, Aug. 2014,
+    doi: https://doi.org/10.1016/j.fusengdes.2014.07.009.
+
+    [2] Nevins, W. M. "Summary report: ITER specialists' meeting on heating and
+    current drive." ITER-TN-PH-8-4, June 1988.
+    """
+    # Calculate peak electron beta at plasma centre, this is not the form used in
+    # the paper. The paper assumes parabolic profiles for calculating core values
+    # with the profile indexes. We instead use the directly calculated electron
+    # density and temperature values at the core. So that it is compatible with all
+    # profiles.
+
+    betae0 = _nevins_peak_electron_beta(
+        nd_plasma_electron_on_axis,
+        temp_plasma_electron_on_axis_kev,
+        b_plasma_toroidal_on_axis,
+    )
+
+    minor_radius_domain = jnp.linspace(0.0, 1.0, num=10000)
+    integrand = _nevins_integral(
+        minor_radius_domain,
+        nd_plasma_electrons_vol_avg,
+        te,
+        b_plasma_toroidal_on_axis,
+        rminor,
+        rmajor,
+        zeff,
+        alphat,
+        alphan,
+        q0,
+        q95,
+        beta_toroidal,
+    )
+    ainteg = jnp.trapezoid(x=minor_radius_domain, y=integrand)
+
+    # Calculate bootstrap current and fraction
+
+    return _nevins_fraction_from_integral(
+        betae0, rmajor, b_plasma_toroidal_on_axis, q95, ainteg, plasma_current
+    )
+
+
+@jax.jit
 def _scale_bootstrap_fraction(left: float, right: float) -> float:
     """Multiply the bootstrap current fraction by its dimensionless scaling factor."""
     return left * right
@@ -985,27 +1106,10 @@ def _scale_bootstrap_fraction(left: float, right: float) -> float:
 class PlasmaBootstrapCurrent(Model):
     """Class to hold plasma bootstrap current for plasma processing."""
 
-    # Keep the original class API, including its Numba dispatchers.
-    bootstrap_fraction_iter89 = staticmethod(bootstrap_fraction_iter89)
-    bootstrap_fraction_wilson = staticmethod(bootstrap_fraction_wilson)
-    bootstrap_fraction_sakai = staticmethod(bootstrap_fraction_sakai)
-    bootstrap_fraction_aries = staticmethod(bootstrap_fraction_aries)
-    bootstrap_fraction_andrade = staticmethod(bootstrap_fraction_andrade)
-    bootstrap_fraction_hoang = staticmethod(bootstrap_fraction_hoang)
-    bootstrap_fraction_wong = staticmethod(bootstrap_fraction_wong)
-    # Preserve the historical Gi class method names.
-    bootstrap_fraction_gi_I = staticmethod(bootstrap_fraction_gi_I)  # noqa: N815
-    bootstrap_fraction_gi_II = staticmethod(bootstrap_fraction_gi_II)  # noqa: N815
-    bootstrap_fraction_sugiyama_l_mode = staticmethod(bootstrap_fraction_sugiyama_l_mode)
-    bootstrap_fraction_sugiyama_h_mode = staticmethod(bootstrap_fraction_sugiyama_h_mode)
-
-    def __init__(
-        self, plasma_profile: PlasmaProfile, sauter_bootstrap: SauterBootstrapCurrent
-    ) -> None:
+    def __init__(self, plasma_profile: PlasmaProfile) -> None:
         self.outfile = constants.NOUT
         self.mfile = constants.MFILE
         self.plasma_profile = plasma_profile
-        self.sauter_bootstrap = sauter_bootstrap
 
     def run(self) -> None:
         """Calculate bootstrap current fraction using various models.
@@ -1018,7 +1122,7 @@ class PlasmaBootstrapCurrent(Model):
         # Calculate bootstrap current fraction using various models
         self.data.current_drive.f_c_plasma_bootstrap_iter89 = _scale_bootstrap_fraction(
             self.data.current_drive.cboot,
-            self.bootstrap_fraction_iter89(
+            bootstrap_fraction_iter89(
                 aspect=self.data.physics.aspect,
                 beta=self.data.physics.beta_total_vol_avg,
                 b_plasma_toroidal_on_axis=self.data.physics.b_plasma_total,
@@ -1032,7 +1136,7 @@ class PlasmaBootstrapCurrent(Model):
 
         self.data.current_drive.f_c_plasma_bootstrap_nevins = _scale_bootstrap_fraction(
             self.data.current_drive.cboot,
-            self.bootstrap_fraction_nevins(
+            bootstrap_fraction_nevins(
                 alphan=self.data.physics.alphan,
                 alphat=self.data.physics.alphat,
                 beta_toroidal=self.data.physics.beta_toroidal_vol_avg,
@@ -1045,13 +1149,15 @@ class PlasmaBootstrapCurrent(Model):
                 rminor=self.data.physics.rminor,
                 te=self.data.physics.temp_plasma_electron_vol_avg_kev,
                 zeff=self.data.physics.n_charge_plasma_effective_vol_avg,
+                nd_plasma_electron_on_axis=self.data.physics.nd_plasma_electron_on_axis,
+                temp_plasma_electron_on_axis_kev=self.data.physics.temp_plasma_electron_on_axis_kev,
             ),
         )
 
         # Wilson scaling uses thermal poloidal beta, not total
         self.data.current_drive.f_c_plasma_bootstrap_wilson = _scale_bootstrap_fraction(
             self.data.current_drive.cboot,
-            self.bootstrap_fraction_wilson(
+            bootstrap_fraction_wilson(
                 alphaj=self.data.physics.alphaj,
                 alphap=self.data.physics.alphap,
                 alphat=self.data.physics.alphat,
@@ -1063,7 +1169,24 @@ class PlasmaBootstrapCurrent(Model):
             ),
         )
 
-        sauter_outputs = self.bootstrap_fraction_sauter()
+        sauter_outputs = bootstrap_fraction_sauter(
+            a_plasma_poloidal=self.data.physics.a_plasma_poloidal,
+            rminor=self.data.physics.rminor,
+            rmajor=self.data.physics.rmajor,
+            triang=self.data.physics.triang,
+            n_charge_plasma_effective_vol_avg=self.data.physics.n_charge_plasma_effective_vol_avg,
+            nd_plasma_electron_profile=self.plasma_profile.neprofile.profile_y,
+            roa=self.plasma_profile.neprofile.profile_x,
+            temp_plasma_electron_profile_kev=self.plasma_profile.teprofile.profile_y,
+            temp_plasma_ion_profile_kev=self.plasma_profile.tiprofile.profile_y,
+            nd_plasma_ions_total_vol_avg=self.data.physics.nd_plasma_ions_total_vol_avg,
+            nd_plasma_electrons_vol_avg=self.data.physics.nd_plasma_electrons_vol_avg,
+            q0=self.data.physics.q0,
+            q95=self.data.physics.q95,
+            f_plasma_fuel_helium3=self.data.physics.f_plasma_fuel_helium3,
+            b_plasma_toroidal_on_axis=self.data.physics.b_plasma_toroidal_on_axis,
+            plasma_current=self.data.physics.plasma_current,
+        )
         self.data.current_drive.f_c_plasma_bootstrap_sauter = _scale_bootstrap_fraction(
             sauter_outputs.f_cur_plasma_bootstrap, self.data.current_drive.cboot
         )
@@ -1071,7 +1194,7 @@ class PlasmaBootstrapCurrent(Model):
 
         self.data.current_drive.f_c_plasma_bootstrap_sakai = _scale_bootstrap_fraction(
             self.data.current_drive.cboot,
-            self.bootstrap_fraction_sakai(
+            bootstrap_fraction_sakai(
                 beta_poloidal=self.data.physics.beta_poloidal_vol_avg,
                 q95=self.data.physics.q95,
                 q0=self.data.physics.q0,
@@ -1084,7 +1207,7 @@ class PlasmaBootstrapCurrent(Model):
 
         self.data.current_drive.f_c_plasma_bootstrap_aries = _scale_bootstrap_fraction(
             self.data.current_drive.cboot,
-            self.bootstrap_fraction_aries(
+            bootstrap_fraction_aries(
                 beta_poloidal=self.data.physics.beta_poloidal_vol_avg,
                 ind_plasma_internal_norm=self.data.physics.ind_plasma_internal_norm,
                 core_density=self.data.physics.nd_plasma_electron_on_axis,
@@ -1095,7 +1218,7 @@ class PlasmaBootstrapCurrent(Model):
 
         self.data.current_drive.f_c_plasma_bootstrap_andrade = _scale_bootstrap_fraction(
             self.data.current_drive.cboot,
-            self.bootstrap_fraction_andrade(
+            bootstrap_fraction_andrade(
                 beta_poloidal=self.data.physics.beta_poloidal_vol_avg,
                 core_pressure=self.data.physics.pres_plasma_thermal_on_axis,
                 average_pressure=self.data.physics.pres_plasma_thermal_vol_avg,
@@ -1104,7 +1227,7 @@ class PlasmaBootstrapCurrent(Model):
         )
         self.data.current_drive.f_c_plasma_bootstrap_hoang = _scale_bootstrap_fraction(
             self.data.current_drive.cboot,
-            self.bootstrap_fraction_hoang(
+            bootstrap_fraction_hoang(
                 beta_poloidal=self.data.physics.beta_poloidal_vol_avg,
                 pressure_index=self.data.physics.alphap,
                 current_index=self.data.physics.alphaj,
@@ -1113,7 +1236,7 @@ class PlasmaBootstrapCurrent(Model):
         )
         self.data.current_drive.f_c_plasma_bootstrap_wong = _scale_bootstrap_fraction(
             self.data.current_drive.cboot,
-            self.bootstrap_fraction_wong(
+            bootstrap_fraction_wong(
                 beta_poloidal=self.data.physics.beta_poloidal_vol_avg,
                 density_index=self.data.physics.alphan,
                 temperature_index=self.data.physics.alphat,
@@ -1123,7 +1246,7 @@ class PlasmaBootstrapCurrent(Model):
         )
         self.data.current_drive.bscf_gi_i = _scale_bootstrap_fraction(
             self.data.current_drive.cboot,
-            self.bootstrap_fraction_gi_I(
+            bootstrap_fraction_gi_I(
                 beta_poloidal=self.data.physics.beta_poloidal_vol_avg,
                 pressure_index=self.data.physics.alphap,
                 temperature_index=self.data.physics.alphat,
@@ -1136,7 +1259,7 @@ class PlasmaBootstrapCurrent(Model):
 
         self.data.current_drive.bscf_gi_ii = _scale_bootstrap_fraction(
             self.data.current_drive.cboot,
-            self.bootstrap_fraction_gi_II(
+            bootstrap_fraction_gi_II(
                 beta_poloidal=self.data.physics.beta_poloidal_vol_avg,
                 pressure_index=self.data.physics.alphap,
                 temperature_index=self.data.physics.alphat,
@@ -1147,7 +1270,7 @@ class PlasmaBootstrapCurrent(Model):
         self.data.current_drive.f_c_plasma_bootstrap_sugiyama_l = (
             _scale_bootstrap_fraction(
                 self.data.current_drive.cboot,
-                self.bootstrap_fraction_sugiyama_l_mode(
+                bootstrap_fraction_sugiyama_l_mode(
                     eps=self.data.physics.eps,
                     beta_poloidal=self.data.physics.beta_poloidal_vol_avg,
                     alphan=self.data.physics.alphan,
@@ -1162,7 +1285,7 @@ class PlasmaBootstrapCurrent(Model):
             # Store the scaled H-mode candidate before model selection.
             _scale_bootstrap_fraction(
                 self.data.current_drive.cboot,
-                self.bootstrap_fraction_sugiyama_h_mode(
+                bootstrap_fraction_sugiyama_h_mode(
                     eps=self.data.physics.eps,
                     beta_poloidal=self.data.physics.beta_poloidal_vol_avg,
                     alphan=self.data.physics.alphan,
@@ -1227,137 +1350,6 @@ class PlasmaBootstrapCurrent(Model):
             bs_cf_m.SUGIYAMA_H_MODE: cd.f_c_plasma_bootstrap_sugiyama_h,
         }
         return model_map[model]
-
-    def bootstrap_fraction_sauter(self) -> SauterBootstrapCurrentParams:
-        """Get the bootstrap current fraction using Sauter et al scaling.
-
-        Returns
-        -------
-        :
-            The calculated bootstrap current parameters.
-        """
-        return self.sauter_bootstrap.bootstrap_fraction_sauter(
-            a_plasma_poloidal=self.data.physics.a_plasma_poloidal,
-            rminor=self.data.physics.rminor,
-            rmajor=self.data.physics.rmajor,
-            triang=self.data.physics.triang,
-            n_charge_plasma_effective_vol_avg=self.data.physics.n_charge_plasma_effective_vol_avg,
-            nd_plasma_electron_profile=self.plasma_profile.neprofile.profile_y,
-            roa=self.plasma_profile.neprofile.profile_x,
-            temp_plasma_electron_profile_kev=self.plasma_profile.teprofile.profile_y,
-            temp_plasma_ion_profile_kev=self.plasma_profile.tiprofile.profile_y,
-            nd_plasma_ions_total_vol_avg=self.data.physics.nd_plasma_ions_total_vol_avg,
-            nd_plasma_electrons_vol_avg=self.data.physics.nd_plasma_electrons_vol_avg,
-            q0=self.data.physics.q0,
-            q95=self.data.physics.q95,
-            m_ions_total_amu=self.data.physics.m_ions_total_amu,
-            f_plasma_fuel_helium3=self.data.physics.f_plasma_fuel_helium3,
-            b_plasma_toroidal_on_axis=self.data.physics.b_plasma_toroidal_on_axis,
-            plasma_current=self.data.physics.plasma_current,
-        )
-
-    def bootstrap_fraction_nevins(
-        self,
-        alphan: float,
-        alphat: float,
-        beta_toroidal: float,
-        b_plasma_toroidal_on_axis: float,
-        nd_plasma_electrons_vol_avg: float,
-        plasma_current: float,
-        q95: float,
-        q0: float,
-        rmajor: float,
-        rminor: float,
-        te: float,
-        zeff: float,
-    ) -> float:
-        """Calculate the bootstrap current fraction from Nevins et al scaling.
-
-        Parameters
-        ----------
-        alphan :
-            Density profile index (αₙ) [-].
-        alphat :
-            Temperature profile index (αₜ) [-].
-        beta_toroidal :
-            Toroidal plasma beta (βᴛ) [-].
-        b_plasma_toroidal_on_axis :
-            Toroidal field on axis (Bᴛ(R₀)) [T].
-        nd_plasma_electrons_vol_avg :
-            Electron density (⟨nₑ⟩) [/m³].
-        plasma_current :
-            Plasma current (Iₚ) [A].
-        q95 :
-            Safety factor at 95% surface (q₉₅) [-].
-        q0 :
-            Central safety factor (q₀) [-].
-        rmajor :
-            Plasma major radius (R₀) [m].
-        rminor :
-            Plasma minor radius (a) [m].
-        te :
-            Volume averaged plasma temperature (⟨Tₑ⟩) [keV].
-        zeff :
-            Plasma effective charge (Zₑff) [-].
-
-        Returns
-        -------
-        :
-            The bootstrap current fraction.
-
-        Notes
-        -----
-        - This function calculates the bootstrap current fraction using the Nevins et al
-        method.
-
-        References
-        ----------
-        [1] K. Gi, M. Nakamura, Kenji Tobita, and Y. Ono, "Bootstrap current fraction
-        scaling for a tokamak reactor design study," Fusion Engineering and Design,
-        vol. 89, no. 11, pp. 2709-2715, Aug. 2014,
-        doi: https://doi.org/10.1016/j.fusengdes.2014.07.009.
-
-        [2] Nevins, W. M. "Summary report: ITER specialists' meeting on heating and
-        current drive." ITER-TN-PH-8-4, June 1988.
-        """
-        # Calculate peak electron beta at plasma centre, this is not the form used in
-        # the paper. The paper assumes parabolic profiles for calculating core values
-        # with the profile indexes. We instead use the directly calculated electron
-        # density and temperature values at the core. So that it is compatible with all
-        # profiles.
-
-        betae0 = _nevins_peak_electron_beta(
-            self.data.physics.nd_plasma_electron_on_axis,
-            self.data.physics.temp_plasma_electron_on_axis_kev,
-            b_plasma_toroidal_on_axis,
-        )
-
-        # Call integration routine using definite integral routine from scipy
-
-        ainteg, _ = integrate.quad(
-            lambda y: _nevins_integral(
-                y,
-                nd_plasma_electrons_vol_avg,
-                te,
-                b_plasma_toroidal_on_axis,
-                rminor,
-                rmajor,
-                zeff,
-                alphat,
-                alphan,
-                q0,
-                q95,
-                beta_toroidal,
-            ),
-            0,  # Lower bound
-            1.0,  # Upper bound
-        )
-
-        # Calculate bootstrap current and fraction
-
-        return _nevins_fraction_from_integral(
-            betae0, rmajor, b_plasma_toroidal_on_axis, q95, ainteg, plasma_current
-        )
 
     def output(self):
         """Output the calculated bootstrap current information to the output file."""
@@ -1534,41 +1526,42 @@ class PlasmaBootstrapCurrent(Model):
         )
 
 
+@jax.tree_util.register_dataclass
 @dataclass
 class SauterBootstrapCurrentParams:
     """Output parameters for the Sauter bootstrap current calculation."""
 
     f_cur_plasma_bootstrap: float
     "Bootstrap current fraction [-]"
-    j_bootstrap: float | np.ndarray
+    j_bootstrap: float | jnp.ndarray
     "Bootstrap current density (j) [A/m²]"
-    f_trapped_particles: float | np.ndarray
+    f_trapped_particles: float | jnp.ndarray
     "Trapped particle fraction [-]"
-    normalised_electron_collisionality: float | np.ndarray
+    normalised_electron_collisionality: float | jnp.ndarray
     "Normalised electron collisionality [-]"
-    normalised_ion_collisionality: float | np.ndarray
+    normalised_ion_collisionality: float | jnp.ndarray
     "Normalised ion collisionality [-]"
-    l31_coefficient: np.ndarray
+    l31_coefficient: jnp.ndarray
     "L₃₁ coefficient [-]"
-    l32_coefficient: np.ndarray
+    l32_coefficient: jnp.ndarray
     "L₃₂ coefficient [-]"
-    l34_coefficient: np.ndarray
+    l34_coefficient: jnp.ndarray
     "L₃₄ coefficient [-]"
-    alpha: np.ndarray
+    alpha: jnp.ndarray
     "α coefficient [-]"  # noqa: RUF001
-    alpha_0: np.ndarray
+    alpha_0: jnp.ndarray
     "α₀ coefficient [-]"
-    q_profile: float | np.ndarray
+    q_profile: float | jnp.ndarray
     "Safety factor profile (q) [-]"
-    inverse_aspect: float | np.ndarray
+    inverse_aspect: float | jnp.ndarray
     "Inverse aspect ratio (ε) [-]"
-    sqrt_inverse_aspect: float | np.ndarray
+    sqrt_inverse_aspect: float | jnp.ndarray
     "Square root of inverse aspect ratio (√ε) [-]"
 
 
 def _sauter_geometry(
-    a_plasma_poloidal: float, rminor: float, rmajor: float, roa: np.ndarray
-) -> tuple[float, np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
+    a_plasma_poloidal: float, rminor: float, rmajor: float, roa: jnp.ndarray
+) -> tuple[float, jnp.ndarray, jnp.ndarray, jnp.ndarray, jnp.ndarray]:
     """Return elongation, radii in m, inverse aspect ratio and its square root.
 
     Raises
@@ -1576,30 +1569,30 @@ def _sauter_geometry(
     ProcessValueError
         If the plasma geometry cannot describe valid elliptical surfaces.
     """
-    if not np.isfinite(a_plasma_poloidal) or a_plasma_poloidal <= 0:
+    if not jnp.isfinite(a_plasma_poloidal) or a_plasma_poloidal <= 0:
         raise ProcessValueError(
             "Sauter elliptical surfaces require a finite, positive plasma area",
             a_plasma_poloidal=a_plasma_poloidal,
         )
 
-    if not np.isfinite(rminor) or rminor <= 0:
+    if not jnp.isfinite(rminor) or rminor <= 0:
         raise ProcessValueError(
             "Sauter elliptical surfaces require a finite, positive minor radius",
             rminor=rminor,
         )
-    kappa_effective = a_plasma_poloidal / (np.pi * rminor**2)
+    kappa_effective = a_plasma_poloidal / (jnp.pi * rminor**2)
     r_horizontal = rminor * roa
     # Area-equivalent radius keeps the existing annulus areas and gradients.
-    r_area = np.sqrt(a_plasma_poloidal / np.pi) * roa
+    r_area = jnp.sqrt(a_plasma_poloidal / jnp.pi) * roa
 
     if (
-        not np.isfinite(rmajor)
+        not jnp.isfinite(rmajor)
         or rmajor <= 0
-        or not np.isfinite(kappa_effective)
+        or not jnp.isfinite(kappa_effective)
         or kappa_effective <= 0
-        or not np.all(np.isfinite(r_horizontal))
-        or np.any(r_horizontal < 0)
-        or np.any(r_horizontal >= rmajor)
+        or not jnp.all(jnp.isfinite(r_horizontal))
+        or jnp.any(r_horizontal < 0)
+        or jnp.any(r_horizontal >= rmajor)
     ):
         raise ProcessValueError(
             "Sauter elliptical surfaces require 0 <= r_horizontal < rmajor "
@@ -1611,26 +1604,26 @@ def _sauter_geometry(
 
     # Square root of local aspect ratio
     inverse_aspect = (rminor / rmajor) * roa
-    sqrt_inverse_aspect = np.sqrt(inverse_aspect)
+    sqrt_inverse_aspect = jnp.sqrt(inverse_aspect)
     return kappa_effective, r_horizontal, r_area, inverse_aspect, sqrt_inverse_aspect
 
 
 def _sauter_density_and_charge_profiles(
-    nd_plasma_electron_profile: np.ndarray,
-    temp_plasma_ion_profile_kev: np.ndarray,
+    nd_plasma_electron_profile: jnp.ndarray,
+    temp_plasma_ion_profile_kev: jnp.ndarray,
     nd_plasma_ions_total_vol_avg: float,
     nd_plasma_electrons_vol_avg: float,
     n_charge_plasma_effective_vol_avg: float,
-) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+) -> tuple[jnp.ndarray, jnp.ndarray, jnp.ndarray]:
     """Return floored electron density, total ion density and effective charge."""
     # Prevent log(0) using the existing density floor in m⁻³.
-    nd_plasma_electron_profile = np.maximum(nd_plasma_electron_profile, 1.0e13)
+    nd_plasma_electron_profile = jnp.maximum(nd_plasma_electron_profile, 1.0e13)
     nd_plasma_ions_total_profile = (
         nd_plasma_ions_total_vol_avg / nd_plasma_electrons_vol_avg
     ) * nd_plasma_electron_profile
 
     # Flat effective charge profile assumed
-    n_charge_plasma_effective_profile = np.full_like(
+    n_charge_plasma_effective_profile = jnp.full_like(
         temp_plasma_ion_profile_kev, n_charge_plasma_effective_vol_avg, dtype=float
     )
     return (
@@ -1641,8 +1634,8 @@ def _sauter_density_and_charge_profiles(
 
 
 def _sauter_safety_factor(
-    roa: np.ndarray, q0: float, q95: float, f_plasma_fuel_helium3: float
-) -> tuple[np.ndarray, np.ndarray]:
+    roa: jnp.ndarray, q0: float, q95: float, f_plasma_fuel_helium3: float
+) -> tuple[jnp.ndarray, jnp.ndarray]:
     """Return inverse safety factor and mean main-ion charge profiles.
 
     Raises
@@ -1651,60 +1644,60 @@ def _sauter_safety_factor(
         If the safety factors or the resulting profile are not positive and finite.
     """
     # Parabolic q profile assumed
-    if not np.isfinite(q0) or q0 <= 0 or not np.isfinite(q95) or q95 <= 0:
+    if not jnp.isfinite(q0) or q0 <= 0 or not jnp.isfinite(q95) or q95 <= 0:
         raise ProcessValueError(
             "Sauter safety factors q0 and q95 must be positive and finite",
             q0=q0,
             q95=q95,
         )
     q_profile = q0 + (q95 - q0) * roa**2
-    if not np.all(np.isfinite(q_profile)) or np.any(q_profile <= 0):
+    if not jnp.all(jnp.isfinite(q_profile)) or jnp.any(q_profile <= 0):
         raise ProcessValueError(
             "Sauter safety factor profile must be positive and finite", q0=q0, q95=q95
         )
     inverse_q = 1 / q_profile
     # Create new array of average main ion charge
-    zmain = np.full_like(inverse_q, 1.0 + f_plasma_fuel_helium3)
+    zmain = jnp.full_like(inverse_q, 1.0 + f_plasma_fuel_helium3)
     return inverse_q, zmain
 
 
 def _sauter_annulus_gradients(
-    nd_plasma_electron_profile: np.ndarray,
-    temp_plasma_electron_profile_kev: np.ndarray,
-    temp_plasma_ion_profile_kev: np.ndarray,
-    r_area: np.ndarray,
-) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
+    nd_plasma_electron_profile: jnp.ndarray,
+    temp_plasma_electron_profile_kev: jnp.ndarray,
+    temp_plasma_ion_profile_kev: jnp.ndarray,
+    r_area: jnp.ndarray,
+) -> tuple[jnp.ndarray, jnp.ndarray, jnp.ndarray, jnp.ndarray, jnp.ndarray]:
     """Return annulus indices, areas in m², and log gradients in m⁻¹."""
     # Calculate total bootstrap current (MA) by summing along profiles
     # Looping from 2 because _calculate_l31_coefficient() etc should return 0
     # @ j == 1
-    radial_elements = np.arange(2, len(nd_plasma_electron_profile))
+    radial_elements = jnp.arange(2, len(nd_plasma_electron_profile))
 
     # Annulus area for self-similar ellipses.
     dr_area = r_area[radial_elements] - r_area[radial_elements - 1]
-    da = 2 * np.pi * r_area[radial_elements - 1] * dr_area
+    da = 2 * jnp.pi * r_area[radial_elements - 1] * dr_area
 
     # Create the partial derivatives using numpy gradient (central differences)
-    dlogte_dr_area = np.gradient(np.log(temp_plasma_electron_profile_kev), r_area)[
+    dlogte_dr_area = jnp.gradient(jnp.log(temp_plasma_electron_profile_kev), r_area)[
         radial_elements - 1
     ]
-    dlogti_dr_area = np.gradient(np.log(temp_plasma_ion_profile_kev), r_area)[
+    dlogti_dr_area = jnp.gradient(jnp.log(temp_plasma_ion_profile_kev), r_area)[
         radial_elements - 1
     ]
-    dlogne_dr_area = np.gradient(np.log(nd_plasma_electron_profile), r_area)[
+    dlogne_dr_area = jnp.gradient(jnp.log(nd_plasma_electron_profile), r_area)[
         radial_elements - 1
     ]
     return radial_elements, da, dlogte_dr_area, dlogti_dr_area, dlogne_dr_area
 
 
 def _sauter_annulus_pressures(
-    radial_elements: np.ndarray,
-    previous: np.ndarray,
-    nd_plasma_electron_profile: np.ndarray,
-    nd_plasma_ions_total_profile: np.ndarray,
-    temp_plasma_electron_profile_kev: np.ndarray,
-    temp_plasma_ion_profile_kev: np.ndarray,
-) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    radial_elements: jnp.ndarray,
+    previous: jnp.ndarray,
+    nd_plasma_electron_profile: jnp.ndarray,
+    nd_plasma_ions_total_profile: jnp.ndarray,
+    temp_plasma_electron_profile_kev: jnp.ndarray,
+    temp_plasma_ion_profile_kev: jnp.ndarray,
+) -> tuple[jnp.ndarray, jnp.ndarray, jnp.ndarray]:
     """Return electron, ion and total pressure in Pa at annulus midpoints."""
     ne_mid = 0.5 * (
         nd_plasma_electron_profile[radial_elements]
@@ -1731,27 +1724,27 @@ def _sauter_annulus_pressures(
 
 def _integrate_sauter_current(
     *,
-    radial_elements: np.ndarray,
-    nd_plasma_electron_profile: np.ndarray,
-    nd_plasma_ions_total_profile: np.ndarray,
-    temp_plasma_electron_profile_kev: np.ndarray,
-    temp_plasma_ion_profile_kev: np.ndarray,
+    radial_elements: jnp.ndarray,
+    nd_plasma_electron_profile: jnp.ndarray,
+    nd_plasma_ions_total_profile: jnp.ndarray,
+    temp_plasma_electron_profile_kev: jnp.ndarray,
+    temp_plasma_ion_profile_kev: jnp.ndarray,
     b_plasma_toroidal_on_axis: float,
     rmajor: float,
-    r_area: np.ndarray,
-    inverse_q: np.ndarray,
-    r_horizontal: np.ndarray,
+    r_area: jnp.ndarray,
+    inverse_q: jnp.ndarray,
+    r_horizontal: jnp.ndarray,
     kappa_effective: float,
-    l31_coefficient: np.ndarray,
-    l32_coefficient: np.ndarray,
-    l34_coefficient: np.ndarray,
-    alpha: np.ndarray,
-    dlogne_dr_area: np.ndarray,
-    dlogte_dr_area: np.ndarray,
-    dlogti_dr_area: np.ndarray,
-    da: np.ndarray,
+    l31_coefficient: jnp.ndarray,
+    l32_coefficient: jnp.ndarray,
+    l34_coefficient: jnp.ndarray,
+    alpha: jnp.ndarray,
+    dlogne_dr_area: jnp.ndarray,
+    dlogte_dr_area: jnp.ndarray,
+    dlogti_dr_area: jnp.ndarray,
+    da: jnp.ndarray,
     plasma_current: float,
-) -> tuple[float, np.ndarray, np.ndarray]:
+) -> tuple[float, jnp.ndarray, jnp.ndarray]:
     """Return the fraction, toroidal current density [A/m²], and q profile.
 
     Densities [m⁻³], temperatures [keV], radii [m], and inverse q are full
@@ -1788,21 +1781,21 @@ def _integrate_sauter_current(
 
     # Elliptical surfaces with j_parallel / B constant on each surface.
     epsilon_horizontal = r_horizontal[previous] / rmajor
-    geometry_root = np.sqrt(1.0 - epsilon_horizontal**2)
+    geometry_root = jnp.sqrt(1.0 - epsilon_horizontal**2)
     field_pitch_scale = (
         kappa_effective * epsilon_horizontal * inverse_q[previous] / geometry_root
     )
     shape_average = (1.0 + geometry_root / kappa_effective**2) / (1.0 + geometry_root)
     j_bootstrap_toroidal *= geometry_root / (1.0 + field_pitch_scale**2 * shape_average)
     return (
-        np.sum(da * j_bootstrap_toroidal, axis=0) / plasma_current,
+        jnp.sum(da * j_bootstrap_toroidal, axis=0) / plasma_current,
         j_bootstrap_toroidal,
         1 / inverse_q,
     )
 
 
-@nb.njit(cache=True)
-def _trapped_particle_astra(sqeps_reduced: np.ndarray, eps: np.ndarray) -> np.ndarray:
+@jax.jit
+def _trapped_particle_astra(sqeps_reduced: jnp.ndarray, eps: jnp.ndarray) -> jnp.ndarray:
     """Evaluate the ASTRA trapped particle fit for the selected annuli.
 
     Parameters
@@ -1826,13 +1819,13 @@ def _trapped_particle_astra(sqeps_reduced: np.ndarray, eps: np.ndarray) -> np.nd
     # and tends to take the trapped particle fraction to 1)
 
     zz = 1.0 - eps
-    return 1.0 - zz * np.sqrt(zz) / (1.0 + 1.46 * sqeps_reduced)
+    return 1.0 - zz * jnp.sqrt(zz) / (1.0 + 1.46 * sqeps_reduced)
 
 
-@nb.njit(cache=True)
+@jax.jit
 def _trapped_particle_sauter_2002(
-    sqeps_reduced: np.ndarray, eps: np.ndarray
-) -> np.ndarray:
+    sqeps_reduced: jnp.ndarray, eps: jnp.ndarray
+) -> jnp.ndarray:
     """Evaluate the Sauter 2002 trapped particle fit for the selected annuli.
 
     Parameters
@@ -1852,12 +1845,12 @@ def _trapped_particle_sauter_2002(
     [1] Equation 4 of Sauter 2002; https://doi.org/10.1088/0741-3335/44/9/315.
     """
     return 1.0 - (
-        ((1.0 - eps) ** 2) / ((1.0 + 1.46 * sqeps_reduced) * np.sqrt(1.0 - eps**2))
+        ((1.0 - eps) ** 2) / ((1.0 + 1.46 * sqeps_reduced) * jnp.sqrt(1.0 - eps**2))
     )
 
 
-@nb.njit(cache=True)
-def _trapped_particle_sauter_2016(triang: float, eps: np.ndarray) -> np.ndarray:
+@jax.jit
+def _trapped_particle_sauter_2016(triang: float, eps: jnp.ndarray) -> jnp.ndarray:
     """Evaluate the triangularity-corrected trapped particle fraction.
 
     Parameters
@@ -1876,23 +1869,23 @@ def _trapped_particle_sauter_2016(triang: float, eps: np.ndarray) -> np.ndarray:
     ----------
     [1] Sauter 2016; https://doi.org/10.1016/j.fusengdes.2016.04.033.
     """
-    epseff = 0.67 * (1.0 - 1.4 * triang * np.abs(triang)) * eps
+    epseff = 0.67 * (1.0 - 1.4 * triang * jnp.abs(triang)) * eps
 
     return 1.0 - (
-        ((1.0 - epseff) / (1.0 + 2.0 * np.sqrt(epseff)))
-        * (np.sqrt((1.0 - eps) / (1.0 + eps)))
+        ((1.0 - epseff) / (1.0 + 2.0 * jnp.sqrt(epseff)))
+        * (jnp.sqrt((1.0 - eps) / (1.0 + eps)))
     )
 
 
 def _electron_collisionality_sauter(
-    radial_elements: np.ndarray,
+    radial_elements: jnp.ndarray,
     rmajor: float,
-    n_charge_plasma_effective: float | np.ndarray,
-    inverse_q: np.ndarray,
-    sqrt_inverse_aspect: float | np.ndarray,
-    temp_plasma_electron_profile_kev: float | np.ndarray,
-    nd_plasma_electron_profile: float | np.ndarray,
-) -> np.ndarray:
+    n_charge_plasma_effective: float | jnp.ndarray,
+    inverse_q: jnp.ndarray,
+    sqrt_inverse_aspect: float | jnp.ndarray,
+    temp_plasma_electron_profile_kev: float | jnp.ndarray,
+    nd_plasma_electron_profile: float | jnp.ndarray,
+) -> jnp.ndarray:
     """Calculate normalized electron collisionality (νₑ⁎) using Sauter Eqs. 18b
     and 18d.
 
@@ -1942,7 +1935,7 @@ def _electron_collisionality_sauter(
     temp_plasma_electron_profile_ev = temp_plasma_electron_profile_kev[selected] * 1.0e3
     inverse_q_selected = inverse_q[selected]
     if not all(
-        np.all(np.isfinite(value) & (value > 0))
+        jnp.all(jnp.isfinite(value) & (value > 0))
         for value in (
             ne_si,
             temp_plasma_electron_profile_ev,
@@ -1956,7 +1949,7 @@ def _electron_collisionality_sauter(
             "Sauter electron collisionality inputs must be positive and finite."
         )
     # Electron-electron Coulomb logarithm given by Equation 18d in reference [1]
-    log_lambda_e = 31.3 - np.log(np.sqrt(ne_si) / temp_plasma_electron_profile_ev)
+    log_lambda_e = 31.3 - jnp.log(jnp.sqrt(ne_si) / temp_plasma_electron_profile_ev)
     return (
         6.921e-18
         * rmajor
@@ -1972,14 +1965,14 @@ def _electron_collisionality_sauter(
 
 
 def _ion_collisionality_sauter(
-    radial_elements: np.ndarray,
+    radial_elements: jnp.ndarray,
     rmajor: float,
-    inverse_q: np.ndarray,
-    sqrt_inverse_aspect: np.ndarray,
-    temp_plasma_ion_profile_kev: np.ndarray,
-    n_charge_main_ion: np.ndarray,
-    nd_plasma_ion_profile: np.ndarray,
-) -> np.ndarray:
+    inverse_q: jnp.ndarray,
+    sqrt_inverse_aspect: jnp.ndarray,
+    temp_plasma_ion_profile_kev: jnp.ndarray,
+    n_charge_main_ion: jnp.ndarray,
+    nd_plasma_ion_profile: jnp.ndarray,
+) -> jnp.ndarray:
     """Calculate normalized ion collisionality (νᵢ⁎) using Sauter Eqs. 18c and 18e.
 
     Parameters
@@ -2030,7 +2023,7 @@ def _ion_collisionality_sauter(
     zion_selected = n_charge_main_ion[selected]
     inverse_q_selected = inverse_q[selected]
     if not all(
-        np.all(np.isfinite(value) & (value > 0))
+        jnp.all(jnp.isfinite(value) & (value > 0))
         for value in (
             ni_si,
             temp_plasma_ion_profile_ev,
@@ -2045,8 +2038,8 @@ def _ion_collisionality_sauter(
         )
     # Calculate the ion-ion Coulomb logarithm. Given by Equation 18e in
     # reference [1].
-    log_lambda_ii = 30.0 - np.log(
-        zion_selected**3 * np.sqrt(ni_si) / temp_plasma_ion_profile_ev**1.5
+    log_lambda_ii = 30.0 - jnp.log(
+        zion_selected**3 * jnp.sqrt(ni_si) / temp_plasma_ion_profile_ev**1.5
     )
     return (
         4.90e-18
@@ -2063,11 +2056,11 @@ def _ion_collisionality_sauter(
 
 
 def _calculate_l31_coefficient(
-    radial_elements: np.ndarray,
-    f_trapped_particles: np.ndarray,
-    normalised_electron_collisionality: np.ndarray,
-    zeff: np.ndarray,
-) -> np.ndarray:
+    radial_elements: jnp.ndarray,
+    f_trapped_particles: jnp.ndarray,
+    normalised_electron_collisionality: jnp.ndarray,
+    zeff: jnp.ndarray,
+) -> jnp.ndarray:
     """Calculate the dimensionless L31 coefficient.
 
     Parameters
@@ -2100,11 +2093,11 @@ def _calculate_l31_coefficient(
 
 
 def _calculate_l32_coefficient(
-    radial_elements: np.ndarray,
-    f_trapped_particles: np.ndarray,
-    zeff: np.ndarray,
-    normalised_electron_collisionality: np.ndarray,
-) -> np.ndarray:
+    radial_elements: jnp.ndarray,
+    f_trapped_particles: jnp.ndarray,
+    zeff: jnp.ndarray,
+    normalised_electron_collisionality: jnp.ndarray,
+) -> jnp.ndarray:
     """Calculate the dimensionless L32 coefficient.
 
     Parameters
@@ -2153,11 +2146,11 @@ def _calculate_l32_coefficient(
 
 
 def _calculate_l34_coefficient(
-    radial_elements: np.ndarray,
-    f_trapped_particles: np.ndarray,
-    normalised_electron_collisionality: np.ndarray,
-    zeff: np.ndarray,
-) -> np.ndarray:
+    radial_elements: jnp.ndarray,
+    f_trapped_particles: jnp.ndarray,
+    normalised_electron_collisionality: jnp.ndarray,
+    zeff: jnp.ndarray,
+) -> jnp.ndarray:
     """Calculate the dimensionless L34 coefficient.
 
     Parameters
@@ -2190,10 +2183,10 @@ def _calculate_l34_coefficient(
 
 
 def _calculate_f_teff_31_coefficient(
-    f_trapped_particles: float | np.ndarray,
-    normalised_electron_collisionality: float | np.ndarray,
-    n_charge_plasma_effective: float | np.ndarray,
-) -> float | np.ndarray:
+    f_trapped_particles: float | jnp.ndarray,
+    normalised_electron_collisionality: float | jnp.ndarray,
+    n_charge_plasma_effective: float | jnp.ndarray,
+) -> float | jnp.ndarray:
     """Calculate the effective trapped particle fraction coefficient f³¹_{teff} as a
     function of electron collisionality and effective charge profile.
 
@@ -2228,7 +2221,7 @@ def _calculate_f_teff_31_coefficient(
         (
             1.0
             + (1.0 - 0.1 * f_trapped_particles)
-            * np.sqrt(normalised_electron_collisionality)
+            * jnp.sqrt(normalised_electron_collisionality)
         )
         + (0.5 * (1.0 - f_trapped_particles) * normalised_electron_collisionality)
         / n_charge_plasma_effective
@@ -2236,10 +2229,10 @@ def _calculate_f_teff_31_coefficient(
 
 
 def _calculate_f_teff_32ee_coefficient(
-    f_trapped_particles: float | np.ndarray,
-    normalised_electron_collisionality: float | np.ndarray,
-    n_charge_plasma_effective: float | np.ndarray,
-) -> float | np.ndarray:
+    f_trapped_particles: float | jnp.ndarray,
+    normalised_electron_collisionality: float | jnp.ndarray,
+    n_charge_plasma_effective: float | jnp.ndarray,
+) -> float | jnp.ndarray:
     """Calculate the effective trapped particle fraction coefficient f³²ᵉᵉ_{teff}
     as a function of normalised electron collisionality and effective charge
     profile.
@@ -2275,21 +2268,21 @@ def _calculate_f_teff_32ee_coefficient(
         1.0
         + 0.26
         * (1.0 - f_trapped_particles)
-        * np.sqrt(normalised_electron_collisionality)
+        * jnp.sqrt(normalised_electron_collisionality)
         + (
             0.18
             * (1.0 - 0.37 * f_trapped_particles)
             * normalised_electron_collisionality
-            / np.sqrt(n_charge_plasma_effective)
+            / jnp.sqrt(n_charge_plasma_effective)
         )
     )
 
 
 def _calculate_f_teff_32ei_coefficient(
-    f_trapped_particles: float | np.ndarray,
-    normalised_electron_collisionality: float | np.ndarray,
-    n_charge_plasma_effective: float | np.ndarray,
-) -> float | np.ndarray:
+    f_trapped_particles: float | jnp.ndarray,
+    normalised_electron_collisionality: float | jnp.ndarray,
+    n_charge_plasma_effective: float | jnp.ndarray,
+) -> float | jnp.ndarray:
     """Calculate the effective trapped particle fraction coefficient f³²ᵉⁱ_{teff}
     as a function of normalised electron collisionality and effective charge profile.
 
@@ -2324,7 +2317,7 @@ def _calculate_f_teff_32ei_coefficient(
         (
             1.0
             + (1.0 + 0.6 * f_trapped_particles)
-            * np.sqrt(normalised_electron_collisionality)
+            * jnp.sqrt(normalised_electron_collisionality)
         )
         + (
             0.85
@@ -2336,10 +2329,10 @@ def _calculate_f_teff_32ei_coefficient(
 
 
 def _calculate_f_teff_34_coefficient(
-    f_trapped_particles: float | np.ndarray,
-    normalised_electron_collisionality: float | np.ndarray,
-    n_charge_plasma_effective: float | np.ndarray,
-) -> float | np.ndarray:
+    f_trapped_particles: float | jnp.ndarray,
+    normalised_electron_collisionality: float | jnp.ndarray,
+    n_charge_plasma_effective: float | jnp.ndarray,
+) -> float | jnp.ndarray:
     """Calculate the effective trapped particle fraction coefficient f³⁴_{teff}
     as a function of normalised electron collisionality and effective charge profile.
 
@@ -2375,7 +2368,7 @@ def _calculate_f_teff_34_coefficient(
         (
             1.0
             + (1.0 - 0.1 * f_trapped_particles)
-            * np.sqrt(normalised_electron_collisionality)
+            * jnp.sqrt(normalised_electron_collisionality)
         )
         + 0.5
         * (1.0 - 0.5 * f_trapped_particles)
@@ -2385,8 +2378,8 @@ def _calculate_f_teff_34_coefficient(
 
 
 def _calculate_alpha_0_coefficient(
-    f_trapped_particles: float | np.ndarray,
-) -> float | np.ndarray:
+    f_trapped_particles: float | jnp.ndarray,
+) -> float | jnp.ndarray:
     """Calculate the (α₀) coefficient. The collisionless (banana-regime) limit of
     the ion-temperature-gradient bootstrap coefficient.
 
@@ -2418,10 +2411,10 @@ def _calculate_alpha_0_coefficient(
 
 
 def _calculate_alpha_coefficient(
-    alpha_0: float | np.ndarray,
-    f_trapped_particles: float | np.ndarray,
-    normalised_ion_collisionality: float | np.ndarray,
-) -> float | np.ndarray:
+    alpha_0: float | jnp.ndarray,
+    f_trapped_particles: float | jnp.ndarray,
+    normalised_ion_collisionality: float | jnp.ndarray,
+) -> float | jnp.ndarray:
     """Calculate the (α) coefficient, the finite-collisionality correction to the
     ion-temperature-gradient contribution to the bootstrap current.
 
@@ -2463,16 +2456,16 @@ def _calculate_alpha_coefficient(
         (
             alpha_0
             + (0.25 * (1.0 - f_trapped_particles**2))
-            * np.sqrt(normalised_ion_collisionality)
+            * jnp.sqrt(normalised_ion_collisionality)
         )
-        / (1.0 + (0.5 * np.sqrt(normalised_ion_collisionality)))
+        / (1.0 + (0.5 * jnp.sqrt(normalised_ion_collisionality)))
         + (0.315 * normalised_ion_collisionality**2 * f_trapped_particles**6)
     ) / (1.0 + (0.15 * normalised_ion_collisionality**2 * f_trapped_particles**6))
 
 
 def _calculate_f_32_ei_factor(
-    n_charge_plasma_effective: float | np.ndarray, y: float | np.ndarray
-) -> float | np.ndarray:
+    n_charge_plasma_effective: float | jnp.ndarray, y: float | jnp.ndarray
+) -> float | jnp.ndarray:
     """Calculate the F₃₂ₑᵢ(Y) factor, the electron-ion friction correction factor
     for the electron temperature-gradient bootstrap coefficient L₃₂.
 
@@ -2517,8 +2510,8 @@ def _calculate_f_32_ei_factor(
 
 
 def _calculate_f_32_ee_factor(
-    n_charge_plasma_effective: float | np.ndarray, x: float | np.ndarray
-) -> float | np.ndarray:
+    n_charge_plasma_effective: float | jnp.ndarray, x: float | jnp.ndarray
+) -> float | jnp.ndarray:
     """Calculate the F₃₂ₑₑ(X) factor, the electron-electron friction correction
     factor for the electron temperature-gradient bootstrap coefficient L₃₂.
 
@@ -2562,8 +2555,8 @@ def _calculate_f_32_ee_factor(
 
 
 def _calculate_f_31_factor(
-    n_charge_plasma_effective: float | np.ndarray, x: float | np.ndarray
-) -> float | np.ndarray:
+    n_charge_plasma_effective: float | jnp.ndarray, x: float | jnp.ndarray
+) -> float | jnp.ndarray:
     """Calculate the F₃₁ factor. Used to find L₃₁ and L₃₄.
 
     Parameters
@@ -2597,23 +2590,23 @@ def _calculate_f_31_factor(
     )
 
 
-@nb.njit(cache=True)
+@jax.jit
 def _sauter_trapped_fit_operands(
-    radial_elements: np.ndarray, sqrt_inverse_aspect: np.ndarray
-) -> tuple[np.ndarray, np.ndarray]:
+    radial_elements: jnp.ndarray, sqrt_inverse_aspect: jnp.ndarray
+) -> tuple[jnp.ndarray, jnp.ndarray]:
     """Return the selected square roots and inverse aspect ratios."""
     # Prevent first element from being zero.
     sqeps_reduced = sqrt_inverse_aspect[radial_elements - 1]
     return sqeps_reduced, sqeps_reduced**2
 
 
-@nb.njit(cache=True)
-def _select_sauter_trapped_particle_fit(
-    radial_elements: np.ndarray,
+@jax.jit
+def _trapped_particle_fraction_sauter(
+    radial_elements: jnp.ndarray,
     triang: float,
-    sqrt_inverse_aspect: np.ndarray,
+    sqrt_inverse_aspect: jnp.ndarray,
     fit: int = 0,
-) -> np.ndarray:
+) -> jnp.ndarray:
     """Calculates the trapped particle fraction to be used in the Sauter bootstrap
     current scaling.
 
@@ -2676,9 +2669,80 @@ def _select_sauter_trapped_particle_fit(
     raise ProcessValueError(f"fit={fit} is not valid. Must be 0, 1, or 2")
 
 
-class SauterBootstrapCurrent(Model):
-    """Class to calculate the bootstrap current using the Sauter et al formula.
+def bootstrap_fraction_sauter(
+    a_plasma_poloidal: float,
+    rminor: float,
+    rmajor: float,
+    triang: float,
+    n_charge_plasma_effective_vol_avg: float,
+    nd_plasma_electron_profile: jnp.ndarray,
+    roa: jnp.ndarray,
+    temp_plasma_electron_profile_kev: jnp.ndarray,
+    temp_plasma_ion_profile_kev: jnp.ndarray,
+    nd_plasma_ions_total_vol_avg: float,
+    nd_plasma_electrons_vol_avg: float,
+    q0: float,
+    q95: float,
+    f_plasma_fuel_helium3: float,
+    b_plasma_toroidal_on_axis: float,
+    plasma_current: float,
+) -> SauterBootstrapCurrentParams:
+    """Calculate the bootstrap current fraction from the Sauter et al scaling.
 
+    Parameters
+    ----------
+    a_plasma_poloidal :
+        The poloidal cross-sectional area of the plasma [m²].
+    rminor :
+        The minor radius of the plasma (a) [m].
+    rmajor :
+        The major radius of the plasma (R₀) [m].
+    triang :
+        The triangularity of the plasma (δ) [-].
+    n_charge_plasma_effective_vol_avg :
+        The volume-averaged effective charge of the plasma (Z_eff) [-].
+    nd_plasma_electron_profile :
+        The electron density profile of the plasma [m⁻³].
+    roa :
+        Normalised minor-radius profile r/a [-].
+    temp_plasma_electron_profile_kev :
+        The electron temperature profile of the plasma (Tₑ) [keV].
+    temp_plasma_ion_profile_kev :
+        The ion temperature profile of the plasma (Tᵢ) [keV].
+    nd_plasma_ions_total_vol_avg :
+        The volume-averaged total ion density of the plasma (nᵢ) [m⁻³].
+    nd_plasma_electrons_vol_avg :
+        The volume-averaged electron density of the plasma (nₑ) [m⁻³].
+    q0 :
+        The central safety factor (q₀) [-].
+    q95 :
+        The edge safety factor at 95% of the minor radius (q₉₅) [-].
+    f_plasma_fuel_helium3 :
+        The fraction of helium-3 in the plasma fuel [-].
+    b_plasma_toroidal_on_axis :
+        The toroidal magnetic field on the plasma axis (Bᴛ(R₀)) [T].
+    plasma_current :
+        The total plasma current (Iₚ) [A].
+
+    Returns
+    -------
+    :
+        The calculated bootstrap current parameters.
+
+    Raises
+    ------
+    ProcessValueError
+        If the collisionality inputs are not positive and finite, or the
+        safety factor or elliptical-surface geometry is invalid.
+
+    Notes
+    -----
+    - This function calculates the bootstrap current fraction using the Sauter,
+    Angioni, and Lin-Liu scaling. The total ion density, including thermal
+    impurities and hot beam ions, is treated as one ion population at the
+    thermal ion temperature and with the effective main-ion charge. Fast-alpha
+    pressure is not included. This is a multispecies approximation, not the
+    single-ion model derived in the paper.
 
     References
     ----------
@@ -2693,216 +2757,120 @@ class SauterBootstrapCurrent(Model):
     [Phys. Plasmas 6, 2834 (1999)]. Phys. Plasmas 1 December 2002; 9 (12):
     5140. https://doi.org/10.1063/1.1517052
 
-
     """
-
-    _electron_collisionality_sauter = staticmethod(_electron_collisionality_sauter)
-    _ion_collisionality_sauter = staticmethod(_ion_collisionality_sauter)
-    # Compatibility binding to the compiled fit-selection adapter, not a kernel.
-    _trapped_particle_fraction_sauter = staticmethod(_select_sauter_trapped_particle_fit)
-
-    def run(self):
-        """SauterBootstrapCurrent model isn't run"""
-
-    def output(self):
-        """SauterBootstrapCurrent model doesn't have any output"""
-
-    def bootstrap_fraction_sauter(
-        self,
-        a_plasma_poloidal: float,
-        rminor: float,
-        rmajor: float,
-        triang: float,
-        n_charge_plasma_effective_vol_avg: float,
-        nd_plasma_electron_profile: np.ndarray,
-        roa: np.ndarray,
-        temp_plasma_electron_profile_kev: np.ndarray,
-        temp_plasma_ion_profile_kev: np.ndarray,
-        nd_plasma_ions_total_vol_avg: float,
-        nd_plasma_electrons_vol_avg: float,
-        q0: float,
-        q95: float,
-        m_ions_total_amu: float,  # noqa: ARG002
-        f_plasma_fuel_helium3: float,
-        b_plasma_toroidal_on_axis: float,
-        plasma_current: float,
-    ) -> SauterBootstrapCurrentParams:
-        """Calculate the bootstrap current fraction from the Sauter et al scaling.
-
-        Parameters
-        ----------
-        a_plasma_poloidal :
-            The poloidal cross-sectional area of the plasma [m²].
-        rminor :
-            The minor radius of the plasma (a) [m].
-        rmajor :
-            The major radius of the plasma (R₀) [m].
-        triang :
-            The triangularity of the plasma (δ) [-].
-        n_charge_plasma_effective_vol_avg :
-            The volume-averaged effective charge of the plasma (Z_eff) [-].
-        nd_plasma_electron_profile :
-            The electron density profile of the plasma [m⁻³].
-        roa :
-            Normalised minor-radius profile r/a [-].
-        temp_plasma_electron_profile_kev :
-            The electron temperature profile of the plasma (Tₑ) [keV].
-        temp_plasma_ion_profile_kev :
-            The ion temperature profile of the plasma (Tᵢ) [keV].
-        nd_plasma_ions_total_vol_avg :
-            The volume-averaged total ion density of the plasma (nᵢ) [m⁻³].
-        nd_plasma_electrons_vol_avg :
-            The volume-averaged electron density of the plasma (nₑ) [m⁻³].
-        q0 :
-            The central safety factor (q₀) [-].
-        q95 :
-            The edge safety factor at 95% of the minor radius (q₉₅) [-].
-        m_ions_total_amu :
-            The total ion mass in atomic mass units (mᵢ) [amu]. Retained for
-            compatibility; the Sauter collisionality formula does not depend on it.
-        f_plasma_fuel_helium3 :
-            The fraction of helium-3 in the plasma fuel [-].
-        b_plasma_toroidal_on_axis :
-            The toroidal magnetic field on the plasma axis (Bᴛ(R₀)) [T].
-        plasma_current :
-            The total plasma current (Iₚ) [A].
-
-        Returns
-        -------
-        :
-            The calculated bootstrap current parameters.
-
-        Raises
-        ------
-        ProcessValueError
-            If the collisionality inputs are not positive and finite, or the
-            safety factor or elliptical-surface geometry is invalid.
-
-        Notes
-        -----
-        - This function calculates the bootstrap current fraction using the Sauter,
-        Angioni, and Lin-Liu scaling. The total ion density, including thermal
-        impurities and hot beam ions, is treated as one ion population at the
-        thermal ion temperature and with the effective main-ion charge. Fast-alpha
-        pressure is not included. This is a multispecies approximation, not the
-        single-ion model derived in the paper.
-
-        """
-        kappa_effective, r_horizontal, r_area, inverse_aspect, sqrt_inverse_aspect = (
-            _sauter_geometry(a_plasma_poloidal, rminor, rmajor, roa)
-        )
-        (
+    kappa_effective, r_horizontal, r_area, inverse_aspect, sqrt_inverse_aspect = (
+        _sauter_geometry(a_plasma_poloidal, rminor, rmajor, roa)
+    )
+    (
+        nd_plasma_electron_profile,
+        nd_plasma_ions_total_profile,
+        n_charge_plasma_effective_profile,
+    ) = _sauter_density_and_charge_profiles(
+        nd_plasma_electron_profile,
+        temp_plasma_ion_profile_kev,
+        nd_plasma_ions_total_vol_avg,
+        nd_plasma_electrons_vol_avg,
+        n_charge_plasma_effective_vol_avg,
+    )
+    inverse_q, zmain = _sauter_safety_factor(roa, q0, q95, f_plasma_fuel_helium3)
+    radial_elements, da, dlogte_dr_area, dlogti_dr_area, dlogne_dr_area = (
+        _sauter_annulus_gradients(
             nd_plasma_electron_profile,
-            nd_plasma_ions_total_profile,
-            n_charge_plasma_effective_profile,
-        ) = _sauter_density_and_charge_profiles(
-            nd_plasma_electron_profile,
+            temp_plasma_electron_profile_kev,
             temp_plasma_ion_profile_kev,
-            nd_plasma_ions_total_vol_avg,
-            nd_plasma_electrons_vol_avg,
-            n_charge_plasma_effective_vol_avg,
+            r_area,
         )
-        inverse_q, zmain = _sauter_safety_factor(roa, q0, q95, f_plasma_fuel_helium3)
-        radial_elements, da, dlogte_dr_area, dlogti_dr_area, dlogne_dr_area = (
-            _sauter_annulus_gradients(
-                nd_plasma_electron_profile,
-                temp_plasma_electron_profile_kev,
-                temp_plasma_ion_profile_kev,
-                r_area,
-            )
-        )
+    )
 
-        # Calculate trapped particle fraction
-        f_trapped_particles = self._trapped_particle_fraction_sauter(
-            radial_elements=radial_elements,
-            triang=triang,
-            sqrt_inverse_aspect=sqrt_inverse_aspect,
-        )
+    # Calculate trapped particle fraction
+    f_trapped_particles = _trapped_particle_fraction_sauter(
+        radial_elements=radial_elements,
+        triang=triang,
+        sqrt_inverse_aspect=sqrt_inverse_aspect,
+    )
 
-        # Calculate normalised electron collisionality
-        normalised_electron_collisionality = _electron_collisionality_sauter(
-            radial_elements=radial_elements,
-            rmajor=rmajor,
-            n_charge_plasma_effective=n_charge_plasma_effective_profile,
-            inverse_q=inverse_q,
-            sqrt_inverse_aspect=sqrt_inverse_aspect,
-            temp_plasma_electron_profile_kev=temp_plasma_electron_profile_kev,
-            nd_plasma_electron_profile=nd_plasma_electron_profile,
-        )
+    # Calculate normalised electron collisionality
+    normalised_electron_collisionality = _electron_collisionality_sauter(
+        radial_elements=radial_elements,
+        rmajor=rmajor,
+        n_charge_plasma_effective=n_charge_plasma_effective_profile,
+        inverse_q=inverse_q,
+        sqrt_inverse_aspect=sqrt_inverse_aspect,
+        temp_plasma_electron_profile_kev=temp_plasma_electron_profile_kev,
+        nd_plasma_electron_profile=nd_plasma_electron_profile,
+    )
 
-        # Calculate normalised ion collisionality
-        normalised_ion_collisionality = _ion_collisionality_sauter(
-            radial_elements=radial_elements,
-            rmajor=rmajor,
-            inverse_q=inverse_q,
-            sqrt_inverse_aspect=sqrt_inverse_aspect,
-            temp_plasma_ion_profile_kev=temp_plasma_ion_profile_kev,
-            n_charge_main_ion=zmain,
-            nd_plasma_ion_profile=nd_plasma_ions_total_profile,
-        )
+    # Calculate normalised ion collisionality
+    normalised_ion_collisionality = _ion_collisionality_sauter(
+        radial_elements=radial_elements,
+        rmajor=rmajor,
+        inverse_q=inverse_q,
+        sqrt_inverse_aspect=sqrt_inverse_aspect,
+        temp_plasma_ion_profile_kev=temp_plasma_ion_profile_kev,
+        n_charge_main_ion=zmain,
+        nd_plasma_ion_profile=nd_plasma_ions_total_profile,
+    )
 
-        l31_coefficient = _calculate_l31_coefficient(
-            radial_elements=radial_elements,
-            f_trapped_particles=f_trapped_particles,
-            normalised_electron_collisionality=normalised_electron_collisionality,
-            zeff=n_charge_plasma_effective_profile,
-        )
-        l32_coefficient = _calculate_l32_coefficient(
-            radial_elements=radial_elements,
-            f_trapped_particles=f_trapped_particles,
-            zeff=n_charge_plasma_effective_profile,
-            normalised_electron_collisionality=normalised_electron_collisionality,
-        )
-        l34_coefficient = _calculate_l34_coefficient(
-            radial_elements=radial_elements,
-            f_trapped_particles=f_trapped_particles,
-            normalised_electron_collisionality=normalised_electron_collisionality,
-            zeff=n_charge_plasma_effective_profile,
-        )
-        alpha_0 = _calculate_alpha_0_coefficient(f_trapped_particles=f_trapped_particles)
-        alpha = _calculate_alpha_coefficient(
-            alpha_0=alpha_0,
-            f_trapped_particles=f_trapped_particles,
-            normalised_ion_collisionality=normalised_ion_collisionality,
-        )
+    l31_coefficient = _calculate_l31_coefficient(
+        radial_elements=radial_elements,
+        f_trapped_particles=f_trapped_particles,
+        normalised_electron_collisionality=normalised_electron_collisionality,
+        zeff=n_charge_plasma_effective_profile,
+    )
+    l32_coefficient = _calculate_l32_coefficient(
+        radial_elements=radial_elements,
+        f_trapped_particles=f_trapped_particles,
+        zeff=n_charge_plasma_effective_profile,
+        normalised_electron_collisionality=normalised_electron_collisionality,
+    )
+    l34_coefficient = _calculate_l34_coefficient(
+        radial_elements=radial_elements,
+        f_trapped_particles=f_trapped_particles,
+        normalised_electron_collisionality=normalised_electron_collisionality,
+        zeff=n_charge_plasma_effective_profile,
+    )
+    alpha_0 = _calculate_alpha_0_coefficient(f_trapped_particles=f_trapped_particles)
+    alpha = _calculate_alpha_coefficient(
+        alpha_0=alpha_0,
+        f_trapped_particles=f_trapped_particles,
+        normalised_ion_collisionality=normalised_ion_collisionality,
+    )
 
-        f_cur_plasma_bootstrap, j_bootstrap_toroidal, q_profile = (
-            _integrate_sauter_current(
-                radial_elements=radial_elements,
-                nd_plasma_electron_profile=nd_plasma_electron_profile,
-                nd_plasma_ions_total_profile=nd_plasma_ions_total_profile,
-                temp_plasma_electron_profile_kev=temp_plasma_electron_profile_kev,
-                temp_plasma_ion_profile_kev=temp_plasma_ion_profile_kev,
-                b_plasma_toroidal_on_axis=b_plasma_toroidal_on_axis,
-                rmajor=rmajor,
-                r_area=r_area,
-                inverse_q=inverse_q,
-                r_horizontal=r_horizontal,
-                kappa_effective=kappa_effective,
-                l31_coefficient=l31_coefficient,
-                l32_coefficient=l32_coefficient,
-                l34_coefficient=l34_coefficient,
-                alpha=alpha,
-                dlogne_dr_area=dlogne_dr_area,
-                dlogte_dr_area=dlogte_dr_area,
-                dlogti_dr_area=dlogti_dr_area,
-                da=da,
-                plasma_current=plasma_current,
-            )
-        )
+    f_cur_plasma_bootstrap, j_bootstrap_toroidal, q_profile = _integrate_sauter_current(
+        radial_elements=radial_elements,
+        nd_plasma_electron_profile=nd_plasma_electron_profile,
+        nd_plasma_ions_total_profile=nd_plasma_ions_total_profile,
+        temp_plasma_electron_profile_kev=temp_plasma_electron_profile_kev,
+        temp_plasma_ion_profile_kev=temp_plasma_ion_profile_kev,
+        b_plasma_toroidal_on_axis=b_plasma_toroidal_on_axis,
+        rmajor=rmajor,
+        r_area=r_area,
+        inverse_q=inverse_q,
+        r_horizontal=r_horizontal,
+        kappa_effective=kappa_effective,
+        l31_coefficient=l31_coefficient,
+        l32_coefficient=l32_coefficient,
+        l34_coefficient=l34_coefficient,
+        alpha=alpha,
+        dlogne_dr_area=dlogne_dr_area,
+        dlogte_dr_area=dlogte_dr_area,
+        dlogti_dr_area=dlogti_dr_area,
+        da=da,
+        plasma_current=plasma_current,
+    )
 
-        return SauterBootstrapCurrentParams(
-            f_cur_plasma_bootstrap=f_cur_plasma_bootstrap,
-            j_bootstrap=j_bootstrap_toroidal,
-            f_trapped_particles=f_trapped_particles,
-            normalised_electron_collisionality=normalised_electron_collisionality,
-            normalised_ion_collisionality=normalised_ion_collisionality,
-            l31_coefficient=l31_coefficient,
-            l32_coefficient=l32_coefficient,
-            l34_coefficient=l34_coefficient,
-            alpha=alpha,
-            alpha_0=alpha_0,
-            q_profile=q_profile,
-            inverse_aspect=inverse_aspect,
-            sqrt_inverse_aspect=sqrt_inverse_aspect,
-        )
+    return SauterBootstrapCurrentParams(
+        f_cur_plasma_bootstrap=f_cur_plasma_bootstrap,
+        j_bootstrap=j_bootstrap_toroidal,
+        f_trapped_particles=f_trapped_particles,
+        normalised_electron_collisionality=normalised_electron_collisionality,
+        normalised_ion_collisionality=normalised_ion_collisionality,
+        l31_coefficient=l31_coefficient,
+        l32_coefficient=l32_coefficient,
+        l34_coefficient=l34_coefficient,
+        alpha=alpha,
+        alpha_0=alpha_0,
+        q_profile=q_profile,
+        inverse_aspect=inverse_aspect,
+        sqrt_inverse_aspect=sqrt_inverse_aspect,
+    )
