@@ -16,6 +16,7 @@ from process.core.exceptions import ProcessValueError
 from process.core.model import Model
 from process.data_structure.physics_variables import PlasmaIgnitionModel
 from process.models.engineering.pumping import CoolantType
+from process.models.physics import exhaust
 from process.models.physics.physics import Physics, rether
 from process.models.physics.physics import (
     _normalized_gyroradius as _stellarator_rho_star,
@@ -2852,7 +2853,7 @@ class Stellarator(Model):
             )
         )
         self.data.physics.f_p_plasma_separatrix_rad = (
-            self.physics.exhaust.calculate_radiation_fraction(
+            exhaust.calculate_radiation_fraction(
                 p_plasma_rad_mw=self.data.physics.p_plasma_rad_mw,
                 p_plasma_heating_mw=self.data.physics.p_plasma_heating_total_mw,
             )

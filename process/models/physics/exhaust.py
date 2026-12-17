@@ -1,9 +1,12 @@
 """Module for plasma exhaust calculations and analysis."""
 
 import logging
+import operator
 from dataclasses import dataclass
 
-import numpy as np
+import jax
+import jax.numpy as jnp
+from jax import lax
 
 from process.core import constants
 from process.core import process_output as po
@@ -14,6 +17,7 @@ from process.data_structure.stellarator_variables import StellaratorModel
 logger = logging.getLogger(__name__)
 
 
+@jax.tree_util.register_dataclass
 @dataclass
 class DivertorSeparatrixPowerSplits:
     """Dataclass to hold the power splits to the divertor targets."""
@@ -37,7 +41,8 @@ class DivertorSeparatrixPowerSplits:
     """Fraction of total separatrix power to outboard upper divertor target"""
 
 
-def _separatrix_power(
+@jax.jit
+def separatrix_power(
     f_p_alpha_plasma_deposited: float,
     p_alpha_total_mw: float,
     p_non_alpha_charged_mw: float,
@@ -77,7 +82,8 @@ def _separatrix_power(
     )
 
 
-def _psep_over_r_metric(p_plasma_separatrix_mw: float, rmajor: float) -> float:
+@jax.jit
+def psep_over_r_metric(p_plasma_separatrix_mw: float, rmajor: float) -> float:
     """
     Calculate the power crossing the separatrix per unit major radius (Pₛₑₚ / R₀).
 
@@ -96,7 +102,8 @@ def _psep_over_r_metric(p_plasma_separatrix_mw: float, rmajor: float) -> float:
     return p_plasma_separatrix_mw / rmajor
 
 
-def _eu_demo_re_attachment_metric(
+@jax.jit
+def calculate_eu_demo_re_attachment_metric(
     p_plasma_separatrix_mw: float,
     b_plasma_toroidal_on_axis: float,
     q95: float,
@@ -139,7 +146,17 @@ def _eu_demo_re_attachment_metric(
     return (p_plasma_separatrix_mw * b_plasma_toroidal_on_axis) / (q95 * aspect * rmajor)
 
 
-def _radiation_fraction(p_plasma_rad_mw: float, p_plasma_heating_mw: float) -> float:
+def _p_plasma_heating_0(*_):
+    jax.debug.callback(
+        lambda: logger.warning(
+            "Total plasma heating power is zero, cannot calculate radiation fraction."
+        )
+    )
+    return 0.0
+
+
+@jax.jit
+def radiation_fraction(p_plasma_rad_mw: float, p_plasma_heating_mw: float) -> float:
     """
     Calculate the radiation fraction of the plasma.
 
@@ -155,10 +172,13 @@ def _radiation_fraction(p_plasma_rad_mw: float, p_plasma_heating_mw: float) -> f
     float
         Radiation fraction of the plasma. Returns 0.0 when the heating power is zero.
     """
-    if p_plasma_heating_mw == 0:
-        return 0.0
-
-    return p_plasma_rad_mw / p_plasma_heating_mw
+    return lax.cond(
+        p_plasma_heating_mw == 0.0,  # noqa: RUF069
+        _p_plasma_heating_0,
+        operator.truediv,
+        p_plasma_rad_mw,
+        p_plasma_heating_mw,
+    )
 
 
 class PlasmaExhaust(Model):
@@ -240,40 +260,6 @@ class PlasmaExhaust(Model):
         po.oblnkl(self.outfile)
         po.ocmmnt(self.outfile, "----------------------------")
         self.output_brunner_divertor_power_splits()
-
-    @staticmethod
-    def calculate_eu_demo_re_attachment_metric(
-        p_plasma_separatrix_mw: float,
-        b_plasma_toroidal_on_axis: float,
-        q95: float,
-        aspect: float,
-        rmajor: float,
-    ) -> float:
-        """Calculate the EU DEMO re-attachment metric (PₛₑₚBₜ / q₉₅AR₀) [MWT/m].
-
-        Compatibility wrapper for `_eu_demo_re_attachment_metric`.
-        """
-        return _eu_demo_re_attachment_metric(
-            p_plasma_separatrix_mw, b_plasma_toroidal_on_axis, q95, aspect, rmajor
-        )
-
-    @staticmethod
-    def calculate_radiation_fraction(
-        p_plasma_rad_mw: float, p_plasma_heating_mw: float
-    ) -> float:
-        """
-        Calculate the radiation fraction of the plasma.
-
-        Logs a warning and returns 0.0 when the heating power is zero. The warning
-        stays here so that existing callers keep the same effect. Compatibility
-        wrapper for `_radiation_fraction`.
-        """
-        if p_plasma_heating_mw == 0:
-            logger.warning(
-                "Total plasma heating power is zero, "
-                "cannot calculate radiation fraction."
-            )
-        return _radiation_fraction(p_plasma_rad_mw, p_plasma_heating_mw)
 
     def output_brunner_divertor_power_splits(self):
         """Output the Brunner divertor power splits to the output file."""
@@ -381,7 +367,8 @@ class PlasmaExhaust(Model):
                         po.ovarre(self.outfile, desc, var, val, "OP ")
 
 
-def calculate_brunner_divertor_power_splits(
+@jax.jit
+def brunner_divertor_power_splits(
     dr_outboard_midplane_sep: float,
     len_plasma_sol_outboard_power_decay: float,
     len_plasma_sol_inboard_power_decay: float,
@@ -427,17 +414,17 @@ def calculate_brunner_divertor_power_splits(
     # Fractions of total outboard power going to each target
     # Outboard lower divertor
     f_p_outboard_lower = 1 / (
-        1 + np.exp(dr_outboard_midplane_sep / len_plasma_sol_outboard_power_decay)
+        1 + jnp.exp(dr_outboard_midplane_sep / len_plasma_sol_outboard_power_decay)
     )
 
     # Outboard upper divertor
     f_p_outboard_upper = 1 / (
-        1 + np.exp(-dr_outboard_midplane_sep / len_plasma_sol_outboard_power_decay)
+        1 + jnp.exp(-dr_outboard_midplane_sep / len_plasma_sol_outboard_power_decay)
     )
 
     # Fractions of the total inboard power going to each target
     f_p_inboard_lower = 1 / (
-        1 + np.exp(dr_outboard_midplane_sep / (len_plasma_sol_inboard_power_decay))
+        1 + jnp.exp(dr_outboard_midplane_sep / (len_plasma_sol_inboard_power_decay))
     )
 
     f_p_total_inboard = f_p_inner_sep_0 + (f_p_inner_sep_0 - f_p_inner_sep_infinity) * (
@@ -446,7 +433,7 @@ def calculate_brunner_divertor_power_splits(
             2.0
             / (
                 1.0
-                + np.exp(
+                + jnp.exp(
                     -(
                         (dr_outboard_midplane_sep / len_plasma_sol_outboard_power_decay)
                         ** 2

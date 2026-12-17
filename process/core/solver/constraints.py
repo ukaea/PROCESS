@@ -14,8 +14,8 @@ from process.core.exceptions import ProcessError, ProcessValueError
 from process.data_structure.build_variables import TFCSRadialConfiguration
 from process.data_structure.physics_variables import ConfinementRadiationLossModel
 from process.data_structure.stellarator_variables import StellaratorModel
+from process.models.physics import exhaust
 from process.models.physics.density_limit import DensityLimitModel
-from process.models.physics.exhaust import PlasmaExhaust
 from process.models.physics.physics import (
     BetaComponentLimits,
     PlasmaBeta,
@@ -1506,14 +1506,12 @@ def constraint_equation_68(constraint_registration, data):
         fixed safety factor q at 95% flux surface
     """
     if data.constraints.i_q95_fixed == 1:
-        p_div_bt_q_aspect_rmajor_mw = (
-            PlasmaExhaust.calculate_eu_demo_re_attachment_metric(
-                p_plasma_separatrix_mw=data.physics.p_plasma_separatrix_mw,
-                b_plasma_toroidal_on_axis=data.physics.b_plasma_toroidal_on_axis,
-                q95=data.constraints.q95_fixed,
-                aspect=data.physics.aspect,
-                rmajor=data.physics.rmajor,
-            )
+        p_div_bt_q_aspect_rmajor_mw = exhaust.calculate_eu_demo_re_attachment_metric(
+            p_plasma_separatrix_mw=data.physics.p_plasma_separatrix_mw,
+            b_plasma_toroidal_on_axis=data.physics.b_plasma_toroidal_on_axis,
+            q95=data.constraints.q95_fixed,
+            aspect=data.physics.aspect,
+            rmajor=data.physics.rmajor,
         )
         return leq(
             (p_div_bt_q_aspect_rmajor_mw),

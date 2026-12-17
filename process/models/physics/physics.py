@@ -20,16 +20,16 @@ from process.data_structure.physics_variables import (
     PlasmaIgnitionModel,
 )
 from process.data_structure.stellarator_variables import StellaratorModel
-from process.models.physics import impurity_radiation
+from process.models.physics import exhaust, impurity_radiation
 from process.models.physics.bootstrap_current import BootstrapCurrentFractionModel
 from process.models.physics.current_drive import (
     CurrentDriveMethodType,
     CurrentDriveModel,
 )
 from process.models.physics.exhaust import (
-    _psep_over_r_metric,
-    _separatrix_power,
-    calculate_brunner_divertor_power_splits,
+    brunner_divertor_power_splits,
+    psep_over_r_metric,
+    separatrix_power,
 )
 from process.models.physics.plasma_profiles import (
     _parabolic_density_weighted_temperature_factor as _parabolic_profile_factor,
@@ -1692,7 +1692,7 @@ class Physics(Model):
             else 0.0
         )
 
-        self.data.physics.p_plasma_separatrix_mw = _separatrix_power(
+        self.data.physics.p_plasma_separatrix_mw = separatrix_power(
             f_p_alpha_plasma_deposited=self.data.physics.f_p_alpha_plasma_deposited,
             p_alpha_total_mw=self.data.physics.p_alpha_total_mw,
             p_non_alpha_charged_mw=self.data.physics.p_non_alpha_charged_mw,
@@ -1701,13 +1701,13 @@ class Physics(Model):
             p_plasma_rad_mw=self.data.physics.p_plasma_rad_mw,
         )
 
-        self.data.physics.p_plasma_separatrix_rmajor_mw = _psep_over_r_metric(
+        self.data.physics.p_plasma_separatrix_rmajor_mw = psep_over_r_metric(
             p_plasma_separatrix_mw=self.data.physics.p_plasma_separatrix_mw,
             rmajor=self.data.physics.rmajor,
         )
 
         self.data.physics.p_div_bt_q_aspect_rmajor_mw = (
-            self.exhaust.calculate_eu_demo_re_attachment_metric(
+            exhaust.calculate_eu_demo_re_attachment_metric(
                 p_plasma_separatrix_mw=self.data.physics.p_plasma_separatrix_mw,
                 b_plasma_toroidal_on_axis=self.data.physics.b_plasma_toroidal_on_axis,
                 q95=self.data.physics.q95,
@@ -1903,7 +1903,7 @@ class Physics(Model):
             _separatrix_radial_separation(self.data.physics.f_p_div_lower_separatrix)
         )
 
-        div_power_plits = calculate_brunner_divertor_power_splits(
+        div_power_plits = brunner_divertor_power_splits(
             dr_outboard_midplane_sep=self.data.physics.dr_plasma_outboard_midplane_separatrix_separation,
             len_plasma_sol_outboard_power_decay=self.data.physics.len_sol_outboard_power_decay,
             len_plasma_sol_inboard_power_decay=self.data.physics.len_sol_inboard_power_decay,
@@ -1958,11 +1958,9 @@ class Physics(Model):
                 p_hcd_injected_total_mw=self.data.current_drive.p_hcd_injected_total_mw,
             )
         )
-        self.data.physics.f_p_plasma_separatrix_rad = (
-            self.exhaust.calculate_radiation_fraction(
-                p_plasma_rad_mw=self.data.physics.p_plasma_rad_mw,
-                p_plasma_heating_mw=self.data.physics.p_plasma_heating_total_mw,
-            )
+        self.data.physics.f_p_plasma_separatrix_rad = exhaust.radiation_fraction(
+            p_plasma_rad_mw=self.data.physics.p_plasma_rad_mw,
+            p_plasma_heating_mw=self.data.physics.p_plasma_heating_total_mw,
         )
 
         self.data.physics.rad_fraction_total = _total_radiation_fraction(

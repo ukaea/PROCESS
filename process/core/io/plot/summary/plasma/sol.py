@@ -11,7 +11,7 @@ from process.core.io.plot.summary.constants import PLASMA_COLOUR
 from process.core.io.plot.summary.plasma.physics import plot_plasma
 from process.data_structure.divertor_variables import DivertorFluxExpansionModel
 from process.data_structure.physics_variables import OutboardSOLPowerDecayLengthModel
-from process.models.physics.exhaust import calculate_brunner_divertor_power_splits
+from process.models.physics.exhaust import brunner_divertor_power_splits
 from process.models.physics.scrape_off_layer import ScrapeOffLayer
 
 if TYPE_CHECKING:
@@ -301,7 +301,7 @@ def plot_brunner_divertor_power_split_comparison_stackplot(
     f_p_outboard_upper = np.zeros_like(dr_sep_values)
 
     for idx, dr_sep in enumerate(dr_sep_values):
-        div_power_splits = calculate_brunner_divertor_power_splits(
+        div_power_splits = brunner_divertor_power_splits(
             dr_outboard_midplane_sep=dr_sep,
             len_plasma_sol_outboard_power_decay=len_plasma_sol_outboard_pd,
             len_plasma_sol_inboard_power_decay=len_plasma_sol_inboard_pd,
