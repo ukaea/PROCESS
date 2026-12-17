@@ -3482,7 +3482,7 @@ def _cs_filaments(
 
     Raises
     ------
-    IndexError
+    ValueError
         If the mirrored filaments exceed the allocated filament slots.
     """
     r_pf_cs_current_filaments = np.zeros(NFIXMX)
@@ -3492,7 +3492,7 @@ def _cs_filaments(
     n = n_cs_current_filaments
     if n > 0:
         if 2 * n > NFIXMX:
-            raise IndexError("Too many CS current filaments")
+            raise ValueError("Too many CS current filaments")
 
         r_pf_cs_current_filaments[: 2 * n] = r_cs_middle
         z = (z_cs_inside_half / n) * (np.arange(n) + 0.5)

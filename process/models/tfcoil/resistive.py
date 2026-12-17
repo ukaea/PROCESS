@@ -15,12 +15,6 @@ EPS = np.finfo(1.0).eps
 
 
 @numba.njit(cache=True)
-def _uniform_trapezoid(values: np.ndarray, step: float) -> float:
-    """Integrate equally spaced samples using the trapezoidal rule."""
-    return 0.5 * step * (values[0] + values[-1] + 2.0 * np.sum(values[1:-1]))
-
-
-@numba.njit(cache=True)
 def _cpost(
     r_tf_inboard_in,
     r_tf_inboard_out,
@@ -169,11 +163,11 @@ def _cpost(
     yy_gr_ins = np.pi * ((r + gr_ins_th) ** 2 - r**2) + wedge_ground_area
     yy_casout = np.pi * ((r + gr_ins_th + cas_out_th) ** 2 - (r + gr_ins_th) ** 2)
 
-    sum1 = _uniform_trapezoid(yy_cond, dz)
-    sum2 = _uniform_trapezoid(1.0 / yy_cond, dz)
-    sum3 = _uniform_trapezoid(yy_ins, dz)
-    sum4 = _uniform_trapezoid(yy_casout, dz)
-    sum5 = _uniform_trapezoid(yy_gr_ins, dz)
+    sum1 = np.trapezoid(yy_cond, dx=dz)
+    sum2 = np.trapezoid(1.0 / yy_cond, dx=dz)
+    sum3 = np.trapezoid(yy_ins, dx=dz)
+    sum4 = np.trapezoid(yy_casout, dx=dz)
+    sum5 = np.trapezoid(yy_gr_ins, dx=dz)
 
     # Turn insulation layer cross section at CP top  [m2]
     a_cp_ins = (
