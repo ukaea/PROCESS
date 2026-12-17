@@ -10,7 +10,6 @@ from typing import TYPE_CHECKING
 
 import jax
 import jax.numpy as jnp
-import numpy as np
 import quadax
 import scipy
 from jax import lax
@@ -1310,7 +1309,7 @@ class PlasmaBootstrapCurrent(Model):
             model = BootstrapCurrentFractionModel(
                 int(self.data.physics.i_bootstrap_current)
             )
-            self.data.current_drive.f_c_plasma_bootstrap = np.asarray(
+            self.data.current_drive.f_c_plasma_bootstrap = (
                 self.get_bootstrap_current_fraction_value(model)
             )
         except ValueError:

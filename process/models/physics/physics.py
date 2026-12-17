@@ -2340,7 +2340,6 @@ class Physics(Model):
         # ======================================================================
 
     @staticmethod
-    @nb.njit(cache=True)
     def phyaux(
         aspect: float,
         nd_plasma_fuel_ions_vol_avg: float,
@@ -4167,7 +4166,6 @@ def _calculate_beta_norm_max_tholerus(
     )
 
 
-@nb.njit(cache=True)
 def _calculate_beta_norm_max_stambaugh(
     f_c_plasma_bootstrap: float, kappa: float, aspect: float
 ) -> float:
@@ -4916,7 +4914,6 @@ class PlasmaBeta(Model):
         )
 
     @staticmethod
-    @nb.njit(cache=True)
     def calculate_beta_norm_max_stambaugh(
         f_c_plasma_bootstrap: float, kappa: float, aspect: float
     ) -> float:
