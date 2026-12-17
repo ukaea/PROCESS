@@ -30,7 +30,8 @@ dependencies = [
     "seaborn>=0.12.2",
     "tabulate",
     "pyyaml",  # just used for mfile yml outputting
-    "jax"
+    "jax",
+    "quadax",
    ]
 keywords = ['fusion', 'optimisation']
 classifiers = [

@@ -10,6 +10,7 @@ from typing import TYPE_CHECKING
 
 import jax
 import jax.numpy as jnp
+import quadax
 import scipy
 from jax import lax
 
@@ -1073,22 +1074,23 @@ def bootstrap_fraction_nevins(
         b_plasma_toroidal_on_axis,
     )
 
-    minor_radius_domain = jnp.linspace(0.0, 1.0, num=10000)
-    integrand = _nevins_integral(
-        minor_radius_domain,
-        nd_plasma_electrons_vol_avg,
-        te,
-        b_plasma_toroidal_on_axis,
-        rminor,
-        rmajor,
-        zeff,
-        alphat,
-        alphan,
-        q0,
-        q95,
-        beta_toroidal,
+    ainteg, _ = quadax.quadgk(
+        lambda y: _nevins_integral(
+            y,
+            nd_plasma_electrons_vol_avg,
+            te,
+            b_plasma_toroidal_on_axis,
+            rminor,
+            rmajor,
+            zeff,
+            alphat,
+            alphan,
+            q0,
+            q95,
+            beta_toroidal,
+        ),
+        [0, 1.0],
     )
-    ainteg = jnp.trapezoid(x=minor_radius_domain, y=integrand)
 
     # Calculate bootstrap current and fraction
 
