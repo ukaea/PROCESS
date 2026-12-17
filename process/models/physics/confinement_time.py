@@ -1674,19 +1674,21 @@ def menard_nstx_petty08_hybrid_confinement_time(
     prefer_petty08 = hybrid_prefers_petty08(aspect)
     prefer_nstx = hybrid_prefers_nstx(aspect)
 
-    petty08 = lax.cond(prefer_nstx, lambda: 0.0, lambda: petty08)
-    menard_nstx = lax.cond(prefer_petty08, lambda: 0.0, lambda: menard_nstx)
+    petty08 = lax.cond(prefer_nstx, lambda *_: 0.0, lambda p: p, petty08)
+    menard_nstx = lax.cond(prefer_petty08, lambda *_: 0.0, lambda m: m, menard_nstx)
 
     # If either is prefered, the other will have been zero'd by the above conditions
     # so we add them without weight
     # If neither is prefered, weight them accordingly
     return lax.cond(
         prefer_petty08 | prefer_nstx,
-        lambda *_: petty08 + menard_nstx,
-        lambda a: (
-            apply_confinement_factor(hybrid_nstx_weight(a), menard_nstx)
-            + apply_confinement_factor(hybrid_petty08_weight(a), petty08)
+        lambda nstx, petty, *_: petty + nstx,
+        lambda nstx, petty, a: (
+            apply_confinement_factor(hybrid_nstx_weight(a), nstx)
+            + apply_confinement_factor(hybrid_petty08_weight(a), petty)
         ),
+        menard_nstx,
+        petty08,
         aspect,
     )
 
