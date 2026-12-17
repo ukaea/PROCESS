@@ -13,7 +13,9 @@ import logging
 from enum import IntEnum, unique
 from types import DynamicClassAttribute
 
-import numpy as np
+import jax
+import jax.numpy as jnp
+from jax import lax
 
 from process.core import constants
 from process.core import process_output as po
@@ -62,6 +64,7 @@ class DensityLimitModel(IntEnum):
         return self._full_name_
 
 
+@jax.jit
 def _p_perp(p_plasma_separatrix_mw: float, a_plasma_surface: float) -> float:
     """
     Calculate the power per unit area crossing the plasma edge.
@@ -81,6 +84,7 @@ def _p_perp(p_plasma_separatrix_mw: float, a_plasma_surface: float) -> float:
     return p_plasma_separatrix_mw / a_plasma_surface
 
 
+@jax.jit
 def _asdex_density_limit(
     p_perp: float,
     b_plasma_toroidal_on_axis: float,
@@ -119,6 +123,7 @@ def _asdex_density_limit(
     ) / prn1
 
 
+@jax.jit
 def _borrass_iter_i_density_limit(
     p_perp: float,
     b_plasma_toroidal_on_axis: float,
@@ -157,6 +162,7 @@ def _borrass_iter_i_density_limit(
     ) / prn1
 
 
+@jax.jit
 def _borrass_iter_ii_density_limit(
     p_perp: float,
     b_plasma_toroidal_on_axis: float,
@@ -195,6 +201,7 @@ def _borrass_iter_ii_density_limit(
     ) / prn1
 
 
+@jax.jit
 def _jet_edge_radiation_density_limit(
     zeff: float, p_hcd_injected_total_mw: float, prn1: float, qcyl: float
 ) -> float:
@@ -224,11 +231,18 @@ def _jet_edge_radiation_density_limit(
     AEA FUS 172, 1992
     """
     denom = (zeff - 1.0) * (1.0 - 4.0 / (3.0 * qcyl))
-    if denom <= 0.0:
-        return 0.0
-    return (1.0e20 * np.sqrt(p_hcd_injected_total_mw / denom)) / prn1
+
+    return lax.cond(
+        denom <= 0.0,
+        lambda *_: 0.0,
+        lambda p, d, pr: (1.0e20 * jnp.sqrt(p / d)) / pr,
+        p_hcd_injected_total_mw,
+        denom,
+        prn1,
+    )
 
 
+@jax.jit
 def _jet_simple_density_limit(
     b_plasma_toroidal_on_axis: float,
     p_plasma_separatrix_mw: float,
@@ -260,10 +274,11 @@ def _jet_simple_density_limit(
     AEA FUS 172, 1992
     """
     return (
-        0.237e20 * b_plasma_toroidal_on_axis * np.sqrt(p_plasma_separatrix_mw) / rmajor
+        0.237e20 * b_plasma_toroidal_on_axis * jnp.sqrt(p_plasma_separatrix_mw) / rmajor
     ) / prn1
 
 
+@jax.jit
 def _hugill_murakami_density_limit(
     b_plasma_toroidal_on_axis: float, rmajor: float, qcyl: float
 ) -> float:
@@ -291,6 +306,7 @@ def _hugill_murakami_density_limit(
     return 3.0e20 * b_plasma_toroidal_on_axis / (rmajor * qcyl)
 
 
+@jax.jit
 def _greenwald_density_limit(c_plasma: float, rminor: float) -> float:
     """
     Calculate the Greenwald density limit (n_GW).
@@ -321,9 +337,10 @@ def _greenwald_density_limit(c_plasma: float, rminor: float) -> float:
     Plasma Physics and Controlled Fusion, vol. 44, no. 8, pp. R27-R53, Jul. 2002,
     doi: https://doi.org/10.1088/0741-3335/44/8/201.
     """
-    return 1.0e14 * c_plasma / (np.pi * rminor**2)
+    return 1.0e14 * c_plasma / (jnp.pi * rminor**2)
 
 
+@jax.jit
 def _asdex_new_density_limit(
     p_hcd_injected_total_mw: float, c_plasma: float, q95: float, prn1: float
 ) -> float:
@@ -421,7 +438,7 @@ class PlasmaDensityLimit(Model):
 
     @staticmethod
     def get_density_limit_value(
-        model: DensityLimitModel, nd_plasma_electron_max_array: np.ndarray
+        model: DensityLimitModel, nd_plasma_electron_max_array: jnp.ndarray
     ) -> float:
         """
         Get the density limit value (n_e_max) for the specified model.
@@ -431,7 +448,7 @@ class PlasmaDensityLimit(Model):
         model : DensityLimitModel
             The density limit model type.
 
-        nd_plasma_electron_max_array : np.ndarray
+        nd_plasma_electron_max_array : jnp.ndarray
             Array of plasma electron density upper limits values [/m3].
 
         Returns
@@ -451,107 +468,6 @@ class PlasmaDensityLimit(Model):
         }
         return model_map[model]
 
-    # Compatibility wrappers: the calculations live in the module-level kernels above.
-
-    @staticmethod
-    def calculate_asdex_density_limit(
-        p_perp: float,
-        b_plasma_toroidal_on_axis: float,
-        q95: float,
-        rmajor: float,
-        prn1: float,
-    ) -> float:
-        """Calculate the ASDEX density limit (see _asdex_density_limit)."""
-        return _asdex_density_limit(
-            p_perp=p_perp,
-            b_plasma_toroidal_on_axis=b_plasma_toroidal_on_axis,
-            q95=q95,
-            rmajor=rmajor,
-            prn1=prn1,
-        )
-
-    @staticmethod
-    def calculate_borrass_iter_i_density_limit(
-        p_perp: float,
-        b_plasma_toroidal_on_axis: float,
-        q95: float,
-        rmajor: float,
-        prn1: float,
-    ) -> float:
-        """Calculate the Borrass ITER I density limit (kernel wrapper)."""
-        return _borrass_iter_i_density_limit(
-            p_perp=p_perp,
-            b_plasma_toroidal_on_axis=b_plasma_toroidal_on_axis,
-            q95=q95,
-            rmajor=rmajor,
-            prn1=prn1,
-        )
-
-    @staticmethod
-    def calculate_borrass_iter_ii_density_limit(
-        p_perp: float,
-        b_plasma_toroidal_on_axis: float,
-        q95: float,
-        rmajor: float,
-        prn1: float,
-    ) -> float:
-        """Calculate the Borrass ITER II density limit (kernel wrapper)."""
-        return _borrass_iter_ii_density_limit(
-            p_perp=p_perp,
-            b_plasma_toroidal_on_axis=b_plasma_toroidal_on_axis,
-            q95=q95,
-            rmajor=rmajor,
-            prn1=prn1,
-        )
-
-    @staticmethod
-    def calculate_jet_edge_radiation_density_limit(
-        zeff: float, p_hcd_injected_total_mw: float, prn1: float, qcyl: float
-    ) -> float:
-        """Calculate the JET edge radiation density limit (kernel wrapper)."""
-        return _jet_edge_radiation_density_limit(
-            zeff=zeff,
-            p_hcd_injected_total_mw=p_hcd_injected_total_mw,
-            prn1=prn1,
-            qcyl=qcyl,
-        )
-
-    @staticmethod
-    def calculate_jet_simple_density_limit(
-        b_plasma_toroidal_on_axis: float,
-        p_plasma_separatrix_mw: float,
-        rmajor: float,
-        prn1: float,
-    ) -> float:
-        """Calculate the JET simple density limit (see _jet_simple_density_limit)."""
-        return _jet_simple_density_limit(
-            b_plasma_toroidal_on_axis=b_plasma_toroidal_on_axis,
-            p_plasma_separatrix_mw=p_plasma_separatrix_mw,
-            rmajor=rmajor,
-            prn1=prn1,
-        )
-
-    @staticmethod
-    def calculate_hugill_murakami_density_limit(
-        b_plasma_toroidal_on_axis: float, rmajor: float, qcyl: float
-    ) -> float:
-        """Calculate the Hugill-Murakami density limit (kernel wrapper)."""
-        return _hugill_murakami_density_limit(
-            b_plasma_toroidal_on_axis=b_plasma_toroidal_on_axis, rmajor=rmajor, qcyl=qcyl
-        )
-
-    @staticmethod
-    def calculate_asdex_new_density_limit(
-        p_hcd_injected_total_mw: float, c_plasma: float, q95: float, prn1: float
-    ) -> float:
-        """Calculate the ASDEX Upgrade new density limit (kernel wrapper)."""
-        return _asdex_new_density_limit(
-            p_hcd_injected_total_mw=p_hcd_injected_total_mw,
-            c_plasma=c_plasma,
-            q95=q95,
-            prn1=prn1,
-        )
-
     @staticmethod
     def calculate_density_limit(
         b_plasma_toroidal_on_axis: float,
@@ -566,7 +482,7 @@ class PlasmaDensityLimit(Model):
         rminor: float,
         a_plasma_surface: float,
         zeff: float,
-    ) -> tuple[np.ndarray, float]:
+    ) -> tuple[jnp.ndarray, float]:
         """
         Calculate the density limit using various models.
 
@@ -631,94 +547,81 @@ class PlasmaDensityLimit(Model):
             i_density_limit = DensityLimitModel(i_density_limit)
         except ValueError as e:
             raise ProcessValueError from e
-        nd_plasma_electron_max_array = np.empty((8,))
 
         # Power per unit area crossing the plasma edge
         # (excludes radiation and neutrons)
 
         p_perp = _p_perp(p_plasma_separatrix_mw, a_plasma_surface)
 
-        # Old ASDEX density limit formula
-        # This applies to the density at the plasma edge, so must be scaled
-        # to give the density limit applying to the average plasma density.
-
-        nd_plasma_electron_max_array[0] = _asdex_density_limit(
-            p_perp=p_perp,
-            b_plasma_toroidal_on_axis=b_plasma_toroidal_on_axis,
-            q95=q95,
-            rmajor=rmajor,
-            prn1=prn1,
-        )
-
-        # Borrass density limit model for ITER (I)
-        # This applies to the density at the plasma edge, so must be scaled
-        # to give the density limit applying to the average plasma density.
-        # Borrass et al, ITER-TN-PH-9-6 (1989)
-
-        nd_plasma_electron_max_array[1] = _borrass_iter_i_density_limit(
-            p_perp=p_perp,
-            b_plasma_toroidal_on_axis=b_plasma_toroidal_on_axis,
-            q95=q95,
-            rmajor=rmajor,
-            prn1=prn1,
-        )
-
-        # Borrass density limit model for ITER (II)
-        # This applies to the density at the plasma edge, so must be scaled
-        # to give the density limit applying to the average plasma density.
-        # This formula is (almost) identical to that in the original routine
-        # denlim (now deleted).
-
-        nd_plasma_electron_max_array[2] = _borrass_iter_ii_density_limit(
-            p_perp=p_perp,
-            b_plasma_toroidal_on_axis=b_plasma_toroidal_on_axis,
-            q95=q95,
-            rmajor=rmajor,
-            prn1=prn1,
-        )
-
-        # JET edge radiation density limit model
-        # This applies to the density at the plasma edge, so must be scaled
-        # to give the density limit applying to the average plasma density.
-        # qcyl=qstar here, but literature is not clear.
-
-        nd_plasma_electron_max_array[3] = _jet_edge_radiation_density_limit(
-            zeff=zeff,
-            p_hcd_injected_total_mw=p_hcd_injected_total_mw,
-            prn1=prn1,
-            qcyl=qcyl,
-        )
-
-        # JET simplified density limit model
-        # This applies to the density at the plasma edge, so must be scaled
-        # to give the density limit applying to the average plasma density.
-
-        nd_plasma_electron_max_array[4] = _jet_simple_density_limit(
-            b_plasma_toroidal_on_axis=b_plasma_toroidal_on_axis,
-            p_plasma_separatrix_mw=p_plasma_separatrix_mw,
-            rmajor=rmajor,
-            prn1=prn1,
-        )
-
-        # Hugill-Murakami M.q limit
-        # qcyl=qstar here, which is okay according to the literature
-
-        nd_plasma_electron_max_array[5] = _hugill_murakami_density_limit(
-            b_plasma_toroidal_on_axis=b_plasma_toroidal_on_axis, rmajor=rmajor, qcyl=qcyl
-        )
-
-        # Greenwald limit
-
-        nd_plasma_electron_max_array[6] = _greenwald_density_limit(
-            c_plasma=plasma_current, rminor=rminor
-        )
-
-        nd_plasma_electron_max_array[7] = _asdex_new_density_limit(
-            p_hcd_injected_total_mw=p_hcd_injected_total_mw,
-            c_plasma=plasma_current,
-            q95=q95,
-            prn1=prn1,
-        )
+        nd_plasma_electron_max_array = [
+            # Old ASDEX density limit formula
+            # This applies to the density at the plasma edge, so must be scaled
+            # to give the density limit applying to the average plasma density.
+            _asdex_density_limit(
+                p_perp=p_perp,
+                b_plasma_toroidal_on_axis=b_plasma_toroidal_on_axis,
+                q95=q95,
+                rmajor=rmajor,
+                prn1=prn1,
+            ),
+            # Borrass density limit model for ITER (I)
+            # This applies to the density at the plasma edge, so must be scaled
+            # to give the density limit applying to the average plasma density.
+            # Borrass et al, ITER-TN-PH-9-6 (1989)
+            _borrass_iter_i_density_limit(
+                p_perp=p_perp,
+                b_plasma_toroidal_on_axis=b_plasma_toroidal_on_axis,
+                q95=q95,
+                rmajor=rmajor,
+                prn1=prn1,
+            ),
+            # Borrass density limit model for ITER (II)
+            # This applies to the density at the plasma edge, so must be scaled
+            # to give the density limit applying to the average plasma density.
+            # This formula is (almost) identical to that in the original routine
+            # denlim (now deleted).
+            _borrass_iter_ii_density_limit(
+                p_perp=p_perp,
+                b_plasma_toroidal_on_axis=b_plasma_toroidal_on_axis,
+                q95=q95,
+                rmajor=rmajor,
+                prn1=prn1,
+            ),
+            # JET edge radiation density limit model
+            # This applies to the density at the plasma edge, so must be scaled
+            # to give the density limit applying to the average plasma density.
+            # qcyl=qstar here, but literature is not clear.
+            _jet_edge_radiation_density_limit(
+                zeff=zeff,
+                p_hcd_injected_total_mw=p_hcd_injected_total_mw,
+                prn1=prn1,
+                qcyl=qcyl,
+            ),
+            # JET simplified density limit model
+            # This applies to the density at the plasma edge, so must be scaled
+            # to give the density limit applying to the average plasma density.
+            _jet_simple_density_limit(
+                b_plasma_toroidal_on_axis=b_plasma_toroidal_on_axis,
+                p_plasma_separatrix_mw=p_plasma_separatrix_mw,
+                rmajor=rmajor,
+                prn1=prn1,
+            ),
+            # Hugill-Murakami M.q limit
+            # qcyl=qstar here, which is okay according to the literature
+            _hugill_murakami_density_limit(
+                b_plasma_toroidal_on_axis=b_plasma_toroidal_on_axis,
+                rmajor=rmajor,
+                qcyl=qcyl,
+            ),
+            # Greenwald limit
+            _greenwald_density_limit(c_plasma=plasma_current, rminor=rminor),
+            _asdex_new_density_limit(
+                p_hcd_injected_total_mw=p_hcd_injected_total_mw,
+                c_plasma=plasma_current,
+                q95=q95,
+                prn1=prn1,
+            ),
+        ]
 
         # Enforce the chosen density limit
 

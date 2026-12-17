@@ -4119,7 +4119,6 @@ def _calculate_beta_norm_max_menard(eps: float) -> float:
     return 3.12 + 3.5 * eps**1.7
 
 
-@nb.njit(cache=True)
 def _calculate_beta_norm_max_tholerus(
     c_beta: float, pres_plasma_on_axis: float, pres_plasma_vol_avg: float
 ) -> float:
@@ -4904,7 +4903,6 @@ class PlasmaBeta(Model):
         return _calculate_beta_norm_max_menard(eps)
 
     @staticmethod
-    @nb.njit(cache=True)
     def calculate_beta_norm_max_tholerus(
         c_beta: float, pres_plasma_on_axis: float, pres_plasma_vol_avg: float
     ) -> float:
