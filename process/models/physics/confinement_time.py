@@ -3,7 +3,9 @@
 import logging
 from dataclasses import dataclass
 
-import numpy as np
+import jax
+import jax.numpy as jnp
+from jax import lax
 from scipy.optimize import root_scalar
 
 from process.core import constants
@@ -23,6 +25,7 @@ from process.models.physics.plasma_geometry import iter_physics_basis_elongation
 logger = logging.getLogger(__name__)
 
 
+@jax.jit
 def _plasma_heating_power(
     f_p_alpha_plasma_deposited: float,
     p_alpha_total_mw: float,
@@ -37,6 +40,7 @@ def _plasma_heating_power(
     )
 
 
+@jax.jit
 def _add_auxiliary_heating(
     p_plasma_heating_mw: float, p_hcd_injected_total_mw: float
 ) -> float:
@@ -44,11 +48,13 @@ def _add_auxiliary_heating(
     return p_plasma_heating_mw + p_hcd_injected_total_mw
 
 
+@jax.jit
 def _floor_loss_power(p_plasma_loss_mw: float) -> float:
     """Apply the 1 kW lower bound to the loss power in MW."""
-    return max(p_plasma_loss_mw, 1.0e-3)
+    return jnp.maximum(p_plasma_loss_mw, 1.0e-3)
 
 
+@jax.jit
 def _loss_power_after_radiation(
     p_plasma_heating_mw: float, pden_radiation_mw: float, vol_plasma: float
 ) -> float:
@@ -56,6 +62,7 @@ def _loss_power_after_radiation(
     return _floor_loss_power(p_plasma_heating_mw - pden_radiation_mw * vol_plasma)
 
 
+@jax.jit
 def _scaling_density_and_current(
     nd_plasma_electron_line: float,
     nd_plasma_electrons_vol_avg: float,
@@ -70,49 +77,50 @@ def _scaling_density_and_current(
     )
 
 
-def _minimum_iter_89_confinement_time(t_iter_89p: float, t_iter_89_0: float) -> float:
+@jax.jit
+def minimum_iter_89_confinement_time(t_iter_89p: float, t_iter_89_0: float) -> float:
     """Return the smaller of the ITER 89 power and offset-linear predictions."""
-    return min(t_iter_89p, t_iter_89_0)
+    return jnp.minimum(t_iter_89p, t_iter_89_0)
 
 
-def _hybrid_prefers_petty08(aspect: float) -> bool:
+@jax.jit
+def hybrid_prefers_petty08(aspect: float) -> bool:
     """Test the high-aspect-ratio limit of the Menard hybrid law."""
     return (1.0 / aspect) <= 0.4
 
 
-def _hybrid_prefers_nstx(aspect: float) -> bool:
+@jax.jit
+def hybrid_prefers_nstx(aspect: float) -> bool:
     """Test the low-aspect-ratio limit of the Menard hybrid law."""
     return (1.0 / aspect) >= 0.6
 
 
-def _hybrid_nstx_weight(aspect: float) -> float:
+@jax.jit
+def hybrid_nstx_weight(aspect: float) -> float:
     """Return the NSTX weight of the linear interpolation in inverse aspect ratio."""
     return ((1.0 / aspect) - 0.4) / (0.6 - 0.4)
 
 
-def _hybrid_petty08_weight(aspect: float) -> float:
+@jax.jit
+def hybrid_petty08_weight(aspect: float) -> float:
     """Return the Petty08 weight of the linear interpolation in inverse aspect ratio."""
     return (0.6 - (1.0 / aspect)) / (0.6 - 0.4)
 
 
-def _apply_confinement_factor(factor: float, t_confinement: float) -> float:
+@jax.jit
+def apply_confinement_factor(factor: float, t_confinement: float) -> float:
     """Multiply a confinement time in seconds by a dimensionless factor."""
     return factor * t_confinement
 
 
-def _sum_hybrid_contributions(
-    t_nstx_weighted: float, t_petty08_weighted: float
-) -> float:
-    """Add the two weighted confinement times in seconds."""
-    return t_nstx_weighted + t_petty08_weighted
-
-
-def _equivalent_h_factor(t_corrected: float, t_alternative_scaling: float) -> float:
+@jax.jit
+def equivalent_h_factor(t_corrected: float, t_alternative_scaling: float) -> float:
     """Return the H-factor reproducing the corrected time under another loss power."""
     return t_corrected / t_alternative_scaling
 
 
-def _transport_and_global_confinement(
+@jax.jit
+def transport_and_global_confinement(
     eden_plasma_ions_thermal_vol_avg: float,
     eden_plasma_electrons_thermal_vol_avg: float,
     t_ion_energy_confinement: float,
@@ -139,12 +147,14 @@ def _transport_and_global_confinement(
     )
 
 
-def _beta_energy_confinement(e_plasma_beta: float, p_plasma_loss_mw: float) -> float:
+@jax.jit
+def beta_energy_confinement(e_plasma_beta: float, p_plasma_loss_mw: float) -> float:
     """Return the time (s) from beta-derived stored energy (J) and loss power (MW)."""
     return (e_plasma_beta / 1e6) / p_plasma_loss_mw
 
 
-def _calculate_double_and_triple_product(
+@jax.jit
+def calculate_double_and_triple_product(
     nd_plasma_electrons_vol_avg: float,
     temp_plasma_electrons_vol_avg_kev: float,
     t_energy_confinement: float,
@@ -165,7 +175,8 @@ def _calculate_double_and_triple_product(
     return ntau, nTtau
 
 
-def _power_balance_residual(
+@jax.jit
+def power_balance_residual(
     pden_electron_transport_loss_mw: float,
     pden_ion_transport_loss_mw: float,
     f_p_alpha_plasma_deposited: float,
@@ -183,18 +194,21 @@ def _power_balance_residual(
     )
 
 
-def _subtract_auxiliary_power_density(
+@jax.jit
+def subtract_auxiliary_power_density(
     residual: float, p_hcd_injected_total_mw: float, vol_plasma: float
 ) -> float:
     """Subtract injected heating power per unit volume from the residual (MW/m³)."""
     return residual - (p_hcd_injected_total_mw / vol_plasma)
 
 
-def _add_radiation_power_density(residual: float, pden_radiation_mw: float) -> float:
+@jax.jit
+def add_radiation_power_density(residual: float, pden_radiation_mw: float) -> float:
     """Add the resolved radiation power density to the residual (MW/m³)."""
     return residual + pden_radiation_mw
 
 
+@jax.tree_util.register_dataclass
 @dataclass(slots=True, frozen=True)
 class ConfinementTimeData:
     """Dataclass to hold confinement time model calculation parameters."""
@@ -401,7 +415,7 @@ class PlasmaConfinementTime(Model):
                 # Neo-Alcator(NA) OH scaling
                 case ConfinementTimeModel.NEO_ALCATOR:
                     # t_electron_energy_confinement is an input
-                    t_electron_confinement = _neo_alcator_confinement_time(
+                    t_electron_confinement = neo_alcator_confinement_time(
                         n20, rminor, rmajor, qstar
                     )
 
@@ -409,7 +423,7 @@ class PlasmaConfinementTime(Model):
 
                 # "Mirnov"-like scaling (H-mode)
                 case ConfinementTimeModel.MIRNOV:  # Mirnov scaling (H-mode)
-                    t_electron_confinement = _mirnov_confinement_time(
+                    t_electron_confinement = mirnov_confinement_time(
                         rminor, kappa95, cur_plasma_ma
                     )
 
@@ -417,7 +431,7 @@ class PlasmaConfinementTime(Model):
 
                 # Merezhkin-Mukhovatov (MM) OH/L-mode scaling
                 case ConfinementTimeModel.MEREZHKIN_MUHKOVATOV:
-                    t_electron_confinement = _merezhkin_muhkovatov_confinement_time(
+                    t_electron_confinement = merezhkin_muhkovatov_confinement_time(
                         rmajor,
                         rminor,
                         kappa95,
@@ -431,7 +445,7 @@ class PlasmaConfinementTime(Model):
 
                 # Shimomura (S) optimized H-mode scaling
                 case ConfinementTimeModel.SHIMOMURA:
-                    t_electron_confinement = _shimomura_confinement_time(
+                    t_electron_confinement = shimomura_confinement_time(
                         rmajor, rminor, b_plasma_toroidal_on_axis, kappa95, m_fuel_amu
                     )
 
@@ -439,7 +453,7 @@ class PlasmaConfinementTime(Model):
 
                 # Kaye-Goldston scaling (L-mode)
                 case ConfinementTimeModel.KAYE_GOLDSTON:
-                    t_electron_confinement = _kaye_goldston_confinement_time(
+                    t_electron_confinement = kaye_goldston_confinement_time(
                         cur_plasma_ma,
                         rmajor,
                         rminor,
@@ -454,7 +468,7 @@ class PlasmaConfinementTime(Model):
 
                 # ITER Power scaling - ITER 89-P (L-mode)
                 case ConfinementTimeModel.ITER_89P:
-                    t_electron_confinement = _iter_89p_confinement_time(
+                    t_electron_confinement = iter_89p_confinement_time(
                         cur_plasma_ma,
                         rmajor,
                         rminor,
@@ -469,7 +483,7 @@ class PlasmaConfinementTime(Model):
 
                 # ITER Offset linear scaling - ITER 89-O (L-mode)
                 case ConfinementTimeModel.ITER_89_0:
-                    t_electron_confinement = _iter_89_0_confinement_time(
+                    t_electron_confinement = iter_89_0_confinement_time(
                         cur_plasma_ma,
                         rmajor,
                         rminor,
@@ -484,7 +498,7 @@ class PlasmaConfinementTime(Model):
 
                 # Rebut-Lallia offset linear scaling (L-mode)
                 case ConfinementTimeModel.REBUT_LALLIA:
-                    t_electron_confinement = _rebut_lallia_confinement_time(
+                    t_electron_confinement = rebut_lallia_confinement_time(
                         rminor,
                         rmajor,
                         kappa,
@@ -500,7 +514,7 @@ class PlasmaConfinementTime(Model):
 
                 # Goldston scaling (L-mode)
                 case ConfinementTimeModel.GOLDSTON:  # Goldston scaling (L-mode)
-                    t_electron_confinement = _goldston_confinement_time(
+                    t_electron_confinement = goldston_confinement_time(
                         cur_plasma_ma,
                         rmajor,
                         rminor,
@@ -513,7 +527,7 @@ class PlasmaConfinementTime(Model):
 
                 # T-10 scaling (L-mode)
                 case ConfinementTimeModel.T_10:
-                    t_electron_confinement = _t10_confinement_time(
+                    t_electron_confinement = t10_confinement_time(
                         nd_plasma_electron_line_20,
                         rmajor,
                         qstar,
@@ -529,7 +543,7 @@ class PlasmaConfinementTime(Model):
 
                 # JAERI / Odajima-Shimomura L-mode scaling
                 case ConfinementTimeModel.JAERI:  # JAERI scaling
-                    t_electron_confinement = _jaeri_confinement_time(
+                    t_electron_confinement = jaeri_confinement_time(
                         kappa95,
                         rminor,
                         m_fuel_amu,
@@ -546,7 +560,7 @@ class PlasmaConfinementTime(Model):
 
                 # Kaye "big"  L-mode scaling (based only on big tokamak data)
                 case ConfinementTimeModel.KAYE_BIG:
-                    t_electron_confinement = _kaye_big_confinement_time(
+                    t_electron_confinement = kaye_big_confinement_time(
                         rmajor,
                         rminor,
                         b_plasma_toroidal_on_axis,
@@ -561,7 +575,7 @@ class PlasmaConfinementTime(Model):
 
                 # ITER H90-P H-mode scaling
                 case ConfinementTimeModel.ITER_H90_P:
-                    t_electron_confinement = _iter_h90_p_confinement_time(
+                    t_electron_confinement = iter_h90_p_confinement_time(
                         cur_plasma_ma,
                         rmajor,
                         rminor,
@@ -576,8 +590,8 @@ class PlasmaConfinementTime(Model):
 
                 # Minimum of ITER 89-P and ITER 89-O
                 case ConfinementTimeModel.MINIMUM_OF_ITER_89P_AND_ITER_89_0:
-                    t_electron_confinement = _minimum_iter_89_confinement_time(
-                        _iter_89p_confinement_time(
+                    t_electron_confinement = minimum_iter_89_confinement_time(
+                        iter_89p_confinement_time(
                             cur_plasma_ma,
                             rmajor,
                             rminor,
@@ -587,7 +601,7 @@ class PlasmaConfinementTime(Model):
                             m_fuel_amu,
                             p_plasma_loss_mw,
                         ),
-                        _iter_89_0_confinement_time(
+                        iter_89_0_confinement_time(
                             cur_plasma_ma,
                             rmajor,
                             rminor,
@@ -603,7 +617,7 @@ class PlasmaConfinementTime(Model):
 
                 # Riedel scaling (L-mode)
                 case ConfinementTimeModel.RIEDEL_L:
-                    t_electron_confinement = _riedel_l_confinement_time(
+                    t_electron_confinement = riedel_l_confinement_time(
                         cur_plasma_ma,
                         rmajor,
                         rminor,
@@ -617,7 +631,7 @@ class PlasmaConfinementTime(Model):
 
                 # Christiansen et al scaling (L-mode)
                 case ConfinementTimeModel.CHRISTIANSEN:
-                    t_electron_confinement = _christiansen_confinement_time(
+                    t_electron_confinement = christiansen_confinement_time(
                         cur_plasma_ma,
                         rmajor,
                         rminor,
@@ -632,7 +646,7 @@ class PlasmaConfinementTime(Model):
 
                 # Lackner-Gottardi scaling (L-mode)
                 case ConfinementTimeModel.LACKNER_GOTTARDI:
-                    t_electron_confinement = _lackner_gottardi_confinement_time(
+                    t_electron_confinement = lackner_gottardi_confinement_time(
                         cur_plasma_ma,
                         rmajor,
                         rminor,
@@ -646,7 +660,7 @@ class PlasmaConfinementTime(Model):
 
                 # Neo-Kaye scaling (L-mode)
                 case ConfinementTimeModel.NEO_KAYE:
-                    t_electron_confinement = _neo_kaye_confinement_time(
+                    t_electron_confinement = neo_kaye_confinement_time(
                         cur_plasma_ma,
                         rmajor,
                         rminor,
@@ -660,7 +674,7 @@ class PlasmaConfinementTime(Model):
 
                 # Riedel scaling (H-mode)
                 case ConfinementTimeModel.RIEDEL_H:
-                    t_electron_confinement = _riedel_h_confinement_time(
+                    t_electron_confinement = riedel_h_confinement_time(
                         cur_plasma_ma,
                         rmajor,
                         rminor,
@@ -675,7 +689,7 @@ class PlasmaConfinementTime(Model):
 
                 # Amended version of ITER H90-P law
                 case ConfinementTimeModel.ITER_H90_P_AMENDED:
-                    t_electron_confinement = _iter_h90_p_amended_confinement_time(
+                    t_electron_confinement = iter_h90_p_amended_confinement_time(
                         cur_plasma_ma,
                         b_plasma_toroidal_on_axis,
                         m_fuel_amu,
@@ -688,7 +702,7 @@ class PlasmaConfinementTime(Model):
 
                 # Sudo et al. scaling (stellarators/heliotron)
                 case ConfinementTimeModel.SUDO_ET_AL:
-                    t_electron_confinement = _sudo_et_al_confinement_time(
+                    t_electron_confinement = sudo_et_al_confinement_time(
                         rmajor,
                         rminor,
                         nd_plasma_electron_line_20,
@@ -700,7 +714,7 @@ class PlasmaConfinementTime(Model):
 
                 # Gyro-reduced Bohm scaling
                 case ConfinementTimeModel.GYRO_REDUCED_BOHM:
-                    t_electron_confinement = _gyro_reduced_bohm_confinement_time(
+                    t_electron_confinement = gyro_reduced_bohm_confinement_time(
                         b_plasma_toroidal_on_axis,
                         nd_plasma_electron_line_20,
                         p_plasma_loss_mw,
@@ -713,7 +727,7 @@ class PlasmaConfinementTime(Model):
                 # Lackner-Gottardi stellarator scaling
                 case ConfinementTimeModel.LACKNER_GOTTARDI_STELLARATOR:
                     t_electron_confinement = (
-                        _lackner_gottardi_stellarator_confinement_time(
+                        lackner_gottardi_stellarator_confinement_time(
                             rmajor,
                             rminor,
                             nd_plasma_electron_line_20,
@@ -727,7 +741,7 @@ class PlasmaConfinementTime(Model):
 
                 # ITER_93 ELM-free H-mode scaling
                 case ConfinementTimeModel.ITER_93H:
-                    t_electron_confinement = _iter_93h_confinement_time(
+                    t_electron_confinement = iter_93h_confinement_time(
                         cur_plasma_ma,
                         b_plasma_toroidal_on_axis,
                         p_plasma_loss_mw,
@@ -742,7 +756,7 @@ class PlasmaConfinementTime(Model):
 
                 # ELM-free: ITERH-97P
                 case ConfinementTimeModel.ITER_H97P:
-                    t_electron_confinement = _iter_h97p_confinement_time(
+                    t_electron_confinement = iter_h97p_confinement_time(
                         cur_plasma_ma,
                         b_plasma_toroidal_on_axis,
                         p_plasma_loss_mw,
@@ -757,7 +771,7 @@ class PlasmaConfinementTime(Model):
 
                 # ELMy: ITERH-97P(y)
                 case ConfinementTimeModel.ITER_H97P_ELMY:
-                    t_electron_confinement = _iter_h97p_elmy_confinement_time(
+                    t_electron_confinement = iter_h97p_elmy_confinement_time(
                         cur_plasma_ma,
                         b_plasma_toroidal_on_axis,
                         p_plasma_loss_mw,
@@ -772,7 +786,7 @@ class PlasmaConfinementTime(Model):
 
                 # ITER-96P (= ITER-97L) L-mode scaling
                 case ConfinementTimeModel.ITER_96P:
-                    t_electron_confinement = _iter_96p_confinement_time(
+                    t_electron_confinement = iter_96p_confinement_time(
                         cur_plasma_ma,
                         b_plasma_toroidal_on_axis,
                         kappa95,
@@ -788,7 +802,7 @@ class PlasmaConfinementTime(Model):
                 # Valovic modified ELMy-H mode scaling
                 # WARNING: No reference found; this may not be its real name.
                 case ConfinementTimeModel.VALOVIC_ELMY:
-                    t_electron_confinement = _valovic_elmy_confinement_time(
+                    t_electron_confinement = valovic_elmy_confinement_time(
                         cur_plasma_ma,
                         b_plasma_toroidal_on_axis,
                         nd_plasma_electron_line_19,
@@ -804,7 +818,7 @@ class PlasmaConfinementTime(Model):
                 # Kaye PPPL Workshop April 1998 L-mode scaling
                 # WARNING: No reference found; this may not be its real name.
                 case ConfinementTimeModel.KAYE:
-                    t_electron_confinement = _kaye_confinement_time(
+                    t_electron_confinement = kaye_confinement_time(
                         cur_plasma_ma,
                         b_plasma_toroidal_on_axis,
                         kappa,
@@ -820,7 +834,7 @@ class PlasmaConfinementTime(Model):
                 # ITERH-PB98P(y), ELMy H-mode scaling
                 # WARNING: No reference found; this may not be its real name.
                 case ConfinementTimeModel.ITER_PB98P_Y:
-                    t_electron_confinement = _iter_pb98py_confinement_time(
+                    t_electron_confinement = iter_pb98py_confinement_time(
                         cur_plasma_ma,
                         b_plasma_toroidal_on_axis,
                         nd_plasma_electron_line_19,
@@ -835,7 +849,7 @@ class PlasmaConfinementTime(Model):
 
                 # IPB98(y), ELMy H-mode scaling
                 case ConfinementTimeModel.IPB98_Y:
-                    t_electron_confinement = _iter_ipb98y_confinement_time(
+                    t_electron_confinement = iter_ipb98y_confinement_time(
                         cur_plasma_ma,
                         b_plasma_toroidal_on_axis,
                         nd_plasma_electron_line_19,
@@ -850,7 +864,7 @@ class PlasmaConfinementTime(Model):
 
                 # IPB98(y,1), ELMy H-mode scaling
                 case ConfinementTimeModel.ITER_IPB98Y1:
-                    t_electron_confinement = _iter_ipb98y1_confinement_time(
+                    t_electron_confinement = iter_ipb98y1_confinement_time(
                         cur_plasma_ma,
                         b_plasma_toroidal_on_axis,
                         nd_plasma_electron_line_19,
@@ -865,7 +879,7 @@ class PlasmaConfinementTime(Model):
 
                 # IPB98(y,2), ELMy H-mode scaling
                 case ConfinementTimeModel.ITER_IPB98Y2:
-                    t_electron_confinement = _iter_ipb98y2_confinement_time(
+                    t_electron_confinement = iter_ipb98y2_confinement_time(
                         cur_plasma_ma,
                         b_plasma_toroidal_on_axis,
                         nd_plasma_electron_line_19,
@@ -880,7 +894,7 @@ class PlasmaConfinementTime(Model):
 
                 # IPB98(y,3), ELMy H-mode scaling
                 case ConfinementTimeModel.ITER_IPB98Y3:
-                    t_electron_confinement = _iter_ipb98y3_confinement_time(
+                    t_electron_confinement = iter_ipb98y3_confinement_time(
                         cur_plasma_ma,
                         b_plasma_toroidal_on_axis,
                         nd_plasma_electron_line_19,
@@ -895,7 +909,7 @@ class PlasmaConfinementTime(Model):
 
                 # IPB98(y,4), ELMy H-mode scaling
                 case ConfinementTimeModel.ITER_IPB98Y4:
-                    t_electron_confinement = _iter_ipb98y4_confinement_time(
+                    t_electron_confinement = iter_ipb98y4_confinement_time(
                         cur_plasma_ma,
                         b_plasma_toroidal_on_axis,
                         nd_plasma_electron_line_19,
@@ -912,7 +926,7 @@ class PlasmaConfinementTime(Model):
                 case ConfinementTimeModel.ISS95_STELLARATOR:
                     # dummy argument q95 is actual argument iotabar for stellarators
                     iotabar = q95
-                    t_electron_confinement = _iss95_stellarator_confinement_time(
+                    t_electron_confinement = iss95_stellarator_confinement_time(
                         rminor,
                         rmajor,
                         nd_plasma_electron_line_19,
@@ -927,7 +941,7 @@ class PlasmaConfinementTime(Model):
                 case ConfinementTimeModel.ISS04_STELLARATOR:
                     # dummy argument q95 is actual argument iotabar for stellarators
                     iotabar = q95
-                    t_electron_confinement = _iss04_stellarator_confinement_time(
+                    t_electron_confinement = iss04_stellarator_confinement_time(
                         rminor,
                         rmajor,
                         nd_plasma_electron_line_19,
@@ -940,7 +954,7 @@ class PlasmaConfinementTime(Model):
 
                 # DS03 beta-independent H-mode scaling
                 case ConfinementTimeModel.DS03:
-                    t_electron_confinement = _ds03_confinement_time(
+                    t_electron_confinement = ds03_confinement_time(
                         cur_plasma_ma,
                         b_plasma_toroidal_on_axis,
                         nd_plasma_electron_line_19,
@@ -955,7 +969,7 @@ class PlasmaConfinementTime(Model):
 
                 #  Murari "Non-power law" scaling
                 case ConfinementTimeModel.MURARI:
-                    t_electron_confinement = _murari_confinement_time(
+                    t_electron_confinement = murari_confinement_time(
                         cur_plasma_ma,
                         rmajor,
                         self.data.physics.kappa_ipb,
@@ -968,7 +982,7 @@ class PlasmaConfinementTime(Model):
 
                 # Petty08, beta independent dimensionless scaling
                 case ConfinementTimeModel.PETTY08:
-                    t_electron_confinement = _petty08_confinement_time(
+                    t_electron_confinement = petty08_confinement_time(
                         cur_plasma_ma,
                         b_plasma_toroidal_on_axis,
                         nd_plasma_electron_line_19,
@@ -982,7 +996,7 @@ class PlasmaConfinementTime(Model):
 
                 # Lang high density relevant confinement scaling
                 case ConfinementTimeModel.LANG_HIGH_DENSITY:
-                    t_electron_confinement = _lang_high_density_confinement_time(
+                    t_electron_confinement = lang_high_density_confinement_time(
                         plasma_current,
                         b_plasma_toroidal_on_axis,
                         nd_plasma_electron_line,
@@ -1000,7 +1014,7 @@ class PlasmaConfinementTime(Model):
 
                 # Hubbard 2017 I-mode confinement time scaling - nominal
                 case ConfinementTimeModel.HUBBARD_NOMINAL:
-                    t_electron_confinement = _hubbard_nominal_confinement_time(
+                    t_electron_confinement = hubbard_nominal_confinement_time(
                         cur_plasma_ma,
                         b_plasma_toroidal_on_axis,
                         nd_plasma_electron_line_20,
@@ -1011,7 +1025,7 @@ class PlasmaConfinementTime(Model):
 
                 # Hubbard 2017 I-mode confinement time scaling - lower
                 case ConfinementTimeModel.HUBBARD_LOWER:
-                    t_electron_confinement = _hubbard_lower_confinement_time(
+                    t_electron_confinement = hubbard_lower_confinement_time(
                         cur_plasma_ma,
                         b_plasma_toroidal_on_axis,
                         nd_plasma_electron_line_20,
@@ -1022,7 +1036,7 @@ class PlasmaConfinementTime(Model):
 
                 # Hubbard 2017 I-mode confinement time scaling - upper
                 case ConfinementTimeModel.HUBBARD_UPPER:
-                    t_electron_confinement = _hubbard_upper_confinement_time(
+                    t_electron_confinement = hubbard_upper_confinement_time(
                         cur_plasma_ma,
                         b_plasma_toroidal_on_axis,
                         nd_plasma_electron_line_20,
@@ -1033,7 +1047,7 @@ class PlasmaConfinementTime(Model):
 
                 # Menard NSTX, ELMy H-mode scaling
                 case ConfinementTimeModel.MENARD_NSTX:
-                    t_electron_confinement = _menard_nstx_confinement_time(
+                    t_electron_confinement = menard_nstx_confinement_time(
                         cur_plasma_ma,
                         b_plasma_toroidal_on_axis,
                         nd_plasma_electron_line_19,
@@ -1048,24 +1062,22 @@ class PlasmaConfinementTime(Model):
 
                 # Menard NSTX-Petty08 Hybrid
                 case ConfinementTimeModel.MENARD_NSTX_PETTY08_HYBRID:
-                    t_electron_confinement = (
-                        self.menard_nstx_petty08_hybrid_confinement_time(
-                            cur_plasma_ma,
-                            b_plasma_toroidal_on_axis,
-                            nd_plasma_electron_line_19,
-                            p_plasma_loss_mw,
-                            rmajor,
-                            self.data.physics.kappa_ipb,
-                            aspect,
-                            m_fuel_amu,
-                        )
+                    t_electron_confinement = menard_nstx_petty08_hybrid_confinement_time(
+                        cur_plasma_ma,
+                        b_plasma_toroidal_on_axis,
+                        nd_plasma_electron_line_19,
+                        p_plasma_loss_mw,
+                        rmajor,
+                        self.data.physics.kappa_ipb,
+                        aspect,
+                        m_fuel_amu,
                     )
 
                 # ====================================================================
 
                 # NSTX gyro-Bohm (Buxton)
                 case ConfinementTimeModel.NSTX_GYRO_BOHM:
-                    t_electron_confinement = _nstx_gyro_bohm_confinement_time(
+                    t_electron_confinement = nstx_gyro_bohm_confinement_time(
                         cur_plasma_ma,
                         b_plasma_toroidal_on_axis,
                         p_plasma_loss_mw,
@@ -1077,7 +1089,7 @@ class PlasmaConfinementTime(Model):
 
                 # ITPA20 H-mode scaling
                 case ConfinementTimeModel.ITPA20:
-                    t_electron_confinement = _itpa20_confinement_time(
+                    t_electron_confinement = itpa20_confinement_time(
                         cur_plasma_ma,
                         b_plasma_toroidal_on_axis,
                         nd_plasma_electron_line_19,
@@ -1093,7 +1105,7 @@ class PlasmaConfinementTime(Model):
 
                 # ITPA20-IL confinement time scaling
                 case ConfinementTimeModel.ITPA20_IL:
-                    t_electron_confinement = _itpa20_il_confinement_time(
+                    t_electron_confinement = itpa20_il_confinement_time(
                         cur_plasma_ma,
                         b_plasma_toroidal_on_axis,
                         p_plasma_loss_mw,
@@ -1107,7 +1119,7 @@ class PlasmaConfinementTime(Model):
                 # ====================================================================
                 # NCST spherical tokamak L-mode confinement time scaling
                 case ConfinementTimeModel.NCST:
-                    t_electron_confinement = _ncst_confinement_time(
+                    t_electron_confinement = ncst_confinement_time(
                         cur_plasma_ma=cur_plasma_ma,
                         b_plasma_toroidal_on_axis=b_plasma_toroidal_on_axis,
                         p_plasma_loss_mw=p_plasma_loss_mw,
@@ -1118,7 +1130,7 @@ class PlasmaConfinementTime(Model):
 
                 # Paz-Soldan negative triangularity confinement time scaling
                 case ConfinementTimeModel.PAZ_SOLDAN_NT:
-                    t_electron_confinement = _paz_soldan_nt_confinement_time(
+                    t_electron_confinement = paz_soldan_nt_confinement_time(
                         cur_plasma_ma=cur_plasma_ma,
                         b_plasma_toroidal_on_axis=b_plasma_toroidal_on_axis,
                         p_plasma_loss_mw=p_plasma_loss_mw,
@@ -1137,21 +1149,21 @@ class PlasmaConfinementTime(Model):
 
         t_electron_confinement = scaling_time(p_plasma_loss_mw)
 
-        def equivalent_h_factor(loss_power_mw: float) -> float:
+        def _equivalent_h_factor(loss_power_mw: float) -> float:
             # Equal powers do not need a second scaling evaluation.
             if loss_power_mw == p_plasma_loss_mw:
                 return hfact
-            return _equivalent_h_factor(
-                _apply_confinement_factor(hfact, t_electron_confinement),
+            return equivalent_h_factor(
+                apply_confinement_factor(hfact, t_electron_confinement),
                 scaling_time(loss_power_mw),
             )
 
-        hfact_full_radiation = equivalent_h_factor(p_plasma_loss_full_radiation_mw)
-        hfact_core_radiation = equivalent_h_factor(p_plasma_loss_core_radiation_mw)
-        hfact_no_radiation = equivalent_h_factor(p_plasma_loss_no_radiation_mw)
+        hfact_full_radiation = _equivalent_h_factor(p_plasma_loss_full_radiation_mw)
+        hfact_core_radiation = _equivalent_h_factor(p_plasma_loss_core_radiation_mw)
+        hfact_no_radiation = _equivalent_h_factor(p_plasma_loss_no_radiation_mw)
 
         # Apply H-factor correction to chosen scaling
-        t_electron_energy_confinement = _apply_confinement_factor(
+        t_electron_energy_confinement = apply_confinement_factor(
             hfact, t_electron_confinement
         )
         t_ion_energy_confinement = t_electron_energy_confinement
@@ -1160,7 +1172,7 @@ class PlasmaConfinementTime(Model):
             pden_ion_transport_loss_mw,
             pden_electron_transport_loss_mw,
             t_energy_confinement,
-        ) = _transport_and_global_confinement(
+        ) = transport_and_global_confinement(
             eden_plasma_ions_thermal_vol_avg,
             eden_plasma_electrons_thermal_vol_avg,
             t_ion_energy_confinement,
@@ -1169,7 +1181,7 @@ class PlasmaConfinementTime(Model):
 
         # For comparison directly calculate the confinement time from the stored energy
         # calculated from the total plasma beta and the loss power used above.
-        self.data.physics.t_energy_confinement_beta = _beta_energy_confinement(
+        self.data.physics.t_energy_confinement_beta = beta_energy_confinement(
             self.data.physics.e_plasma_beta, p_plasma_loss_mw
         )
 
@@ -1192,7 +1204,7 @@ class PlasmaConfinementTime(Model):
         t_energy_confinement: float,
     ) -> tuple[float, float]:
         """Return the plasma double and triple products."""
-        return _calculate_double_and_triple_product(
+        return calculate_double_and_triple_product(
             nd_plasma_electrons_vol_avg,
             temp_plasma_electrons_vol_avg_kev,
             t_energy_confinement,
@@ -1259,7 +1271,7 @@ class PlasmaConfinementTime(Model):
             )
 
             # At power balance, fhz is zero.
-            fhz_value = _power_balance_residual(
+            fhz_value = power_balance_residual(
                 confinement_time_data.pden_electron_transport_loss_mw,
                 confinement_time_data.pden_ion_transport_loss_mw,
                 self.data.physics.f_p_alpha_plasma_deposited,
@@ -1274,7 +1286,7 @@ class PlasmaConfinementTime(Model):
                 PlasmaIgnitionModel(self.data.physics.i_plasma_ignited)
                 == PlasmaIgnitionModel.NON_IGNITED
             ):
-                fhz_value = _subtract_auxiliary_power_density(
+                fhz_value = subtract_auxiliary_power_density(
                     fhz_value,
                     self.data.current_drive.p_hcd_injected_total_mw,
                     self.data.physics.vol_plasma,
@@ -1283,11 +1295,11 @@ class PlasmaConfinementTime(Model):
             # Include the radiation power if requested
             match ConfinementRadiationLossModel(self.data.physics.i_rad_loss):
                 case ConfinementRadiationLossModel.FULL_RADIATION:
-                    fhz_value = _add_radiation_power_density(
+                    fhz_value = add_radiation_power_density(
                         fhz_value, self.data.physics.pden_plasma_rad_vol_avg_mw
                     )
                 case ConfinementRadiationLossModel.REDUCED_CORE_ONLY:
-                    fhz_value = _add_radiation_power_density(
+                    fhz_value = add_radiation_power_density(
                         fhz_value,
                         self.data.physics.pden_plasma_core_rad_reduced_vol_avg_mw,
                     )
@@ -1571,7 +1583,7 @@ class PlasmaConfinementTime(Model):
             except ValueError:
                 # This is only used for a table in the OUT.DAT so if it fails
                 # just write a NaN--its not worth crashing PROCESS over.
-                self.data.physics.hfac[i_confinement_time - 1] = np.nan
+                self.data.physics.hfac[i_confinement_time - 1] = jnp.nan
 
             scaling_name = ConfinementTimeModel(i_confinement_time).full_name
 
@@ -1585,1108 +1597,102 @@ class PlasmaConfinementTime(Model):
         po.oblnkl(self.outfile)
         po.ostars(self.outfile, 110)
 
-    @staticmethod
-    def neo_alcator_confinement_time(
-        dene20: float, rminor: float, rmajor: float, qstar: float
-    ) -> float:
-        """Return the confinement time from :func:`_neo_alcator_confinement_time`."""
-        return _neo_alcator_confinement_time(dene20, rminor, rmajor, qstar)
 
-    @staticmethod
-    def mirnov_confinement_time(
-        rminor: float, kappa95: float, cur_plasma_ma: float
-    ) -> float:
-        """Return the confinement time from :func:`_mirnov_confinement_time`."""
-        return _mirnov_confinement_time(rminor, kappa95, cur_plasma_ma)
+@jax.jit
+def menard_nstx_petty08_hybrid_confinement_time(
+    cur_plasma_ma: float,
+    b_plasma_toroidal_on_axis: float,
+    nd_plasma_electron_line_19: float,
+    p_plasma_loss_mw: float,
+    rmajor: float,
+    kappa_ipb: float,
+    aspect: float,
+    afuel: float,
+) -> float:
+    """Calculate the Menard NSTX-Petty hybrid confinement time
 
-    @staticmethod
-    def merezhkin_muhkovatov_confinement_time(
-        rmajor: float,
-        rminor: float,
-        kappa95: float,
-        qstar: float,
-        nd_plasma_electron_line_20: float,
-        afuel: float,
-        ten: float,
-    ) -> float:
-        """Return the Merezhkin-Muhkovatov confinement time."""
-        return _merezhkin_muhkovatov_confinement_time(
-            rmajor, rminor, kappa95, qstar, nd_plasma_electron_line_20, afuel, ten
-        )
+    Parameters
+    ----------
+    cur_plasma_ma :
+        Plasma current [MA].
+    b_plasma_toroidal_on_axis :
+        Toroidal magnetic field [T].
+    nd_plasma_electron_line_19 :
+        Line averaged electron density [10¹⁹ m⁻³].
+    p_plasma_loss_mw :
+        Net Heating power [MW].
+    rmajor :
+        Plasma major radius [m].
+    kappa_ipb :
+        IPB specific plasma separatrix elongation [-].
+    aspect :
+        Aspect ratio [-].
+    afuel :
+        Fuel atomic mass number [-].
 
-    @staticmethod
-    def shimomura_confinement_time(
-        rmajor: float,
-        rminor: float,
-        b_plasma_toroidal_on_axis: float,
-        kappa95: float,
-        afuel: float,
-    ) -> float:
-        """Return the confinement time from :func:`_shimomura_confinement_time`."""
-        return _shimomura_confinement_time(
-            rmajor, rminor, b_plasma_toroidal_on_axis, kappa95, afuel
-        )
+    Returns
+    -------
+    :
+        float: Menard NSTX-Petty hybrid confinement time [s].
 
-    @staticmethod
-    def kaye_goldston_confinement_time(
-        kappa95: float,
-        cur_plasma_ma: float,
-        n20: float,
-        rmajor: float,
-        afuel: float,
-        b_plasma_toroidal_on_axis: float,
-        rminor: float,
-        p_plasma_loss_mw: float,
-    ) -> float:
-        """Return the confinement time from :func:`_kaye_goldston_confinement_time`."""
-        return _kaye_goldston_confinement_time(
-            kappa95,
-            cur_plasma_ma,
-            n20,
-            rmajor,
-            afuel,
-            b_plasma_toroidal_on_axis,
-            rminor,
-            p_plasma_loss_mw,
-        )
+    Notes
+    -----
+        - Assuming a linear interpolation in (1/aspect) between the two scalings
 
-    @staticmethod
-    def iter_89p_confinement_time(
-        cur_plasma_ma: float,
-        rmajor: float,
-        rminor: float,
-        kappa: float,
-        nd_plasma_electron_line_20: float,
-        b_plasma_toroidal_on_axis: float,
-        afuel: float,
-        p_plasma_loss_mw: float,
-    ) -> float:
-        """Return the confinement time from :func:`_iter_89p_confinement_time`."""
-        return _iter_89p_confinement_time(
-            cur_plasma_ma,
-            rmajor,
-            rminor,
-            kappa,
-            nd_plasma_electron_line_20,
-            b_plasma_toroidal_on_axis,
-            afuel,
-            p_plasma_loss_mw,
-        )
+    References
+    ----------
+    [1] J. E. Menard, “Compact steady-state tokamak performance dependence on
+        magnet and core physics limits,”
+        Philosophical Transactions of the Royal Society A, vol. 377, no. 2141,
+        pp. 20170440-20170440, Feb. 2019,
+        doi: https://doi.org/10.1098/rsta.2017.0440.
+    """
+    # Resolve the class-bound scaling methods only when needed, including
+    # overrides. The interval tests and interpolation arithmetic are numerical.
 
-    @staticmethod
-    def iter_89_0_confinement_time(
-        cur_plasma_ma: float,
-        rmajor: float,
-        rminor: float,
-        kappa: float,
-        nd_plasma_electron_line_20: float,
-        b_plasma_toroidal_on_axis: float,
-        afuel: float,
-        p_plasma_loss_mw: float,
-    ) -> float:
-        """Return the confinement time from :func:`_iter_89_0_confinement_time`."""
-        return _iter_89_0_confinement_time(
-            cur_plasma_ma,
-            rmajor,
-            rminor,
-            kappa,
-            nd_plasma_electron_line_20,
-            b_plasma_toroidal_on_axis,
-            afuel,
-            p_plasma_loss_mw,
-        )
+    petty08 = petty08_confinement_time(
+        cur_plasma_ma,
+        b_plasma_toroidal_on_axis,
+        nd_plasma_electron_line_19,
+        p_plasma_loss_mw,
+        rmajor,
+        kappa_ipb,
+        aspect,
+    )
 
-    @staticmethod
-    def rebut_lallia_confinement_time(
-        rminor: float,
-        rmajor: float,
-        kappa: float,
-        afuel: float,
-        cur_plasma_ma: float,
-        zeff: float,
-        nd_plasma_electron_line_20: float,
-        b_plasma_toroidal_on_axis: float,
-        p_plasma_loss_mw: float,
-    ) -> float:
-        """Return the confinement time from :func:`_rebut_lallia_confinement_time`."""
-        return _rebut_lallia_confinement_time(
-            rminor,
-            rmajor,
-            kappa,
-            afuel,
-            cur_plasma_ma,
-            zeff,
-            nd_plasma_electron_line_20,
-            b_plasma_toroidal_on_axis,
-            p_plasma_loss_mw,
-        )
+    menard_nstx = menard_nstx_confinement_time(
+        cur_plasma_ma,
+        b_plasma_toroidal_on_axis,
+        nd_plasma_electron_line_19,
+        p_plasma_loss_mw,
+        rmajor,
+        kappa_ipb,
+        aspect,
+        afuel,
+    )
 
-    @staticmethod
-    def goldston_confinement_time(
-        cur_plasma_ma: float,
-        rmajor: float,
-        rminor: float,
-        kappa95: float,
-        afuel: float,
-        p_plasma_loss_mw: float,
-    ) -> float:
-        """Return the confinement time from :func:`_goldston_confinement_time`."""
-        return _goldston_confinement_time(
-            cur_plasma_ma, rmajor, rminor, kappa95, afuel, p_plasma_loss_mw
-        )
+    prefer_petty08 = hybrid_prefers_petty08(aspect)
+    prefer_nstx = hybrid_prefers_nstx(aspect)
 
-    @staticmethod
-    def t10_confinement_time(
-        nd_plasma_electron_line_20: float,
-        rmajor: float,
-        qstar: float,
-        b_plasma_toroidal_on_axis: float,
-        rminor: float,
-        kappa95: float,
-        p_plasma_loss_mw: float,
-        zeff: float,
-        cur_plasma_ma: float,
-    ) -> float:
-        """Return the confinement time from :func:`_t10_confinement_time`."""
-        return _t10_confinement_time(
-            nd_plasma_electron_line_20,
-            rmajor,
-            qstar,
-            b_plasma_toroidal_on_axis,
-            rminor,
-            kappa95,
-            p_plasma_loss_mw,
-            zeff,
-            cur_plasma_ma,
-        )
+    petty08 = lax.cond(prefer_nstx, lambda: 0.0, lambda: petty08)
+    menard_nstx = lax.cond(prefer_petty08, lambda: 0.0, lambda: menard_nstx)
 
-    @staticmethod
-    def jaeri_confinement_time(
-        kappa95: float,
-        rminor: float,
-        afuel: float,
-        n20: float,
-        cur_plasma_ma: float,
-        b_plasma_toroidal_on_axis: float,
-        rmajor: float,
-        qstar: float,
-        zeff: float,
-        p_plasma_loss_mw: float,
-    ) -> float:
-        """Return the confinement time from :func:`_jaeri_confinement_time`."""
-        return _jaeri_confinement_time(
-            kappa95,
-            rminor,
-            afuel,
-            n20,
-            cur_plasma_ma,
-            b_plasma_toroidal_on_axis,
-            rmajor,
-            qstar,
-            zeff,
-            p_plasma_loss_mw,
-        )
-
-    @staticmethod
-    def kaye_big_confinement_time(
-        rmajor: float,
-        rminor: float,
-        b_plasma_toroidal_on_axis: float,
-        kappa95: float,
-        cur_plasma_ma: float,
-        n20: float,
-        afuel: float,
-        p_plasma_loss_mw: float,
-    ) -> float:
-        """Return the confinement time from :func:`_kaye_big_confinement_time`."""
-        return _kaye_big_confinement_time(
-            rmajor,
-            rminor,
-            b_plasma_toroidal_on_axis,
-            kappa95,
-            cur_plasma_ma,
-            n20,
-            afuel,
-            p_plasma_loss_mw,
-        )
-
-    @staticmethod
-    def iter_h90_p_confinement_time(
-        cur_plasma_ma: float,
-        rmajor: float,
-        rminor: float,
-        kappa: float,
-        nd_plasma_electron_line_20: float,
-        b_plasma_toroidal_on_axis: float,
-        afuel: float,
-        p_plasma_loss_mw: float,
-    ) -> float:
-        """Return the confinement time from :func:`_iter_h90_p_confinement_time`."""
-        return _iter_h90_p_confinement_time(
-            cur_plasma_ma,
-            rmajor,
-            rminor,
-            kappa,
-            nd_plasma_electron_line_20,
-            b_plasma_toroidal_on_axis,
-            afuel,
-            p_plasma_loss_mw,
-        )
-
-    @staticmethod
-    def riedel_l_confinement_time(
-        cur_plasma_ma: float,
-        rmajor: float,
-        rminor: float,
-        kappa95: float,
-        nd_plasma_electron_line_20: float,
-        b_plasma_toroidal_on_axis: float,
-        p_plasma_loss_mw: float,
-    ) -> float:
-        """Return the confinement time from :func:`_riedel_l_confinement_time`."""
-        return _riedel_l_confinement_time(
-            cur_plasma_ma,
-            rmajor,
-            rminor,
-            kappa95,
-            nd_plasma_electron_line_20,
-            b_plasma_toroidal_on_axis,
-            p_plasma_loss_mw,
-        )
-
-    @staticmethod
-    def christiansen_confinement_time(
-        cur_plasma_ma: float,
-        rmajor: float,
-        rminor: float,
-        kappa95: float,
-        nd_plasma_electron_line_20: float,
-        b_plasma_toroidal_on_axis: float,
-        p_plasma_loss_mw: float,
-        afuel: float,
-    ) -> float:
-        """Return the confinement time from :func:`_christiansen_confinement_time`."""
-        return _christiansen_confinement_time(
-            cur_plasma_ma,
-            rmajor,
-            rminor,
-            kappa95,
-            nd_plasma_electron_line_20,
-            b_plasma_toroidal_on_axis,
-            p_plasma_loss_mw,
-            afuel,
-        )
-
-    @staticmethod
-    def lackner_gottardi_confinement_time(
-        cur_plasma_ma: float,
-        rmajor: float,
-        rminor: float,
-        kappa95: float,
-        nd_plasma_electron_line_20: float,
-        b_plasma_toroidal_on_axis: float,
-        p_plasma_loss_mw: float,
-    ) -> float:
-        """Return the Lackner-Gottardi confinement time."""
-        return _lackner_gottardi_confinement_time(
-            cur_plasma_ma,
-            rmajor,
-            rminor,
-            kappa95,
-            nd_plasma_electron_line_20,
-            b_plasma_toroidal_on_axis,
-            p_plasma_loss_mw,
-        )
-
-    @staticmethod
-    def neo_kaye_confinement_time(
-        cur_plasma_ma: float,
-        rmajor: float,
-        rminor: float,
-        kappa95: float,
-        nd_plasma_electron_line_20: float,
-        b_plasma_toroidal_on_axis: float,
-        p_plasma_loss_mw: float,
-    ) -> float:
-        """Return the confinement time from :func:`_neo_kaye_confinement_time`."""
-        return _neo_kaye_confinement_time(
-            cur_plasma_ma,
-            rmajor,
-            rminor,
-            kappa95,
-            nd_plasma_electron_line_20,
-            b_plasma_toroidal_on_axis,
-            p_plasma_loss_mw,
-        )
-
-    @staticmethod
-    def riedel_h_confinement_time(
-        cur_plasma_ma: float,
-        rmajor: float,
-        rminor: float,
-        kappa95: float,
-        nd_plasma_electron_line_20: float,
-        b_plasma_toroidal_on_axis: float,
-        afuel: float,
-        p_plasma_loss_mw: float,
-    ) -> float:
-        """Return the confinement time from :func:`_riedel_h_confinement_time`."""
-        return _riedel_h_confinement_time(
-            cur_plasma_ma,
-            rmajor,
-            rminor,
-            kappa95,
-            nd_plasma_electron_line_20,
-            b_plasma_toroidal_on_axis,
-            afuel,
-            p_plasma_loss_mw,
-        )
-
-    @staticmethod
-    def iter_h90_p_amended_confinement_time(
-        cur_plasma_ma: float,
-        b_plasma_toroidal_on_axis: float,
-        afuel: float,
-        rmajor: float,
-        p_plasma_loss_mw: float,
-        kappa: float,
-    ) -> float:
-        """Return the amended ITER H90-P confinement time."""
-        return _iter_h90_p_amended_confinement_time(
-            cur_plasma_ma,
-            b_plasma_toroidal_on_axis,
-            afuel,
-            rmajor,
-            p_plasma_loss_mw,
-            kappa,
-        )
-
-    @staticmethod
-    def sudo_et_al_confinement_time(
-        rmajor: float,
-        rminor: float,
-        nd_plasma_electron_line_20: float,
-        b_plasma_toroidal_on_axis: float,
-        p_plasma_loss_mw: float,
-    ) -> float:
-        """Return the confinement time from :func:`_sudo_et_al_confinement_time`."""
-        return _sudo_et_al_confinement_time(
-            rmajor,
-            rminor,
-            nd_plasma_electron_line_20,
-            b_plasma_toroidal_on_axis,
-            p_plasma_loss_mw,
-        )
-
-    @staticmethod
-    def gyro_reduced_bohm_confinement_time(
-        b_plasma_toroidal_on_axis: float,
-        nd_plasma_electron_line_20: float,
-        p_plasma_loss_mw: float,
-        rminor: float,
-        rmajor: float,
-    ) -> float:
-        """Return the gyro-reduced Bohm confinement time."""
-        return _gyro_reduced_bohm_confinement_time(
-            b_plasma_toroidal_on_axis,
-            nd_plasma_electron_line_20,
-            p_plasma_loss_mw,
-            rminor,
-            rmajor,
-        )
-
-    @staticmethod
-    def lackner_gottardi_stellarator_confinement_time(
-        rmajor: float,
-        rminor: float,
-        nd_plasma_electron_line_20: float,
-        b_plasma_toroidal_on_axis: float,
-        p_plasma_loss_mw: float,
-        q: float,
-    ) -> float:
-        """Return the Lackner-Gottardi stellarator confinement time."""
-        return _lackner_gottardi_stellarator_confinement_time(
-            rmajor,
-            rminor,
-            nd_plasma_electron_line_20,
-            b_plasma_toroidal_on_axis,
-            p_plasma_loss_mw,
-            q,
-        )
-
-    @staticmethod
-    def iter_93h_confinement_time(
-        cur_plasma_ma: float,
-        b_plasma_toroidal_on_axis: float,
-        p_plasma_loss_mw: float,
-        afuel: float,
-        rmajor: float,
-        nd_plasma_electron_line_20: float,
-        aspect: float,
-        kappa: float,
-    ) -> float:
-        """Return the confinement time from :func:`_iter_93h_confinement_time`."""
-        return _iter_93h_confinement_time(
-            cur_plasma_ma,
-            b_plasma_toroidal_on_axis,
-            p_plasma_loss_mw,
-            afuel,
-            rmajor,
-            nd_plasma_electron_line_20,
-            aspect,
-            kappa,
-        )
-
-    @staticmethod
-    def iter_h97p_confinement_time(
-        cur_plasma_ma: float,
-        b_plasma_toroidal_on_axis: float,
-        p_plasma_loss_mw: float,
-        nd_plasma_electron_line_19: float,
-        rmajor: float,
-        aspect: float,
-        kappa: float,
-        afuel: float,
-    ) -> float:
-        """Return the confinement time from :func:`_iter_h97p_confinement_time`."""
-        return _iter_h97p_confinement_time(
-            cur_plasma_ma,
-            b_plasma_toroidal_on_axis,
-            p_plasma_loss_mw,
-            nd_plasma_electron_line_19,
-            rmajor,
-            aspect,
-            kappa,
-            afuel,
-        )
-
-    @staticmethod
-    def iter_h97p_elmy_confinement_time(
-        cur_plasma_ma: float,
-        b_plasma_toroidal_on_axis: float,
-        p_plasma_loss_mw: float,
-        nd_plasma_electron_line_19: float,
-        rmajor: float,
-        aspect: float,
-        kappa: float,
-        afuel: float,
-    ) -> float:
-        """Return the confinement time from :func:`_iter_h97p_elmy_confinement_time`."""
-        return _iter_h97p_elmy_confinement_time(
-            cur_plasma_ma,
-            b_plasma_toroidal_on_axis,
-            p_plasma_loss_mw,
-            nd_plasma_electron_line_19,
-            rmajor,
-            aspect,
-            kappa,
-            afuel,
-        )
-
-    @staticmethod
-    def iter_96p_confinement_time(
-        cur_plasma_ma: float,
-        b_plasma_toroidal_on_axis: float,
-        kappa95: float,
-        rmajor: float,
-        aspect: float,
-        nd_plasma_electron_line_19: float,
-        afuel: float,
-        p_plasma_loss_mw: float,
-    ) -> float:
-        """Return the confinement time from :func:`_iter_96p_confinement_time`."""
-        return _iter_96p_confinement_time(
-            cur_plasma_ma,
-            b_plasma_toroidal_on_axis,
-            kappa95,
-            rmajor,
-            aspect,
-            nd_plasma_electron_line_19,
-            afuel,
-            p_plasma_loss_mw,
-        )
-
-    @staticmethod
-    def valovic_elmy_confinement_time(
-        cur_plasma_ma: float,
-        b_plasma_toroidal_on_axis: float,
-        nd_plasma_electron_line_19: float,
-        afuel: float,
-        rmajor: float,
-        rminor: float,
-        kappa: float,
-        p_plasma_loss_mw: float,
-    ) -> float:
-        """Return the confinement time from :func:`_valovic_elmy_confinement_time`."""
-        return _valovic_elmy_confinement_time(
-            cur_plasma_ma,
-            b_plasma_toroidal_on_axis,
-            nd_plasma_electron_line_19,
-            afuel,
-            rmajor,
-            rminor,
-            kappa,
-            p_plasma_loss_mw,
-        )
-
-    @staticmethod
-    def kaye_confinement_time(
-        cur_plasma_ma: float,
-        b_plasma_toroidal_on_axis: float,
-        kappa: float,
-        rmajor: float,
-        aspect: float,
-        nd_plasma_electron_line_19: float,
-        afuel: float,
-        p_plasma_loss_mw: float,
-    ) -> float:
-        """Return the confinement time from :func:`_kaye_confinement_time`."""
-        return _kaye_confinement_time(
-            cur_plasma_ma,
-            b_plasma_toroidal_on_axis,
-            kappa,
-            rmajor,
-            aspect,
-            nd_plasma_electron_line_19,
-            afuel,
-            p_plasma_loss_mw,
-        )
-
-    @staticmethod
-    def iter_pb98py_confinement_time(
-        cur_plasma_ma: float,
-        b_plasma_toroidal_on_axis: float,
-        nd_plasma_electron_line_19: float,
-        p_plasma_loss_mw: float,
-        rmajor: float,
-        kappa: float,
-        aspect: float,
-        afuel: float,
-    ) -> float:
-        """Return the confinement time from :func:`_iter_pb98py_confinement_time`."""
-        return _iter_pb98py_confinement_time(
-            cur_plasma_ma,
-            b_plasma_toroidal_on_axis,
-            nd_plasma_electron_line_19,
-            p_plasma_loss_mw,
-            rmajor,
-            kappa,
-            aspect,
-            afuel,
-        )
-
-    @staticmethod
-    def iter_ipb98y_confinement_time(
-        cur_plasma_ma: float,
-        b_plasma_toroidal_on_axis: float,
-        nd_plasma_electron_line_19: float,
-        p_plasma_loss_mw: float,
-        rmajor: float,
-        kappa: float,
-        aspect: float,
-        afuel: float,
-    ) -> float:
-        """Return the confinement time from :func:`_iter_ipb98y_confinement_time`."""
-        return _iter_ipb98y_confinement_time(
-            cur_plasma_ma,
-            b_plasma_toroidal_on_axis,
-            nd_plasma_electron_line_19,
-            p_plasma_loss_mw,
-            rmajor,
-            kappa,
-            aspect,
-            afuel,
-        )
-
-    @staticmethod
-    def iter_ipb98y1_confinement_time(
-        cur_plasma_ma: float,
-        b_plasma_toroidal_on_axis: float,
-        nd_plasma_electron_line_19: float,
-        p_plasma_loss_mw: float,
-        rmajor: float,
-        kappa_ipb: float,
-        aspect: float,
-        afuel: float,
-    ) -> float:
-        """Return the confinement time from :func:`_iter_ipb98y1_confinement_time`."""
-        return _iter_ipb98y1_confinement_time(
-            cur_plasma_ma,
-            b_plasma_toroidal_on_axis,
-            nd_plasma_electron_line_19,
-            p_plasma_loss_mw,
-            rmajor,
-            kappa_ipb,
-            aspect,
-            afuel,
-        )
-
-    @staticmethod
-    def iter_ipb98y2_confinement_time(
-        cur_plasma_ma: float,
-        b_plasma_toroidal_on_axis: float,
-        nd_plasma_electron_line_19: float,
-        p_plasma_loss_mw: float,
-        rmajor: float,
-        kappa_ipb: float,
-        aspect: float,
-        afuel: float,
-    ) -> float:
-        """Return the confinement time from :func:`_iter_ipb98y2_confinement_time`."""
-        return _iter_ipb98y2_confinement_time(
-            cur_plasma_ma,
-            b_plasma_toroidal_on_axis,
-            nd_plasma_electron_line_19,
-            p_plasma_loss_mw,
-            rmajor,
-            kappa_ipb,
-            aspect,
-            afuel,
-        )
-
-    @staticmethod
-    def iter_ipb98y3_confinement_time(
-        cur_plasma_ma: float,
-        b_plasma_toroidal_on_axis: float,
-        nd_plasma_electron_line_19: float,
-        p_plasma_loss_mw: float,
-        rmajor: float,
-        kappa_ipb: float,
-        aspect: float,
-        afuel: float,
-    ) -> float:
-        """Return the confinement time from :func:`_iter_ipb98y3_confinement_time`."""
-        return _iter_ipb98y3_confinement_time(
-            cur_plasma_ma,
-            b_plasma_toroidal_on_axis,
-            nd_plasma_electron_line_19,
-            p_plasma_loss_mw,
-            rmajor,
-            kappa_ipb,
-            aspect,
-            afuel,
-        )
-
-    @staticmethod
-    def iter_ipb98y4_confinement_time(
-        cur_plasma_ma: float,
-        b_plasma_toroidal_on_axis: float,
-        nd_plasma_electron_line_19: float,
-        p_plasma_loss_mw: float,
-        rmajor: float,
-        kappa_ipb: float,
-        aspect: float,
-        afuel: float,
-    ) -> float:
-        """Return the confinement time from :func:`_iter_ipb98y4_confinement_time`."""
-        return _iter_ipb98y4_confinement_time(
-            cur_plasma_ma,
-            b_plasma_toroidal_on_axis,
-            nd_plasma_electron_line_19,
-            p_plasma_loss_mw,
-            rmajor,
-            kappa_ipb,
-            aspect,
-            afuel,
-        )
-
-    @staticmethod
-    def iss95_stellarator_confinement_time(
-        rminor: float,
-        rmajor: float,
-        nd_plasma_electron_line_19: float,
-        b_plasma_toroidal_on_axis: float,
-        p_plasma_loss_mw: float,
-        iotabar: float,
-    ) -> float:
-        """Return the ISS95 stellarator confinement time."""
-        return _iss95_stellarator_confinement_time(
-            rminor,
-            rmajor,
-            nd_plasma_electron_line_19,
-            b_plasma_toroidal_on_axis,
-            p_plasma_loss_mw,
-            iotabar,
-        )
-
-    @staticmethod
-    def iss04_stellarator_confinement_time(
-        rminor: float,
-        rmajor: float,
-        nd_plasma_electron_line_19: float,
-        b_plasma_toroidal_on_axis: float,
-        p_plasma_loss_mw: float,
-        iotabar: float,
-    ) -> float:
-        """Return the ISS04 stellarator confinement time."""
-        return _iss04_stellarator_confinement_time(
-            rminor,
-            rmajor,
-            nd_plasma_electron_line_19,
-            b_plasma_toroidal_on_axis,
-            p_plasma_loss_mw,
-            iotabar,
-        )
-
-    @staticmethod
-    def ds03_confinement_time(
-        cur_plasma_ma: float,
-        b_plasma_toroidal_on_axis: float,
-        nd_plasma_electron_line_19: float,
-        p_plasma_loss_mw: float,
-        rmajor: float,
-        kappa95: float,
-        aspect: float,
-        afuel: float,
-    ) -> float:
-        """Return the confinement time from :func:`_ds03_confinement_time`."""
-        return _ds03_confinement_time(
-            cur_plasma_ma,
-            b_plasma_toroidal_on_axis,
-            nd_plasma_electron_line_19,
-            p_plasma_loss_mw,
-            rmajor,
-            kappa95,
-            aspect,
-            afuel,
-        )
-
-    @staticmethod
-    def murari_confinement_time(
-        cur_plasma_ma: float,
-        rmajor: float,
-        kappa_ipb: float,
-        nd_plasma_electron_line_19: float,
-        b_plasma_toroidal_on_axis: float,
-        p_plasma_loss_mw: float,
-    ) -> float:
-        """Return the confinement time from :func:`_murari_confinement_time`."""
-        return _murari_confinement_time(
-            cur_plasma_ma,
-            rmajor,
-            kappa_ipb,
-            nd_plasma_electron_line_19,
-            b_plasma_toroidal_on_axis,
-            p_plasma_loss_mw,
-        )
-
-    @staticmethod
-    def petty08_confinement_time(
-        cur_plasma_ma: float,
-        b_plasma_toroidal_on_axis: float,
-        nd_plasma_electron_line_19: float,
-        p_plasma_loss_mw: float,
-        rmajor: float,
-        kappa_ipb: float,
-        aspect: float,
-    ) -> float:
-        """Return the confinement time from :func:`_petty08_confinement_time`."""
-        return _petty08_confinement_time(
-            cur_plasma_ma,
-            b_plasma_toroidal_on_axis,
-            nd_plasma_electron_line_19,
-            p_plasma_loss_mw,
-            rmajor,
-            kappa_ipb,
-            aspect,
-        )
-
-    @staticmethod
-    def lang_high_density_confinement_time(
-        plasma_current: float,
-        b_plasma_toroidal_on_axis: float,
-        nd_plasma_electron_line: float,
-        p_plasma_loss_mw: float,
-        rmajor: float,
-        rminor: float,
-        q: float,
-        qstar: float,
-        aspect: float,
-        afuel: float,
-        kappa_ipb: float,
-    ) -> float:
-        """Return the Lang high-density confinement time."""
-        return _lang_high_density_confinement_time(
-            plasma_current,
-            b_plasma_toroidal_on_axis,
-            nd_plasma_electron_line,
-            p_plasma_loss_mw,
-            rmajor,
-            rminor,
-            q,
-            qstar,
-            aspect,
-            afuel,
-            kappa_ipb,
-        )
-
-    @staticmethod
-    def hubbard_nominal_confinement_time(
-        cur_plasma_ma: float,
-        b_plasma_toroidal_on_axis: float,
-        nd_plasma_electron_line_20: float,
-        p_plasma_loss_mw: float,
-    ) -> float:
-        """Return the confinement time from :func:`_hubbard_nominal_confinement_time`."""
-        return _hubbard_nominal_confinement_time(
-            cur_plasma_ma,
-            b_plasma_toroidal_on_axis,
-            nd_plasma_electron_line_20,
-            p_plasma_loss_mw,
-        )
-
-    @staticmethod
-    def hubbard_lower_confinement_time(
-        cur_plasma_ma: float,
-        b_plasma_toroidal_on_axis: float,
-        nd_plasma_electron_line_20: float,
-        p_plasma_loss_mw: float,
-    ) -> float:
-        """Return the confinement time from :func:`_hubbard_lower_confinement_time`."""
-        return _hubbard_lower_confinement_time(
-            cur_plasma_ma,
-            b_plasma_toroidal_on_axis,
-            nd_plasma_electron_line_20,
-            p_plasma_loss_mw,
-        )
-
-    @staticmethod
-    def hubbard_upper_confinement_time(
-        cur_plasma_ma: float,
-        b_plasma_toroidal_on_axis: float,
-        nd_plasma_electron_line_20: float,
-        p_plasma_loss_mw: float,
-    ) -> float:
-        """Return the confinement time from :func:`_hubbard_upper_confinement_time`."""
-        return _hubbard_upper_confinement_time(
-            cur_plasma_ma,
-            b_plasma_toroidal_on_axis,
-            nd_plasma_electron_line_20,
-            p_plasma_loss_mw,
-        )
-
-    @staticmethod
-    def menard_nstx_confinement_time(
-        cur_plasma_ma: float,
-        b_plasma_toroidal_on_axis: float,
-        nd_plasma_electron_line_19: float,
-        p_plasma_loss_mw: float,
-        rmajor: float,
-        kappa_ipb: float,
-        aspect: float,
-        afuel: float,
-    ) -> float:
-        """Return the confinement time from :func:`_menard_nstx_confinement_time`."""
-        return _menard_nstx_confinement_time(
-            cur_plasma_ma,
-            b_plasma_toroidal_on_axis,
-            nd_plasma_electron_line_19,
-            p_plasma_loss_mw,
-            rmajor,
-            kappa_ipb,
-            aspect,
-            afuel,
-        )
-
-    @classmethod
-    def menard_nstx_petty08_hybrid_confinement_time(
-        cls,
-        cur_plasma_ma: float,
-        b_plasma_toroidal_on_axis: float,
-        nd_plasma_electron_line_19: float,
-        p_plasma_loss_mw: float,
-        rmajor: float,
-        kappa_ipb: float,
-        aspect: float,
-        afuel: float,
-    ) -> float:
-        """Calculate the Menard NSTX-Petty hybrid confinement time
-
-        Parameters
-        ----------
-        cur_plasma_ma :
-            Plasma current [MA].
-        b_plasma_toroidal_on_axis :
-            Toroidal magnetic field [T].
-        nd_plasma_electron_line_19 :
-            Line averaged electron density [10¹⁹ m⁻³].
-        p_plasma_loss_mw :
-            Net Heating power [MW].
-        rmajor :
-            Plasma major radius [m].
-        kappa_ipb :
-            IPB specific plasma separatrix elongation [-].
-        aspect :
-            Aspect ratio [-].
-        afuel :
-            Fuel atomic mass number [-].
-
-        Returns
-        -------
-        :
-            float: Menard NSTX-Petty hybrid confinement time [s].
-
-        Notes
-        -----
-            - Assuming a linear interpolation in (1/aspect) between the two scalings
-
-        References
-        ----------
-        [1] J. E. Menard, “Compact steady-state tokamak performance dependence on
-            magnet and core physics limits,”
-            Philosophical Transactions of the Royal Society A, vol. 377, no. 2141,
-            pp. 20170440-20170440, Feb. 2019,
-            doi: https://doi.org/10.1098/rsta.2017.0440.
-        """
-        # Resolve the class-bound scaling methods only when needed, including
-        # overrides. The interval tests and interpolation arithmetic are numerical.
-        if _hybrid_prefers_petty08(aspect):
-            return cls.petty08_confinement_time(
-                cur_plasma_ma,
-                b_plasma_toroidal_on_axis,
-                nd_plasma_electron_line_19,
-                p_plasma_loss_mw,
-                rmajor,
-                kappa_ipb,
-                aspect,
-            )
-
-        if _hybrid_prefers_nstx(aspect):
-            return cls.menard_nstx_confinement_time(
-                cur_plasma_ma,
-                b_plasma_toroidal_on_axis,
-                nd_plasma_electron_line_19,
-                p_plasma_loss_mw,
-                rmajor,
-                kappa_ipb,
-                aspect,
-                afuel,
-            )
-        return _sum_hybrid_contributions(
-            _apply_confinement_factor(
-                _hybrid_nstx_weight(aspect),
-                cls.menard_nstx_confinement_time(
-                    cur_plasma_ma,
-                    b_plasma_toroidal_on_axis,
-                    nd_plasma_electron_line_19,
-                    p_plasma_loss_mw,
-                    rmajor,
-                    kappa_ipb,
-                    aspect,
-                    afuel,
-                ),
-            ),
-            _apply_confinement_factor(
-                _hybrid_petty08_weight(aspect),
-                cls.petty08_confinement_time(
-                    cur_plasma_ma,
-                    b_plasma_toroidal_on_axis,
-                    nd_plasma_electron_line_19,
-                    p_plasma_loss_mw,
-                    rmajor,
-                    kappa_ipb,
-                    aspect,
-                ),
-            ),
-        )
-
-    @staticmethod
-    def nstx_gyro_bohm_confinement_time(
-        cur_plasma_ma: float,
-        b_plasma_toroidal_on_axis: float,
-        p_plasma_loss_mw: float,
-        rmajor: float,
-        nd_plasma_electron_line_20: float,
-    ) -> float:
-        """Return the confinement time from :func:`_nstx_gyro_bohm_confinement_time`."""
-        return _nstx_gyro_bohm_confinement_time(
-            cur_plasma_ma,
-            b_plasma_toroidal_on_axis,
-            p_plasma_loss_mw,
-            rmajor,
-            nd_plasma_electron_line_20,
-        )
-
-    @staticmethod
-    def itpa20_confinement_time(
-        cur_plasma_ma: float,
-        b_plasma_toroidal_on_axis: float,
-        nd_plasma_electron_line_19: float,
-        p_plasma_loss_mw: float,
-        rmajor: float,
-        triang: float,
-        kappa_ipb: float,
-        eps: float,
-        aion: float,
-    ) -> float:
-        """Return the confinement time from :func:`_itpa20_confinement_time`."""
-        return _itpa20_confinement_time(
-            cur_plasma_ma,
-            b_plasma_toroidal_on_axis,
-            nd_plasma_electron_line_19,
-            p_plasma_loss_mw,
-            rmajor,
-            triang,
-            kappa_ipb,
-            eps,
-            aion,
-        )
-
-    @staticmethod
-    def itpa20_il_confinement_time(
-        cur_plasma_ma: float,
-        b_plasma_toroidal_on_axis: float,
-        p_plasma_loss_mw: float,
-        nd_plasma_electron_line_19: float,
-        aion: float,
-        rmajor: float,
-        triang: float,
-        kappa_ipb: float,
-    ) -> float:
-        """Return the confinement time from :func:`_itpa20_il_confinement_time`."""
-        return _itpa20_il_confinement_time(
-            cur_plasma_ma,
-            b_plasma_toroidal_on_axis,
-            p_plasma_loss_mw,
-            nd_plasma_electron_line_19,
-            aion,
-            rmajor,
-            triang,
-            kappa_ipb,
-        )
-
-    @staticmethod
-    def ncst_confinement_time(
-        cur_plasma_ma: float,
-        b_plasma_toroidal_on_axis: float,
-        p_plasma_loss_mw: float,
-        nd_plasma_electron_line_19: float,
-    ) -> float:
-        """Return the confinement time from :func:`_ncst_confinement_time`."""
-        return _ncst_confinement_time(
-            cur_plasma_ma,
-            b_plasma_toroidal_on_axis,
-            p_plasma_loss_mw,
-            nd_plasma_electron_line_19,
-        )
-
-    @staticmethod
-    def paz_soldan_nt_confinement_time(
-        cur_plasma_ma: float,
-        b_plasma_toroidal_on_axis: float,
-        p_plasma_loss_mw: float,
-        nd_plasma_electron_line_19: float,
-    ) -> float:
-        """Return the confinement time from :func:`_paz_soldan_nt_confinement_time`."""
-        return _paz_soldan_nt_confinement_time(
-            cur_plasma_ma,
-            b_plasma_toroidal_on_axis,
-            p_plasma_loss_mw,
-            nd_plasma_electron_line_19,
-        )
+    # If either is prefered, the other will have been zero'd by the above conditions
+    # so we add them without weight
+    # If neither is prefered, weight them accordingly
+    return lax.cond(
+        prefer_petty08 | prefer_nstx,
+        lambda *_: petty08 + menard_nstx,
+        lambda a: (
+            apply_confinement_factor(hybrid_nstx_weight(a), menard_nstx)
+            + apply_confinement_factor(hybrid_petty08_weight(a), petty08)
+        ),
+        aspect,
+    )
 
 
-def _neo_alcator_confinement_time(
+@jax.jit
+def neo_alcator_confinement_time(
     dene20: float, rminor: float, rmajor: float, qstar: float
 ) -> float:
     """Calculate the Neo-Alcator(NA) OH scaling confinement time
@@ -2717,7 +1723,8 @@ def _neo_alcator_confinement_time(
     return 0.07 * dene20 * rminor * rmajor * rmajor * qstar
 
 
-def _mirnov_confinement_time(
+@jax.jit
+def mirnov_confinement_time(
     rminor: float, kappa95: float, cur_plasma_ma: float
 ) -> float:
     """Calculate the Mirnov scaling (H-mode) confinement time
@@ -2742,10 +1749,11 @@ def _mirnov_confinement_time(
         ITER Physics Group, "ITER physics design guidelines: 1989", no. No. 10.
         Feb. 1990.
     """
-    return 0.2 * rminor * np.sqrt(kappa95) * cur_plasma_ma
+    return 0.2 * rminor * jnp.sqrt(kappa95) * cur_plasma_ma
 
 
-def _merezhkin_muhkovatov_confinement_time(
+@jax.jit
+def merezhkin_muhkovatov_confinement_time(
     rmajor: float,
     rminor: float,
     kappa95: float,
@@ -2792,12 +1800,13 @@ def _merezhkin_muhkovatov_confinement_time(
         * kappa95**0.125
         * qstar
         * nd_plasma_electron_line_20
-        * np.sqrt(afuel)
-        / np.sqrt(ten / 10.0)
+        * jnp.sqrt(afuel)
+        / jnp.sqrt(ten / 10.0)
     )
 
 
-def _shimomura_confinement_time(
+@jax.jit
+def shimomura_confinement_time(
     rmajor: float,
     rminor: float,
     b_plasma_toroidal_on_axis: float,
@@ -2835,12 +1844,13 @@ def _shimomura_confinement_time(
         * rmajor
         * rminor
         * b_plasma_toroidal_on_axis
-        * np.sqrt(kappa95)
-        * np.sqrt(afuel)
+        * jnp.sqrt(kappa95)
+        * jnp.sqrt(afuel)
     )
 
 
-def _kaye_goldston_confinement_time(
+@jax.jit
+def kaye_goldston_confinement_time(
     kappa95: float,
     cur_plasma_ma: float,
     n20: float,
@@ -2894,12 +1904,13 @@ def _kaye_goldston_confinement_time(
         * cur_plasma_ma**1.24
         * n20**0.26
         * rmajor**1.65
-        * np.sqrt(afuel / 1.5)
+        * jnp.sqrt(afuel / 1.5)
         / (b_plasma_toroidal_on_axis**0.09 * rminor**0.49 * p_plasma_loss_mw**0.58)
     )
 
 
-def _iter_89p_confinement_time(
+@jax.jit
+def iter_89p_confinement_time(
     cur_plasma_ma: float,
     rmajor: float,
     rminor: float,
@@ -2950,15 +1961,16 @@ def _iter_89p_confinement_time(
         * cur_plasma_ma**0.85
         * rmajor**1.2
         * rminor**0.3
-        * np.sqrt(kappa)
+        * jnp.sqrt(kappa)
         * nd_plasma_electron_line_20**0.1
         * b_plasma_toroidal_on_axis**0.2
-        * np.sqrt(afuel)
-        / np.sqrt(p_plasma_loss_mw)
+        * jnp.sqrt(afuel)
+        / jnp.sqrt(p_plasma_loss_mw)
     )
 
 
-def _iter_89_0_confinement_time(
+@jax.jit
+def iter_89_0_confinement_time(
     cur_plasma_ma: float,
     rmajor: float,
     rminor: float,
@@ -3017,7 +2029,8 @@ def _iter_89_0_confinement_time(
     return term1 + term2
 
 
-def _rebut_lallia_confinement_time(
+@jax.jit
+def rebut_lallia_confinement_time(
     rminor: float,
     rmajor: float,
     kappa: float,
@@ -3063,20 +2076,21 @@ def _rebut_lallia_confinement_time(
         AEA FUS 172, 1992
     """
     rll = (rminor**2 * rmajor * kappa) ** (1.0 / 3.0)
-    term1 = 1.2e-2 * cur_plasma_ma * rll**1.5 / np.sqrt(zeff)
+    term1 = 1.2e-2 * cur_plasma_ma * rll**1.5 / jnp.sqrt(zeff)
     term2 = (
         0.146
         * nd_plasma_electron_line_20**0.75
-        * np.sqrt(cur_plasma_ma)
-        * np.sqrt(b_plasma_toroidal_on_axis)
+        * jnp.sqrt(cur_plasma_ma)
+        * jnp.sqrt(b_plasma_toroidal_on_axis)
         * rll**2.75
         * zeff**0.25
         / p_plasma_loss_mw
     )
-    return 1.65 * np.sqrt(afuel / 2.0) * (term1 + term2)
+    return 1.65 * jnp.sqrt(afuel / 2.0) * (term1 + term2)
 
 
-def _goldston_confinement_time(
+@jax.jit
+def goldston_confinement_time(
     cur_plasma_ma: float,
     rmajor: float,
     rminor: float,
@@ -3117,13 +2131,14 @@ def _goldston_confinement_time(
         * cur_plasma_ma
         * rmajor**1.75
         * rminor ** (-0.37)
-        * np.sqrt(kappa95)
-        * np.sqrt(afuel / 1.5)
-        / np.sqrt(p_plasma_loss_mw)
+        * jnp.sqrt(kappa95)
+        * jnp.sqrt(afuel / 1.5)
+        / jnp.sqrt(p_plasma_loss_mw)
     )
 
 
-def _t10_confinement_time(
+@jax.jit
+def t10_confinement_time(
     nd_plasma_electron_line_20: float,
     rmajor: float,
     qstar: float,
@@ -3171,13 +2186,13 @@ def _t10_confinement_time(
     denfac = (
         nd_plasma_electron_line_20 * rmajor * qstar / (1.3 * b_plasma_toroidal_on_axis)
     )
-    denfac = min(1.0, denfac)
+    denfac = jnp.minimum(1.0, denfac)
     return (
         0.095
         * rmajor
         * rminor
         * b_plasma_toroidal_on_axis
-        * np.sqrt(kappa95)
+        * jnp.sqrt(kappa95)
         * denfac
         / p_plasma_loss_mw**0.4
         * (zeff**2 * cur_plasma_ma**4 / (rmajor * rminor * qstar**3 * kappa95**1.5))
@@ -3185,7 +2200,8 @@ def _t10_confinement_time(
     )
 
 
-def _jaeri_confinement_time(
+@jax.jit
+def jaeri_confinement_time(
     kappa95: float,
     rminor: float,
     afuel: float,
@@ -3239,21 +2255,22 @@ def _jaeri_confinement_time(
         * (3.0 * qstar * (qstar + 5.0) / ((qstar + 2.0) * (qstar + 7.0))) ** 0.6
     )
     return (
-        0.085 * kappa95 * rminor**2 * np.sqrt(afuel)
+        0.085 * kappa95 * rminor**2 * jnp.sqrt(afuel)
         + 0.069
         * n20**0.6
         * cur_plasma_ma
         * b_plasma_toroidal_on_axis**0.2
         * rminor**0.4
         * rmajor**1.6
-        * np.sqrt(afuel)
+        * jnp.sqrt(afuel)
         * gjaeri
         * kappa95**0.2
         / p_plasma_loss_mw
     )
 
 
-def _kaye_big_confinement_time(
+@jax.jit
+def kaye_big_confinement_time(
     rmajor: float,
     rminor: float,
     b_plasma_toroidal_on_axis: float,
@@ -3298,18 +2315,19 @@ def _kaye_big_confinement_time(
     """
     return (
         0.105
-        * np.sqrt(rmajor)
+        * jnp.sqrt(rmajor)
         * rminor**0.8
         * b_plasma_toroidal_on_axis**0.3
         * kappa95**0.25
         * cur_plasma_ma**0.85
         * n20**0.1
-        * np.sqrt(afuel)
-        / np.sqrt(p_plasma_loss_mw)
+        * jnp.sqrt(afuel)
+        / jnp.sqrt(p_plasma_loss_mw)
     )
 
 
-def _iter_h90_p_confinement_time(
+@jax.jit
+def iter_h90_p_confinement_time(
     cur_plasma_ma: float,
     rmajor: float,
     rminor: float,
@@ -3359,12 +2377,13 @@ def _iter_h90_p_confinement_time(
         * kappa**0.35
         * nd_plasma_electron_line_20**0.09
         * b_plasma_toroidal_on_axis**0.15
-        * np.sqrt(afuel)
-        / np.sqrt(p_plasma_loss_mw)
+        * jnp.sqrt(afuel)
+        / jnp.sqrt(p_plasma_loss_mw)
     )
 
 
-def _riedel_l_confinement_time(
+@jax.jit
+def riedel_l_confinement_time(
     cur_plasma_ma: float,
     rmajor: float,
     rminor: float,
@@ -3414,7 +2433,8 @@ def _riedel_l_confinement_time(
     )
 
 
-def _christiansen_confinement_time(
+@jax.jit
+def christiansen_confinement_time(
     cur_plasma_ma: float,
     rmajor: float,
     rminor: float,
@@ -3467,7 +2487,8 @@ def _christiansen_confinement_time(
     )
 
 
-def _lackner_gottardi_confinement_time(
+@jax.jit
+def lackner_gottardi_confinement_time(
     cur_plasma_ma: float,
     rmajor: float,
     rminor: float,
@@ -3524,7 +2545,8 @@ def _lackner_gottardi_confinement_time(
     )
 
 
-def _neo_kaye_confinement_time(
+@jax.jit
+def neo_kaye_confinement_time(
     cur_plasma_ma: float,
     rmajor: float,
     rminor: float,
@@ -3575,7 +2597,8 @@ def _neo_kaye_confinement_time(
     )
 
 
-def _riedel_h_confinement_time(
+@jax.jit
+def riedel_h_confinement_time(
     cur_plasma_ma: float,
     rmajor: float,
     rminor: float,
@@ -3618,7 +2641,7 @@ def _riedel_h_confinement_time(
     """
     return (
         0.1
-        * np.sqrt(afuel)
+        * jnp.sqrt(afuel)
         * cur_plasma_ma**0.884
         * rmajor**1.24
         * rminor ** (-0.23)
@@ -3629,7 +2652,8 @@ def _riedel_h_confinement_time(
     )
 
 
-def _iter_h90_p_amended_confinement_time(
+@jax.jit
+def iter_h90_p_amended_confinement_time(
     cur_plasma_ma: float,
     b_plasma_toroidal_on_axis: float,
     afuel: float,
@@ -3669,13 +2693,14 @@ def _iter_h90_p_amended_confinement_time(
         0.082
         * cur_plasma_ma**1.02
         * b_plasma_toroidal_on_axis**0.15
-        * np.sqrt(afuel)
+        * jnp.sqrt(afuel)
         * rmajor**1.60
         / (p_plasma_loss_mw**0.47 * kappa**0.19)
     )
 
 
-def _sudo_et_al_confinement_time(
+@jax.jit
+def sudo_et_al_confinement_time(
     rmajor: float,
     rminor: float,
     nd_plasma_electron_line_20: float,
@@ -3718,7 +2743,8 @@ def _sudo_et_al_confinement_time(
     )
 
 
-def _gyro_reduced_bohm_confinement_time(
+@jax.jit
+def gyro_reduced_bohm_confinement_time(
     b_plasma_toroidal_on_axis: float,
     nd_plasma_electron_line_20: float,
     p_plasma_loss_mw: float,
@@ -3760,7 +2786,8 @@ def _gyro_reduced_bohm_confinement_time(
     )
 
 
-def _lackner_gottardi_stellarator_confinement_time(
+@jax.jit
+def lackner_gottardi_stellarator_confinement_time(
     rmajor: float,
     rminor: float,
     nd_plasma_electron_line_20: float,
@@ -3807,7 +2834,8 @@ def _lackner_gottardi_stellarator_confinement_time(
     )
 
 
-def _iter_93h_confinement_time(
+@jax.jit
+def iter_93h_confinement_time(
     cur_plasma_ma: float,
     b_plasma_toroidal_on_axis: float,
     p_plasma_loss_mw: float,
@@ -3862,7 +2890,8 @@ def _iter_93h_confinement_time(
     )
 
 
-def _iter_h97p_confinement_time(
+@jax.jit
+def iter_h97p_confinement_time(
     cur_plasma_ma: float,
     b_plasma_toroidal_on_axis: float,
     p_plasma_loss_mw: float,
@@ -3918,7 +2947,8 @@ def _iter_h97p_confinement_time(
     )
 
 
-def _iter_h97p_elmy_confinement_time(
+@jax.jit
+def iter_h97p_elmy_confinement_time(
     cur_plasma_ma: float,
     b_plasma_toroidal_on_axis: float,
     p_plasma_loss_mw: float,
@@ -3978,7 +3008,8 @@ def _iter_h97p_elmy_confinement_time(
     )
 
 
-def _iter_96p_confinement_time(
+@jax.jit
+def iter_96p_confinement_time(
     cur_plasma_ma: float,
     b_plasma_toroidal_on_axis: float,
     kappa95: float,
@@ -4037,7 +3068,8 @@ def _iter_96p_confinement_time(
     )
 
 
-def _valovic_elmy_confinement_time(
+@jax.jit
+def valovic_elmy_confinement_time(
     cur_plasma_ma: float,
     b_plasma_toroidal_on_axis: float,
     nd_plasma_electron_line_19: float,
@@ -4086,7 +3118,8 @@ def _valovic_elmy_confinement_time(
     )
 
 
-def _kaye_confinement_time(
+@jax.jit
+def kaye_confinement_time(
     cur_plasma_ma: float,
     b_plasma_toroidal_on_axis: float,
     kappa: float,
@@ -4139,7 +3172,8 @@ def _kaye_confinement_time(
     )
 
 
-def _iter_pb98py_confinement_time(
+@jax.jit
+def iter_pb98py_confinement_time(
     cur_plasma_ma: float,
     b_plasma_toroidal_on_axis: float,
     nd_plasma_electron_line_19: float,
@@ -4188,7 +3222,8 @@ def _iter_pb98py_confinement_time(
     )
 
 
-def _iter_ipb98y_confinement_time(
+@jax.jit
+def iter_ipb98y_confinement_time(
     cur_plasma_ma: float,
     b_plasma_toroidal_on_axis: float,
     nd_plasma_electron_line_19: float,
@@ -4255,7 +3290,8 @@ def _iter_ipb98y_confinement_time(
     )
 
 
-def _iter_ipb98y1_confinement_time(
+@jax.jit
+def iter_ipb98y1_confinement_time(
     cur_plasma_ma: float,
     b_plasma_toroidal_on_axis: float,
     nd_plasma_electron_line_19: float,
@@ -4321,7 +3357,8 @@ def _iter_ipb98y1_confinement_time(
     )
 
 
-def _iter_ipb98y2_confinement_time(
+@jax.jit
+def iter_ipb98y2_confinement_time(
     cur_plasma_ma: float,
     b_plasma_toroidal_on_axis: float,
     nd_plasma_electron_line_19: float,
@@ -4387,7 +3424,8 @@ def _iter_ipb98y2_confinement_time(
     )
 
 
-def _iter_ipb98y3_confinement_time(
+@jax.jit
+def iter_ipb98y3_confinement_time(
     cur_plasma_ma: float,
     b_plasma_toroidal_on_axis: float,
     nd_plasma_electron_line_19: float,
@@ -4453,7 +3491,8 @@ def _iter_ipb98y3_confinement_time(
     )
 
 
-def _iter_ipb98y4_confinement_time(
+@jax.jit
+def iter_ipb98y4_confinement_time(
     cur_plasma_ma: float,
     b_plasma_toroidal_on_axis: float,
     nd_plasma_electron_line_19: float,
@@ -4519,7 +3558,8 @@ def _iter_ipb98y4_confinement_time(
     )
 
 
-def _iss95_stellarator_confinement_time(
+@jax.jit
+def iss95_stellarator_confinement_time(
     rminor: float,
     rmajor: float,
     nd_plasma_electron_line_19: float,
@@ -4566,7 +3606,8 @@ def _iss95_stellarator_confinement_time(
     )
 
 
-def _iss04_stellarator_confinement_time(
+@jax.jit
+def iss04_stellarator_confinement_time(
     rminor: float,
     rmajor: float,
     nd_plasma_electron_line_19: float,
@@ -4614,7 +3655,8 @@ def _iss04_stellarator_confinement_time(
     )
 
 
-def _ds03_confinement_time(
+@jax.jit
+def ds03_confinement_time(
     cur_plasma_ma: float,
     b_plasma_toroidal_on_axis: float,
     nd_plasma_electron_line_19: float,
@@ -4670,7 +3712,8 @@ def _ds03_confinement_time(
     )
 
 
-def _murari_confinement_time(
+@jax.jit
+def murari_confinement_time(
     cur_plasma_ma: float,
     rmajor: float,
     kappa_ipb: float,
@@ -4728,7 +3771,7 @@ def _murari_confinement_time(
             nd_plasma_electron_line_19**0.448
             / (
                 1.0
-                + np.exp(
+                + jnp.exp(
                     -9.403
                     * (nd_plasma_electron_line_19 / b_plasma_toroidal_on_axis) ** -1.365
                 )
@@ -4737,7 +3780,8 @@ def _murari_confinement_time(
     )
 
 
-def _petty08_confinement_time(
+@jax.jit
+def petty08_confinement_time(
     cur_plasma_ma: float,
     b_plasma_toroidal_on_axis: float,
     nd_plasma_electron_line_19: float,
@@ -4798,7 +3842,8 @@ def _petty08_confinement_time(
     )
 
 
-def _lang_high_density_confinement_time(
+@jax.jit
+def lang_high_density_confinement_time(
     plasma_current: float,
     b_plasma_toroidal_on_axis: float,
     nd_plasma_electron_line: float,
@@ -4851,7 +3896,7 @@ def _lang_high_density_confinement_time(
         Available: https://www.researchgate.net/publication/274456104_Pellet_Induced_High_Density_Phases_during_ELM_Suppression_in_ASDEX_Upgrade
     """
     qratio = q / qstar
-    n_gw = 1.0e14 * plasma_current / (np.pi * rminor * rminor)
+    n_gw = 1.0e14 * plasma_current / (jnp.pi * rminor * rminor)
     nratio = nd_plasma_electron_line / n_gw
     return (
         6.94e-7
@@ -4864,12 +3909,13 @@ def _lang_high_density_confinement_time(
         * aspect**2.48205
         * afuel**0.2
         * qratio**0.77
-        * aspect ** (-0.9 * np.log(aspect))
-        * nratio ** (-0.22 * np.log(nratio))
+        * aspect ** (-0.9 * jnp.log(aspect))
+        * nratio ** (-0.22 * jnp.log(nratio))
     )
 
 
-def _hubbard_nominal_confinement_time(
+@jax.jit
+def hubbard_nominal_confinement_time(
     cur_plasma_ma: float,
     b_plasma_toroidal_on_axis: float,
     nd_plasma_electron_line_20: float,
@@ -4909,7 +3955,8 @@ def _hubbard_nominal_confinement_time(
     )
 
 
-def _hubbard_lower_confinement_time(
+@jax.jit
+def hubbard_lower_confinement_time(
     cur_plasma_ma: float,
     b_plasma_toroidal_on_axis: float,
     nd_plasma_electron_line_20: float,
@@ -4949,7 +3996,8 @@ def _hubbard_lower_confinement_time(
     )
 
 
-def _hubbard_upper_confinement_time(
+@jax.jit
+def hubbard_upper_confinement_time(
     cur_plasma_ma: float,
     b_plasma_toroidal_on_axis: float,
     nd_plasma_electron_line_20: float,
@@ -4989,7 +4037,8 @@ def _hubbard_upper_confinement_time(
     )
 
 
-def _menard_nstx_confinement_time(
+@jax.jit
+def menard_nstx_confinement_time(
     cur_plasma_ma: float,
     b_plasma_toroidal_on_axis: float,
     nd_plasma_electron_line_19: float,
@@ -5057,7 +4106,8 @@ def _menard_nstx_confinement_time(
     )
 
 
-def _nstx_gyro_bohm_confinement_time(
+@jax.jit
+def nstx_gyro_bohm_confinement_time(
     cur_plasma_ma: float,
     b_plasma_toroidal_on_axis: float,
     p_plasma_loss_mw: float,
@@ -5102,7 +4152,8 @@ def _nstx_gyro_bohm_confinement_time(
     )
 
 
-def _itpa20_confinement_time(
+@jax.jit
+def itpa20_confinement_time(
     cur_plasma_ma: float,
     b_plasma_toroidal_on_axis: float,
     nd_plasma_electron_line_19: float,
@@ -5169,7 +4220,8 @@ def _itpa20_confinement_time(
     )
 
 
-def _itpa20_il_confinement_time(
+@jax.jit
+def itpa20_il_confinement_time(
     cur_plasma_ma: float,
     b_plasma_toroidal_on_axis: float,
     p_plasma_loss_mw: float,
@@ -5231,7 +4283,8 @@ def _itpa20_il_confinement_time(
     )
 
 
-def _ncst_confinement_time(
+@jax.jit
+def ncst_confinement_time(
     cur_plasma_ma: float,
     b_plasma_toroidal_on_axis: float,
     p_plasma_loss_mw: float,
@@ -5277,7 +4330,8 @@ def _ncst_confinement_time(
     )
 
 
-def _paz_soldan_nt_confinement_time(
+@jax.jit
+def paz_soldan_nt_confinement_time(
     cur_plasma_ma: float,
     b_plasma_toroidal_on_axis: float,
     p_plasma_loss_mw: float,

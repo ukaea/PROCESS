@@ -222,7 +222,6 @@ def _calculate_current_profile_index_wesson(qstar: float, q0: float) -> float:
     return qstar / q0 - 1.0
 
 
-@nb.njit(cache=True)
 def _phyaux(
     aspect: float,
     nd_plasma_fuel_ions_vol_avg: float,

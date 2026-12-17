@@ -1,249 +1,225 @@
 import pytest
 
-from process.models.physics.confinement_time import PlasmaConfinementTime
+from process.models.physics import confinement_time
 
 
 @pytest.mark.parametrize(
     ("func", "args", "expected"),
     [
-        (PlasmaConfinementTime.neo_alcator_confinement_time, (1.0, 1.0, 1.0, 1.0), 0.07),
-        (PlasmaConfinementTime.mirnov_confinement_time, (1.0, 1.0, 1.0), 0.2),
+        (confinement_time.neo_alcator_confinement_time, (1.0, 1.0, 1.0, 1.0), 0.07),
+        (confinement_time.mirnov_confinement_time, (1.0, 1.0, 1.0), 0.2),
         (
-            PlasmaConfinementTime.merezhkin_muhkovatov_confinement_time,
+            confinement_time.merezhkin_muhkovatov_confinement_time,
             (1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0),
             0.011067971810589328,
         ),
+        (confinement_time.shimomura_confinement_time, (1.0, 1.0, 1.0, 1.0, 1.0), 0.045),
         (
-            PlasmaConfinementTime.shimomura_confinement_time,
-            (1.0, 1.0, 1.0, 1.0, 1.0),
-            0.045,
-        ),
-        (
-            PlasmaConfinementTime.kaye_goldston_confinement_time,
+            confinement_time.kaye_goldston_confinement_time,
             (1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0),
             0.04490731195102493,
         ),
         (
-            PlasmaConfinementTime.iter_89p_confinement_time,
+            confinement_time.iter_89p_confinement_time,
             (1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0),
             0.048,
         ),
         (
-            PlasmaConfinementTime.iter_89_0_confinement_time,
+            confinement_time.iter_89_0_confinement_time,
             (1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0),
             0.104,
         ),
         (
-            PlasmaConfinementTime.rebut_lallia_confinement_time,
+            confinement_time.rebut_lallia_confinement_time,
             (1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0),
             0.18434273785533292,
         ),
         (
-            PlasmaConfinementTime.goldston_confinement_time,
+            confinement_time.goldston_confinement_time,
             (1.0, 1.0, 1.0, 1.0, 1.0, 1.0),
             0.03021037349432586,
         ),
         (
-            PlasmaConfinementTime.t10_confinement_time,
+            confinement_time.t10_confinement_time,
             (1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0),
             0.07307692307692307,
         ),
         (
-            PlasmaConfinementTime.jaeri_confinement_time,
+            confinement_time.jaeri_confinement_time,
             (1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0),
             0.13187536611732242,
         ),
         (
-            PlasmaConfinementTime.kaye_big_confinement_time,
+            confinement_time.kaye_big_confinement_time,
             (1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0),
             0.105,
         ),
         (
-            PlasmaConfinementTime.iter_h90_p_confinement_time,
+            confinement_time.iter_h90_p_confinement_time,
             (1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0),
             0.064,
         ),
         (
-            PlasmaConfinementTime.riedel_l_confinement_time,
+            confinement_time.riedel_l_confinement_time,
             (1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0),
             0.044,
         ),
         (
-            PlasmaConfinementTime.christiansen_confinement_time,
+            confinement_time.christiansen_confinement_time,
             (1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0),
             0.24,
         ),
         (
-            PlasmaConfinementTime.lackner_gottardi_confinement_time,
+            confinement_time.lackner_gottardi_confinement_time,
             (1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0),
             0.13120344887319335,
         ),
         (
-            PlasmaConfinementTime.neo_kaye_confinement_time,
+            confinement_time.neo_kaye_confinement_time,
             (1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0),
             0.063,
         ),
         (
-            PlasmaConfinementTime.riedel_h_confinement_time,
+            confinement_time.riedel_h_confinement_time,
             (1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0),
             0.1,
         ),
         (
-            PlasmaConfinementTime.iter_h90_p_amended_confinement_time,
+            confinement_time.iter_h90_p_amended_confinement_time,
             (1.0, 1.0, 1.0, 1.0, 1.0, 1.0),
             0.082,
         ),
+        (confinement_time.sudo_et_al_confinement_time, (1.0, 1.0, 1.0, 1.0, 1.0), 0.17),
         (
-            PlasmaConfinementTime.sudo_et_al_confinement_time,
-            (1.0, 1.0, 1.0, 1.0, 1.0),
-            0.17,
-        ),
-        (
-            PlasmaConfinementTime.gyro_reduced_bohm_confinement_time,
+            confinement_time.gyro_reduced_bohm_confinement_time,
             (1.0, 1.0, 1.0, 1.0, 1.0),
             0.25,
         ),
         (
-            PlasmaConfinementTime.lackner_gottardi_stellarator_confinement_time,
+            confinement_time.lackner_gottardi_stellarator_confinement_time,
             (1.0, 1.0, 1.0, 1.0, 1.0, 1.0),
             0.17,
         ),
         (
-            PlasmaConfinementTime.iter_93h_confinement_time,
+            confinement_time.iter_93h_confinement_time,
             (1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0),
             0.036,
         ),
         (
-            PlasmaConfinementTime.iter_h97p_confinement_time,
+            confinement_time.iter_h97p_confinement_time,
             (1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0),
             0.031,
         ),
         (
-            PlasmaConfinementTime.iter_h97p_elmy_confinement_time,
+            confinement_time.iter_h97p_elmy_confinement_time,
             (1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0),
             0.029,
         ),
         (
-            PlasmaConfinementTime.iter_96p_confinement_time,
+            confinement_time.iter_96p_confinement_time,
             (1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0),
             0.023,
         ),
         (
-            PlasmaConfinementTime.valovic_elmy_confinement_time,
+            confinement_time.valovic_elmy_confinement_time,
             (1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0),
             0.067,
         ),
         (
-            PlasmaConfinementTime.kaye_confinement_time,
+            confinement_time.kaye_confinement_time,
             (1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0),
             0.021,
         ),
         (
-            PlasmaConfinementTime.iter_pb98py_confinement_time,
+            confinement_time.iter_pb98py_confinement_time,
             (1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0),
             0.0615,
         ),
         (
-            PlasmaConfinementTime.iter_ipb98y_confinement_time,
+            confinement_time.iter_ipb98y_confinement_time,
             (1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0),
             0.0365,
         ),
         (
-            PlasmaConfinementTime.iter_ipb98y1_confinement_time,
+            confinement_time.iter_ipb98y1_confinement_time,
             (1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0),
             0.0503,
         ),
         (
-            PlasmaConfinementTime.iter_ipb98y2_confinement_time,
+            confinement_time.iter_ipb98y2_confinement_time,
             (1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0),
             0.0562,
         ),
         (
-            PlasmaConfinementTime.iter_ipb98y3_confinement_time,
+            confinement_time.iter_ipb98y3_confinement_time,
             (1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0),
             0.0564,
         ),
         (
-            PlasmaConfinementTime.iter_ipb98y4_confinement_time,
+            confinement_time.iter_ipb98y4_confinement_time,
             (1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0),
             0.0587,
         ),
         (
-            PlasmaConfinementTime.iss95_stellarator_confinement_time,
+            confinement_time.iss95_stellarator_confinement_time,
             (1.0, 1.0, 1.0, 1.0, 1.0, 1.0),
             0.079,
         ),
         (
-            PlasmaConfinementTime.iss04_stellarator_confinement_time,
+            confinement_time.iss04_stellarator_confinement_time,
             (1.0, 1.0, 1.0, 1.0, 1.0, 1.0),
             0.134,
         ),
         (
-            PlasmaConfinementTime.ds03_confinement_time,
+            confinement_time.ds03_confinement_time,
             (1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0),
             0.028,
         ),
         (
-            PlasmaConfinementTime.murari_confinement_time,
+            confinement_time.murari_confinement_time,
             (1.0, 1.0, 1.0, 1.0, 1.0, 1.0),
             0.03669697337069055,
         ),
         (
-            PlasmaConfinementTime.petty08_confinement_time,
+            confinement_time.petty08_confinement_time,
             (1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0),
             0.052,
         ),
         (
-            PlasmaConfinementTime.lang_high_density_confinement_time,
+            confinement_time.lang_high_density_confinement_time,
             (1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0),
             1.0970434976417428e-103,
         ),
+        (confinement_time.hubbard_nominal_confinement_time, (1.0, 1.0, 1.0, 1.0), 0.014),
+        (confinement_time.hubbard_lower_confinement_time, (1.0, 1.0, 1.0, 1.0), 0.014),
+        (confinement_time.hubbard_upper_confinement_time, (1.0, 1.0, 1.0, 1.0), 0.014),
         (
-            PlasmaConfinementTime.hubbard_nominal_confinement_time,
-            (1.0, 1.0, 1.0, 1.0),
-            0.014,
-        ),
-        (
-            PlasmaConfinementTime.hubbard_lower_confinement_time,
-            (1.0, 1.0, 1.0, 1.0),
-            0.014,
-        ),
-        (
-            PlasmaConfinementTime.hubbard_upper_confinement_time,
-            (1.0, 1.0, 1.0, 1.0),
-            0.014,
-        ),
-        (
-            PlasmaConfinementTime.menard_nstx_confinement_time,
+            confinement_time.menard_nstx_confinement_time,
             (1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0),
             0.095,
         ),
         (
-            PlasmaConfinementTime.menard_nstx_petty08_hybrid_confinement_time,
+            confinement_time.menard_nstx_petty08_hybrid_confinement_time,
             (1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0),
             0.095,
         ),
         (
-            PlasmaConfinementTime.nstx_gyro_bohm_confinement_time,
+            confinement_time.nstx_gyro_bohm_confinement_time,
             (1.0, 1.0, 1.0, 1.0, 1.0),
             0.21,
         ),
         (
-            PlasmaConfinementTime.itpa20_confinement_time,
+            confinement_time.itpa20_confinement_time,
             (1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0),
             0.06863001842086452,
         ),
         (
-            PlasmaConfinementTime.itpa20_il_confinement_time,
+            confinement_time.itpa20_il_confinement_time,
             (1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0),
             0.09877603755850378,
         ),
-        (PlasmaConfinementTime.ncst_confinement_time, (1.0, 1.0, 1.0, 1.0), 0.11),
-        (
-            PlasmaConfinementTime.paz_soldan_nt_confinement_time,
-            (1.0, 1.0, 1.0, 1.0),
-            0.0821,
-        ),
+        (confinement_time.ncst_confinement_time, (1.0, 1.0, 1.0, 1.0), 0.11),
+        (confinement_time.paz_soldan_nt_confinement_time, (1.0, 1.0, 1.0, 1.0), 0.0821),
     ],
 )
 def test_confinement_time(func, args, expected):
@@ -255,7 +231,7 @@ def test_confinement_time(func, args, expected):
     ("func", "args", "expected"),
     [
         (
-            PlasmaConfinementTime.calculate_double_and_triple_product,
+            confinement_time.calculate_double_and_triple_product,
             (7.5e19, 12.569, 3.402116961408892),
             (2.5515877210566689e20, 3.2070906065961275e21),
         )
