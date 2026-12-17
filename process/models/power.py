@@ -622,13 +622,13 @@ def _pf_inductive_demand(
 
     Raises
     ------
-    IndexError
+    ValueError
         If the active circuit count exceeds the allocated circuit slots.
     """
     coil_groups = np.repeat(np.arange(len(group_sizes)), group_sizes)
     n_coils = coil_groups.size
     if max(n_coils, n_pf_cs_plasma_circuits) > NGC2:
-        raise IndexError("Too many PF/CS/plasma circuits")
+        raise ValueError("Too many PF/CS/plasma circuits")
 
     vpfi = np.zeros(NGC2)
     if n_coils == 0:
