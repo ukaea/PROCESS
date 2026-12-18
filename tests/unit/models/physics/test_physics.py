@@ -13,7 +13,7 @@ from process.data_structure.physics_variables import (
     ConfinementTimeModel,
     PlasmaIgnitionModel,
 )
-from process.models.physics import bootstrap_current
+from process.models.physics import bootstrap_current, plasma_current
 from process.models.physics.impurity_radiation import initialise_imprad
 from process.models.physics.physics import (
     DetailedPhysics,
@@ -49,19 +49,19 @@ def test_res_diff_time():
     assert t_plasma_res_diffusion == pytest.approx(4784.3, abs=0.1)
 
 
-def test_diamagnetic_fraction_hender(physics):
-    """Test diamagnetic_fraction_hender()."""
+def test_hender_diamagnetic_fraction():
+    """Test hender_diamagnetic_fraction()."""
     beta = 0.14
-    diacf = physics.dia_current.diamagnetic_fraction_hender(beta)
+    diacf = plasma_current.hender_diamagnetic_fraction(beta)
     assert diacf == pytest.approx(0.05, abs=0.0001)
 
 
-def test_diamagnetic_fraction_scene(physics):
-    """Test diamagnetic_fraction_scene."""
+def test_scene_diamagnetic_fraction():
+    """Test scene_diamagnetic_fraction."""
     beta = 0.15
     q95 = 3.0
     q0 = 1.0
-    diacf = physics.dia_current.diamagnetic_fraction_scene(beta, q95, q0)
+    diacf = plasma_current.scene_diamagnetic_fraction(beta, q95, q0)
     assert diacf == pytest.approx(0.0460, abs=0.0001)
 
 
@@ -1481,9 +1481,7 @@ def test_calculate_plasma_current(plasmacurrentparam, monkeypatch, physics):
     ],
 )
 def test_calculate_plasma_current_peng(arguments, expected, physics):
-    assert physics.current.calculate_plasma_current_peng(**arguments) == pytest.approx(
-        expected
-    )
+    assert plasma_current.plasma_current_peng(**arguments) == pytest.approx(expected)
 
 
 @pytest.mark.parametrize(
@@ -1561,7 +1559,7 @@ def test_calculate_beta_limit():
 
 
 def test_conhas(physics):
-    assert physics.current.calculate_current_coefficient_hastie(
+    assert plasma_current.current_coefficient_hastie(
         5, 5, 12, 0.5, 0.33, 1.85, 2e3, constants.RMU0
     ) == pytest.approx(2.518876726889116)
 

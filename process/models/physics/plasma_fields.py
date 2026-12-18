@@ -10,7 +10,7 @@ from process.core import constants
 from process.core import process_output as po
 from process.core.model import Model
 from process.data_structure.physics_variables import PlasmaCurrentModel
-from process.models.physics.plasma_current import PlasmaCurrent
+from process.models.physics import plasma_current
 
 logger = logging.getLogger(__name__)
 
@@ -50,9 +50,9 @@ def _surface_averaged_poloidal_field_peng(
     aspect :
         Plasma aspect ratio.
     ff1 :
-        First poloidal field coefficient from PlasmaCurrent.plascar_bpol
+        First poloidal field coefficient from plascar_bpol_coefficients
     ff2 :
-        Second poloidal field coefficient from PlasmaCurrent.plascar_bpol
+        Second poloidal field coefficient from plascar_bpol_coefficients
 
     Returns
     -------
@@ -61,7 +61,7 @@ def _surface_averaged_poloidal_field_peng(
     """
     # Transform q95 to qbar by inverting q95 = 1.3 * qbar * (1 - eps)^0.6
     # (Muldrew et al., Fusion Eng. Des. 154 (2020) 111530, Eq. 19),
-    # consistent with PlasmaCurrent.calculate_plasma_current_peng
+    # consistent with plasma_current_peng
     qbar = q95 / (1.3 * (1.0 - (1 / aspect)) ** 0.6)
 
     return b_plasma_toroidal_on_axis * (ff1 + ff2) / (2.0 * np.pi * qbar)
@@ -164,7 +164,6 @@ def _toroidal_field_profile(
     return _toroidal_field_at_radius(rmajor * b_plasma_toroidal_on_axis, rho)
 
 
-@nb.njit(cache=True)
 def _total_magnetic_field(b_plasma_toroidal: float, b_plasma_poloidal: float) -> float:
     """Total magnetic field from toroidal and poloidal components.
 
@@ -209,13 +208,13 @@ class PlasmaFields(Model):
     def __init__(self):
         self.outfile = constants.NOUT
         self.mfile = constants.MFILE
-        self.current = PlasmaCurrent()
+        self.current = plasma_current.PlasmaCurrent()
 
     def run(self):
         """Run the model. This model cannot yet be 'run'."""
 
+    @staticmethod
     def calculate_surface_averaged_poloidal_field(
-        self,
         i_plasma_current: int,
         cur_plasma: float,
         q95: float,
@@ -275,7 +274,7 @@ class PlasmaFields(Model):
                 cur_plasma, len_plasma_poloidal
             )
         # Use the relation from Peng, Galambos and Shipe (1992) [STAR code] otherwise
-        ff1, ff2, _, _ = self.current.plascar_bpol(
+        ff1, ff2, _, _ = plasma_current.plascar_bpol_coefficients(
             aspect=aspect, eps=(1 / aspect), kappa=kappa, triang=triang
         )
 

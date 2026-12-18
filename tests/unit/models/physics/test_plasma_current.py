@@ -4,6 +4,7 @@ import numpy as np
 import pytest
 
 from process.data_structure.physics_variables import PlasmaCurrentModel
+from process.models.physics import plasma_current as plasma_current_module
 from process.models.physics.plasma_current import PlasmaCurrent
 from process.models.physics.plasma_fields import PlasmaFields
 
@@ -24,10 +25,10 @@ def test_calculate_plasma_current_peng_qbar_transform(plasma_current):
     Expected value derived by hand for q95=6, A=1.8, a=2.5 m, B_T=3 T,
     kappa=2.8, triang=0.5:
         qbar = q95 / (1.3 * (1 - 1/A)^0.6) = 6 / 0.79916... = 7.507881...
-    and the remaining geometry factors evaluated from plascar_bpol as in
+    and the remaining geometry factors evaluated from plascar_bpol_coefficients as in
     the function body.
     """
-    current = plasma_current.calculate_plasma_current_peng(
+    current = plasma_current_module.plasma_current_peng(
         q95=6.0,
         aspect=1.8,
         rminor=2.5,
@@ -52,7 +53,7 @@ def test_calculate_surface_averaged_poloidal_field_peng(plasma_fields):
     """TART branch of <Bp(a)>: expected value derived by hand.
 
     bpol = B_T * (ff1 + ff2) / (2 * pi * qbar) with
-    qbar = q95 / (1.3 * (1 - 1/A)^0.6) and ff1/ff2 from plascar_bpol at
+    qbar = q95 / (1.3 * (1 - 1/A)^0.6) and ff1/ff2 from plascar_bpol_coefficients at
     A=1.8, kappa=2.8, triang=0.5.
     """
     bpol = plasma_fields.calculate_surface_averaged_poloidal_field(
@@ -79,7 +80,7 @@ def test_peng_current_and_bpol_share_qbar(plasma_current, plasma_fields):
     """
     q95, aspect, rminor, bt, kappa, triang = 4.0, 2.0, 1.5, 2.5, 2.2, 0.4
 
-    current = plasma_current.calculate_plasma_current_peng(
+    current = plasma_current_module.plasma_current_peng(
         q95=q95,
         aspect=aspect,
         rminor=rminor,
@@ -98,7 +99,7 @@ def test_peng_current_and_bpol_share_qbar(plasma_current, plasma_fields):
         len_plasma_poloidal=1.0,
     )
 
-    ff1, ff2, d1, d2 = plasma_current.plascar_bpol(
+    ff1, ff2, d1, d2 = plasma_current_module.plascar_bpol_coefficients(
         aspect=aspect, eps=(1.0 / aspect), kappa=kappa, triang=triang
     )
     e1 = (2.0 * kappa) / (d1 * (1.0 + triang))

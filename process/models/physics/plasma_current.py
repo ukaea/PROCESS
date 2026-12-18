@@ -9,7 +9,9 @@ import logging
 from enum import IntEnum, unique
 from types import DynamicClassAttribute
 
-import numpy as np
+import jax
+import jax.numpy as jnp
+from jax import lax
 
 from process.core import constants
 from process.core import process_output as po
@@ -22,6 +24,7 @@ from process.models.physics.plasma_geometry import PlasmaGeometryModelType
 logger = logging.getLogger(__name__)
 
 
+@jax.jit
 def cylindrical_plasma_current(
     rminor: float, rmajor: float, q95: float, b_plasma_toroidal_on_axis: float
 ) -> float:
@@ -45,13 +48,14 @@ def cylindrical_plasma_current(
 
     """
     return (
-        (2.0 * np.pi / constants.RMU0)
+        (2.0 * jnp.pi / constants.RMU0)
         * rminor**2
         / (rmajor * q95)
         * b_plasma_toroidal_on_axis
     )
 
 
+@jax.jit
 def plascar_bpol_coefficients(
     aspect: float, eps: float, kappa: float, triang: float
 ) -> tuple[float, float, float, float]:
@@ -96,27 +100,35 @@ def plascar_bpol_coefficients(
     d1 = (kappa / (1.0 + triang)) ** 2 + 1.0
     d2 = (kappa / (1.0 - triang)) ** 2 + 1.0
 
-    c1_aspect = ((c1 * eps) - 1.0) if aspect < c1 else (1.0 - (c1 * eps))
+    c1_aspect = lax.cond(
+        aspect < c1, lambda c, e: (c * e) - 1.0, lambda c, e: 1.0 - (c * e), c1, eps
+    )
 
-    y1 = np.sqrt(c1_aspect / (1.0 + eps)) * ((1.0 + triang) / kappa)
-    y2 = np.sqrt((c2 * eps + 1.0) / (1.0 - eps)) * ((1.0 - triang) / kappa)
+    y1 = jnp.sqrt(c1_aspect / (1.0 + eps)) * ((1.0 + triang) / kappa)
+    y2 = jnp.sqrt((c2 * eps + 1.0) / (1.0 - eps)) * ((1.0 - triang) / kappa)
 
-    h2 = (1.0 + (c2 - 1.0) * (eps / 2.0)) / np.sqrt((1.0 - eps) * (c2 * eps + 1.0))
+    h2 = (1.0 + (c2 - 1.0) * (eps / 2.0)) / jnp.sqrt((1.0 - eps) * (c2 * eps + 1.0))
     f2 = (d2 * (1.0 - triang) * eps) / ((1.0 - eps) * ((c2 * eps) + 1.0))
     g = (eps * kappa) / (1.0 - (eps * triang))
-    ff2 = f2 * (g + 2.0 * h2 * np.arctan(y2))
+    ff2 = f2 * (g + 2.0 * h2 * jnp.arctan(y2))
 
-    h1 = (1.0 + (1.0 - c1) * (eps / 2.0)) / np.sqrt((1.0 + eps) * c1_aspect)
+    h1 = (1.0 + (1.0 - c1) * (eps / 2.0)) / jnp.sqrt((1.0 + eps) * c1_aspect)
     f1 = (d1 * (1.0 + triang) * eps) / ((1.0 + eps) * (c1 * eps - 1.0))
 
-    if aspect < c1:
-        ff1 = f1 * (g - h1 * np.log((1.0 + y1) / (1.0 - y1)))
-    else:
-        ff1 = -f1 * (-g + 2.0 * h1 * np.arctan(y1))
+    ff1 = lax.cond(
+        aspect < c1,
+        lambda f, g, h, y: f * (g - h * jnp.log((1.0 + y) / (1.0 - y))),
+        lambda f, g, h, y: -f * (-g + 2.0 * h * jnp.arctan(y)),
+        f1,
+        g,
+        h1,
+        y1,
+    )
 
     return ff1, ff2, d1, d2
 
 
+@jax.jit
 def current_coefficient_peng(
     eps: float, len_plasma_poloidal: float, rminor: float
 ) -> float:
@@ -145,10 +157,11 @@ def current_coefficient_peng(
     return (
         (1.22 - 0.68 * eps)
         / ((1.0 - eps * eps) ** 2)
-        * (len_plasma_poloidal / (2.0 * np.pi * rminor)) ** 2
+        * (len_plasma_poloidal / (2.0 * jnp.pi * rminor)) ** 2
     )
 
 
+@jax.jit
 def plasma_current_peng(
     q95: float,
     aspect: float,
@@ -213,12 +226,13 @@ def plasma_current_peng(
         / qbar
         * 5.0
         * kappa
-        / (2.0 * np.pi**2)
-        * (np.arcsin(e1) / e1 + np.arcsin(e2) / e2)
+        / (2.0 * jnp.pi**2)
+        * (jnp.arcsin(e1) / e1 + jnp.arcsin(e2) / e2)
         * (ff1 + ff2)
     )
 
 
+@jax.jit
 def current_coefficient_ipdg89(eps: float, kappa95: float, triang95: float) -> float:
     """
     Calculate the fq coefficient from the IPDG89 guidlines used in the plasma
@@ -253,6 +267,7 @@ def current_coefficient_ipdg89(eps: float, kappa95: float, triang95: float) -> f
     )
 
 
+@jax.jit
 def todd_base_coefficient(eps: float, kappa95: float, triang95: float) -> float:
     """Calculate the base term shared by the two Todd empirical scalings.
 
@@ -281,6 +296,7 @@ def todd_base_coefficient(eps: float, kappa95: float, triang95: float) -> float:
     )
 
 
+@jax.jit
 def current_coefficient_todd_1(eps: float, kappa95: float, triang95: float) -> float:
     """Calculate the fq coefficient for the Todd empirical scaling I.
 
@@ -308,6 +324,7 @@ def current_coefficient_todd_1(eps: float, kappa95: float, triang95: float) -> f
     return todd_base_coefficient(eps=eps, kappa95=kappa95, triang95=triang95)
 
 
+@jax.jit
 def current_coefficient_todd_2(eps: float, kappa95: float, triang95: float) -> float:
     """Calculate the fq coefficient for the Todd empirical scaling II.
 
@@ -337,6 +354,7 @@ def current_coefficient_todd_2(eps: float, kappa95: float, triang95: float) -> f
     )
 
 
+@jax.jit
 def current_coefficient_hastie(
     alphaj: float,
     alphap: float,
@@ -397,7 +415,7 @@ def current_coefficient_hastie(
 
     # Plasma internal inductance
     lamp1 = 1.0 + lamda
-    li = lamp1 / lamda * (lamp1 / lamda * np.log(lamp1) - 1.0)
+    li = lamp1 / lamda * (lamp1 / lamda * jnp.log(lamp1) - 1.0)
 
     # T/r in AEA FUS 172
     kap1 = kappa95 + 1.0
@@ -433,6 +451,7 @@ def current_coefficient_hastie(
     )
 
 
+@jax.jit
 def current_coefficient_sauter(eps: float, kappa: float, triang: float) -> float:
     """
     Routine to calculate the f_q coefficient for the Sauter model used for scaling
@@ -470,6 +489,7 @@ def current_coefficient_sauter(eps: float, kappa: float, triang: float) -> float
     )
 
 
+@jax.jit
 def current_coefficient_fiesta(eps: float, kappa: float, triang: float) -> float:
     """
     Calculate the fq coefficient used in the FIESTA plasma current scaling.
@@ -500,6 +520,7 @@ def current_coefficient_fiesta(eps: float, kappa: float, triang: float) -> float
     return 0.538 * (1.0 + 2.440 * eps**2.736) * kappa**2.154 * triang**0.060
 
 
+@jax.jit
 def hender_diamagnetic_fraction(beta: float) -> float:
     """Calculate the diamagnetic fraction based on the Hender fit.
 
@@ -517,6 +538,7 @@ def hender_diamagnetic_fraction(beta: float) -> float:
     return beta / 2.8
 
 
+@jax.jit
 def scene_diamagnetic_fraction(beta: float, q95: float, q0: float) -> float:
     """Calculate the diamagnetic fraction based on the SCENE fit by Tim Hender.
 
@@ -948,7 +970,7 @@ class PlasmaCurrent(Model):
                 # Since this method is only used for output reporting, if a
                 # Ip model cannot run (e.g. most models don't support negative triang)
                 # then assign it NaN.
-                results[model] = np.nan
+                results[model] = jnp.nan
         return results
 
     def output_plasma_current_models(self) -> None:
@@ -1066,108 +1088,6 @@ class PlasmaCurrent(Model):
             "OP ",
         )
 
-    @staticmethod
-    def plascar_bpol(
-        aspect: float, eps: float, kappa: float, triang: float
-    ) -> tuple[float, float, float, float]:
-        """Compatibility wrapper for :func:`plascar_bpol_coefficients`."""
-        return plascar_bpol_coefficients(
-            aspect=aspect, eps=eps, kappa=kappa, triang=triang
-        )
-
-    @staticmethod
-    def calculate_current_coefficient_peng(
-        eps: float, len_plasma_poloidal: float, rminor: float
-    ) -> float:
-        """Compatibility wrapper for :func:`current_coefficient_peng`."""
-        return current_coefficient_peng(
-            eps=eps, len_plasma_poloidal=len_plasma_poloidal, rminor=rminor
-        )
-
-    @staticmethod
-    def calculate_plasma_current_peng(
-        q95: float,
-        aspect: float,
-        rminor: float,
-        b_plasma_toroidal_on_axis: float,
-        kappa: float,
-        triang: float,
-    ) -> float:
-        """Compatibility wrapper for :func:`plasma_current_peng`."""
-        return plasma_current_peng(
-            q95=q95,
-            aspect=aspect,
-            rminor=rminor,
-            b_plasma_toroidal_on_axis=b_plasma_toroidal_on_axis,
-            kappa=kappa,
-            triang=triang,
-        )
-
-    @staticmethod
-    def calculate_current_coefficient_ipdg89(
-        eps: float, kappa95: float, triang95: float
-    ) -> float:
-        """Compatibility wrapper for :func:`current_coefficient_ipdg89`."""
-        return current_coefficient_ipdg89(eps=eps, kappa95=kappa95, triang95=triang95)
-
-    @staticmethod
-    def calculate_current_coefficient_todd(
-        eps: float, kappa95: float, triang95: float, model: int
-    ) -> float:
-        """Compatibility wrapper selecting the Todd scaling I or II by model.
-
-        Raises
-        ------
-        ProcessValueError
-            If model is not 1 or 2
-        """
-        if model == 1:
-            return current_coefficient_todd_1(
-                eps=eps, kappa95=kappa95, triang95=triang95
-            )
-        if model == 2:
-            return current_coefficient_todd_2(
-                eps=eps, kappa95=kappa95, triang95=triang95
-            )
-        raise ProcessValueError(f"model = {model} is an invalid option")
-
-    @staticmethod
-    def calculate_current_coefficient_hastie(
-        alphaj: float,
-        alphap: float,
-        b_plasma_toroidal_on_axis: float,
-        triang95: float,
-        eps: float,
-        kappa95: float,
-        pres_plasma_on_axis: float,
-        rmu0: float,
-    ) -> float:
-        """Compatibility wrapper for :func:`current_coefficient_hastie`."""
-        return current_coefficient_hastie(
-            alphaj=alphaj,
-            alphap=alphap,
-            b_plasma_toroidal_on_axis=b_plasma_toroidal_on_axis,
-            triang95=triang95,
-            eps=eps,
-            kappa95=kappa95,
-            pres_plasma_on_axis=pres_plasma_on_axis,
-            rmu0=rmu0,
-        )
-
-    @staticmethod
-    def calculate_current_coefficient_sauter(
-        eps: float, kappa: float, triang: float
-    ) -> float:
-        """Compatibility wrapper for :func:`current_coefficient_sauter`."""
-        return current_coefficient_sauter(eps=eps, kappa=kappa, triang=triang)
-
-    @staticmethod
-    def calculate_current_coefficient_fiesta(
-        eps: float, kappa: float, triang: float
-    ) -> float:
-        """Compatibility wrapper for :func:`current_coefficient_fiesta`."""
-        return current_coefficient_fiesta(eps=eps, kappa=kappa, triang=triang)
-
 
 @unique
 class PlasmaDiamagneticCurrentModel(IntEnum):
@@ -1282,13 +1202,3 @@ class PlasmaDiamagneticCurrent(Model):
                 "Diamagnetic fraction is more than 1%, but not calculated. "
                 "Consider using i_diamagnetic_current=2 and i_pfirsch_schluter_current=1"
             )
-
-    @staticmethod
-    def diamagnetic_fraction_hender(beta: float) -> float:
-        """Compatibility wrapper for :func:`hender_diamagnetic_fraction`."""
-        return hender_diamagnetic_fraction(beta=beta)
-
-    @staticmethod
-    def diamagnetic_fraction_scene(beta: float, q95: float, q0: float) -> float:
-        """Compatibility wrapper for :func:`scene_diamagnetic_fraction`."""
-        return scene_diamagnetic_fraction(beta=beta, q95=q95, q0=q0)
