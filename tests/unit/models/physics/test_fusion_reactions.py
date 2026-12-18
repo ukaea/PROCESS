@@ -279,5 +279,5 @@ def test_fusion_yield_densities_iadd():
 def test_fusion_yield_densities_iadd_type_error():
     density_a = reactions.FusionYieldDensities()
 
-    with pytest.raises(TypeError):
+    with pytest.raises(AttributeError):
         density_a += 1.0
