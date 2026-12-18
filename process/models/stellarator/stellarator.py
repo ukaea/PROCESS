@@ -2852,11 +2852,9 @@ class Stellarator(Model):
                 p_hcd_injected_total_mw=self.data.current_drive.p_hcd_injected_total_mw,
             )
         )
-        self.data.physics.f_p_plasma_separatrix_rad = (
-            exhaust.calculate_radiation_fraction(
-                p_plasma_rad_mw=self.data.physics.p_plasma_rad_mw,
-                p_plasma_heating_mw=self.data.physics.p_plasma_heating_total_mw,
-            )
+        self.data.physics.f_p_plasma_separatrix_rad = exhaust.radiation_fraction(
+            p_plasma_rad_mw=self.data.physics.p_plasma_rad_mw,
+            p_plasma_heating_mw=self.data.physics.p_plasma_heating_total_mw,
         )
 
         # Calculate auxiliary physics related information
