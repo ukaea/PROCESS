@@ -693,27 +693,13 @@ def component_mass_totals(fwmatm, blmatm, shmatm):
     tuple[float, float, float]
         (m_fw_total, m_blkt_total, whtshld).
     """
-    m_fw_total = 0.0
-    m_blkt_total = 0.0
-    whtshld = 0.0
-    for i in range(5):
-        for j in range(3):
-            m_fw_total += fwmatm[j, i]
-            m_blkt_total += blmatm[j, i]
-            whtshld += shmatm[j, i]
-    return m_fw_total, m_blkt_total, whtshld
+    return fwmatm[:3, :5].sum(), blmatm[:3, :5].sum(), shmatm[:3, :5].sum()
 
 
 def blanket_material_mass_totals(blmatm):
     """Steel, Li2O and lithium blanket masses (kg)."""
-    m_blkt_steel_total = 0.0
-    m_blkt_li2o = 0.0
-    m_blkt_lithium = 0.0
-    for j in range(3):
-        m_blkt_steel_total += blmatm[j, 1]
-        m_blkt_li2o += blmatm[j, 4]
-        m_blkt_lithium += blmatm[j, 8]
-    return m_blkt_steel_total, m_blkt_li2o, m_blkt_lithium
+    steel, li2o, lithium = blmatm[:3, [1, 4, 8]].sum(axis=0)
+    return steel, li2o, lithium
 
 
 def flibe_inventory_mass(chmatm, fwmatm, v1matm, blmatm, v2matm, shmatm, v3matm):

@@ -3263,10 +3263,10 @@ def _unsmear_cs_stress(
     r = sig_r.copy()
     t = sig_t.copy()
     z = sig_z.copy()
-    for ii in range(n_samples):
-        r[ii] = r[ii] * stiffest / axial
-        t[ii] = t[ii] * steel / transverse
-        z[ii] = z[ii] * stiffest / axial
+    active = slice(0, max(0, n_samples))
+    r[active] = r[active] * stiffest / axial
+    t[active] = t[active] * steel / transverse
+    z[active] = z[active] * stiffest / axial
     return r, t, z
 
 
@@ -3276,8 +3276,7 @@ def _zero_cs_axial_stress(
 ) -> np.ndarray:
     """Return axial stress [Pa] with the unloaded layers zeroed."""
     result = sig_z.copy()
-    for ii in range((n_bucking - 1) * n_radial):
-        result[ii] = 0.0
+    result[: max(0, (n_bucking - 1) * n_radial)] = 0.0
     return result
 
 
@@ -3310,14 +3309,13 @@ def _unsmear_winding_stress(
     wp_z = axial_average.copy()
     start = n_before_wp * n_radial
     stop = (n_before_wp + n_wp) * n_radial
-    for ii in range(start, stop):
-        wp_z[ii - start] = z[ii] * fz_av
-        r[ii] *= fr
-        t[ii] *= ft
-        z[ii] *= fz
+    winding = slice(start, stop)
+    wp_z[: stop - start] = z[winding] * fz_av
+    r[winding] *= fr
+    t[winding] *= ft
+    z[winding] *= fz
     # Issue #1509: undo the front case axial stiffness correction.
-    for ii in range(stop, n_layers * n_radial):
-        z[ii] /= case_factor
+    z[stop : n_layers * n_radial] /= case_factor
     return r, t, z, wp_z
 
 

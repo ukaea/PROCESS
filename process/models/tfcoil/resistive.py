@@ -58,11 +58,6 @@ def _cpost(
         Coolant area per coil [m²], conductor volume [m³], resistive power [W],
         and the turn insulation, case, and ground insulation volumes [m³].
     """
-    yy_ins = np.zeros((101,))  # Turn insulation area (to be integrated)
-    yy_cond = np.zeros((101,))  # Conductor area (to be integrated)
-    yy_gr_ins = np.zeros((101,))  # Outer ground insulation area (to be integrated)
-    yy_casout = np.zeros((101,))  # Outer case area (to be integrated)
-
     rtop = r_cp_top - cas_out_th - gr_ins_th
 
     # Conductor outer radius at CP mid-plane [m]
@@ -150,59 +145,29 @@ def _cpost(
     #  Calculate centrepost radius and cross-sectional areas at each Z
     dz = 0.01 * ztop
 
-    for ii in range(101):
-        z = ii * dz
-        z = np.fmin(np.array(z), ztop)
+    z = np.fmin(np.arange(101) * dz, ztop)
+    r = rc - np.sqrt((rc - rmid) ** 2 - z * z)
 
-        r = rc - np.sqrt((rc - rmid) ** 2 - z * z)
+    # Insulation cross-sectional area at each z: inner, outer and inter-turn layers.
+    yy_ins = (
+        np.pi * ((r_tfin_inleg + ins_th) ** 2 - r_tfin_inleg**2)
+        + np.pi * (r**2 - (r - ins_th) ** 2)
+        + 2.0 * ins_th * (r - r_tfin_inleg - 2.0 * ins_th) * n_turns_tot
+    )
 
-        # Insulation cross-sectional area at z
-        yy_ins[ii] = (
-            np.pi * ((r_tfin_inleg + ins_th) ** 2 - r_tfin_inleg**2)
-            + np.pi * (r**2 - (r - ins_th) ** 2)  # Inner layer volume
-            + 2.0  # Outter layer volume
-            * ins_th
-            * (r - r_tfin_inleg - 2.0 * ins_th)
-            * n_turns_tot
-        )  # inter turn layers
+    # Wedge ground insulation subtracts from the conductor area.
+    wedge_ground_area = 2.0 * n_tf_coils * gr_ins_th * (r - r_tfin_inleg)
+    yy_cond = (
+        np.pi * r**2 - a_tfin_hole - n_tf_coils * a_cp_cool - yy_ins - wedge_ground_area
+    )
+    yy_gr_ins = np.pi * ((r + gr_ins_th) ** 2 - r**2) + wedge_ground_area
+    yy_casout = np.pi * ((r + gr_ins_th + cas_out_th) ** 2 - (r + gr_ins_th) ** 2)
 
-        #  Conductor cross-sectional area at z
-        yy_cond[ii] = (
-            np.pi * r**2
-            - a_tfin_hole
-            - n_tf_coils * a_cp_cool
-            - yy_ins[ii]
-            - 2.0 * n_tf_coils * gr_ins_th * (r - r_tfin_inleg)
-        )  # Wedge ground insulation
-
-        #  Outer ground insulation area at z
-        yy_gr_ins[ii] = np.pi * (
-            (r + gr_ins_th) ** 2 - r**2
-        ) + 2.0 * n_tf_coils * gr_ins_th * (r - r_tfin_inleg)
-
-        #  Outer casing Cross-sectional area at z
-        yy_casout[ii] = np.pi * (
-            (r + gr_ins_th + cas_out_th) ** 2 - (r + gr_ins_th) ** 2
-        )
-
-    #  Perform integrals using trapezium rule
-    sum1 = 0.0
-    sum2 = 0.0
-    sum3 = 0.0
-    sum4 = 0.0
-    sum5 = 0.0
-    for ii in range(1, 100):
-        sum1 += yy_cond[ii]
-        sum2 += 1.0 / yy_cond[ii]
-        sum3 += yy_ins[ii]
-        sum4 += yy_casout[ii]
-        sum5 += yy_gr_ins[ii]
-
-    sum1 = 0.5 * dz * (yy_cond[0] + yy_cond[100] + 2.0 * sum1)
-    sum2 = 0.5 * dz * (1.0 / yy_cond[0] + 1.0 / yy_cond[100] + 2.0 * sum2)
-    sum3 = 0.5 * dz * (yy_ins[0] + yy_ins[100] + 2.0 * sum3)
-    sum4 = 0.5 * dz * (yy_casout[0] + yy_casout[100] + 2.0 * sum4)
-    sum5 = 0.5 * dz * (yy_gr_ins[0] + yy_gr_ins[100] + 2.0 * sum5)
+    sum1 = np.trapezoid(yy_cond, dx=dz)
+    sum2 = np.trapezoid(1.0 / yy_cond, dx=dz)
+    sum3 = np.trapezoid(yy_ins, dx=dz)
+    sum4 = np.trapezoid(yy_casout, dx=dz)
+    sum5 = np.trapezoid(yy_gr_ins, dx=dz)
 
     # Turn insulation layer cross section at CP top  [m2]
     a_cp_ins = (

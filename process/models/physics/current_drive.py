@@ -330,33 +330,18 @@ def _sigbeam(
     z = np.array([2.0, 6.0, 8.0, 26.0])
     nn = np.array([rnhe, rnc, rno, rnfe])
 
-    nen = ne * 1e-19
+    log_eb = np.log(eb)
+    log_nen = np.log(ne * 1e-19)
+    log_te = np.log(te)
+    eb_powers = np.array([1.0, log_eb, log_eb**2])
+    nen_powers = np.array([1.0, log_nen, log_nen**2])
+    te_powers = np.array([1.0, log_te])
 
-    s1 = 0.0
-    for k in range(2):
-        for j in range(3):
-            for i in range(2):
-                s1 += (
-                    a[i, j, k]
-                    * (np.log(eb)) ** i
-                    * (np.log(nen)) ** j
-                    * (np.log(te)) ** k
-                )
-
-    sz = 0.0
-    for l_ in range(4):
-        for k in range(2):
-            for j in range(2):
-                for i in range(3):
-                    sz += (
-                        b[i, j, k, l_]
-                        * (np.log(eb)) ** i
-                        * (np.log(nen)) ** j
-                        * (np.log(te)) ** k
-                        * nn[l_]
-                        * z[l_]
-                        * (z[l_] - 1.0)
-                    )
+    s1 = np.einsum("ijk,i,j,k->", a, eb_powers[:2], nen_powers, te_powers)
+    impurity_weights = nn * z * (z - 1.0)
+    sz = np.einsum(
+        "ijkl,i,j,k,l->", b, eb_powers, nen_powers[:2], te_powers, impurity_weights
+    )
 
     return max(1e-20 * (np.exp(s1) / eb * (1.0 + sz)), 1e-23)
 

@@ -608,33 +608,6 @@ def _pf_sum_losses(storage_j: float, supply_j: float, bus_j: float) -> float:
     return storage_j + supply_j + bus_j
 
 
-def _pf_circuit_induction(
-    idx_pf_coil: int,
-    n_pf_cs_plasma_circuits: int,
-    c_pf_coil_turn: np.ndarray,
-    ind_pf_cs_plasma_mutual: np.ndarray,
-    n_points: int,
-    delktim: float,
-) -> tuple[float, float, np.ndarray]:
-    """Sum coupled voltages [V], MVA and flux linkage [Wb] for one coil."""
-    voltage_mva = np.zeros(2)
-    inductxcurrent = np.zeros(n_points)
-    for idx_circuit in range(n_pf_cs_plasma_circuits):
-        vpfij = (
-            ind_pf_cs_plasma_mutual[idx_pf_coil, idx_circuit]
-            * (c_pf_coil_turn[idx_circuit, 2] - c_pf_coil_turn[idx_circuit, 1])
-            / delktim
-        )
-        voltage_mva[0] += vpfij
-        voltage_mva[1] += vpfij * c_pf_coil_turn[idx_pf_coil, 2] / 1.0e6
-        for idx_time in range(n_points):
-            inductxcurrent[idx_time] += (
-                ind_pf_cs_plasma_mutual[idx_pf_coil, idx_circuit]
-                * c_pf_coil_turn[idx_circuit, idx_time]
-            )
-    return voltage_mva[0], voltage_mva[1], inductxcurrent
-
-
 def _pf_inductive_demand(
     n_pf_cs_plasma_circuits: int,
     group_sizes: np.ndarray,
@@ -645,62 +618,42 @@ def _pf_inductive_demand(
     n_points: int,
     delktim: float,
 ) -> tuple[np.ndarray, np.ndarray, float, float, float]:
-    """Calculate PF voltages, stored energies [J] and peak supply terms."""
-    n_pf_coil_groups = len(group_sizes)
-    powpfii = np.zeros((NGC2,))
-    vpfi = np.zeros((NGC2,))
-    poloidalenergy = np.zeros(n_points)
-    powpfi = 0.0
-    powpfr = 0.0
-    powpfr2 = 0.0
+    """Calculate PF voltages, stored energies [J] and peak supply terms.
 
-    # Initialize circuit slots, including the plasma; keep the bounds check.
-    for idx_circuit in range(n_pf_cs_plasma_circuits):
-        powpfii[idx_circuit] = 0.0
-        vpfi[idx_circuit] = 0.0
+    Raises
+    ------
+    ValueError
+        If the active circuit count exceeds the allocated circuit slots.
+    """
+    coil_groups = np.repeat(np.arange(len(group_sizes)), group_sizes)
+    n_coils = coil_groups.size
+    if max(n_coils, n_pf_cs_plasma_circuits) > NGC2:
+        raise ValueError("Too many PF/CS/plasma circuits")
 
-    idx_pf_coil = -1
-    poloidalenergy[:] = 0.0
-    for idx_group in range(n_pf_coil_groups):  # Loop over all groups of PF coils.
-        for _ in range(group_sizes[idx_group]):  # Loop over all coils in each group
-            idx_pf_coil += 1
-            vpfi[idx_pf_coil], powpfii[idx_pf_coil], inductxcurrent = (
-                _pf_circuit_induction(
-                    idx_pf_coil,
-                    n_pf_cs_plasma_circuits,
-                    c_pf_coil_turn,
-                    ind_pf_cs_plasma_mutual,
-                    n_points,
-                    delktim,
-                )
-            )
+    vpfi = np.zeros(NGC2)
+    if n_coils == 0:
+        return vpfi, np.zeros(n_points), 0.0, 0.0, 0.0
 
-            # Stored poloidal field energy at each pulse point [J].
-            for idx_time in range(n_points):
-                poloidalenergy[idx_time] += (
-                    0.5
-                    * inductxcurrent[idx_time]
-                    * c_pf_coil_turn[idx_pf_coil, idx_time]
-                )
+    # Sum coupling from every active circuit, including the plasma, but only
+    # compute voltages and energy contributions for the grouped PF coils.
+    coupled_currents = c_pf_coil_turn[:n_pf_cs_plasma_circuits]
+    mutual = ind_pf_cs_plasma_mutual[:n_coils, :n_pf_cs_plasma_circuits]
+    coil_currents = c_pf_coil_turn[:n_coils]
+    flux_linkage = mutual @ coupled_currents[:, :n_points]
+    poloidalenergy = np.sum(0.5 * flux_linkage * coil_currents[:, :n_points], axis=0)
 
-            powpfr += _pf_resistive_mw(
-                n_pf_coil_turns[idx_pf_coil],
-                c_pf_coil_turn[idx_pf_coil, 2],
-                res_pf_circuit_total[idx_group],
-            )
-            powpfr2 += _pf_resistive_mw(
-                n_pf_coil_turns[idx_pf_coil],
-                c_pf_coil_turn[idx_pf_coil, 4],
-                res_pf_circuit_total[idx_group],
-            )
-            powpfi += powpfii[idx_pf_coil]
+    # Difference the currents before applying the mutual inductance matrix to
+    # avoid subtracting nearly equal total flux linkages.
+    ramp_current_change = coupled_currents[:, 2] - coupled_currents[:, 1]
+    vpfi[:n_coils] = (mutual @ ramp_current_change) / delktim
+    powpfi = np.sum(vpfi[:n_coils] * coil_currents[:, 2] / 1.0e6)
 
+    # Preserve the legacy signed resistive power terms at pulse points 2 and 4.
+    resistances = res_pf_circuit_total[coil_groups]
+    turns = n_pf_coil_turns[:n_coils]
+    powpfr = np.sum(turns * coil_currents[:, 2] * resistances / 1.0e6)
+    powpfr2 = np.sum(turns * coil_currents[:, 4] * resistances / 1.0e6)
     return vpfi, poloidalenergy, powpfr, powpfi, powpfr2
-
-
-def _pf_resistive_mw(turns: float, current_a: float, resistance: float) -> float:
-    """Calculate the legacy resistive power term at a pulse point [MW]."""
-    return turns * current_a * resistance / 1.0e6
 
 
 def _fw_blkt_pump_mw(
