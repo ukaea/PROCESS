@@ -133,6 +133,12 @@ def _deuterium_branching_trit_ratio(ion_temperature: float) -> float:
     :
         D-D branching ratio for tritium-producing reactions.
 
+    Notes
+    -----
+    - For ion temperatures between 0.5 keV and 200 keV.
+    - The deviation of the fit from the R-matrix branching ratio is always smaller
+    than 0.5%.
+
     References
     ----------
     [1] H.-S. Bosch and G. M. Hale, “Improved formulas for fusion cross-sections
@@ -336,17 +342,9 @@ class PlasmaReactions(Model):
         Parameterized temperature and density profiles of the plasma.
     sigma_v_plasma_dt_vol_avg:
         Volume-averaged D-T fusion reactivity, 〈σv〉ᵥ, for D-T.
-    pden_dhe3_total_vol_avg_mw:
-        Fusion power density produced by the D-3He reaction.
-    pden_dd_total_vol_avg_mw:
-        Fusion power density produced by the D-D reactions.
-    dt_power_density:
-        Fusion power density produced by the D-T reaction.
     fusion_rates:
         Cumulative fusion power and reaction rate densities, summed over all
         reactions.
-    f_dd_branching_trit:
-        Ratio of tritium-producing D-D reactions to 3He-producing D-D reactions.
 
     References
     ----------
@@ -369,37 +367,29 @@ class PlasmaReactions(Model):
         self.plasma_profile = plasma_profile
         self.outfile = constants.NOUT
         self.mfile = constants.MFILE
-        self.sigma_v_plasma_dt_vol_avg = 0.0
-        self.pden_dhe3_total_vol_avg_mw = 0.0
-        self.pden_dd_total_vol_avg_mw = 0.0
-        self.dt_power_density = 0.0
         self.fusion_rates = FusionYieldDensities()
-        self.f_dd_branching_trit = 0.0
 
     def run(self) -> None:
         """Run the plasma reactions calculations."""
+        self.data.physics.f_dd_branching_trit = _deuterium_branching_trit_ratio(
+            self.data.physics.temp_plasma_ion_vol_avg_kev
+        )
+        # Reset cumulative attributes as this instance persists across calls
+        self.fusion_rates = FusionYieldDensities()
 
-    def deuterium_branching(self, ion_temperature: float) -> float:
-        """Calculate the relative rate of tritium producing D-D reactions to 3He ones
-        based on the volume averaged ion temperature
+        self.dt_reaction()
+        self.dhe3_reaction()
 
-        Parameters
-        ----------
-        ion_temperature : float
+        # TODO: instead of return pden_dd_* set on data structure rather than returning
+        pden_dd_helion_vol_avg_mw = self.dd_helion_reaction()
+        pden_dd_triton_vol_avg_mw = self.dd_triton_reaction()
 
-        Notes
-        -----
-        - For ion temperatures between 0.5 keV and 200 keV.
-        - The deviation of the fit from the R-matrix branching ratio is always smaller
-        than 0.5%.
+        # Set cumulative D-D power density
+        self.data.physics.pden_dd_total_vol_avg_mw = (
+            pden_dd_helion_vol_avg_mw + pden_dd_triton_vol_avg_mw
+        )
 
-        References
-        ----------
-        [1] H.-S. Bosch and G. M. Hale, “Improved formulas for fusion cross-sections
-        and thermal reactivities,” Nuclear Fusion, vol. 32, no. 4, pp. 611-631,
-        Apr. 1992, doi: https://doi.org/10.1088/0029-5515/32/4/i07.
-        """
-        self.f_dd_branching_trit = _deuterium_branching_trit_ratio(ion_temperature)
+        self.set_physics_variables()
 
     def dt_reaction(self):
         """D + T --> 4He + n reaction
@@ -410,9 +400,6 @@ class PlasmaReactions(Model):
         the plasma cross-section to find the core plasma fusion power.
 
         The method updates the following attributes:
-            - self.sigma_v_plasma_dt_vol_avg: Volume averaged D-T fusion
-              reactivity 〈σv〉ᵥ for D-T.
-            - self.dt_power_density: Fusion power density produced by the D-T reaction.
             - self.fusion_rates: Cumulative fusion power and reaction rate densities.
 
         """  # noqa: RUF002
@@ -425,7 +412,7 @@ class PlasmaReactions(Model):
             reaction_constants=dt,
         )
 
-        self.sigma_v_plasma_dt_vol_avg = calculate_vol_avg_of_profile(
+        self.data.physics.sigma_v_plasma_dt_vol_avg = calculate_vol_avg_of_profile(
             profile_x=self.plasma_profile.neprofile.profile_x,
             profile_y=sigma_v_profile,
             profile_dx=self.plasma_profile.neprofile.profile_dx,
@@ -450,12 +437,11 @@ class PlasmaReactions(Model):
             profile_dx=self.plasma_profile.neprofile.profile_dx,
         )
 
-        (pden_dt_vol_avg_mw, pden_alpha_vol_avg_mw, pden_neutron_vol_avg_mw) = (
-            _dt_power_densities(fusden_dt_vol_avg)
-        )
-
-        # Update the cumulative D-T power density
-        self.dt_power_density = pden_dt_vol_avg_mw
+        (
+            self.data.physics.pden_plasma_dt_vol_avg_mw,
+            pden_alpha_vol_avg_mw,
+            pden_neutron_vol_avg_mw,
+        ) = _dt_power_densities(fusden_dt_vol_avg)
 
         # Sum the fusion rates for all particles
         self.fusion_rates += FusionYieldDensities(
@@ -474,8 +460,6 @@ class PlasmaReactions(Model):
         integrates over the plasma cross-section to find the core plasma fusion power.
 
         The method updates the following attributes:
-            - self.pden_dhe3_total_vol_avg_mw: Fusion power density produced by the D-3He
-              reaction.
             - self.fusion_rates: Cumulative fusion power and reaction rate densities.
         """  # noqa: RUF002
         # Initialize Bosch-Hale constants for the D-3He reaction
@@ -506,12 +490,11 @@ class PlasmaReactions(Model):
             profile_dx=self.plasma_profile.neprofile.profile_dx,
         )
 
-        (pden_dhe3_vol_avg_mw, pden_alpha_vol_avg_mw, pden_non_alpha_charged_mw) = (
-            _dhe3_power_densities(fusden_dhe3_vol_avg)
-        )
-
-        # Update the cumulative D-3He power density
-        self.pden_dhe3_total_vol_avg_mw = pden_dhe3_vol_avg_mw
+        (
+            self.data.physics.pden_dhe3_total_vol_avg_mw,
+            pden_alpha_vol_avg_mw,
+            pden_non_alpha_charged_mw,
+        ) = _dhe3_power_densities(fusden_dhe3_vol_avg)
 
         # Sum the fusion rates for all particles
         self.fusion_rates += FusionYieldDensities(
@@ -532,8 +515,6 @@ class PlasmaReactions(Model):
         the plasma cross-section to find the core plasma fusion power.
 
         The method updates the following attributes:
-        - self.pden_dd_total_vol_avg_mw: Fusion power density produced by the
-          D-D reaction.
         - self.fusion_rates: Cumulative fusion power and reaction rate densities.
         """  # noqa: RUF002
         # Initialize Bosch-Hale constants for the D-D reaction
@@ -571,11 +552,8 @@ class PlasmaReactions(Model):
             pden_non_alpha_charged_vol_avg_mw,
             pden_neutron_vol_avg_mw,
         ) = _dd_helion_power_densities(
-            fusden_dd_helion_vol_avg, self.f_dd_branching_trit
+            fusden_dd_helion_vol_avg, self.data.physics.f_dd_branching_trit
         )
-
-        # Update the cumulative D-D power density
-        self.pden_dd_total_vol_avg_mw += pden_dd_helion_vol_avg_mw
 
         # Sum the fusion rates for all particles
         self.fusion_rates += FusionYieldDensities(
@@ -583,6 +561,8 @@ class PlasmaReactions(Model):
             pden_neutron_vol_avg_mw=pden_neutron_vol_avg_mw,
             fusden_vol_avg=pden_dd_helion_vol_avg_mw,
         )
+
+        return pden_dd_helion_vol_avg_mw
 
     def dd_triton_reaction(self):
         """D + D --> T + p reaction
@@ -594,8 +574,6 @@ class PlasmaReactions(Model):
         the plasma cross-section to find the core plasma fusion power.
 
         The method updates the following attributes:
-            - self.pden_dd_total_vol_avg_mw: Fusion power density produced by the
-              D-D reaction.
             - self.fusion_rates: Cumulative fusion power and reaction rate densities.
         """  # noqa: RUF002
         # Initialize Bosch-Hale constants for the D-D reaction
@@ -629,14 +607,11 @@ class PlasmaReactions(Model):
         )
 
         (pden_dd_triton_vol_avg_mw, fusion_rate_density) = _dd_triton_power_densities(
-            fusden_dd_triton_vol_avg, self.f_dd_branching_trit
+            fusden_dd_triton_vol_avg, self.data.physics.f_dd_branching_trit
         )
 
         # Proton production rate [particles/m³/s]
         fusden_plasma_protons_vol_avg = fusion_rate_density
-
-        # Update the cumulative D-D power density
-        self.pden_dd_total_vol_avg_mw += pden_dd_triton_vol_avg_mw
 
         # Sum the fusion rates for all particles
         self.fusion_rates += FusionYieldDensities(
@@ -645,30 +620,7 @@ class PlasmaReactions(Model):
             fusden_plasma_protons_vol_avg=fusden_plasma_protons_vol_avg,
         )
 
-    def calculate_fusion_rates(self):
-        """Initiate all the fusion rate calculations.
-
-        This method sequentially calculates the fusion reaction rates and power
-        densities for the following reactions:
-            - Deuterium-Tritium (D-T)
-            - Deuterium-Helium-3 (D-3He)
-            - Deuterium-Deuterium (D-D) first branch
-            - Deuterium-Deuterium (D-D) second branch
-
-        It updates the instance attributes for the cumulative power densities and
-        reaction rates
-        for alpha particles, charged particles, neutrons, and protons.
-
-
-        """
-        # Reset cumulative attributes as this instance persists across calls
-        self.fusion_rates = FusionYieldDensities()
-        self.pden_dd_total_vol_avg_mw = 0.0
-
-        self.dt_reaction()
-        self.dhe3_reaction()
-        self.dd_helion_reaction()
-        self.dd_triton_reaction()
+        return pden_dd_triton_vol_avg_mw
 
     def set_physics_variables(self):
         """Set the required physics variables in the physics_variables and
@@ -695,11 +647,6 @@ class PlasmaReactions(Model):
         self.data.physics.fusden_plasma_protons_vol_avg = (
             self.fusion_rates.fusden_plasma_protons_vol_avg
         )
-        self.data.physics.sigma_v_plasma_dt_vol_avg = self.sigma_v_plasma_dt_vol_avg
-        self.data.physics.pden_plasma_dt_vol_avg_mw = self.dt_power_density
-        self.data.physics.pden_dhe3_total_vol_avg_mw = self.pden_dhe3_total_vol_avg_mw
-        self.data.physics.pden_dd_total_vol_avg_mw = self.pden_dd_total_vol_avg_mw
-        self.data.physics.f_dd_branching_trit = self.f_dd_branching_trit
 
     def output(self):
         """Output fusion reaction information."""

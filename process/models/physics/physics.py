@@ -1562,11 +1562,7 @@ class Physics(Model):
 
         # Calculate fusion power + components from the thermal plasma
 
-        self.plasma_reactions.deuterium_branching(
-            self.data.physics.temp_plasma_ion_vol_avg_kev
-        )
-        self.plasma_reactions.calculate_fusion_rates()
-        self.plasma_reactions.set_physics_variables()
+        self.plasma_reactions.run()
 
         # Calculate neutral beam slowing down effects and beam-target fusion.
         # Neglected if there is no beam current or the plasma is ignited.

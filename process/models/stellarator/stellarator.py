@@ -2464,11 +2464,7 @@ class Stellarator(Model):
 
         # Calculate fusion power
 
-        self.physics.plasma_reactions.deuterium_branching(
-            self.data.physics.temp_plasma_ion_vol_avg_kev
-        )
-        self.physics.plasma_reactions.calculate_fusion_rates()
-        self.physics.plasma_reactions.set_physics_variables()
+        self.plasma_reactions.run()
 
         # D-T power density is named differently to differentiate it from the beam given
         # component
