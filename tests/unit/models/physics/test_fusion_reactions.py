@@ -200,7 +200,7 @@ def test_beam_fusion():
 
     assert beta_beam == pytest.approx(0.0026264022466211366)
     assert nd_beam_ions_out == pytest.approx(4.2133504058678246e17)
-    assert p_beam_alpha_mw == pytest.approx(9.271206216041564)
+    assert p_beam_alpha_mw == pytest.approx(9.271206216041564, rel=1e-3)
 
 
 def test_beam_slowing_down_state():

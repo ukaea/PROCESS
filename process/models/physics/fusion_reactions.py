@@ -6,8 +6,10 @@ import logging
 from dataclasses import dataclass, fields
 from typing import TYPE_CHECKING, Self
 
-import numpy as np
-from scipy import integrate
+import jax
+import jax.numpy as jnp
+import quadax
+from jax import lax
 
 from process.core import constants
 from process.core import process_output as po
@@ -68,6 +70,7 @@ REACTION_CONSTANTS_DD2 = {
 }
 
 
+@jax.tree_util.register_dataclass
 @dataclass
 class FusionYieldDensities:
     """Fusion power and reaction rate densities produced by a reaction (or their sum).
@@ -104,6 +107,7 @@ class FusionYieldDensities:
         })
 
 
+@jax.jit
 def _deuterium_branching_trit_ratio(ion_temperature: float) -> float:
     """Ratio of tritium-producing to 3He-producing D-D reactions.
 
@@ -143,14 +147,15 @@ def _deuterium_branching_trit_ratio(ion_temperature: float) -> float:
     ) / 2.0
 
 
+@jax.jit
 def _fusion_rate_density_profile(
-    sigma_v_profile: np.ndarray,
+    sigma_v_profile: jnp.ndarray,
     f_fuel_first: float,
     f_fuel_second: float,
-    ne_profile: np.ndarray,
+    ne_profile: jnp.ndarray,
     nd_fuel_ions_vol_avg: float,
     nd_electrons_vol_avg: float,
-) -> np.ndarray:
+) -> jnp.ndarray:
     """Local fusion reaction rate density profile for one reaction [reactions/m³/s].
 
     Parameters
@@ -181,6 +186,7 @@ def _fusion_rate_density_profile(
     )
 
 
+@jax.jit
 def _dt_power_densities(fusden_dt_vol_avg: float) -> tuple[float, float, float]:
     """Volume-averaged D-T fusion power densities [MW/m³].
 
@@ -204,6 +210,7 @@ def _dt_power_densities(fusden_dt_vol_avg: float) -> tuple[float, float, float]:
     return pden_dt_vol_avg_mw, pden_alpha_vol_avg_mw, pden_neutron_vol_avg_mw
 
 
+@jax.jit
 def _dhe3_power_densities(fusden_dhe3_vol_avg: float) -> tuple[float, float, float]:
     """Volume-averaged D-3He fusion power densities [MW/m³].
 
@@ -230,6 +237,7 @@ def _dhe3_power_densities(fusden_dhe3_vol_avg: float) -> tuple[float, float, flo
     return pden_dhe3_vol_avg_mw, pden_alpha_vol_avg_mw, pden_non_alpha_charged_mw
 
 
+@jax.jit
 def _dd_helion_power_densities(
     fusden_dd_helion_vol_avg: float, f_dd_branching_trit: float
 ) -> tuple[float, float, float]:
@@ -265,6 +273,7 @@ def _dd_helion_power_densities(
     )
 
 
+@jax.jit
 def _dd_triton_power_densities(
     fusden_dd_triton_vol_avg: float, f_dd_branching_trit: float
 ) -> tuple[float, float]:
@@ -291,6 +300,7 @@ def _dd_triton_power_densities(
     return pden_dd_triton_vol_avg_mw, fusion_rate_density
 
 
+@jax.jit
 def _beam_neutron_and_dt_power(p_beam_alpha_mw: float) -> tuple[float, float]:
     """Beam-target neutron and D-T fusion powers from the alpha power [MW].
 
@@ -1000,6 +1010,7 @@ class BeamReactions(Model):
         )
 
 
+@jax.tree_util.register_dataclass
 @dataclass
 class BoschHaleConstants:
     """DataClass which holds the constants required for the Bosch Hale calculation
@@ -1017,9 +1028,10 @@ class BoschHaleConstants:
     cc7: float
 
 
+@jax.jit
 def bosch_hale_reactivity(
-    ion_temperature_profile: np.ndarray, reaction_constants: BoschHaleConstants
-) -> np.ndarray:
+    ion_temperature_profile: jnp.ndarray, reaction_constants: BoschHaleConstants
+) -> jnp.ndarray:
     """Calculate the velocity-space average reactivity 〈σv〉 [m³/s] for one of four
     nuclear reactions using the Bosch-Hale parametrization.
 
@@ -1042,7 +1054,7 @@ def bosch_hale_reactivity(
     Returns
     -------
     :
-        Np.ndarray: Velocity-space average reactivity 〈σv〉 [m³/s] for each point in
+        jnp.ndarray: Velocity-space average reactivity 〈σv〉 [m³/s] for each point in
         the ion temperature profile.
 
     References
@@ -1081,18 +1093,15 @@ def bosch_hale_reactivity(
         1.0e-6
         * reaction_constants.cc1
         * theta
-        * np.sqrt(xi / (reaction_constants.mrc2 * ion_temperature_profile**3))
-        * np.exp(-3.0 * xi)
+        * jnp.sqrt(xi / (reaction_constants.mrc2 * ion_temperature_profile**3))
+        * jnp.exp(-3.0 * xi)
     )
 
     # if t = 0, sigmav = 0. Use this mask to set sigmav to zero.
-    t_mask = ion_temperature_profile == 0.0  # noqa: RUF069
-    sigmav[t_mask] = 0.0
-
-    # Return np.ndarray of sigmav for each point in the ion temperature profile
-    return sigmav
+    return jnp.where(ion_temperature_profile == 0.0, 0.0, sigmav)  # noqa: RUF069
 
 
+@jax.jit
 def set_fusion_powers(
     f_alpha_electron: float,
     f_alpha_ion: float,
@@ -1219,6 +1228,7 @@ def set_fusion_powers(
     )
 
 
+@jax.jit
 def beam_fusion(
     beamfus0: float,
     betbm0: float,
@@ -1383,6 +1393,7 @@ def beam_fusion(
     return beta_beam, beam_state.nd_beam_hot, p_beam_alpha_mw
 
 
+@jax.tree_util.register_dataclass
 @dataclass(frozen=True)
 class BeamSlowingDownState:
     """Beam slowing-down state and hot-ion properties.
@@ -1413,6 +1424,7 @@ class BeamSlowingDownState:
     e_beam_deposited_kev: float
 
 
+@jax.jit
 def beam_slowing_down_state(
     e_beam_kev: float,
     critical_energy_deuterium: float,
@@ -1490,7 +1502,7 @@ def beam_slowing_down_state(
     # Calculate the characterstic time for the deuterium ions to slow down to the
     # thermal energy, eg E = 0.
     characteristic_deuterium_t_beam_slow = (
-        t_beam_slow / 3.0 * np.log(1.0 + (beam_energy_ratio_deuterium) ** 1.5)
+        t_beam_slow / 3.0 * jnp.log(1.0 + (beam_energy_ratio_deuterium) ** 1.5)
     )
 
     deuterium_beam_density = (
@@ -1506,7 +1518,7 @@ def beam_slowing_down_state(
     # energy, eg E = 0.
     # Wesson, J. (2011) Tokamaks.
     characteristic_tritium_t_beam_slow = (
-        t_beam_slow / 3.0 * np.log(1.0 + (beam_energy_ratio_tritium) ** 1.5)
+        t_beam_slow / 3.0 * jnp.log(1.0 + (beam_energy_ratio_tritium) ** 1.5)
     )
 
     tritium_beam_density = (
@@ -1519,7 +1531,7 @@ def beam_slowing_down_state(
 
     # Find the speed of the deuterium particle when it has the critical energy.
     # Re-arrange kinetic energy equation to find speed. Non-relativistic.
-    deuterium_critical_energy_speed = np.sqrt(
+    deuterium_critical_energy_speed = jnp.sqrt(
         2.0
         * constants.KILOELECTRON_VOLT
         * critical_energy_deuterium
@@ -1528,7 +1540,7 @@ def beam_slowing_down_state(
 
     # Find the speed of the tritium particle when it has the critical energy.
     # Re-arrange kinetic energy equation to find speed. Non-relativistic.
-    tritium_critical_energy_speed = np.sqrt(
+    tritium_critical_energy_speed = jnp.sqrt(
         2.0
         * constants.KILOELECTRON_VOLT
         * critical_energy_tritium
@@ -1572,25 +1584,29 @@ def beam_slowing_down_state(
 
     # Beam deposited energy
     # Find the energy from the ideal gas pressure, P=1/3 * nmv² = 2/3 * n<E>
-    deuterium_deposited_energy = (
-        1.5 * deuterium_pressure / deuterium_beam_density
-        if deuterium_beam_density > 0.0
-        else 0.0
-    )
-    tritium_deposited_energy = (
-        1.5 * tritium_pressure / tritium_beam_density
-        if tritium_beam_density > 0.0
-        else 0.0
+    deuterium_deposited_energy = lax.cond(
+        deuterium_beam_density > 0.0,
+        lambda pres, dens: 1.5 * pres / dens,
+        lambda *_: 0.0,
+        deuterium_pressure,
+        deuterium_beam_density,
     )
 
-    e_beam_deposited_kev = (
-        (
-            deuterium_beam_density * deuterium_deposited_energy
-            + tritium_beam_density * tritium_deposited_energy
-        )
-        / nd_beam_hot
-        if nd_beam_hot > 0.0
-        else 0.0
+    tritium_deposited_energy = lax.cond(
+        tritium_beam_density > 0.0,
+        lambda pres, dens: 1.5 * pres / dens,
+        lambda *_: 0.0,
+        tritium_pressure,
+        tritium_beam_density,
+    )
+
+    e_beam_deposited_kev = lax.cond(
+        nd_beam_hot > 0.0,
+        lambda a, b, nd_beam: (a + b) / nd_beam,
+        lambda *_: 0.0,
+        deuterium_beam_density * deuterium_deposited_energy,
+        tritium_beam_density * tritium_deposited_energy,
+        nd_beam_hot,
     )
 
     return BeamSlowingDownState(
@@ -1603,6 +1619,7 @@ def beam_slowing_down_state(
     )
 
 
+@jax.jit
 def fast_ion_pressure_integral(e_beam_kev: float, critical_energy: float) -> float:
     """Evaluate the dimensionless fast-ion pressure integral.
 
@@ -1642,18 +1659,19 @@ def fast_ion_pressure_integral(e_beam_kev: float, critical_energy: float) -> flo
         Available: https://fti.neep.wisc.edu/fti.neep.wisc.edu/pdf/fdm103.pdf
     """
     xcs = e_beam_kev / critical_energy
-    xc = np.sqrt(xcs)
+    xc = jnp.sqrt(xcs)
 
     t1 = xcs / 2.0
-    t2 = np.log((xcs + 2.0 * xc + 1.0) / (xcs - xc + 1.0)) / 6.0
+    t2 = jnp.log((xcs + 2.0 * xc + 1.0) / (xcs - xc + 1.0)) / 6.0
 
-    xarg = (2.0 * xc - 1.0) / np.sqrt(3.0)
-    t3 = np.arctan(xarg) / np.sqrt(3.0)
-    t4 = (1 / np.sqrt(3.0)) * np.arctan(1 / np.sqrt(3.0))
+    xarg = (2.0 * xc - 1.0) / jnp.sqrt(3.0)
+    t3 = jnp.arctan(xarg) / jnp.sqrt(3.0)
+    t4 = (1 / jnp.sqrt(3.0)) * jnp.arctan(1 / jnp.sqrt(3.0))
 
     return t1 + t2 - t3 - t4
 
 
+@jax.jit
 def beam_target_reaction_rate(
     nd_beam_ion: float, nd_target_ion: float, sigv_beam: float, vol_plasma: float
 ) -> float:
@@ -1692,6 +1710,7 @@ def beam_target_reaction_rate(
     return nd_beam_ion * nd_target_ion * sigv_beam * vol_plasma
 
 
+@jax.jit
 def alpha_power_beam(beam_target_reaction_rate: float) -> float:
     """Calculate alpha power from beam-target fusion.
 
@@ -1719,6 +1738,7 @@ def alpha_power_beam(beam_target_reaction_rate: float) -> float:
     return beam_target_reaction_rate * constants.DT_ALPHA_ENERGY / 1.0e6
 
 
+@jax.jit
 def beam_reaction_rate_coefficient(
     relative_mass_ion: float, critical_velocity: float, beam_energy_kev: float
 ) -> float:
@@ -1751,7 +1771,6 @@ def beam_reaction_rate_coefficient(
     - The integration variable is the beam speed normalised to the critical speed.
     - The underlying beam fusion cross-section is evaluated in cm^2 and converted
       internally to m^2 so that this function returns an SI rate coefficient.
-    - The integration is performed using scipy.integrate.quad.
 
     References
     ----------
@@ -1761,21 +1780,20 @@ def beam_reaction_rate_coefficient(
     """
     # Find the speed of the beam particle when it has the critical energy.
     # Re-arrange kinetic energy equation to find speed. Non-relativistic.
-    beam_velocity = np.sqrt(
+    beam_velocity = jnp.sqrt(
         (beam_energy_kev * constants.KILOELECTRON_VOLT)
         * 2.0
         / (relative_mass_ion * constants.ATOMIC_MASS_UNIT)
     )
 
     relative_velocity = beam_velocity / critical_velocity
-    integral_coefficient = 3.0 * critical_velocity / np.log(1.0 + relative_velocity**3)
+    integral_coefficient = 3.0 * critical_velocity / jnp.log(1.0 + relative_velocity**3)
 
-    fusion_integral_cm2 = integrate.quad(
+    fusion_integral_cm2, _ = quadax.quadgk(
         _hot_beam_fusion_reaction_rate_integrand,
-        0.0,
-        relative_velocity,
+        [0.0, relative_velocity],
         args=(critical_velocity,),
-    )[0]
+    )
 
     # _hot_beam_fusion_cross_section returns cm^2, so the integrated quantity is in
     # cm^2. Convert to m^2 here so the final rate coefficient is returned in m^3/s.
@@ -1784,6 +1802,7 @@ def beam_reaction_rate_coefficient(
     return integral_coefficient * fusion_integral_m2
 
 
+@jax.jit
 def _hot_beam_fusion_reaction_rate_integrand(
     velocity_ratio: float, critical_velocity: float
 ) -> float:
@@ -1839,6 +1858,7 @@ def _hot_beam_fusion_reaction_rate_integrand(
     return intgeral_term * cross_section
 
 
+@jax.jit
 def _beam_fusion_cross_section(vrelsq: float) -> float:
     """Calculate the beam fusion cross-section from beam energy.
 
@@ -1864,6 +1884,26 @@ def _beam_fusion_cross_section(vrelsq: float) -> float:
     - For beam kinetic energy less than 10 keV, the cross-section is set to 1.0e-27 cm².
     - For beam kinetic energy greater than 10,000 keV, the cross-section is set to
       8.0e-26 cm².
+    """
+    e_beam_kev = 0.5 * constants.M_DEUTERON_AMU * vrelsq
+
+    branch_idx = jnp.where(e_beam_kev < 10.0, 0, jnp.where(e_beam_kev > 1.0e4, 1, 2))
+
+    return lax.switch(
+        branch_idx,
+        [lambda *_: 1.0e-27, lambda *_: 8.0e-26, _beam_fusion_cross_section_non_limited],
+        e_beam_kev,
+    )
+
+
+def _beam_fusion_cross_section_non_limited(e_beam_kev):
+    """Calculates the beam fusion cross-section.
+
+    Called by _beam_fusion_cross_section when neither of the limiting beam energy
+    conditions are met.
+
+    Notes
+    -----
     - The cross-section is calculated using a functional form with parameters a1 to a5.
     - The exact provenance of this particular fit and its coefficients has
       not yet been traced in the present code documentation.
@@ -1874,14 +1914,6 @@ def _beam_fusion_cross_section(vrelsq: float) -> float:
     a4 = 1.076
     a5 = 4.09e2
 
-    # Beam kinetic energy
-    e_beam_kev = 0.5 * constants.M_DEUTERON_AMU * vrelsq
-
-    # Set limits on cross-section at low and high beam energies
-    if e_beam_kev < 10.0:
-        return 1.0e-27
-    if e_beam_kev > 1.0e4:
-        return 8.0e-26
     t1 = a2 / (1.0 + (a3 * e_beam_kev - a4) ** 2) + a5
-    t2 = e_beam_kev * (np.exp(a1 / np.sqrt(e_beam_kev)) - 1.0)
+    t2 = e_beam_kev * (jnp.exp(a1 / jnp.sqrt(e_beam_kev)) - 1.0)
     return 1.0e-24 * t1 / t2
