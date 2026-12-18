@@ -1,16 +1,11 @@
 """Module containing CS fatigue routines"""
 
 import numpy as np
-from numba import njit
 
 from process.core import constants
 from process.core.model import Model
 
 
-# --------------------------------------------------------------------------- #
-# Numerical kernels (module level, operands only; no model state or selectors)
-# --------------------------------------------------------------------------- #
-@njit(cache=True)
 def _embedded_stress_intensity_factor(hoop_stress, t, w, a, c, phi):
     """
     Assumes an embedded elliptical effect geometry
@@ -68,7 +63,6 @@ def _embedded_stress_intensity_factor(hoop_stress, t, w, a, c, phi):
     )
 
 
-@njit(cache=True)
 def _surface_stress_intensity_factor(hoop_stress, t, w, a, c, phi):
     """
     Assumes an surface semi elliptical defect geometry
