@@ -8,8 +8,10 @@ import re
 from importlib import resources
 from typing import TYPE_CHECKING
 
+import jax
+import jax.numpy as jnp
 import numpy as np
-from numba import njit
+from jax import lax
 
 from process.core.exceptions import ProcessError, ProcessValueError
 from process.data_structure.impurity_radiation_variables import (
@@ -223,6 +225,7 @@ def init_imp_element(
     data.impurity_radiation.impurity_arr_zav[n_species_index, :] = zav
 
 
+@jax.jit
 def create_f_rad_core_profile(
     rho: np.array, radius_plasma_core_norm: float, f_p_plasma_core_rad_reduction: float
 ) -> np.array:
@@ -243,14 +246,10 @@ def create_f_rad_core_profile(
 
     Returns
     -------
-    f_rad_core_profile:
+    :
         array filled with the f_p_plasma_core_rad_reduction
     """
-    f_rad_core_profile = np.zeros(len(rho))
-    rho_mask = rho < radius_plasma_core_norm
-    f_rad_core_profile[rho_mask] = f_p_plasma_core_rad_reduction
-
-    return f_rad_core_profile
+    return jnp.where(rho < radius_plasma_core_norm, f_p_plasma_core_rad_reduction, 0.0)
 
 
 def calculate_average_charge_at_temp(
@@ -273,7 +272,7 @@ def calculate_average_charge_at_temp(
     numpy.array
         zav_of_te - electron temperature dependent average atomic charge [-].
     """
-    return _calculate_average_charge_at_temp_compiled(
+    return calculate_average_charge_at_temp_kernel(
         imp_element_index=imp_element_index,
         temp_electron_kev=temp_electron_kev,
         temp_impurity_keV_array=data.impurity_radiation.temp_impurity_keV_array,
@@ -282,8 +281,8 @@ def calculate_average_charge_at_temp(
     )
 
 
-@njit(cache=True)
-def _calculate_average_charge_at_temp_compiled(
+@jax.jit
+def calculate_average_charge_at_temp_kernel(
     imp_element_index: int,
     temp_electron_kev: np.array,
     temp_impurity_keV_array: np.array,
@@ -316,13 +315,14 @@ def _calculate_average_charge_at_temp_compiled(
 
     """
     bins = temp_impurity_keV_array[imp_element_index]
-    indices = np.digitize(temp_electron_kev, bins)
-    indices[indices >= bins.shape[0]] = bins.shape[0] - 1
-    indices[indices < 0] = 0
-    # Use numpy.interp for linear interpolation in log space
-    n_charge_impurity_average = np.interp(
-        np.log(temp_electron_kev),
-        np.log(temp_impurity_keV_array[imp_element_index, :]),
+    indices = jnp.digitize(temp_electron_kev, bins)
+    indices = jnp.where(indices >= bins.shape[0], bins.shape[0] - 1, indices)
+    indices = jnp.where(indices < 0, 0, indices)
+
+    # Use linear interpolation in log space
+    n_charge_impurity_average = jnp.interp(
+        jnp.log(temp_electron_kev),
+        jnp.log(temp_impurity_keV_array[imp_element_index, :]),
         impurity_arr_zav[imp_element_index, :],
     )
 
@@ -334,9 +334,11 @@ def _calculate_average_charge_at_temp_compiled(
 
     # Sets n_charge_impurity_average to the value at the lowest temperature in the table
     # for temperatures below the lowest temperature in the table.
-    n_charge_impurity_average[less_than_imp_temp_mask] = impurity_arr_zav[
-        imp_element_index, 0
-    ]
+    less_than_imp_temp_mask = jnp.where(
+        less_than_imp_temp_mask,
+        impurity_arr_zav[imp_element_index, 0],
+        n_charge_impurity_average,
+    )
 
     # greater_than_imp_temp_mask = temp_electron_profile_kev values higher than impurity
     # temperature.
@@ -349,11 +351,11 @@ def _calculate_average_charge_at_temp_compiled(
 
     # Sets n_charge_impurity_average to the value at the highest temperature in the
     # table for temperatures above the highest temperature in the table.
-    n_charge_impurity_average[greater_than_imp_temp_mask] = impurity_arr_zav[
-        imp_element_index, impurity_arr_len_tab[imp_element_index] - 1
-    ]
-
-    return n_charge_impurity_average
+    return jnp.where(
+        greater_than_imp_temp_mask,
+        impurity_arr_zav[imp_element_index, impurity_arr_len_tab[imp_element_index] - 1],
+        n_charge_impurity_average,
+    )
 
 
 def calculate_impurity_radiation_power_density(
@@ -398,6 +400,7 @@ def calculate_impurity_radiation_power_density(
     )
 
 
+@jax.jit(static_argnames=["table_length"])
 def calculate_impurity_radiation_power_density_kernel(
     f_nd_impurity: float,
     table_length: int,
@@ -428,22 +431,22 @@ def calculate_impurity_radiation_power_density_kernel(
     :
         Radiation power density due to this impurity at each profile point [W/m³].
     """
-    bins = temp_impurity_keV_row[:table_length]
-    indices = np.digitize(temp_electron_profile_kev, bins)
-    indices[indices >= bins.shape[0]] = bins.shape[0] - 1
-    indices[indices < 0] = 0
+    bins = lax.dynamic_slice_in_dim(temp_impurity_keV_row, 0, table_length)
+    indices = jnp.digitize(temp_electron_profile_kev, bins)
+    indices = jnp.where(indices >= bins.shape[0], bins.shape[0] - 1, indices)
+    indices = jnp.where(indices < 0, 0, indices)
 
-    # Use numpy.interp for linear interpolation in log-log space to find the
+    # Use linear interpolation in log-log space to find the
     # loss function values for the given temperature profile L(Z, Tₑ).
     # If the temperature profile is out of the bounds of the data use the last know
     # value
-    power_loss_function = np.exp(
-        np.interp(
-            x=np.log(temp_electron_profile_kev),
-            xp=np.log(temp_impurity_keV_row),
-            fp=np.log(pden_impurity_lz_nd_temp_row),
-            left=np.log(pden_impurity_lz_nd_temp_row[0]),
-            right=np.log(pden_impurity_lz_nd_temp_row[-1]),
+    power_loss_function = jnp.exp(
+        jnp.interp(
+            x=jnp.log(temp_electron_profile_kev),
+            xp=jnp.log(temp_impurity_keV_row),
+            fp=jnp.log(pden_impurity_lz_nd_temp_row),
+            left=jnp.log(pden_impurity_lz_nd_temp_row[0]),
+            right=jnp.log(pden_impurity_lz_nd_temp_row[-1]),
         )
     )
 
@@ -470,6 +473,7 @@ def select_active_impurity_indices(f_nd_impurity_electrons: np.ndarray) -> np.nd
     return np.nonzero(f_nd_impurity_electrons > 1.0e-30)[0]
 
 
+@jax.jit
 def calculate_core_edge_radiation_profiles(
     pden_impurity_radiation_profile: np.ndarray,
     rho: np.ndarray,
@@ -512,8 +516,8 @@ def calculate_core_edge_radiation_profiles(
     )
 
     # Edge radiation profile from the full profile and the edge region.
-    fradedge_profile = np.zeros_like(rho)
-    fradedge_profile[rho >= radius_plasma_core_norm] = 1.0
+    fradedge_profile = jnp.zeros_like(rho)
+    fradedge_profile = jnp.where(rho >= radius_plasma_core_norm, 1.0, fradedge_profile)
     pden_impurity_rad_edge_profile = pden_impurity_radiation_profile * fradedge_profile
 
     return (
@@ -548,6 +552,7 @@ def calculate_vol_avg_radiation_mw(
     )
 
 
+@jax.jit
 def is_core_edge_total_consistent(
     pden_core_vol_avg_mw: float,
     pden_edge_vol_avg_mw: float,
@@ -569,14 +574,12 @@ def is_core_edge_total_consistent(
     :
         True if edge + core is close to the total (rtol=1e-9, atol=1e-12).
     """
-    return bool(
-        np.isclose(
-            pden_edge_vol_avg_mw + pden_core_vol_avg_mw,
-            pden_total_vol_avg_mw,
-            rtol=1.0e-9,
-            atol=1.0e-12,
-        )
-    )
+    return jnp.isclose(
+        pden_edge_vol_avg_mw + pden_core_vol_avg_mw,
+        pden_total_vol_avg_mw,
+        rtol=1.0e-9,
+        atol=1.0e-12,
+    ).any()
 
 
 class ImpurityRadiation:
@@ -604,7 +607,7 @@ class ImpurityRadiation:
         and volume averages so the instance can be reused between evaluations.
         """
         self.imp = select_active_impurity_indices(
-            self.data.impurity_radiation.f_nd_impurity_electrons
+            np.asarray(self.data.impurity_radiation.f_nd_impurity_electrons)
         )
 
         self.pden_impurity_radiation_profile = np.zeros(
