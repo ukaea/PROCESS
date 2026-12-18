@@ -1,6 +1,7 @@
 import pytest
 
 from process.core import constants
+from process.models.physics import current_drive as current_drive_module
 
 
 @pytest.fixture
@@ -112,8 +113,8 @@ def test_current_drive_primary_lower_hybrid_with_heat(current_drive):
     )
 
 
-def test_sigbeam(current_drive):
-    assert current_drive.neutral_beam.sigbeam(
+def test_sigbeam():
+    assert current_drive_module._sigbeam(
         1e3, 13.07, 8.0e-1, 0.1, 1e-4, 1e-4, 1e-4
     ) == pytest.approx(2.013589662302492e-11)
 
@@ -338,7 +339,7 @@ def test_calculate_dimensionless_current_drive_efficiency_simple(
         * eta_cd_hcd
     )
 
-    result = current_drive.calculate_dimensionless_current_drive_efficiency(
+    result = current_drive_module._calculate_dimensionless_current_drive_efficiency(
         eta_cd_hcd=eta_cd_hcd,
         nd_plasma_electrons_vol_avg=nd_plasma_electrons_vol_avg,
         rmajor=rmajor,

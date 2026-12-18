@@ -4,7 +4,9 @@ import logging
 from enum import IntEnum, unique
 from types import DynamicClassAttribute
 
-import numpy as np
+import jax
+import jax.numpy as jnp
+from jax import lax
 
 from process.core import constants
 from process.core import process_output as po
@@ -16,6 +18,7 @@ from process.models.physics.plasma_profiles import PlasmaProfile
 logger = logging.getLogger(__name__)
 
 
+@jax.jit
 def _etanb2(
     m_beam_amu: float,
     alphan: float,
@@ -110,7 +113,7 @@ def _etanb2(
 
     #  x and y coefficients of function J0(x,y) (IPDG89)
     xjs = ebmev / (bbd * ecrit)
-    xj = np.sqrt(xjs)
+    xj = jnp.sqrt(xjs)
 
     yj = 0.8 * zeff / m_beam_amu
 
@@ -118,11 +121,11 @@ def _etanb2(
     j0 = xjs / (4.0 + 3.0 * yj + xjs * (xj + 1.39 + 0.61 * yj**0.7))
 
     #  Effective inverse aspect ratio, with a limit on its maximum value
-    epseff = min(0.2, (0.5 / aspect))
+    epseff = jnp.minimum(0.2, (0.5 / aspect))
 
     #  Reduction in the reverse electron current
     #  due to neoclassical effects
-    gfac = (1.55 + 0.85 / zeff) * np.sqrt(epseff) - (0.2 + 1.55 / zeff) * epseff
+    gfac = (1.55 + 0.85 / zeff) * jnp.sqrt(epseff) - (0.2 + 1.55 / zeff) * epseff
 
     # Reduction in the net beam driven current
     #  due to the reverse electron current
@@ -134,22 +137,15 @@ def _etanb2(
     nnorm = 1.0
 
     #  Distance along beam to plasma centre
-    r = max(rmajor, rmajor * f_radius_beam_tangency_rmajor)
+    r = jnp.maximum(rmajor, rmajor * f_radius_beam_tangency_rmajor)
     eps1 = rminor / r
 
-    if (1.0 + eps1) < f_radius_beam_tangency_rmajor:
-        raise ProcessValueError(
-            "Imminent negative square root argument; NBI will miss plasma completely",
-            eps=eps1,
-            f_radius_beam_tangency_rmajor=f_radius_beam_tangency_rmajor,
-        )
-
-    d = rmajor * np.sqrt((1.0 + eps1) ** 2 - f_radius_beam_tangency_rmajor**2)
+    d = _beam_path_length(rmajor, eps1, f_radius_beam_tangency_rmajor)
 
     # Distance along beam to plasma centre for ITER
     # assuming a tangency radius equal to the major radius
     epsitr = 2.15 / 6.0
-    dnorm = 6.0 * np.sqrt(2.0 * epsitr + epsitr**2)
+    dnorm = 6.0 * jnp.sqrt(2.0 * epsitr + epsitr**2)
 
     #  Normalisation to beam energy (assumes a simplified formula for
     #  the beam stopping cross-section)
@@ -180,6 +176,7 @@ def _etanb2(
     return gamnb / (dene20 * rmajor)
 
 
+@jax.jit
 def _etanb(
     m_beam_amu: float,
     alphan: float,
@@ -239,14 +236,14 @@ def _etanb(
 
     # Ratio of E_beam/E_crit
     xjs = ebeam / (bbd * 10.0 * m_beam_amu * temp_plasma_electron_density_weighted_kev)
-    xj = np.sqrt(xjs)
+    xj = jnp.sqrt(xjs)
 
     yj = 0.8 * zeff / m_beam_amu
 
     rjfunc = xjs / (4.0 + 3.0 * yj + xjs * (xj + 1.39 + 0.61 * yj**0.7))
 
     epseff = 0.5 / aspect
-    gfac = (1.55 + 0.85 / zeff) * np.sqrt(epseff) - (0.2 + 1.55 / zeff) * epseff
+    gfac = (1.55 + 0.85 / zeff) * jnp.sqrt(epseff) - (0.2 + 1.55 / zeff) * epseff
     ffac = 1.0 / zbeam - (1.0 - gfac) / zeff
 
     abd = (
@@ -266,6 +263,7 @@ def _etanb(
     )
 
 
+@jax.jit
 def _sigbeam(
     eb: float, te: float, ne: float, rnhe: float, rnc: float, rno: float, rnfe: float
 ) -> float:
@@ -304,12 +302,12 @@ def _sigbeam(
     ----------
     [1] Janev, Boley and Post, Nuclear Fusion 29 (1989) 2125
     """
-    a = np.array([
+    a = jnp.array([
         [[4.4, -2.49e-2], [7.46e-2, 2.27e-3], [3.16e-3, -2.78e-5]],
         [[2.3e-1, -1.15e-2], [-2.55e-3, -6.2e-4], [1.32e-3, 3.38e-5]],
     ])
 
-    b = np.array([
+    b = jnp.array([
         [
             [[-2.36, -1.49, -1.41, -1.03], [0.185, -0.0154, -4.08e-4, 0.106]],
             [[-0.25, -0.119, -0.108, -0.0558], [-0.0381, -0.015, -0.0138, -3.72e-3]],
@@ -327,25 +325,26 @@ def _sigbeam(
         ],
     ])
 
-    z = np.array([2.0, 6.0, 8.0, 26.0])
-    nn = np.array([rnhe, rnc, rno, rnfe])
+    z = jnp.array([2.0, 6.0, 8.0, 26.0])
+    nn = jnp.array([rnhe, rnc, rno, rnfe])
 
-    log_eb = np.log(eb)
-    log_nen = np.log(ne * 1e-19)
-    log_te = np.log(te)
-    eb_powers = np.array([1.0, log_eb, log_eb**2])
-    nen_powers = np.array([1.0, log_nen, log_nen**2])
-    te_powers = np.array([1.0, log_te])
+    log_eb = jnp.log(eb)
+    log_nen = jnp.log(ne * 1e-19)
+    log_te = jnp.log(te)
+    eb_powers = jnp.array([1.0, log_eb, log_eb**2])
+    nen_powers = jnp.array([1.0, log_nen, log_nen**2])
+    te_powers = jnp.array([1.0, log_te])
 
-    s1 = np.einsum("ijk,i,j,k->", a, eb_powers[:2], nen_powers, te_powers)
+    s1 = jnp.einsum("ijk,i,j,k->", a, eb_powers[:2], nen_powers, te_powers)
     impurity_weights = nn * z * (z - 1.0)
-    sz = np.einsum(
+    sz = jnp.einsum(
         "ijkl,i,j,k,l->", b, eb_powers, nen_powers[:2], te_powers, impurity_weights
     )
 
-    return max(1e-20 * (np.exp(s1) / eb * (1.0 + sz)), 1e-23)
+    return jnp.maximum(1e-20 * (jnp.exp(s1) / eb * (1.0 + sz)), 1e-23)
 
 
+@jax.jit
 def _xlmbdabi(mb: float, mth: float, eb: float, t: float, nelec: float) -> float:
     """Calculates the Coulomb logarithm for ion-ion collisions
 
@@ -379,9 +378,10 @@ def _xlmbdabi(mb: float, mth: float, eb: float, t: float, nelec: float) -> float
     x1 = (t / 10.0) * (eb / 1000.0) * mb / (nelec / 1e20)
     x2 = mth / (mth + mb)
 
-    return 23.7 + np.log(x2 * np.sqrt(x1))
+    return 23.7 + jnp.log(x2 * jnp.sqrt(x1))
 
 
+@jax.jit
 def _electron_cyclotron_fenstermacher(
     temp_plasma_electron_density_weighted_kev: float,
     rmajor: float,
@@ -486,6 +486,7 @@ def _legend(zlocal, arg):
     raise ProcessError("legend: Solution has not converged")
 
 
+@jax.jit
 def _ion_cyclotron_ipdg89(
     temp_plasma_electron_density_weighted_kev: float,
     zeff: float,
@@ -533,6 +534,7 @@ def _ion_cyclotron_ipdg89(
     )
 
 
+@jax.jit
 def _electron_bernstein_freethy(
     te: float,
     rmajor: float,
@@ -591,7 +593,7 @@ def _electron_bernstein_freethy(
 
     fc = (
         1.0
-        / (2.0 * np.pi)
+        / (2.0 * jnp.pi)
         * n_ecrh_harmonic
         * constants.ELECTRON_CHARGE
         * b_plasma_toroidal_on_axis
@@ -600,8 +602,8 @@ def _electron_bernstein_freethy(
 
     fp = (
         1.0
-        / (2.0 * np.pi)
-        * np.sqrt(
+        / (2.0 * jnp.pi)
+        * jnp.sqrt(
             dene20
             * 1.0e20
             * constants.ELECTRON_CHARGE**2
@@ -609,11 +611,12 @@ def _electron_bernstein_freethy(
         )
     )
 
-    density_factor = 0.5 * (1.0 + np.tanh((2.0 / a) * ((fp - fc) / fp - a)))
+    density_factor = 0.5 * (1.0 + jnp.tanh((2.0 / a) * ((fp - fc) / fp - a)))
 
     return eta_cd * density_factor
 
 
+@jax.jit
 def _lower_hybrid_fenstermacher(te: float, rmajor: float, dene20: float) -> float:
     """Calculate the lower hybrid frequency using the Fenstermacher formula.
     This function computes the lower hybrid frequency based on the electron
@@ -648,6 +651,7 @@ def _lower_hybrid_fenstermacher(te: float, rmajor: float, dene20: float) -> floa
     return (0.36 * (1.0 + (te / 25.0) ** 1.16)) / (rmajor * dene20)
 
 
+@jax.jit
 def _lower_hybrid_ehst(
     te: float, beta: float, rmajor: float, dene20: float, zeff: float
 ) -> float:
@@ -692,6 +696,7 @@ def _lower_hybrid_ehst(
     )
 
 
+@jax.jit
 def _calculate_normalised_current_drive_efficiency(
     eta_cd_hcd: float, nd_plasma_electrons_vol_avg: float, rmajor: float
 ) -> float:
@@ -719,6 +724,7 @@ def _calculate_normalised_current_drive_efficiency(
     return eta_cd_hcd * (nd_plasma_electrons_vol_avg * rmajor) * 1.0e-20
 
 
+@jax.jit
 def _calculate_dimensionless_current_drive_efficiency(
     eta_cd_hcd: float,
     nd_plasma_electrons_vol_avg: float,
@@ -860,6 +866,18 @@ class CurrentDriveModel(IntEnum):
         return self._full_name_
 
 
+def _nbi_miss_plasma_error(eps1, f_radius_beam_tangency_rmajor):
+    def _raise(eps1, f_radius_beam_tangency_rmajor):
+        raise ProcessValueError(
+            "Imminent negative square root; NBI will miss plasma completely",
+            eps=eps1,
+            f_radius_beam_tangency_rmajor=f_radius_beam_tangency_rmajor,
+        )
+
+    return jax.debug.callback(_raise, eps1, f_radius_beam_tangency_rmajor)
+
+
+@jax.jit
 def _beam_path_length(
     rmajor: float, eps: float, f_radius_beam_tangency_rmajor: float
 ) -> float:
@@ -871,26 +889,30 @@ def _beam_path_length(
         If the beam tangency radius exceeds the plasma outer edge, which would lead
         to an imminent negative square root argument.
     """
-    if (1.0 + eps) < f_radius_beam_tangency_rmajor:
-        raise ProcessValueError(
-            "Imminent negative square root argument; NBI will miss plasma completely",
-            eps=eps,
-            f_radius_beam_tangency_rmajor=f_radius_beam_tangency_rmajor,
-        )
-    return rmajor * np.sqrt((1.0 + eps) ** 2 - f_radius_beam_tangency_rmajor**2)
+    lax.cond(
+        (1.0 + eps) < f_radius_beam_tangency_rmajor,
+        _nbi_miss_plasma_error,
+        lambda *_: None,
+        eps,
+        f_radius_beam_tangency_rmajor,
+    )
+    return rmajor * jnp.sqrt((1.0 + eps) ** 2 - f_radius_beam_tangency_rmajor**2)
 
 
+@jax.jit
 def _beam_decay_lengths(dpath: float, density: float, sigstop: float) -> float:
     """Number of beam decay lengths to the plasma centre [-]."""
     return dpath * density * sigstop
 
 
+@jax.jit
 def _beam_shine_through_fraction(dpath: float, density: float, sigstop: float) -> float:
     """Shine-through fraction of the neutral beam, floored at 1e-20 [-]."""
-    fshine = np.exp(-2.0 * dpath * density * sigstop)
-    return max(fshine, 1e-20)
+    fshine = jnp.exp(-2.0 * dpath * density * sigstop)
+    return jnp.maximum(fshine, 1e-20)
 
 
+@jax.jit
 def _nb_power_partition(
     p_total_injected_mw: float,
     f_p_beam_shine_through: float,
@@ -914,6 +936,7 @@ def _nb_power_partition(
     return p_shine_through_mw, p_orbit_loss_mw, p_coupled_mw, p_ions_mw, p_electrons_mw
 
 
+@jax.jit
 def _cfnbi_ion_fraction(
     afast: float,
     efast: float,
@@ -922,12 +945,33 @@ def _cfnbi_ion_fraction(
     n_charge_plasma_effective_mass_weighted_vol_avg: float,
     xlmbda: float,
 ) -> float:
-    """Fraction of fast particle energy coupled to the ions [-].
+    """Routine to calculate the fraction of the fast particle energy
+     coupled to the ions
+
+    Parameters
+    ----------
+    afast :
+        Mass of fast particle [units of proton mass].
+    efast :
+        Energy of fast particle [keV].
+    te :
+        Density weighted average electron temp. [keV].
+    ne :
+        Volume averaged electron density [m⁻³].
+    n_charge_plasma_effective_mass_weighted_vol_avg :
+        Mass weighted plasma effective charge [-].
+    xlmbda :
+        ion-electron coulomb logarithm [-].
+
+    Returns
+    -------
+    f_p_beam_injected_ions :
+         Fraction of fast particle energy coupled to ions.
 
     Notes
     -----
-    This routine calculates the fast particle energy coupled to the ions in the
-    neutral beam system.
+    This routine calculates the fast particle energy coupled to
+    the ions in the neutral beam system.
     """
     atmdt = 2.5
     c = 3.0e8
@@ -935,10 +979,10 @@ def _cfnbi_ion_fraction(
 
     xlmbdai = _xlmbdabi(afast, atmdt, efast, te, ne)
     sumln = n_charge_plasma_effective_mass_weighted_vol_avg * xlmbdai / xlmbda
-    xlnrat = (3.0 * np.sqrt(np.pi) / 4.0 * me / constants.PROTON_MASS * sumln) ** (
+    xlnrat = (3.0 * jnp.sqrt(jnp.pi) / 4.0 * me / constants.PROTON_MASS * sumln) ** (
         2.0 / 3.0
     )
-    ve = c * np.sqrt(2.0 * te / 511.0)
+    ve = c * jnp.sqrt(2.0 * te / 511.0)
 
     ecritfi = (
         afast
@@ -949,24 +993,27 @@ def _cfnbi_ion_fraction(
         / (2.0 * constants.ELECTRON_CHARGE * 1.0e3)
     )
 
-    x = np.sqrt(efast / ecritfi)
-    t1 = np.log((x * x - x + 1.0) / ((x + 1.0) ** 2))
-    thx = (2.0 * x - 1.0) / np.sqrt(3.0)
-    t2 = 2.0 * np.sqrt(3.0) * (np.arctan(thx) + np.pi / 6.0)
+    x = jnp.sqrt(efast / ecritfi)
+    t1 = jnp.log((x * x - x + 1.0) / ((x + 1.0) ** 2))
+    thx = (2.0 * x - 1.0) / jnp.sqrt(3.0)
+    t2 = 2.0 * jnp.sqrt(3.0) * (jnp.arctan(thx) + jnp.pi / 6.0)
 
     return (t1 + t2) / (3.0 * x * x)
 
 
+@jax.jit
 def _ecrh_coulomb_logarithm(dlocal: float, tlocal: float) -> float:
     """Coulomb logarithm for ion-electron collisions [-]."""
-    return 15.2 - 0.5 * np.log(dlocal) + np.log(tlocal)
+    return 15.2 - 0.5 * jnp.log(dlocal) + jnp.log(tlocal)
 
 
+@jax.jit
 def _ecrh_lams(epsloc: float) -> float:
     """Legendre argument lambda_s for the local inverse aspect ratio [-]."""
-    return np.sqrt(2.0 * epsloc / (1.0 + epsloc))
+    return jnp.sqrt(2.0 * epsloc / (1.0 + epsloc))
 
 
+@jax.jit
 def _eccdef_efficiency(
     tlocal: float,
     epsloc: float,
@@ -1002,16 +1049,24 @@ def _eccdef_efficiency(
     ecgam = (
         -7.8
         * facm
-        * np.sqrt((1.0 + epsloc) / (1.0 - epsloc))
+        * jnp.sqrt((1.0 + epsloc) / (1.0 - epsloc))
         / coulog
         * (h * fp - 0.5 * y * f * hp)
     )
 
-    if ecgam < 0.0:
-        raise ProcessValueError("Negative normalised current drive efficiency")
+    lax.cond(ecgam < 0.0, _negative_cd_error, lambda: None)
     return ecgam
 
 
+@jax.jit
+def _negative_cd_error():
+    def _raise():
+        raise ProcessValueError("Negative normalised current drive efficiency")
+
+    return jax.debug.callback(_raise)
+
+
+@jax.jit
 def _culecd_efficiency(
     ecgam1: float,
     ecgam2: float,
@@ -1025,6 +1080,7 @@ def _culecd_efficiency(
     return ecgam / (dlocal * rmajor)
 
 
+@jax.jit
 def _ecrh_freethy_eta_cd(te: float, zeff: float, rmajor: float, nd: float) -> float:
     """Freethy ECCD efficiency before plasma coupling is applied [A/W]."""
     xi_CD = 0.18  # Tuned to the results of a GRAY study
@@ -1032,19 +1088,20 @@ def _ecrh_freethy_eta_cd(te: float, zeff: float, rmajor: float, nd: float) -> fl
     return xi_CD * te / (3.27 * rmajor * (nd / 1.0e19))
 
 
+@jax.jit
 def _ecrh_freethy_frequencies(b_plasma_toroidal_on_axis: float, nd: float):
     """Cyclotron and plasma frequencies [Hz] as a (fc, fp) tuple."""
     fc = (
         1
-        / (2 * np.pi)
+        / (2 * jnp.pi)
         * constants.ELECTRON_CHARGE
         * b_plasma_toroidal_on_axis
         / constants.ELECTRON_MASS
     )
     fp = (
         1
-        / (2 * np.pi)
-        * np.sqrt(
+        / (2 * jnp.pi)
+        * jnp.sqrt(
             (nd)
             * constants.ELECTRON_CHARGE**2
             / (constants.ELECTRON_MASS * constants.EPSILON0)
@@ -1053,27 +1110,31 @@ def _ecrh_freethy_frequencies(b_plasma_toroidal_on_axis: float, nd: float):
     return fc, fp
 
 
+@jax.jit
 def _ecrh_x_mode_cutoff(n_ecrh_harmonic: int, fc: float, fp: float) -> float:
     """X-mode cut-off frequency [Hz]."""
-    return 0.5 * (fc + np.sqrt(n_ecrh_harmonic * fc**2 + 4 * fp**2))
+    return 0.5 * (fc + jnp.sqrt(n_ecrh_harmonic * fc**2 + 4 * fp**2))
 
 
+@jax.jit
 def _ecrh_freethy_coupling(
     eta_cd: float, n_ecrh_harmonic: int, fc: float, fp: float, f_cutoff: float
 ) -> float:
     """Apply the plasma coupling factor to the Freethy ECCD efficiency [A/W]."""
     a = 0.1  # Controls sharpness of the transition
     cutoff_factor = 0.5 * (
-        1 + np.tanh((2 / a) * ((n_ecrh_harmonic * fc - f_cutoff) / fp - a))
+        1 + jnp.tanh((2 / a) * ((n_ecrh_harmonic * fc - f_cutoff) / fp - a))
     )
     return eta_cd * cutoff_factor
 
 
+@jax.jit
 def _lh_drfind(temp_plasma_electron_on_axis_kev: float) -> float:
     """Correction to the parallel refractive index, bounded to [0.1, 0.7]."""
-    return min(0.7, max(0.1, 12.5 / temp_plasma_electron_on_axis_kev))
+    return jnp.minimum(0.7, max(0.1, 12.5 / temp_plasma_electron_on_axis_kev))
 
 
+@jax.jit
 def _lh_newton_step(
     rat0: float, g0: float, g1: float, g2: float, r1: float, r2: float
 ) -> float:
@@ -1082,10 +1143,11 @@ def _lh_newton_step(
     """
     dgdr = (g2 - g1) / (r2 - r1)
     rat1 = rat0 - g0 / dgdr
-    rat1 = max(0.0001, rat1)
-    return min(0.9999, rat1)
+    rat1 = jnp.maximum(0.0001, rat1)
+    return jnp.minimum(0.9999, rat1)
 
 
+@jax.jit
 def _lh_energy_residual(
     dlocal: float,
     tlocal: float,
@@ -1098,17 +1160,18 @@ def _lh_energy_residual(
     """Difference between the two electron energy expressions of AEA FUS 172 [keV]."""
     blocal = b_plasma_toroidal_on_axis * rmajor / (rmajor - rratio * rminor)
 
-    frac = np.sqrt(dlocal) / blocal
-    nplacc = frac + np.sqrt(1.0 + frac * frac)
+    frac = jnp.sqrt(dlocal) / blocal
+    nplacc = frac + jnp.sqrt(1.0 + frac * frac)
 
     refind = nplacc + drfind
 
-    e1 = 511.0 * (np.sqrt(1.0 + 1.0 / (refind * refind)) - 1.0)
+    e1 = 511.0 * (jnp.sqrt(1.0 + 1.0 / (refind * refind)) - 1.0)
     e2 = 7.0 * tlocal
 
     return e1 - e2
 
 
+@jax.jit
 def _lh_normalised_efficiency(
     dlocal: float,
     tlocal: float,
@@ -1128,38 +1191,47 @@ def _lh_normalised_efficiency(
 
     blocal = b_plasma_toroidal_on_axis * rmajor / (rmajor - rpenet)
 
-    frac = np.sqrt(dlocal) / blocal
-    nplacc = frac + np.sqrt(1.0 + frac * frac)
+    frac = jnp.sqrt(dlocal) / blocal
+    nplacc = frac + jnp.sqrt(1.0 + frac * frac)
 
-    x = 24.0 / (nplacc * np.sqrt(tlocal))
+    x = 24.0 / (nplacc * jnp.sqrt(tlocal))
 
     term01 = 6.1 / (nplacc * nplacc * (n_charge_plasma_effective_vol_avg + 5.0))
     term02 = 1.0 + (tlocal / 25.0) ** 1.16
-    term03 = epslh**0.77 * np.sqrt(12.25 + x * x)
+    term03 = epslh**0.77 * jnp.sqrt(12.25 + x * x)
     term04 = 3.5 * epslh**0.77 + x
 
-    if term03 > term04:
-        raise ProcessValueError(
-            "Normalised LH efficiency < 0; use a different value of i_hcd_primary",
-            term03=term03,
-            term04=term04,
-        )
+    lax.cond(term03 > term04, _negative_efficiency_error, lambda *_: None)
 
     gamlh = term01 * term02 * (1.0 - term03 / term04)
 
     return gamlh / ((0.1 * dlocal) * rmajor)
 
 
+def _negative_efficiency_error(term03, term04):
+    def _raise(term03, term04):
+        raise ProcessValueError(
+            "Normalised LH efficiency < 0; use a different value of i_hcd_primary",
+            term03=term03,
+            term04=term04,
+        )
+
+    return jax.debug.callback(_raise, term03, term04)
+
+
+@jax.jit
 def _driven_current_a(eta_cd_hcd: float, p_hcd_injected_mw: float) -> float:
     """Current driven by a heating system [A]."""
     return eta_cd_hcd * p_hcd_injected_mw * 1.0e6
 
 
+@jax.jit
 def _plasma_current_fraction(c_hcd_driven: float, plasma_current: float) -> float:
     """Fraction of the plasma current driven by a heating system [-]."""
     return c_hcd_driven / plasma_current
 
 
+@jax.jit
 def _primary_injected_power_mw(
     f_c_plasma_auxiliary: float,
     f_c_plasma_hcd_secondary: float,
@@ -1175,6 +1247,7 @@ def _primary_injected_power_mw(
     )
 
 
+@jax.jit
 def _injector_wall_plug_power_mw(
     p_hcd_injected_mw: float, p_hcd_extra_heat_mw: float, eta_injector_wall_plug: float
 ) -> float:
@@ -1182,11 +1255,13 @@ def _injector_wall_plug_power_mw(
     return (p_hcd_injected_mw + p_hcd_extra_heat_mw) / eta_injector_wall_plug
 
 
+@jax.jit
 def _total_wall_plug_power_mw(p_total_injected_mw: float, eta_injector_wall_plug: float):
     """Wall plug power for an accumulated injected total [MW]."""
     return p_total_injected_mw / eta_injector_wall_plug
 
 
+@jax.jit
 def _beam_current_a(
     p_hcd_injected_mw: float, p_hcd_extra_heat_mw: float, e_beam_kev: float
 ) -> float:
@@ -1261,7 +1336,7 @@ class NeutralBeam(Model):
         )
 
         # Power split to ions / electrons
-        f_p_beam_injected_ions = self.cfnbi(
+        f_p_beam_injected_ions = _cfnbi_ion_fraction(
             afast=self.data.physics.m_beam_amu,
             efast=self.data.current_drive.e_beam_kev,
             te=self.data.physics.temp_plasma_electron_density_weighted_kev,
@@ -1347,7 +1422,7 @@ class NeutralBeam(Model):
 
         #  Power split to ions / electrons
 
-        f_p_beam_injected_ions = self.cfnbi(
+        f_p_beam_injected_ions = _cfnbi_ion_fraction(
             afast=self.data.physics.m_beam_amu,
             efast=self.data.current_drive.e_beam_kev,
             te=self.data.physics.temp_plasma_electron_density_weighted_kev,
@@ -1376,54 +1451,71 @@ class NeutralBeam(Model):
 
         return effnbss, f_p_beam_injected_ions, fshine
 
-    def cfnbi(  # noqa: PLR6301  # instance interface kept for callers
-        self,
-        afast: float,
-        efast: float,
-        te: float,
-        ne: float,
-        n_charge_plasma_effective_mass_weighted_vol_avg: float,
-        xlmbda: float,
-    ) -> float:
-        """Routine to calculate the fraction of the fast particle energy
-         coupled to the ions
 
-        Parameters
-        ----------
-        afast :
-            Mass of fast particle [units of proton mass].
-        efast :
-            Energy of fast particle [keV].
-        te :
-            Density weighted average electron temp. [keV].
-        ne :
-            Volume averaged electron density [m⁻³].
-        n_charge_plasma_effective_mass_weighted_vol_avg :
-            Mass weighted plasma effective charge [-].
-        xlmbda :
-            ion-electron coulomb logarithm [-].
+def eccdef(
+    tlocal: float, epsloc: float, zlocal: float, cosang: float, coulog: float
+) -> float:
+    """Calculate Electron Cyclotron current drive efficiency.
 
-        Returns
-        -------
-        f_p_beam_injected_ions :
-             Fraction of fast particle energy coupled to ions.
+    This routine calculates the current drive parameters for an
+    electron cyclotron system, based on the AEA FUS 172 model.
+    It works out the ECCD efficiency using the formula due to Cohen
+    quoted in the ITER Physics Design Guidelines: 1989
+    (but including division by the Coulomb Logarithm omitted from
+    IPDG89). We have assumed γ²-1 << 1, where gamma is the
+    relativistic factor. The notation follows that in IPDG89.
 
-        Notes
-        -----
-        This routine calculates the fast particle energy coupled to
-        the ions in the neutral beam system.
-        """
-        return _cfnbi_ion_fraction(
-            afast, efast, te, ne, n_charge_plasma_effective_mass_weighted_vol_avg, xlmbda
-        )
+    The answer ECGAM is the normalised efficiency nIR/P with n the
+    local density in 10²⁰ /m³, I the driven current in MA,
+    R the major radius in metres, and P the absorbed power in MWatts.
 
-    etanb2 = staticmethod(_etanb2)
 
-    etanb = staticmethod(_etanb)
+    Parameters
+    ----------
+    tlocal :
+        Local electron temperature [keV].
+    epsloc :
+        Local inverse aspect ratio.
+    zlocal :
+        Local plasma effective charge.
+    cosang :
+        Cosine of the poloidal angle at which ECCD takes place.
+        (+1 outside, -1 inside).
+    coulog :
+        Local coulomb logarithm for ion-electron collisions.
 
-    sigbeam = staticmethod(_sigbeam)
+    Returns
+    -------
+    :
+        Normalised current drive efficiency [A/W m⁻²].
 
-    xlmbdabi = staticmethod(_xlmbdabi)
+    Raises
+    ------
+    ProcessValueError
+        If the calculated normalised current drive efficiency is negative.
+
+    References
+    ----------
+    [1] AEA FUS 172: Physics Assessment for the European Reactor Study.
+
+    [2] ITER Physics Design Guidelines: 1989 [IPDG89], N. A. Uckan et al,
+
+    [3]ITER Documentation Series No.10, IAEA/ITER/DS/10, IAEA, Vienna, 1990
+    """
+    #  lam is IPDG89's lambda. LEGEND calculates the Legendre function of
+    #  order alpha and argument lam, palpha, and its derivative, palphap.
+    #  Here alpha satisfies alpha(alpha+1) = -8/(1+zlocal). alpha is of the
+    #  form  (-1/2 + ix), with x a real number and i = sqrt(-1).
+
+    lam = 1.0
+    palpha, palphap = _legend(zlocal, lam)
+
+    lams = _ecrh_lams(epsloc)
+    palphas, _ = _legend(zlocal, lams)
+
+    return _eccdef_efficiency(
+        tlocal, epsloc, zlocal, cosang, coulog, palpha, palphap, palphas
+    )
 
 
 class ElectronCyclotron(Model):
@@ -1493,83 +1585,17 @@ class ElectronCyclotron(Model):
         #  cosang = cosine of the poloidal angle at which ECCD takes place
         #         = +1 outside, -1 inside.
         cosang = 1.0
-        ecgam1 = self.eccdef(tlocal, epsloc, zlocal, cosang, coulog)
+        ecgam1 = eccdef(tlocal, epsloc, zlocal, cosang, coulog)
         cosang = 0.5
-        ecgam2 = self.eccdef(tlocal, epsloc, zlocal, cosang, coulog)
+        ecgam2 = eccdef(tlocal, epsloc, zlocal, cosang, coulog)
         cosang = -0.5
-        ecgam3 = self.eccdef(tlocal, epsloc, zlocal, cosang, coulog)
+        ecgam3 = eccdef(tlocal, epsloc, zlocal, cosang, coulog)
         cosang = -1.0
-        ecgam4 = self.eccdef(tlocal, epsloc, zlocal, cosang, coulog)
+        ecgam4 = eccdef(tlocal, epsloc, zlocal, cosang, coulog)
 
         #  Current drive efficiency (A/W)
         return _culecd_efficiency(
             ecgam1, ecgam2, ecgam3, ecgam4, dlocal, self.data.physics.rmajor
-        )
-
-    @staticmethod
-    def eccdef(
-        tlocal: float, epsloc: float, zlocal: float, cosang: float, coulog: float
-    ) -> float:
-        """Calculate Electron Cyclotron current drive efficiency.
-
-        This routine calculates the current drive parameters for an
-        electron cyclotron system, based on the AEA FUS 172 model.
-        It works out the ECCD efficiency using the formula due to Cohen
-        quoted in the ITER Physics Design Guidelines: 1989
-        (but including division by the Coulomb Logarithm omitted from
-        IPDG89). We have assumed γ²-1 << 1, where gamma is the
-        relativistic factor. The notation follows that in IPDG89.
-
-        The answer ECGAM is the normalised efficiency nIR/P with n the
-        local density in 10²⁰ /m³, I the driven current in MA,
-        R the major radius in metres, and P the absorbed power in MWatts.
-
-
-        Parameters
-        ----------
-        tlocal :
-            Local electron temperature [keV].
-        epsloc :
-            Local inverse aspect ratio.
-        zlocal :
-            Local plasma effective charge.
-        cosang :
-            Cosine of the poloidal angle at which ECCD takes place.
-            (+1 outside, -1 inside).
-        coulog :
-            Local coulomb logarithm for ion-electron collisions.
-
-        Returns
-        -------
-        :
-            Normalised current drive efficiency [A/W m⁻²].
-
-        Raises
-        ------
-        ProcessValueError
-            If the calculated normalised current drive efficiency is negative.
-
-        References
-        ----------
-        [1] AEA FUS 172: Physics Assessment for the European Reactor Study.
-
-        [2] ITER Physics Design Guidelines: 1989 [IPDG89], N. A. Uckan et al,
-
-        [3]ITER Documentation Series No.10, IAEA/ITER/DS/10, IAEA, Vienna, 1990
-        """
-        #  lam is IPDG89's lambda. LEGEND calculates the Legendre function of
-        #  order alpha and argument lam, palpha, and its derivative, palphap.
-        #  Here alpha satisfies alpha(alpha+1) = -8/(1+zlocal). alpha is of the
-        #  form  (-1/2 + ix), with x a real number and i = sqrt(-1).
-
-        lam = 1.0
-        palpha, palphap = _legend(zlocal, lam)
-
-        lams = _ecrh_lams(epsloc)
-        palphas, _ = _legend(zlocal, lams)
-
-        return _eccdef_efficiency(
-            tlocal, epsloc, zlocal, cosang, coulog, palpha, palphap, palphas
         )
 
     @staticmethod
@@ -2422,10 +2448,6 @@ class CurrentDrive(Model):
             # Reset injected power to zero for ignited plasma (fudge)
             if PlasmaIgnitionModel(ph.i_plasma_ignited) == PlasmaIgnitionModel.IGNITED:
                 ht.p_hcd_electric_total_mw = 0.0
-
-    calculate_dimensionless_current_drive_efficiency = staticmethod(
-        _calculate_dimensionless_current_drive_efficiency
-    )
 
     def output(self):
         """Output the current drive information to the output file.
