@@ -1974,7 +1974,6 @@ class TFCoil(Model):
         return _al_th_cond(temp)
 
     @staticmethod
-    @numba.njit(cache=True)
     def tf_coil_self_inductance(
         dr_tf_inboard: float,
         r_tf_arc: np.ndarray,
@@ -2060,7 +2059,6 @@ class TFCoil(Model):
 
     @staticmethod
     @_wrap_output(TFStressResults)
-    @numba.njit(cache=True)
     def stresscl(  # noqa: PLR0917
         n_tf_layer,
         n_radial_array,
@@ -3255,7 +3253,6 @@ def _scale_report_quantity(
     return value * factor
 
 
-@numba.njit(cache=True)
 def _unsmear_cs_stress(
     sig_r, sig_t, sig_z, n_samples, stiffest, axial, steel, transverse
 ):
@@ -3270,7 +3267,6 @@ def _unsmear_cs_stress(
     return r, t, z
 
 
-@numba.njit(cache=True)
 def _zero_cs_axial_stress(
     sig_z: np.ndarray, n_bucking: int, n_radial: int
 ) -> np.ndarray:
@@ -3280,13 +3276,11 @@ def _zero_cs_axial_stress(
     return result
 
 
-@numba.njit(cache=True)
 def _stress_modulus_ratio(material: float, effective: float) -> float:
     """Divide the constituent material modulus by the effective composite modulus."""
     return material / effective
 
 
-@numba.njit(cache=True)
 def _unsmear_winding_stress(
     sig_r,
     sig_t,
@@ -3319,7 +3313,6 @@ def _unsmear_winding_stress(
     return r, t, z, wp_z
 
 
-@numba.njit(cache=True)
 def _winding_yield_corrections(r, t, z, von_mises, shear, start, stop):
     """Return corrected Von Mises and CEA shear distributions [Pa]."""
     vm = von_mises.copy()
@@ -3332,7 +3325,6 @@ def _winding_yield_corrections(r, t, z, von_mises, shear, start, stop):
     return vm, cea
 
 
-@numba.njit(cache=True)
 def _layer_peak_index(shear: np.ndarray, layer: int, n_radial: int) -> int:
     """Find the first strictly positive shear maximum, defaulting to index zero."""
     sig_max = 0.0
@@ -3344,13 +3336,11 @@ def _layer_peak_index(shear: np.ndarray, layer: int, n_radial: int) -> int:
     return peak
 
 
-@numba.njit(cache=True)
 def _stress_bore_is_zero(radius: float) -> bool:
     """Test whether the bore radius is within floating point epsilon of zero."""
     return abs(radius) < np.finfo(float(radius)).eps
 
 
-@numba.njit(cache=True)
 def _stress_front_layers(  # noqa: PLR0917
     jeff,
     radtf,
@@ -3409,7 +3399,6 @@ def _stress_front_layers(  # noqa: PLR0917
     return jeff, radtf, eyoung_trans, eyoung_axial, poisson_trans, poisson_axial, factor
 
 
-@numba.njit(cache=True)
 def _vertical_plane_stress(
     force: float, case_area: float, steel_area: float, turns: float
 ) -> float:
@@ -3417,13 +3406,11 @@ def _vertical_plane_stress(
     return force / (case_area + steel_area * turns)
 
 
-@numba.njit(cache=True)
 def _plane_stress_axial_strain(sig_tf_z, layer, modulus):
     """Return the axial strain in the selected mechanical layer."""
     return sig_tf_z[layer] / modulus
 
 
-@numba.njit(cache=True)
 def _plane_stress_insulator_strain(
     sig_tf_r, n_radial_array, stiffest_trans, eyoung_wp_trans, eyoung_ins
 ):
@@ -3431,13 +3418,11 @@ def _plane_stress_insulator_strain(
     return sig_tf_r[n_radial_array - 1] * stiffest_trans / eyoung_wp_trans / eyoung_ins
 
 
-@numba.njit(cache=True)
 def _wp_axial_strain(str_tf_z: np.ndarray, wp_index: int, n_radial_array: int) -> float:
     """Return axial strain at the first winding-pack layer."""
     return str_tf_z[wp_index * n_radial_array]
 
 
-@numba.njit(cache=True)
 def _effective_wp_geometry(
     inner: float,
     outer: float,
@@ -3453,7 +3438,6 @@ def _effective_wp_geometry(
     return r_inner, r_outer, total_steel - plasma_case - nose_case
 
 
-@numba.njit(cache=True)
 def _wp_insulation_thickness(
     turn_insulation: float, insertion_gap: float, wp_insulation: float, turns: float
 ) -> float:
@@ -3461,7 +3445,6 @@ def _wp_insulation_thickness(
     return turn_insulation + (insertion_gap + wp_insulation) / turns
 
 
-@numba.njit(cache=True)
 def _wp_transverse_modulus(
     n_members: int,
     eyoung_cond: float,
@@ -3497,7 +3480,6 @@ def _wp_transverse_modulus(
     return eyoung, nu, stiffest
 
 
-@numba.njit(cache=True)
 def _lateral_case_correction(
     wp_modulus: float,
     dx_tf_wp: float,
@@ -3518,7 +3500,6 @@ def _lateral_case_correction(
     return modulus, np.double(poisson)
 
 
-@numba.njit(cache=True)
 def _wp_axial_modulus(
     n_members: int,
     eyoung_steel: float,
@@ -3553,7 +3534,6 @@ def _wp_axial_modulus(
     return eyoung_parallel_array(5, modulus, area, poisson)
 
 
-@numba.njit(cache=True)
 def _resistive_wp_axial_modulus(
     eyoung_cond: float,
     poisson_cond: float,
@@ -3583,7 +3563,6 @@ def _resistive_wp_axial_modulus(
     return eyoung, nu
 
 
-@numba.njit(cache=True)
 def _cs_transverse_modulus(
     eyoung_steel: float,
     steel_fraction: float,
@@ -3603,7 +3582,6 @@ def _cs_transverse_modulus(
     return modulus, poisson
 
 
-@numba.njit(cache=True)
 def _cs_axial_modulus(
     member_modulus,
     member_poisson,
@@ -3629,7 +3607,6 @@ def _cs_axial_modulus(
     return eyoung, nu, stiffest
 
 
-@numba.njit(cache=True)
 def _cs_turn_area(
     j_cs_flat_top_end: float,
     j_cs_pulse_start: float,
@@ -3647,7 +3624,6 @@ def _cs_turn_area(
     return a_cs_poloidal / n_oh_turns
 
 
-@numba.njit(cache=True)
 def _cs_stadium_thicknesses(
     a_cs_turn: float,
     f_dr_dz_cs_turn: float,
@@ -3668,13 +3644,11 @@ def _cs_stadium_thicknesses(
     return (dz_cs_turn / 2) - radius_cs_turn_cable_space, radius_cs_turn_cable_space * 2
 
 
-@numba.njit(cache=True)
 def _tf_inside_cs_radius(dr_bore: float, dr_tf_inboard: float, gap: float) -> float:
     """Return the CS layer boundary when TF is inside CS [m]."""
     return dr_bore - dr_tf_inboard - gap
 
 
-@numba.njit(cache=True)
 def _outer_cs_radius(dr_bore: float, dr_cs: float) -> float:
     """Return the outer boundary of a CS inside TF [m]."""
     return dr_bore + dr_cs
@@ -3864,7 +3838,6 @@ def _coolant_inlet_pressure(tcoolmx: float, margin: float, dpres: float) -> floa
     return psat + dpres
 
 
-@numba.njit(cache=True)
 def _d_shape_inductance(
     dr_tf_inboard: float, r_tf_arc: np.ndarray, z_tf_arc: np.ndarray
 ) -> float:
@@ -3877,7 +3850,6 @@ def _d_shape_inductance(
     )
 
 
-@numba.njit(cache=True)
 def _inboard_arc_inductance(
     thickness: float, r_tf_arc: np.ndarray, z_tf_arc: np.ndarray, x0: float, y0: float
 ) -> float:
@@ -3905,7 +3877,6 @@ def _inboard_arc_inductance(
     return ind_tf_coil
 
 
-@numba.njit(cache=True)
 def _outboard_arc_inductance(
     thickness: float,
     r_tf_arc: np.ndarray,
@@ -3935,7 +3906,6 @@ def _outboard_arc_inductance(
     return ind_tf_coil
 
 
-@numba.njit(cache=True)
 def _picture_frame_inductance(
     z_tf_inside_half: float,
     dr_tf_outboard: float,
@@ -4404,7 +4374,6 @@ def _tf_cryo_area(
     return 2.0 * len_tf_coil * 2.0 * np.pi * 0.5 * (r_tf_inboard_mid + r_tf_outboard_mid)
 
 
-@numba.njit(cache=True)
 def eyoung_parallel(
     eyoung_j_1, a_1, poisson_j_perp_1, eyoung_j_2, a_2, poisson_j_perp_2
 ):
@@ -4467,7 +4436,7 @@ def eyoung_parallel(
     return eyoung_j_3, a_3, poisson_j_perp_3
 
 
-@numba.njit(cache=True, error_model="numpy")
+# @numba.njit(cache=True, error_model="numpy")
 def extended_plane_strain(
     nu_t, nu_zt, ey_t, ey_z, rad, d_curr, v_force, nlayers, n_radial_array, i_tf_bucking
 ):
@@ -4929,7 +4898,6 @@ def extended_plane_strain(
     return rradius, sigr, sigt, sigz, str_r, str_t, str_z, r_deflect
 
 
-@numba.njit(cache=True)
 def plane_stress(nu, rad, ey, j, nlayers, n_radial_array):
     """Calculates the stresses in a superconductor TF coil
     inboard leg at the midplane using the plain stress approximation
@@ -5148,7 +5116,6 @@ def plane_stress(nu, rad, ey, j, nlayers, n_radial_array):
     return sigr, sigt, r_deflect, rradius
 
 
-@numba.njit(cache=True)
 def eyoung_parallel_array(n, eyoung_j_in, a_in, poisson_j_perp_in):
     """
     See Issue #1205 for derivation PDF
@@ -5212,7 +5179,6 @@ def eyoung_parallel_array(n, eyoung_j_in, a_in, poisson_j_perp_in):
     return eyoung_j_out, a_out, poisson_j_perp_out
 
 
-@numba.njit(cache=True)
 def eyoung_t_nested_squares(n, eyoung_j_in, l_in, poisson_j_perp_in):
     """
     Gives the smeared transverse elastic
@@ -5288,7 +5254,6 @@ def eyoung_t_nested_squares(n, eyoung_j_in, l_in, poisson_j_perp_in):
     return eyoung_j_out, l_out, poisson_j_perp_out, eyoung_stiffest
 
 
-@numba.njit(cache=True)
 def eyoung_series(eyoung_j_1, l_1, poisson_j_perp_1, eyoung_j_2, l_2, poisson_j_perp_2):
     """
     See Issue #1205 for derivation PDF

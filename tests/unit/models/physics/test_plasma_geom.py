@@ -4,19 +4,7 @@ from typing import Any, NamedTuple
 
 import pytest
 
-import process.models.physics.plasma_geometry as pg
-from process.models.physics.plasma_geometry import PlasmaGeom
-
-
-@pytest.fixture
-def plasma():
-    """Fixture to create a PFCoil object.
-
-    :return: an instance of PFCoil
-    :rtype: process.pfcoil.PFCoil
-    """
-
-    return PlasmaGeom()
+from process.models.physics import plasma_geometry
 
 
 class PlasmaAnglesArcsParam(NamedTuple):
@@ -49,11 +37,9 @@ class PlasmaAnglesArcsParam(NamedTuple):
         )
     ],
 )
-def test_plasma_angles_arcs(
-    plasmaanglesarcsparam: PlasmaAnglesArcsParam, monkeypatch, plasma
-):
+def test_arc_angles_and_radii(plasmaanglesarcsparam: PlasmaAnglesArcsParam):
     """
-    Automatically generated Unit Test for plasma_angles_arcs().
+    Automatically generated Unit Test for arc_angles_and_radii().
 
     This test was generated using data from baseline_2018_IN.DAT
     (no longer exists in the PROCESS repository).
@@ -62,11 +48,9 @@ def test_plasma_angles_arcs(
     ----------
     plasmaanglesarcsparam:
         the data used to mock and assert in this test.
-    monkeypatch:
-        pytest fixture used to mock module/class variables
     """
 
-    xi, thetai, xo, thetao = plasma.plasma_angles_arcs(
+    xi, thetai, xo, thetao = plasma_geometry.arc_angles_and_radii(
         a=plasmaanglesarcsparam.a,
         kappa=plasmaanglesarcsparam.kap,
         triang=plasmaanglesarcsparam.tri,
@@ -99,7 +83,7 @@ def test_perim(a: float, kap: float, tri: float, expected_perim: float):
     expected_perim:
         expected result of the function.
     """
-    perim = pg.perim(a, kap, tri)
+    perim = plasma_geometry.perim(a, kap, tri)
 
     assert pytest.approx(perim) == expected_perim
 
@@ -126,7 +110,6 @@ def test_plasma_volume(
     xo: float,
     thetao: float,
     expected_plasma_volume: float,
-    plasma: float,
 ):
     """Tests `plasma_volume()` function.
 
@@ -147,7 +130,7 @@ def test_plasma_volume(
     expected_plasma_volume:
         expected result of the function.
     """
-    plasma_volume = plasma.plasma_volume(rmajor, rminor, xi, thetai, xo, thetao)
+    plasma_volume = plasma_geometry.plasma_volume(rmajor, rminor, xi, thetai, xo, thetao)
 
     assert pytest.approx(plasma_volume) == expected_plasma_volume
 
@@ -170,7 +153,6 @@ def test_plasma_cross_section(
     xo: float,
     thetao: float,
     expected_plasma_cross_section: float,
-    plasma,
 ):
     """Tests `plasma_cross_section()` function.
 
@@ -187,7 +169,7 @@ def test_plasma_cross_section(
     expected_plasma_cross_section:
         expected result of the function.
     """
-    plasma_cross_section = plasma.plasma_cross_section(xi, thetai, xo, thetao)
+    plasma_cross_section = plasma_geometry.plasma_cross_section(xi, thetai, xo, thetao)
 
     assert pytest.approx(plasma_cross_section) == expected_plasma_cross_section
 
@@ -212,7 +194,7 @@ def test_fvol(r: float, a: float, kap: float, tri: float, expected_fvol: float):
         representing the plasma separatrix triangularity.
     expected_fvol: expected result of the function.
     """
-    fvol = pg.fvol(r, a, kap, tri)
+    fvol = plasma_geometry.fvol(r, a, kap, tri)
 
     assert pytest.approx(fvol) == expected_fvol
 
@@ -236,7 +218,7 @@ def test_xsect0(a: float, kap: float, tri: float, expected_xsect0: float):
     expected_xsect0:
         expected result of the function.
     """
-    xsect0 = pg.xsect0(a, kap, tri)
+    xsect0 = plasma_geometry.xsect0(a, kap, tri)
 
     assert pytest.approx(xsect0) == expected_xsect0
 
@@ -274,7 +256,7 @@ class SurfaceAreaParam(NamedTuple):
         )
     ],
 )
-def test_plasma_surface_area(surfaceareaparam: SurfaceAreaParam, monkeypatch, plasma):
+def test_plasma_surface_area(surfaceareaparam: SurfaceAreaParam):
     """
     Automatically generated Unit Test for plasma_surface_area().
 
@@ -285,11 +267,9 @@ def test_plasma_surface_area(surfaceareaparam: SurfaceAreaParam, monkeypatch, pl
     ----------
     surfaceareaparam:
         the data used to mock and assert in this test.
-    monkeypatch:
-        pytest fixture used to mock module/class variables
     """
 
-    xsi, xso = plasma.plasma_surface_area(
+    xsi, xso = plasma_geometry.plasma_surface_area(
         rmajor=surfaceareaparam.rmajor,
         rminor=surfaceareaparam.rminor,
         xi=surfaceareaparam.xi,
@@ -330,7 +310,7 @@ class SurfaParam(NamedTuple):
         )
     ],
 )
-def test_surfa(surfaparam: SurfaParam, monkeypatch):
+def test_surfa(surfaparam: SurfaParam):
     """
     Automatically generated Unit Test for surfa.
 
@@ -341,11 +321,11 @@ def test_surfa(surfaparam: SurfaParam, monkeypatch):
     ----------
     surfaparam:
         the data used to mock and assert in this test.
-    monkeypatch:
-        pytest fixture used to mock module/class variables
     """
 
-    sa, so = pg.surfa(a=surfaparam.a, r=surfaparam.r, k=surfaparam.k, d=surfaparam.d)
+    sa, so = plasma_geometry.surfa(
+        a=surfaparam.a, r=surfaparam.r, k=surfaparam.k, d=surfaparam.d
+    )
 
     assert sa == pytest.approx(surfaparam.expected_sa)
 
@@ -374,7 +354,7 @@ class CalculateIterPhysicsBasisElongationParam(NamedTuple):
     ],
 )
 def test_calculate_iter_physics_basis_elongation(
-    elongationparam: CalculateIterPhysicsBasisElongationParam, plasma
+    elongationparam: CalculateIterPhysicsBasisElongationParam,
 ):
     """
     Unit test for calculate_iter_physics_basis_elongation.
@@ -385,11 +365,9 @@ def test_calculate_iter_physics_basis_elongation(
     ----------
     elongationparam:
         the data used to mock and assert in this test.
-    plasma:
-        pytest fixture for PlasmaGeom instance
     """
 
-    kappa_ipb = plasma.calculate_iter_physics_basis_elongation(
+    kappa_ipb = plasma_geometry.iter_physics_basis_elongation(
         vol_plasma=elongationparam.vol_plasma,
         rmajor=elongationparam.rmajor,
         rminor=elongationparam.rminor,

@@ -4,7 +4,9 @@ import logging
 from enum import IntEnum, unique
 from types import DynamicClassAttribute
 
-import numpy as np
+import jax
+import jax.numpy as jnp
+from jax import lax
 
 from process.core import constants
 from process.core import process_output as po
@@ -250,7 +252,7 @@ class PlasmaGeom(Model):
                 #  (close to previous estimate of (self.data.physics.kappa - 0.04) / 1.1
                 #  over a large self.data.physics.kappa range)
                 (self.data.physics.kappa95, self.data.physics.triang95) = (
-                    geometry_ipdg89_x_point(
+                    x_point_to_95_shape(
                         kappa=self.data.physics.kappa, triang=self.data.physics.triang
                     )
                 )
@@ -449,7 +451,7 @@ class PlasmaGeom(Model):
 
         #  Surface area - inboard and outboard.  These are not given by Sauter but
         #  the outboard area is required by DCLL and divertor
-        xsi, xso = surface_areas(
+        xsi, xso = plasma_surface_area(
             rmajor=self.data.physics.rmajor,
             rminor=self.data.physics.rminor,
             xi=xi,
@@ -473,7 +475,7 @@ class PlasmaGeom(Model):
                 self.data.physics.a_plasma_surface,
                 self.data.physics.a_plasma_poloidal,
                 self.data.physics.vol_plasma,
-            ) = sauter_geometry_values(
+            ) = sauter_geometry(
                 a=self.data.physics.rminor,
                 r0=self.data.physics.rmajor,
                 kappa=self.data.physics.kappa,
@@ -483,7 +485,7 @@ class PlasmaGeom(Model):
 
         else:
             #  Poloidal perimeter
-            self.data.physics.len_plasma_poloidal = poloidal_perimeter(
+            self.data.physics.len_plasma_poloidal = plasma_poloidal_perimeter(
                 xi=xi, thetai=thetai, xo=xo, thetao=thetao
             )
 
@@ -499,7 +501,7 @@ class PlasmaGeom(Model):
             )
 
             #  Cross-sectional area
-            self.data.physics.a_plasma_poloidal = cross_section_area(
+            self.data.physics.a_plasma_poloidal = plasma_cross_section(
                 xi=xi, thetai=thetai, xo=xo, thetao=thetao
             )
 
@@ -712,266 +714,8 @@ class PlasmaGeom(Model):
 
         po.oblnkl(self.outfile)
 
-    @staticmethod
-    def plasma_angles_arcs(
-        a: float, kappa: float, triang: float
-    ) -> tuple[float, float, float, float]:
-        """Routine to find parameters used for calculating geometrical
-        properties for double-null plasmas.
 
-        This function finds plasma geometrical parameters, using the
-        revolution of two intersecting arcs around the device centreline.
-        This calculation is appropriate for plasmas with a separatrix.
-
-
-        Parameters
-        ----------
-        a : float
-            Plasma minor radius [m].
-        kappa : float
-            Plasma separatrix elongation.
-        triang : float
-            Plasma separatrix triangularity.
-
-        Returns
-        -------
-        tuple
-            A tuple containing:
-            - xi (float): Radius of arc describing inboard surface [m]
-            - thetai (float): Half-angle of arc describing inboard surface
-            - xo (float): Radius of arc describing outboard surface [m]
-            - thetao (float): Half-angle of arc describing outboard surface
-
-
-        References
-        ----------
-        - F/MI/PJK/LOGBOOK14, p.42
-        - F/PL/PJK/PROCESS/CODE/047
-        """
-        return arc_angles_and_radii(a=a, kappa=kappa, triang=triang)
-
-    @staticmethod
-    def plasma_poloidal_perimeter(
-        xi: float, thetai: float, xo: float, thetao: float
-    ) -> float:
-        """Calculate the poloidal perimeter of the plasma.
-
-        Parameters
-        ----------
-        xi : float
-            Radius of arc describing inboard surface [m].
-        thetai : float
-            Half-angle of arc describing inboard surface.
-        xo : float
-            Radius of arc describing outboard surface [m].
-        thetao : float
-            Half-angle of arc describing outboard surface.
-
-        Returns
-        -------
-        float
-            Poloidal perimeter [m].
-        """
-        return poloidal_perimeter(xi=xi, thetai=thetai, xo=xo, thetao=thetao)
-
-    @staticmethod
-    def plasma_surface_area(
-        rmajor: float, rminor: float, xi: float, thetai: float, xo: float, thetao: float
-    ) -> tuple[float, float]:
-        """Plasma surface area calculation
-
-        This function finds the plasma surface area, using the
-        revolution of two intersecting arcs around the device centreline.
-        This calculation is appropriate for plasmas with a separatrix.
-
-        Parameters
-        ----------
-        rmajor : float
-            Plasma major radius [m].
-        rminor : float
-            Plasma minor radius [m].
-        xi : float
-            Radius of arc describing inboard surface [m].
-        thetai : float
-            Half-angle of arc describing inboard surface.
-        xo : float
-            Radius of arc describing outboard surface [m].
-        thetao : float
-            Half-angle of arc describing outboard surface.
-
-        Returns
-        -------
-        tuple
-            A tuple containing:
-            - xsi (float): Inboard surface area [m^2]
-            - xso (float): Outboard surface area [m^2]
-
-
-        References
-        ----------
-        - F/MI/PJK/LOGBOOK14, p.43
-        """
-        return surface_areas(
-            rmajor=rmajor, rminor=rminor, xi=xi, thetai=thetai, xo=xo, thetao=thetao
-        )
-
-    @staticmethod
-    def plasma_volume(
-        rmajor: float, rminor: float, xi: float, thetai: float, xo: float, thetao: float
-    ) -> float:
-        """Plasma volume calculation
-        This function finds the plasma volume, using the
-        revolution of two intersecting arcs around the device centreline.
-        This calculation is appropriate for plasmas with a separatrix.
-
-        Parameters
-        ----------
-        rmajor : float
-            Plasma major radius [m].
-        rminor : float
-            Plasma minor radius [m].
-        xi : float
-            Radius of arc describing inboard surface [m].
-        thetai : float
-            Half-angle of arc describing inboard surface.
-        xo : float
-            Radius of arc describing outboard surface [m].
-        thetao : float
-            Half-angle of arc describing outboard surface.
-
-        Returns
-        -------
-        float
-            Plasma volume [m^3].
-
-
-        References
-        ----------
-        - F/MI/PJK/LOGBOOK14, p.43
-        """
-        return arc_plasma_volume(
-            rmajor=rmajor, rminor=rminor, xi=xi, thetai=thetai, xo=xo, thetao=thetao
-        )
-
-    @staticmethod
-    def plasma_cross_section(
-        xi: float, thetai: float, xo: float, thetao: float
-    ) -> float:
-        """Plasma cross-sectional area calculation
-
-        This function finds the plasma cross-sectional area, using the
-        revolution of two intersecting arcs around the device centreline.
-        This calculation is appropriate for plasmas with a separatrix.
-
-        Parameters
-        ----------
-        xi : float
-            Radius of arc describing inboard surface [m].
-        thetai : float
-            Half-angle of arc describing inboard surface.
-        xo : float
-            Radius of arc describing outboard surface [m].
-        thetao : float
-            Half-angle of arc describing outboard surface.
-
-        Returns
-        -------
-        float
-            Plasma cross-sectional area [m^2].
-
-
-        References
-        ----------
-        - F/MI/PJK/LOGBOOK14, p.41
-        """
-        return cross_section_area(xi=xi, thetai=thetai, xo=xo, thetao=thetao)
-
-    @staticmethod
-    def sauter_geometry(
-        a: float, r0: float, kappa: float, triang: float, square: float
-    ) -> tuple[float, float, float, float, float]:
-        """Calculate the plasma geometry parameters using the Sauter geometry model.
-
-        Parameters
-        ----------
-        a : float
-            Plasma minor radius [m].
-        r0 : float
-            Plasma major radius [m].
-        kappa : float
-            Plasma separatrix elongation.
-        triang : float
-            Plasma separatrix triangularity.
-        square : float
-            Plasma squareness.
-
-        Returns
-        -------
-        tuple
-            A tuple containing:
-            - len_plasma_poloidal (float): Poloidal perimeter
-            - a_plasma_surface (float): Surface area
-            - a_plasma_poloidal (float): Cross-section area
-            - vol_plasma (float): Plasma volume
-
-
-        References
-        ----------
-            - O. Sauter, “Geometric formulas for system codes including the effect of
-              negative triangularity,” Fusion Engineering and Design, vol. 112,
-              pp. 633-645, Nov. 2016,
-              doi: https://doi.org/10.1016/j.fusengdes.2016.04.033.
-        """
-        return sauter_geometry_values(
-            a=a, r0=r0, kappa=kappa, triang=triang, square=square
-        )
-
-    @staticmethod
-    def calculate_iter_physics_basis_elongation(
-        vol_plasma: float, rmajor: float, rminor: float
-    ) -> float:
-        """Calculate the ITER physics basis elongation.
-
-        This method calculates the ITER physics basis elongation (κₐ) based on the
-        aspect ratio and a scaling factor.
-
-        Parameters
-        ----------
-        vol_plasma :
-            Plasma volume [m³].
-        rmajor :
-            Plasma major radius [m].
-        rminor :
-            Plasma minor radius [m].
-
-        Returns
-        -------
-        kappa_ipb :
-            The calculated ITER physics basis elongation.
-
-        References
-        ----------
-            - Otto Kardaun, N. K. Thomsen, and Alexander Chudnovskiy,
-              “Corrections to a sequence of papers in Nuclear Fusion,” Nuclear Fusion,
-              vol. 48, no. 9, pp. 099801099801, Aug. 2008, doi: https://doi.org/10.1088/0029-5515/48/9/099801.
-        """
-        return iter_physics_basis_elongation(
-            vol_plasma=vol_plasma, rmajor=rmajor, rminor=rminor
-        )
-
-
-# --------------------------------
-# Plasma geometry kernels
-# --------------------------------
-#
-# Module-level, stateless numerical kernels called by ``PlasmaGeom.run`` and the
-# static methods above. They receive resolved numerical operands only: no model,
-# state object, ``IntEnum`` or raw geometry/shape/current selector. Selection
-# (``PlasmaGeometryModelType`` conversion and ``match``, the Sauter gate and the
-# ``i_plasma_wall_gap`` gate) stays in the adapter ``PlasmaGeom.run``.
-# Each shape kernel returns its results in the order the adapter writes them.
-
-
+@jax.jit
 def minor_radius(rmajor: float, aspect: float) -> float:
     """Plasma minor radius from major radius and aspect ratio.
 
@@ -990,6 +734,7 @@ def minor_radius(rmajor: float, aspect: float) -> float:
     return rmajor / aspect
 
 
+@jax.jit
 def inverse_aspect_ratio(aspect: float) -> float:
     """Inverse aspect ratio.
 
@@ -1006,6 +751,7 @@ def inverse_aspect_ratio(aspect: float) -> float:
     return 1.0 / aspect
 
 
+@jax.jit
 def scrape_off_layer_thickness(rminor: float) -> float:
     """Scrape-off layer thickness, taken as 10 % of the plasma minor radius.
 
@@ -1022,8 +768,11 @@ def scrape_off_layer_thickness(rminor: float) -> float:
     return 0.1 * rminor
 
 
+@jax.jit
 def x_point_to_95_shape(kappa: float, triang: float) -> tuple[float, float]:
-    """95 % surface shaping from X-point values (ITER Physics Design Guidelines).
+    """95 % surface shaping from X-point values (ITER Physics Design Guidelines 1985).
+
+    ITER 1989 95 % shaping from input X-point elongation and triangularity.
 
     Parameters
     ----------
@@ -1040,6 +789,7 @@ def x_point_to_95_shape(kappa: float, triang: float) -> tuple[float, float]:
     return kappa / 1.12, triang / 1.50
 
 
+@jax.jit
 def zohm_iter_kappa(fkzohm: float, aspect: float) -> float:
     """Zohm et al. ITER scaling for the X-point elongation.
 
@@ -1055,9 +805,10 @@ def zohm_iter_kappa(fkzohm: float, aspect: float) -> float:
     float
         Plasma separatrix elongation.
     """
-    return fkzohm * min(2.0, 1.5 + 0.5 / (aspect - 1.0))
+    return fkzohm * jnp.minimum(2.0, 1.5 + 0.5 / (aspect - 1.0))
 
 
+@jax.jit
 def geometry_star_fiesta(eps: float) -> tuple[float, float, float, float, float]:
     """STAR code / FIESTA ST scaling of the plasma shape.
 
@@ -1083,24 +834,7 @@ def geometry_star_fiesta(eps: float) -> tuple[float, float, float, float, float]
     return q95_min, kappa, triang, kappa95, triang95
 
 
-def geometry_ipdg89_x_point(kappa: float, triang: float) -> tuple[float, float]:
-    """ITER 1989 95 % shaping from input X-point elongation and triangularity.
-
-    Parameters
-    ----------
-    kappa : float
-        Plasma separatrix elongation.
-    triang : float
-        Plasma separatrix triangularity.
-
-    Returns
-    -------
-    tuple
-        (kappa95, triang95)
-    """
-    return x_point_to_95_shape(kappa=kappa, triang=triang)
-
-
+@jax.jit
 def geometry_zohm_iter_x_point(
     fkzohm: float, aspect: float, triang: float
 ) -> tuple[float, float, float]:
@@ -1125,6 +859,7 @@ def geometry_zohm_iter_x_point(
     return kappa, kappa95, triang95
 
 
+@jax.jit
 def geometry_zohm_iter_95(
     fkzohm: float, aspect: float, triang95: float
 ) -> tuple[float, float, float]:
@@ -1153,6 +888,7 @@ def geometry_zohm_iter_95(
     return kappa, triang, kappa95
 
 
+@jax.jit
 def geometry_ipdg89_95(kappa95: float, triang95: float) -> tuple[float, float]:
     """ITER 1989 X-point shaping from input 95 % elongation and triangularity.
 
@@ -1171,6 +907,7 @@ def geometry_ipdg89_95(kappa95: float, triang95: float) -> tuple[float, float]:
     return 1.12 * kappa95, 1.5 * triang95
 
 
+@jax.jit
 def geometry_mast_data_95(kappa95: float, triang95: float) -> tuple[float, float]:
     """MAST data fit from input 95 % elongation and triangularity.
 
@@ -1191,6 +928,7 @@ def geometry_mast_data_95(kappa95: float, triang95: float) -> tuple[float, float
     return kappa, triang
 
 
+@jax.jit
 def geometry_mast_data_x_point(kappa: float, triang: float) -> tuple[float, float]:
     """MAST data fit from input X-point elongation and triangularity.
 
@@ -1211,6 +949,7 @@ def geometry_mast_data_x_point(kappa: float, triang: float) -> tuple[float, floa
     return kappa95, triang95
 
 
+@jax.jit
 def geometry_fiesta_runs_95(kappa95: float, triang95: float) -> tuple[float, float]:
     """FIESTA fit from input 95 % elongation and triangularity.
 
@@ -1231,6 +970,7 @@ def geometry_fiesta_runs_95(kappa95: float, triang95: float) -> tuple[float, flo
     return kappa, triang
 
 
+@jax.jit
 def geometry_fiesta_runs_x_point(kappa: float, triang: float) -> tuple[float, float]:
     """FIESTA fit from input X-point elongation and triangularity.
 
@@ -1251,6 +991,7 @@ def geometry_fiesta_runs_x_point(kappa: float, triang: float) -> tuple[float, fl
     return kappa95, triang95
 
 
+@jax.jit
 def geometry_inductance_scaling_x_point(
     ind_plasma_internal_norm: float, aspect: float, triang: float
 ) -> tuple[float, float, float]:
@@ -1276,6 +1017,7 @@ def geometry_inductance_scaling_x_point(
     return kappa, kappa95, triang95
 
 
+@jax.jit
 def geometry_create_eu_demo_x_point(
     aspect: float, m_s_limit: float, triang: float
 ) -> tuple[float, float, float]:
@@ -1310,7 +1052,7 @@ def geometry_create_eu_demo_x_point(
     kappa95 = (
         -d
         - c * aspect
-        - np.sqrt(
+        - jnp.sqrt(
             (c**2.0 - 4.0 * a * b) * aspect**2.0
             + (2.0 * d * c - 4.0 * a * e) * aspect
             + d**2.0
@@ -1319,16 +1061,20 @@ def geometry_create_eu_demo_x_point(
         )
     ) / (2.0 * a)
 
-    if kappa95 > 1.77:
-        ratio = 1.77 / kappa95
-        corner_fudge = 0.3 * (kappa95 - 1.77) / ratio
-        kappa95 = kappa95 ** (ratio) + corner_fudge
+    kappa95 = lax.cond(
+        kappa95 > 1.77,
+        lambda k, r: k ** (r) + (0.3 * (k - 1.77) / r),
+        lambda k, _r: k,
+        kappa95,
+        1.77 / kappa95,
+    )
 
     kappa = 1.12 * kappa95
     triang95 = triang / 1.50
     return kappa95, kappa, triang95
 
 
+@jax.jit
 def geometry_menard_2016_x_point(
     aspect: float, triang: float
 ) -> tuple[float, float, float]:
@@ -1351,6 +1097,7 @@ def geometry_menard_2016_x_point(
     return kappa, kappa95, triang95
 
 
+@jax.jit
 def geometry_menard_1997_x_point(
     aspect: float, triang: float
 ) -> tuple[float, float, float]:
@@ -1373,10 +1120,17 @@ def geometry_menard_1997_x_point(
     return kappa, kappa95, triang95
 
 
+@jax.jit
 def arc_angles_and_radii(
     a: float, kappa: float, triang: float
 ) -> tuple[float, float, float, float]:
-    """Arc radii and half-angles of the inboard and outboard plasma surfaces.
+    """Routine to find parameters used for calculating geometrical
+    properties for double-null plasmas.
+
+    This function finds plasma geometrical parameters, using the
+    revolution of two intersecting arcs around the device centreline.
+    This calculation is appropriate for plasmas with a separatrix.
+
 
     Parameters
     ----------
@@ -1389,29 +1143,37 @@ def arc_angles_and_radii(
 
     Returns
     -------
-    tuple
-        (xi, thetai, xo, thetao): inboard arc radius [m], inboard half-angle,
-        outboard arc radius [m], outboard half-angle.
+    :
+        A tuple containing:
+        - xi (float): Radius of arc describing inboard surface [m]
+        - thetai (float): Half-angle of arc describing inboard surface
+        - xo (float): Radius of arc describing outboard surface [m]
+        - thetao (float): Half-angle of arc describing outboard surface
     """
     t = 1.0 - triang
     denomi = (kappa**2 - t**2) / (2.0 * t)
-    thetai = np.arctan(kappa / denomi)
+    thetai = jnp.arctan(kappa / denomi)
     xi = a * (denomi + 1.0 - triang)
 
     #  Find radius and half-angle of outboard arc
 
     n = 1.0 + triang
     denomo = (kappa**2 - n**2) / (2.0 * n)
-    thetao = np.arctan(kappa / denomo)
+    thetao = jnp.arctan(kappa / denomo)
     xo = a * (denomo + 1.0 + triang)
 
     return xi, thetai, xo, thetao
 
 
-def surface_areas(
+@jax.jit
+def plasma_surface_area(
     rmajor: float, rminor: float, xi: float, thetai: float, xo: float, thetao: float
 ) -> tuple[float, float]:
-    """Inboard and outboard plasma surface areas.
+    """Plasma surface area calculation
+
+    This function finds the plasma surface area, using the
+    revolution of two intersecting arcs around the device centreline.
+    This calculation is appropriate for plasmas with a separatrix.
 
     Parameters
     ----------
@@ -1419,25 +1181,34 @@ def surface_areas(
         Plasma major radius [m].
     rminor : float
         Plasma minor radius [m].
-    xi, thetai, xo, thetao : float
-        Arc parameters from arc_angles_and_radii
+    xi : float
+        Radius of arc describing inboard surface [m].
+    thetai : float
+        Half-angle of arc describing inboard surface.
+    xo : float
+        Radius of arc describing outboard surface [m].
+    thetao : float
+        Half-angle of arc describing outboard surface.
 
     Returns
     -------
-    tuple
-        (xsi, xso): inboard and outboard surface areas [m^2].
+    :
+        A tuple containing:
+        - xsi (float): Inboard surface area [m^2]
+        - xso (float): Outboard surface area [m^2]
     """
-    fourpi = 4.0 * np.pi
+    fourpi = 4.0 * jnp.pi
 
     rc = rmajor - rminor + xi
-    xsi = fourpi * xi * (rc * thetai - xi * np.sin(thetai))
+    xsi = fourpi * xi * (rc * thetai - xi * jnp.sin(thetai))
 
     rc = rmajor + rminor - xo
-    xso = fourpi * xo * (rc * thetao + xo * np.sin(thetao))
+    xso = fourpi * xo * (rc * thetao + xo * jnp.sin(thetao))
 
     return xsi, xso
 
 
+@jax.jit
 def total_surface_area(xsi: float, xso: float) -> float:
     """Total plasma surface area from inboard and outboard areas.
 
@@ -1456,7 +1227,10 @@ def total_surface_area(xsi: float, xso: float) -> float:
     return xsi + xso
 
 
-def poloidal_perimeter(xi: float, thetai: float, xo: float, thetao: float) -> float:
+@jax.jit
+def plasma_poloidal_perimeter(
+    xi: float, thetai: float, xo: float, thetao: float
+) -> float:
     """Poloidal perimeter of the plasma.
 
     Parameters
@@ -1472,10 +1246,14 @@ def poloidal_perimeter(xi: float, thetai: float, xo: float, thetao: float) -> fl
     return 2.0 * (xo * thetao + xi * thetai)
 
 
-def arc_plasma_volume(
+@jax.jit
+def plasma_volume(
     rmajor: float, rminor: float, xi: float, thetai: float, xo: float, thetao: float
 ) -> float:
-    """Plasma volume from the two intersecting arcs (before the f_vol factor).
+    """Plasma volume calculation
+    This function finds the plasma volume, using the
+    revolution of two intersecting arcs around the device centreline.
+    This calculation is appropriate for plasmas with a separatrix.
 
     Parameters
     ----------
@@ -1483,12 +1261,18 @@ def arc_plasma_volume(
         Plasma major radius [m].
     rminor : float
         Plasma minor radius [m].
-    xi, thetai, xo, thetao : float
-        Arc parameters from arc_angles_and_radii
+    xi : float
+        Radius of arc describing inboard surface [m].
+    thetai : float
+        Half-angle of arc describing inboard surface.
+    xo : float
+        Radius of arc describing outboard surface [m].
+    thetao : float
+        Half-angle of arc describing outboard surface.
 
     Returns
     -------
-    float
+    :
         Plasma volume [m^3].
     """
     third = 1.0 / 3.0
@@ -1496,34 +1280,35 @@ def arc_plasma_volume(
     rc = rmajor - rminor + xi
     vin = (
         2.0
-        * np.pi
+        * jnp.pi
         * xi
         * (
-            rc**2 * np.sin(thetai)
+            rc**2 * jnp.sin(thetai)
             - rc * xi * thetai
-            - 0.5 * rc * xi * np.sin(2.0 * thetai)
-            + xi * xi * np.sin(thetai)
-            - third * xi * xi * (np.sin(thetai)) ** 3
+            - 0.5 * rc * xi * jnp.sin(2.0 * thetai)
+            + xi * xi * jnp.sin(thetai)
+            - third * xi * xi * (jnp.sin(thetai)) ** 3
         )
     )
 
     rc = rmajor + rminor - xo
     vout = (
         2.0
-        * np.pi
+        * jnp.pi
         * xo
         * (
-            rc**2 * np.sin(thetao)
+            rc**2 * jnp.sin(thetao)
             + rc * xo * thetao
-            + 0.5 * rc * xo * np.sin(2.0 * thetao)
-            + xo * xo * np.sin(thetao)
-            - third * xo * xo * (np.sin(thetao)) ** 3
+            + 0.5 * rc * xo * jnp.sin(2.0 * thetao)
+            + xo * xo * jnp.sin(thetao)
+            - third * xo * xo * (jnp.sin(thetao)) ** 3
         )
     )
 
     return vout - vin
 
 
+@jax.jit
 def scaled_plasma_volume(
     f_vol_plasma: float,
     rmajor: float,
@@ -1548,36 +1333,48 @@ def scaled_plasma_volume(
 
     Returns
     -------
-    float
+    :
         Plasma volume [m^3].
     """
-    return f_vol_plasma * arc_plasma_volume(
+    return f_vol_plasma * plasma_volume(
         rmajor=rmajor, rminor=rminor, xi=xi, thetai=thetai, xo=xo, thetao=thetao
     )
 
 
-def cross_section_area(xi: float, thetai: float, xo: float, thetao: float) -> float:
-    """Plasma cross-sectional area.
+@jax.jit
+def plasma_cross_section(xi: float, thetai: float, xo: float, thetao: float) -> float:
+    """Plasma cross-sectional area calculation
+
+    This function finds the plasma cross-sectional area, using the
+    revolution of two intersecting arcs around the device centreline.
+    This calculation is appropriate for plasmas with a separatrix.
 
     Parameters
     ----------
-    xi, thetai, xo, thetao : float
-        Arc parameters from arc_angles_and_radii
+    xi : float
+        Radius of arc describing inboard surface [m].
+    thetai : float
+        Half-angle of arc describing inboard surface.
+    xo : float
+        Radius of arc describing outboard surface [m].
+    thetao : float
+        Half-angle of arc describing outboard surface.
 
     Returns
     -------
-    float
+    :
         Plasma cross-sectional area [m^2].
     """
-    return xo**2 * (thetao - np.cos(thetao) * np.sin(thetao)) + xi**2 * (
-        thetai - np.cos(thetai) * np.sin(thetai)
+    return xo**2 * (thetao - jnp.cos(thetao) * jnp.sin(thetao)) + xi**2 * (
+        thetai - jnp.cos(thetai) * jnp.sin(thetai)
     )
 
 
-def sauter_geometry_values(
+@jax.jit
+def sauter_geometry(
     a: float, r0: float, kappa: float, triang: float, square: float
 ) -> tuple[float, float, float, float]:
-    """Plasma poloidal perimeter, surface, cross-section and volume (Sauter).
+    """Calculate the plasma geometry parameters using the Sauter geometry model.
 
     Parameters
     ----------
@@ -1594,8 +1391,21 @@ def sauter_geometry_values(
 
     Returns
     -------
-    tuple
-        (len_plasma_poloidal, a_plasma_surface, a_plasma_poloidal, vol_plasma)
+    :
+        A tuple containing:
+        - len_plasma_poloidal (float): Poloidal perimeter
+        - a_plasma_surface (float): Surface area
+        - a_plasma_poloidal (float): Cross-section area
+        - vol_plasma (float): Plasma volume
+
+
+    References
+    ----------
+        - O. Sauter, “Geometric formulas for system codes including the effect of
+          negative triangularity,” Fusion Engineering and Design, vol. 112,
+          pp. 633-645, Nov. 2016,
+          doi: https://doi.org/10.1016/j.fusengdes.2016.04.033.
+
     """
     # Calculate w07 parameter from paper from squareness assuming top-down symmetry
     w07 = square + 1
@@ -1606,7 +1416,7 @@ def sauter_geometry_values(
     # Poloidal perimeter (named Lp in Sauter)
     len_plasma_poloidal = (
         2.0
-        * np.pi
+        * jnp.pi
         * a
         * (1 + 0.55 * (kappa - 1))
         * (1 + 0.08 * triang**2)
@@ -1614,37 +1424,49 @@ def sauter_geometry_values(
     )
 
     # Surface area (named Ap in Sauter)
-    a_plasma_surface = 2.0 * np.pi * r0 * (1 - 0.32 * triang * eps) * len_plasma_poloidal
+    a_plasma_surface = (
+        2.0 * jnp.pi * r0 * (1 - 0.32 * triang * eps) * len_plasma_poloidal
+    )
 
     # Cross-section area (named S_phi in Sauter)
-    a_plasma_poloidal = np.pi * a**2 * kappa * (1 + 0.52 * (w07 - 1))
+    a_plasma_poloidal = jnp.pi * a**2 * kappa * (1 + 0.52 * (w07 - 1))
 
     # Volume
-    vol_plasma = 2.0 * np.pi * r0 * (1 - 0.25 * triang * eps) * a_plasma_poloidal
+    vol_plasma = 2.0 * jnp.pi * r0 * (1 - 0.25 * triang * eps) * a_plasma_poloidal
 
     return (len_plasma_poloidal, a_plasma_surface, a_plasma_poloidal, vol_plasma)
 
 
+@jax.jit
 def iter_physics_basis_elongation(
     vol_plasma: float, rmajor: float, rminor: float
 ) -> float:
-    """ITER physics basis elongation from plasma volume and dimensions.
+    """Calculate the ITER physics basis elongation.
+
+    This method calculates the ITER physics basis elongation (κₐ) based on the
+    aspect ratio and a scaling factor.
 
     Parameters
     ----------
-    vol_plasma : float
-        Plasma volume [m^3].
-    rmajor : float
+    vol_plasma :
+        Plasma volume [m³].
+    rmajor :
         Plasma major radius [m].
-    rminor : float
+    rminor :
         Plasma minor radius [m].
 
     Returns
     -------
-    float
-        ITER physics basis elongation (kappa_ipb).
+    :
+        The calculated ITER physics basis elongation.
+
+    References
+    ----------
+    - Otto Kardaun, N. K. Thomsen, and Alexander Chudnovskiy,
+        “Corrections to a sequence of papers in Nuclear Fusion,” Nuclear Fusion,
+        vol. 48, no. 9, pp. 099801099801, Aug. 2008, doi: https://doi.org/10.1088/0029-5515/48/9/099801.
     """
-    return (vol_plasma / (2.0 * np.pi * rmajor)) / (np.pi * rminor**2)
+    return (vol_plasma / (2.0 * jnp.pi * rmajor)) / (jnp.pi * rminor**2)
 
 
 # --------------------------------
@@ -1652,6 +1474,7 @@ def iter_physics_basis_elongation(
 # --------------------------------
 
 
+@jax.jit
 def surfa(a: float, r: float, k: float, d: float) -> tuple[float, float]:
     """Plasma surface area calculation
 
@@ -1686,20 +1509,21 @@ def surfa(a: float, r: float, k: float, d: float) -> tuple[float, float]:
     """
     radco = a * (1.0 + (k**2 + d**2 - 1.0) / (2.0 * (1.0 + d)))
     b = k * a
-    thto = np.arcsin(b / radco)
-    so = 4.0 * np.pi * radco * ((r + a - radco) * thto + b)
+    thto = jnp.arcsin(b / radco)
+    so = 4.0 * jnp.pi * radco * ((r + a - radco) * thto + b)
 
     #  Inboard side
 
     radci = a * (1.0 + (k**2 + d**2 - 1.0) / (2.0 * (1.0 - d)))
-    thti = np.arcsin(b / radci)
-    si = 4.0 * np.pi * radci * ((r - a + radci) * thti - b)
+    thti = jnp.arcsin(b / radci)
+    si = 4.0 * jnp.pi * radci * ((r - a + radci) * thti - b)
 
     sa = so + si
 
     return sa, so
 
 
+@jax.jit
 def perim(a: float, kap: float, tri: float) -> float:
     """Plasma poloidal perimeter calculation
 
@@ -1729,18 +1553,19 @@ def perim(a: float, kap: float, tri: float) -> float:
     #  Inboard arc
 
     denomi = (tri**2 + kap**2 - 1.0) / (2.0 * (1.0 - tri)) + tri
-    thetai = np.arctan(kap / denomi)
+    thetai = jnp.arctan(kap / denomi)
     xli = a * (denomi + 1.0 - tri)
 
     #  Outboard arc
 
     denomo = (tri**2 + kap**2 - 1.0) / (2.0 * (1.0 + tri)) - tri
-    thetao = np.arctan(kap / denomo)
+    thetao = jnp.arctan(kap / denomo)
     xlo = a * (denomo + 1.0 + tri)
 
     return 2.0 * (xlo * thetao + xli * thetai)
 
 
+@jax.jit
 def fvol(r: float, a: float, kap: float, tri: float) -> float:
     """Plasma volume calculation
 
@@ -1775,28 +1600,29 @@ def fvol(r: float, a: float, kap: float, tri: float) -> float:
     c1 = ((r + a) ** 2 - (r - tri * a) ** 2 - zn**2) / (2.0 * (1.0 + tri) * a)
     rc1 = r + a - c1
     vout = (
-        -0.66666666 * np.pi * zn**3
-        + 2.0 * np.pi * zn * (c1**2 + rc1**2)
+        -0.66666666 * jnp.pi * zn**3
+        + 2.0 * jnp.pi * zn * (c1**2 + rc1**2)
         + 2.0
-        * np.pi
+        * jnp.pi
         * c1
-        * (zn * np.sqrt(rc1**2 - zn**2) + rc1**2 * np.arcsin(zn / rc1))
+        * (zn * jnp.sqrt(rc1**2 - zn**2) + rc1**2 * jnp.arcsin(zn / rc1))
     )
 
     c2 = (-((r - a) ** 2) + (r - tri * a) ** 2 + zn**2) / (2.0 * (1.0 - tri) * a)
     rc2 = c2 - r + a
     vin = (
-        -0.66666 * np.pi * zn**3
-        + 2.0 * np.pi * zn * (rc2**2 + c2**2)
+        -0.66666 * jnp.pi * zn**3
+        + 2.0 * jnp.pi * zn * (rc2**2 + c2**2)
         - 2.0
-        * np.pi
+        * jnp.pi
         * c2
-        * (zn * np.sqrt(rc2**2 - zn**2) + rc2**2 * np.arcsin(zn / rc2))
+        * (zn * jnp.sqrt(rc2**2 - zn**2) + rc2**2 * jnp.arcsin(zn / rc2))
     )
 
     return vout - vin
 
 
+@jax.jit
 def xsect0(a: float, kap: float, tri: float) -> float:
     """Plasma cross-sectional area calculation
 
@@ -1824,20 +1650,20 @@ def xsect0(a: float, kap: float, tri: float) -> float:
     - F/PL/PJK/PROCESS/CODE/047
     """
     denomi = (tri**2 + kap**2 - 1.0) / (2.0 * (1.0 - tri)) + tri
-    thetai = np.arctan(kap / denomi)
+    thetai = jnp.arctan(kap / denomi)
     xli = a * (denomi + 1.0 - tri)
 
-    cti = np.cos(thetai)
-    sti = np.sin(thetai)
+    cti = jnp.cos(thetai)
+    sti = jnp.sin(thetai)
 
     #  Find radius and half-angle of outboard arc
 
     denomo = (tri**2 + kap**2 - 1.0) / (2.0 * (1.0 + tri)) - tri
-    thetao = np.arctan(kap / denomo)
+    thetao = jnp.arctan(kap / denomo)
     xlo = a * (denomo + 1.0 + tri)
 
-    cto = np.cos(thetao)
-    sto = np.sin(thetao)
+    cto = jnp.cos(thetao)
+    sto = jnp.sin(thetao)
 
     #  Find cross-sectional area
 

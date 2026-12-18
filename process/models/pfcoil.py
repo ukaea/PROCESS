@@ -5442,7 +5442,6 @@ def superconpf(
     return jcritwp, j_crit_cable, j_crit_sc, tmarg
 
 
-@numba.njit(cache=True)
 def calculate_b_field_at_point(
     r_current_loop: np.ndarray,
     z_current_loop: np.ndarray,
@@ -5579,7 +5578,6 @@ def calculate_b_field_at_point(
     )
 
 
-@numba.njit(cache=True)
 def rsid(
     npts: int,
     brin: np.ndarray,
@@ -5658,7 +5656,6 @@ def rsid(
     return brssq, brnrm, bzssq, bznrm, ssq
 
 
-@numba.njit(cache=True)
 def fixb(
     lrow1: int,
     npts: int,
@@ -5720,7 +5717,6 @@ def fixb(
     return bfix
 
 
-@numba.njit(cache=True)
 def mtrx(
     lrow1: int,
     lcol1: int,
