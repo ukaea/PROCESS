@@ -964,42 +964,21 @@ class BeamReactions(Model):
         D-T fusion power from beam-target fusion [MW].
     """
 
-    def __init__(self):
-
-        self.beta_beam = 0.0
-        self.nd_beam_ions_out = 0.0
-        self.p_beam_alpha_mw = 0.0
-        self.p_beam_neutron_mw = 0.0
-        self.p_beam_dt_mw = 0.0
-
-    def run(self) -> None:
-        """Run the beam reactions calculations."""
-
     def output(self) -> None:
         """Output the beam reactions results."""
 
-    def calculate_beam_fusion(self):
+    def run(self):
         """Calculate neutral beam slowing-down and beam-target fusion power.
 
         Neutral beam fusion is neglected, leaving beam attributes at zero, if
         there is no beam current or the plasma is ignited (beams cannot be
         present in an ignited plasma).
-
-        The method updates the following attributes:
-            - self.beta_beam: Neutral beam beta contribution.
-            - self.nd_beam_ions_out: Hot beam ion density [m⁻³].
-            - self.p_beam_alpha_mw: Alpha power from beam-target fusion [MW].
-            - self.p_beam_neutron_mw: Neutron power from beam-target fusion [MW].
-            - self.p_beam_dt_mw: D-T fusion power from beam-target fusion [MW].
         """
-        # Reset as this instance persists across calls
-        self.beta_beam = 0.0
-        self.nd_beam_ions_out = 0.0
-        self.p_beam_alpha_mw = 0.0
-        self.p_beam_neutron_mw = 0.0
-        self.p_beam_dt_mw = 0.0
-
-        self.beta_beam, self.nd_beam_ions_out, self.p_beam_alpha_mw = beam_fusion(
+        (
+            self.data.physics.beta_beam,
+            self.data.physics.nd_beam_ions_out,
+            self.data.physics.p_beam_alpha_mw,
+        ) = beam_fusion(
             self.data.physics.beamfus0,
             self.data.physics.betbm0,
             self.data.physics.b_plasma_total,
@@ -1016,17 +995,9 @@ class BeamReactions(Model):
             self.data.physics.n_charge_plasma_effective_mass_weighted_vol_avg,
         )
 
-        self.p_beam_neutron_mw, self.p_beam_dt_mw = _beam_neutron_and_dt_power(
-            self.p_beam_alpha_mw
+        self.data.physics.p_beam_neutron_mw, self.data.physics.p_beam_dt_mw = (
+            _beam_neutron_and_dt_power(self.data.physics.p_beam_alpha_mw)
         )
-
-    def set_physics_variables(self):
-        """Set the beam fusion physics variables in the physics module."""
-        self.data.physics.beta_beam = self.beta_beam
-        self.data.physics.nd_beam_ions_out = self.nd_beam_ions_out
-        self.data.physics.p_beam_alpha_mw = self.p_beam_alpha_mw
-        self.data.physics.p_beam_neutron_mw = self.p_beam_neutron_mw
-        self.data.physics.p_beam_dt_mw = self.p_beam_dt_mw
 
 
 @dataclass

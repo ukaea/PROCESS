@@ -1572,8 +1572,7 @@ class Physics(Model):
             or CurrentDriveModel(self.data.current_drive.i_hcd_secondary).method
             == CurrentDriveMethodType.NEUTRAL_BEAM
         ):
-            self.beam_reactions.calculate_beam_fusion()
-            self.beam_reactions.set_physics_variables()
+            self.beam_reactions.run()
 
         # Combine the plasma-only and beam-target fusion contributions
         self.data.physics.p_plasma_dt_mw = _integrated_power(
