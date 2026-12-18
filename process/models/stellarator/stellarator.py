@@ -2464,7 +2464,7 @@ class Stellarator(Model):
 
         # Calculate fusion power
 
-        self.plasma_reactions.run()
+        self.physics.plasma_reactions.run()
 
         # D-T power density is named differently to differentiate it from the beam given
         # component
