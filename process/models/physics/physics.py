@@ -20,7 +20,7 @@ from process.data_structure.physics_variables import (
     PlasmaIgnitionModel,
 )
 from process.data_structure.stellarator_variables import StellaratorModel
-from process.models.physics import exhaust, impurity_radiation
+from process.models.physics import exhaust, impurity_radiation, plasma_fields
 from process.models.physics.bootstrap_current import BootstrapCurrentFractionModel
 from process.models.physics.current_drive import (
     CurrentDriveMethodType,
@@ -1326,14 +1326,14 @@ class Physics(Model):
         self.plasma_profile.run()
 
         # Calculate total magnetic field [T]
-        self.data.physics.b_plasma_total = self.fields.calculate_total_magnetic_field(
+        self.data.physics.b_plasma_total = plasma_fields.total_magnetic_field(
             b_plasma_toroidal=self.data.physics.b_plasma_toroidal_on_axis,
             b_plasma_poloidal=self.data.physics.b_plasma_surface_poloidal_average,
         )
 
         # Calculate the inboard and outboard toroidal field
         self.data.physics.b_plasma_inboard_toroidal = (
-            self.fields.calculate_plasma_inboard_toroidal_field(
+            plasma_fields.plasma_inboard_toroidal_field(
                 b_plasma_toroidal_on_axis=self.data.physics.b_plasma_toroidal_on_axis,
                 rmajor=self.data.physics.rmajor,
                 rminor=self.data.physics.rminor,
@@ -1341,7 +1341,7 @@ class Physics(Model):
         )
 
         self.data.physics.b_plasma_outboard_toroidal = (
-            self.fields.calculate_plasma_outboard_toroidal_field(
+            plasma_fields.plasma_outboard_toroidal_field(
                 b_plasma_toroidal_on_axis=self.data.physics.b_plasma_toroidal_on_axis,
                 rmajor=self.data.physics.rmajor,
                 rminor=self.data.physics.rminor,
@@ -1349,30 +1349,26 @@ class Physics(Model):
         )
 
         # Calculate total magnetic field at the outboard [T]
-        self.data.physics.b_plasma_outboard_total = (
-            self.fields.calculate_total_magnetic_field(
-                b_plasma_toroidal=self.data.physics.b_plasma_outboard_toroidal,
-                b_plasma_poloidal=self.data.physics.b_plasma_surface_poloidal_average,
-            )
+        self.data.physics.b_plasma_outboard_total = plasma_fields.total_magnetic_field(
+            b_plasma_toroidal=self.data.physics.b_plasma_outboard_toroidal,
+            b_plasma_poloidal=self.data.physics.b_plasma_surface_poloidal_average,
         )
 
         # Calculate total magnetic field at the inboard [T]
-        self.data.physics.b_plasma_inboard_total = (
-            self.fields.calculate_total_magnetic_field(
-                b_plasma_toroidal=self.data.physics.b_plasma_inboard_toroidal,
-                b_plasma_poloidal=self.data.physics.b_plasma_surface_poloidal_average,
-            )
+        self.data.physics.b_plasma_inboard_total = plasma_fields.total_magnetic_field(
+            b_plasma_toroidal=self.data.physics.b_plasma_inboard_toroidal,
+            b_plasma_poloidal=self.data.physics.b_plasma_surface_poloidal_average,
         )
 
         self.data.physics.deg_b_plasma_outboard_flux_midplane = (
-            self.fields.calculate_plasma_magnetic_flux_angle(
+            plasma_fields.plasma_magnetic_flux_angle(
                 b_plasma_toroidal=self.data.physics.b_plasma_outboard_toroidal,
                 b_plasma_poloidal=self.data.physics.b_plasma_surface_poloidal_average,
             )
         )
 
         self.data.physics.deg_b_plasma_inboard_flux_midplane = (
-            self.fields.calculate_plasma_magnetic_flux_angle(
+            plasma_fields.plasma_magnetic_flux_angle(
                 b_plasma_toroidal=self.data.physics.b_plasma_inboard_toroidal,
                 b_plasma_poloidal=self.data.physics.b_plasma_surface_poloidal_average,
             )
@@ -1382,7 +1378,7 @@ class Physics(Model):
         # Calculate the toroidal field profile across the plasma (1/R dependence)
         # Double element size to include both sides of the plasma
         self.data.physics.b_plasma_toroidal_profile = (
-            self.fields.calculate_toroidal_field_profile(
+            plasma_fields.toroidal_field_profile(
                 b_plasma_toroidal_on_axis=self.data.physics.b_plasma_toroidal_on_axis,
                 rmajor=self.data.physics.rmajor,
                 rminor=self.data.physics.rminor,
