@@ -2,6 +2,9 @@
 
 import logging
 
+import jax
+from jax import lax
+
 from process.core import constants
 from process.core import process_output as po
 from process.core.model import Model
@@ -10,38 +13,169 @@ from process.data_structure.physics_variables import PlasmaConfinementTransition
 logger = logging.getLogger(__name__)
 
 
-def _iter1996_nominal(
+@jax.jit
+def iter1996_nominal(
     dnla20: float, b_plasma_toroidal_on_axis: float, rmajor: float
 ) -> float:
-    """Calculate the nominal ITER-1996 L-H transition power threshold."""
+    """Calculate the nominal ITER-1996 L-H transition power threshold.
+
+    Parameters
+    ----------
+    dnla20 :
+        Line averaged electron density in units of [10²⁰m⁻³].
+    b_plasma_toroidal_on_axis :
+        Toroidal magnetic field [T].
+    rmajor :
+        Plasma major radius [m].
+
+    Returns
+    -------
+    :
+        The ITER-1996 L-H transition power threshold [MW].
+
+    References
+    ----------
+    [1] T. Takizuka and International Atomic Energy Agency, Vienna (Austria),
+    "Threshold power and energy confinement for ITER". 1996.
+
+    [2] J. C. Wesley, “International Thermonuclear Experimental Reactor: Physics
+    issues, capabilities and physics program plans,”
+    Physics of Plasmas, vol. 4, no. 7, pp. 2642-2652, Jul. 1997,
+    doi: https://doi.org/10.1063/1.872406.
+    """
     return 0.45 * dnla20**0.75 * b_plasma_toroidal_on_axis * rmajor**2
 
 
-def _iter1996_upper(
+@jax.jit
+def iter1996_upper(
     dnla20: float, b_plasma_toroidal_on_axis: float, rmajor: float
 ) -> float:
-    """Calculate the upper variant ITER-1996 L-H transition power threshold."""
+    """Calculate the upper variant ITER-1996 L-H transition power threshold.
+
+    Parameters
+    ----------
+    dnla20 :
+        Line averaged electron density in units of [10²⁰m⁻³].
+    b_plasma_toroidal_on_axis :
+        Toroidal magnetic field [T].
+    rmajor :
+        Plasma major radius [m].
+
+    Returns
+    -------
+    :
+        The ITER-1996 L-H transition power threshold [MW].
+
+    References
+    ----------
+    [1] T. Takizuka and International Atomic Energy Agency, Vienna (Austria),
+    "Threshold power and energy confinement for ITER". 1996.
+
+    [2] J. C. Wesley, “International Thermonuclear Experimental Reactor: Physics
+    issues, capabilities and physics program plans,”
+    Physics of Plasmas, vol. 4, no. 7, pp. 2642-2652, Jul. 1997,
+    doi: https://doi.org/10.1063/1.872406.
+    """
     return 0.3960502816 * dnla20 * b_plasma_toroidal_on_axis * rmajor**2.5
 
 
-def _iter1996_lower(
+@jax.jit
+def iter1996_lower(
     dnla20: float, b_plasma_toroidal_on_axis: float, rmajor: float
 ) -> float:
-    """Calculate the lower variant ITER-1996 L-H transition power threshold."""
+    """Calculate the lower variant ITER-1996 L-H transition power threshold.
+
+    Parameters
+    ----------
+    dnla20 :
+        Line averaged electron density in units of [10²⁰m⁻³].
+    b_plasma_toroidal_on_axis :
+        Toroidal magnetic field [T].
+    rmajor :
+        Plasma major radius [m].
+
+    Returns
+    -------
+    :
+        The ITER-1996 L-H transition power threshold [MW].
+
+    References
+    ----------
+    [1] T. Takizuka and International Atomic Energy Agency, Vienna (Austria),
+    "Threshold power and energy confinement for ITER". 1996.
+
+    [2] J. C. Wesley, “International Thermonuclear Experimental Reactor: Physics
+    issues, capabilities and physics program plans,”
+    Physics of Plasmas, vol. 4, no. 7, pp. 2642-2652, Jul. 1997,
+    doi: https://doi.org/10.1063/1.872406.
+    """
     return 0.5112987149 * dnla20**0.5 * b_plasma_toroidal_on_axis * rmajor**1.5
 
 
-def _snipes1997_iter(
+@jax.jit
+def snipes1997_iter(
     dnla20: float, b_plasma_toroidal_on_axis: float, rmajor: float
 ) -> float:
-    """Calculate the Snipes 1997 ITER L-H transition power threshold."""
+    """Calculate the Snipes 1997 ITER L-H transition power threshold.
+
+    Parameters
+    ----------
+    dnla20 :
+        Line averaged electron density in units of [10²⁰m⁻³].
+    b_plasma_toroidal_on_axis :
+        Toroidal magnetic field [T].
+    rmajor :
+        Plasma major radius [m].
+
+    Returns
+    -------
+    :
+        The Snipes 1997 L-H transition power threshold [MW].
+
+    References
+    ----------
+    [1] J. A. Snipes and the ITER H-mode Threshold Database Working Group,
+    "An Analysis of the H-mode Threshold in ITER,"
+    Controlled Fusion and Plasma Physics, 24th EPS Conference,
+    Berchtesgaden, June 9th-13th 1997, vol.21A, part III, p.961.
+    url:https://library.ipp.mpg.de/EPS_24_Vol3_1997.pdf.
+    *This is a conference poster*
+    """
     return 0.65 * dnla20**0.93 * b_plasma_toroidal_on_axis**0.86 * rmajor**2.15
 
 
-def _snipes1997_kappa(
+@jax.jit
+def snipes1997_kappa(
     dnla20: float, b_plasma_toroidal_on_axis: float, rmajor: float, kappa: float
 ) -> float:
-    """Calculate the Snipes 1997 ITER L-H threshold power with kappa factor."""
+    """Calculate the Snipes 1997 ITER L-H transition power threshold with kappa
+    factor.
+
+    Parameters
+    ----------
+    dnla20 :
+        Line averaged electron density in units of [10²⁰m⁻³].
+    b_plasma_toroidal_on_axis :
+        Toroidal magnetic field [T].
+    rmajor :
+        Plasma major radius [m].
+    kappa :
+        Plasma elongation.
+
+    Returns
+    -------
+    :
+        The Snipes 1997 L-H transition power threshold with kappa factor [MW].
+
+    References
+    ----------
+    [1] J. A. Snipes and the ITER H-mode Threshold Database Working Group,
+    "An Analysis of the H-mode Threshold in ITER,"
+    Controlled Fusion and Plasma Physics, 24th EPS Conference,
+    Berchtesgaden, June 9th-13th 1997, vol.21A, part III, p.961.
+    url:https://library.ipp.mpg.de/EPS_24_Vol3_1997.pdf.
+    *This is a conference poster*
+    """
     return (
         0.42
         * dnla20**0.80
@@ -51,13 +185,48 @@ def _snipes1997_kappa(
     )
 
 
-def _martin08_nominal(
+@jax.jit
+def martin08_nominal(
     dnla20: float,
     b_plasma_toroidal_on_axis: float,
     a_plasma_surface: float,
     m_ions_total_amu: float,
 ) -> float:
-    """Calculate the nominal Martin L-H transition power threshold."""
+    """Calculate the nominal Martin L-H transition power threshold.
+
+    Parameters
+    ----------
+    dnla20 :
+        Line averaged electron density in units of [10²⁰m⁻³].
+    b_plasma_toroidal_on_axis :
+        Toroidal magnetic field [T].
+    a_plasma_surface :
+        Plasma surface area [m²].
+    m_ions_total_amu :
+        Total ion mass in atomic mass units [amu].
+
+    Returns
+    -------
+    :
+        The Martin L-H transition power threshold [MW].
+
+    Notes
+    -----
+    - A scaling with the total ion mass is used in this model. Martin 08 shows
+    that P_LH scales with 1/m_i. It is stated; "When this mass dependence is
+    applied to the deuterium-tritium discharges for ITER, the above predicted
+    values of P_LH can be reduced by ~ 20%". We thus apply a (2/m_i) addition so
+    that for a 50/50 D-T mixture (M_i = 2.5 amu), the predicted values is
+    20% lower.
+
+
+    References
+    ----------
+    [1] Y. R. Martin, T. Takizuka, and the I. C. H-mode. T. D. Group,
+    “Power requirement for accessing the H-mode in ITER,”
+    Journal of Physics: Conference Series, vol. 123, p. 012033, Jul. 2008,
+    doi: https://doi.org/10.1088/1742-6596/123/1/012033.
+    """
     return (
         0.0488
         * dnla20**0.717
@@ -67,13 +236,47 @@ def _martin08_nominal(
     )
 
 
-def _martin08_upper(
+@jax.jit
+def martin08_upper(
     dnla20: float,
     b_plasma_toroidal_on_axis: float,
     a_plasma_surface: float,
     m_ions_total_amu: float,
 ) -> float:
-    """Calculate the upper Martin L-H transition power threshold."""
+    """Calculate the upper Martin L-H transition power threshold.
+
+    Parameters
+    ----------
+    dnla20 :
+        Line averaged electron density in units of [10²⁰m⁻³].
+    b_plasma_toroidal_on_axis :
+        Toroidal magnetic field [T].
+    a_plasma_surface :
+        Plasma surface area [m²].
+    m_ions_total_amu :
+        Total ion mass in atomic mass units [amu].
+
+    Returns
+    -------
+    :
+        The Martin L-H transition power threshold [MW].
+
+    Notes
+    -----
+    - A scaling with the total ion mass is used in this model. Martin 08 shows
+    that P_LH scales with 1/m_i. It is stated; "When this mass dependence is
+    applied to the deuterium-tritium discharges for ITER, the above predicted
+    values of P_LH can be reduced by ~ 20%". We thus apply a (2/m_i) addition
+    so that for a 50/50 D-T mixture (M_i = 2.5 amu), the predicted values is
+    20% lower.
+
+    References
+    ----------
+    [1] Y. R. Martin, T. Takizuka, and the I. C. H-mode. T. D. Group, “Power
+    requirement for accessing the H-mode in ITER,”
+    Journal of Physics: Conference Series, vol. 123, p. 012033, Jul. 2008,
+    doi: https://doi.org/10.1088/1742-6596/123/1/012033.
+    """
     return (
         0.05166240355
         * dnla20**0.752
@@ -83,13 +286,47 @@ def _martin08_upper(
     )
 
 
-def _martin08_lower(
+@jax.jit
+def martin08_lower(
     dnla20: float,
     b_plasma_toroidal_on_axis: float,
     a_plasma_surface: float,
     m_ions_total_amu: float,
 ) -> float:
-    """Calculate the lower Martin L-H transition power threshold."""
+    """Calculate the lower Martin L-H transition power threshold.
+
+    Parameters
+    ----------
+    dnla20 :
+        Line averaged electron density in units of [10²⁰m⁻³].
+    b_plasma_toroidal_on_axis :
+        Toroidal magnetic field [T].
+    a_plasma_surface :
+        Plasma surface area [m²].
+    m_ions_total_amu :
+        Total ion mass in atomic mass units [amu].
+
+    Returns
+    -------
+    :
+        The Martin L-H transition power threshold [MW].
+
+    Notes
+    -----
+    - A scaling with the total ion mass is used in this model. Martin 08 shows
+    that P_LH scales with 1/m_i. It is stated; "When this mass dependence is
+    applied to the deuterium-tritium discharges for ITER, the above predicted
+    values of P_LH can be reduced by ~ 20%". We thus apply a (2/m_i) addition
+    so that for a 50/50 D-T mixture (M_i = 2.5 amu), the predicted values is
+    20% lower.
+
+    References
+    ----------
+    [1] Y. R. Martin, T. Takizuka, and the I. C. H-mode. T. D. Group,
+    “Power requirement for accessing the H-mode in ITER,”
+    Journal of Physics: Conference Series, vol. 123, p. 012033, Jul. 2008,
+    doi: https://doi.org/10.1088/1742-6596/123/1/012033.
+    """
     return (
         0.04609619059
         * dnla20**0.682
@@ -99,14 +336,49 @@ def _martin08_lower(
     )
 
 
-def _snipes2000_nominal(
+@jax.jit
+def snipes2000_nominal(
     dnla20: float,
     b_plasma_toroidal_on_axis: float,
     rmajor: float,
     rminor: float,
     m_ions_total_amu: float,
 ) -> float:
-    """Calculate the nominal Snipes 2000 L-H transition power threshold."""
+    """Calculate the nominal Snipes 2000 L-H transition power threshold.
+
+    Parameters
+    ----------
+    dnla20 :
+        Line averaged electron density in units of [10²⁰m⁻³].
+    b_plasma_toroidal_on_axis :
+        Toroidal magnetic field [T].
+    rmajor :
+        Plasma major radius [m].
+    rminor :
+        Plasma minor radius [m].
+    m_ions_total_amu :
+        Total ion mass in atomic mass units [amu].
+
+    Returns
+    -------
+    :
+        The Snipes 2000 L-H transition power threshold [MW].
+
+    Notes
+    -----
+    - A scaling with the total ion mass is used in this model. Snipes cites
+    that P_LH scales with 1/m_i. It is stated; "This results in a 20% reduction
+    in the threshold power for a 50/50 D-T mixture compared with the pure
+    deuterium results above". We thus apply a (2/m_i) addition so that for a
+    50/50 D-T mixture (M_i = 2.5 amu), the predicted values is 20% lower.
+
+    References
+    ----------
+    [1] J. A. Snipes and the I. H-mode. T. Group, “Latest results on the H-mode
+    threshold using the international H-mode threshold database,”
+    Plasma Physics and Controlled Fusion, vol. 42, no. 5A, pp. A299-A308,
+    May 2000, doi: https://doi.org/10.1088/0741-3335/42/5a/336.
+    """
     return (
         1.42
         * dnla20**0.58
@@ -117,14 +389,50 @@ def _snipes2000_nominal(
     )
 
 
-def _snipes2000_upper(
+@jax.jit
+def snipes2000_upper(
     dnla20: float,
     b_plasma_toroidal_on_axis: float,
     rmajor: float,
     rminor: float,
     m_ions_total_amu: float,
 ) -> float:
-    """Calculate the upper Snipes 2000 L-H transition power threshold."""
+    """Calculate the upper Snipes 2000 L-H transition power threshold.
+
+    Parameters
+    ----------
+    dnla20 :
+        Line averaged electron density in units of [10²⁰m⁻³].
+    b_plasma_toroidal_on_axis :
+        Toroidal magnetic field [T].
+    rmajor :
+        Plasma major radius [m].
+    rminor :
+        Plasma minor radius [m].
+    m_ions_total_amu :
+        Total ion mass in atomic mass units [amu].
+
+    Returns
+    -------
+    :
+        The Snipes 2000 L-H transition power threshold [MW].
+
+    Notes
+    -----
+    - A scaling with the total ion mass is used in this model. Snipes cites
+    that P_LH scales with 1/m_i. It is stated; "This results in a 20% reduction
+    in the threshold power for a 50/50 D-T mixture compared with the pure
+    deuterium results above". We thus apply a (2/m_i) addition so that for a
+    50/50 D-T mixture (M_i = 2.5 amu), the predicted values is 20% lower.
+
+    References
+    ----------
+    [1] J. A. Snipes and the I. H-mode. T. Group, “Latest results on the H-mode
+    threshold using the international H-mode threshold database,”
+    Plasma Physics and Controlled Fusion, vol. 42, no. 5A, pp. A299-A308,
+    May 2000, doi: https://doi.org/10.1088/0741-3335/42/5a/336.
+
+    """
     return (
         1.547
         * dnla20**0.615
@@ -135,14 +443,50 @@ def _snipes2000_upper(
     )
 
 
-def _snipes2000_lower(
+@jax.jit
+def snipes2000_lower(
     dnla20: float,
     b_plasma_toroidal_on_axis: float,
     rmajor: float,
     rminor: float,
     m_ions_total_amu: float,
 ) -> float:
-    """Calculate the lower Snipes 2000 L-H transition power threshold."""
+    """Calculate the lower Snipes 2000 L-H transition power threshold.
+
+    Parameters
+    ----------
+    dnla20 :
+        Line averaged electron density in units of [10²⁰m⁻³].
+    b_plasma_toroidal_on_axis :
+        Toroidal magnetic field [T].
+    rmajor :
+        Plasma major radius [m].
+    rminor :
+        Plasma minor radius [m].
+    m_ions_total_amu :
+        Total ion mass in atomic mass units [amu].
+
+    Returns
+    -------
+    :
+        The Snipes 2000 L-H transition power threshold [MW].
+
+    Notes
+    -----
+    - A scaling with the total ion mass is used in this model. Snipes cites
+    that P_LH scales with 1/m_i. It is stated; "This results in a 20% reduction
+    in the threshold power for a 50/50 D-T mixture compared with the pure
+    deuterium results above". We thus apply a (2/m_i) addition so that for a
+    50/50 D-T mixture (M_i = 2.5 amu), the predicted values is 20% lower.
+
+    References
+    ----------
+    [1] J. A. Snipes and the I. H-mode. T. Group, “Latest results on the H-mode
+    threshold using the international H-mode threshold database,”
+    Plasma Physics and Controlled Fusion, vol. 42, no. 5A, pp. A299-A308,
+    May 2000, doi: https://doi.org/10.1088/0741-3335/42/5a/336.
+
+    """
     return (
         1.293
         * dnla20**0.545
@@ -153,13 +497,48 @@ def _snipes2000_lower(
     )
 
 
-def _snipes2000_closed_divertor_nominal(
+@jax.jit
+def snipes2000_closed_divertor_nominal(
     dnla20: float,
     b_plasma_toroidal_on_axis: float,
     rmajor: float,
     m_ions_total_amu: float,
 ) -> float:
-    """Calculate the nominal Snipes 2000 Closed Divertor L-H threshold power."""
+    """Calculate the nominal Snipes 2000 Closed Divertor L-H transition power
+    threshold with CD factor.
+
+    Parameters
+    ----------
+    dnla20 :
+        Line averaged electron density in units of [10²⁰m⁻³].
+    b_plasma_toroidal_on_axis :
+        Toroidal magnetic field [T].
+    rmajor :
+        Plasma major radius [m].
+    m_ions_total_amu :
+        Total ion mass in atomic mass units [amu].
+
+    Returns
+    -------
+    :
+        The Snipes 2000 L-H transition power threshold with CD factor [MW].
+
+    Notes
+    -----
+    - A scaling with the total ion mass is used in this model. Snipes cites
+    that P_LH scales with 1/m_i. It is stated;m"This results in a 20% reduction
+    in the threshold power for a 50/50 D-T mixture compared with the pure
+    deuterium results above". We thus apply a (2/m_i) addition so that for a
+    50/50 D-T mixture (M_i = 2.5 amu), the predicted values is 20% lower.
+
+    References
+    ----------
+    [1] J. A. Snipes and the I. H-mode. T. Group, “Latest results on the H-mode
+    threshold using the international H-mode threshold database,”
+    Plasma Physics and Controlled Fusion, vol. 42, no. 5A, pp. A299-A308,
+    May 2000, doi: https://doi.org/10.1088/0741-3335/42/5a/336.
+
+    """
     return (
         0.8
         * dnla20**0.5
@@ -169,13 +548,48 @@ def _snipes2000_closed_divertor_nominal(
     )
 
 
-def _snipes2000_closed_divertor_upper(
+@jax.jit
+def snipes2000_closed_divertor_upper(
     dnla20: float,
     b_plasma_toroidal_on_axis: float,
     rmajor: float,
     m_ions_total_amu: float,
 ) -> float:
-    """Calculate the upper Snipes 2000 Closed Divertor L-H threshold power."""
+    """Calculate the upper Snipes 2000 Closed Divertor L-H transition power
+    threshold with CD factor.
+
+    Parameters
+    ----------
+    dnla20 :
+        Line averaged electron density in units of [10²⁰m⁻³].
+    b_plasma_toroidal_on_axis :
+        Toroidal magnetic field [T].
+    rmajor :
+        Plasma major radius [m].
+    m_ions_total_amu :
+        Total ion mass in atomic mass units [amu].
+
+    Returns
+    -------
+    :
+        The Snipes 2000 L-H transition power threshold with CD factor [MW].
+
+    Notes
+    -----
+    - A scaling with the total ion mass is used in this model. Snipes cites that
+    P_LH scales with 1/m_i. It is stated; "This results in a 20% reduction in
+    the threshold power for a 50/50 D-T mixture compared with the pure deuterium
+    results above". We thus apply a (2/m_i) addition so that for a 50/50 D-T
+    mixture (M_i = 2.5 amu), the predicted values is 20% lower.
+
+    References
+    ----------
+    [1] J. A. Snipes and the I. H-mode. T. Group, “Latest results on the H-mode
+    threshold using the international H-mode threshold database,”
+    Plasma Physics and Controlled Fusion, vol. 42, no. 5A, pp. A299-A308,
+    May 2000, doi: https://doi.org/10.1088/0741-3335/42/5a/336.
+
+    """
     return (
         0.867
         * dnla20**0.561
@@ -185,13 +599,48 @@ def _snipes2000_closed_divertor_upper(
     )
 
 
-def _snipes2000_closed_divertor_lower(
+@jax.jit
+def snipes2000_closed_divertor_lower(
     dnla20: float,
     b_plasma_toroidal_on_axis: float,
     rmajor: float,
     m_ions_total_amu: float,
 ) -> float:
-    """Calculate the lower Snipes 2000 Closed Divertor L-H threshold power."""
+    """Calculate the lower Snipes 2000 Closed Divertor L-H transition power
+    threshold with CD factor.
+
+    Parameters
+    ----------
+    dnla20 :
+        Line averaged electron density in units of [10²⁰m⁻³].
+    b_plasma_toroidal_on_axis :
+        Toroidal magnetic field [T].
+    rmajor :
+        Plasma major radius [m].
+    m_ions_total_amu :
+        Total ion mass in atomic mass units [amu].
+
+    Returns
+    -------
+    :
+        The Snipes 2000 L-H transition power threshold with CD factor [MW].
+
+    Notes
+    -----
+    - A scaling with the total ion mass is used in this model. Snipes cites that
+    P_LH scales with 1/m_i. It is stated; "This results in a 20% reduction in
+    the threshold power for a 50/50 D-T mixture compared with the pure
+    deuterium results above". We thus apply a (2/m_i) addition so that for a
+    50/50 D-T mixture (M_i = 2.5 amu), the predicted values is 20% lower.
+
+    References
+    ----------
+    [1] J. A. Snipes and the I. H-mode. T. Group, “Latest results on the H-mode
+    threshold using the international H-mode threshold database,”
+    Plasma Physics and Controlled Fusion, vol. 42, no. 5A, pp. A299-A308,
+    May 2000, doi: https://doi.org/10.1088/0741-3335/42/5a/336.
+
+    """
     return (
         0.733
         * dnla20**0.439
@@ -201,40 +650,181 @@ def _snipes2000_closed_divertor_lower(
     )
 
 
-def _hubbard2012_nominal(plasma_current: float, dnla20: float) -> float:
-    """Calculate the nominal Hubbard 2012 L-I transition power threshold."""
+@jax.jit
+def hubbard2012_nominal(plasma_current: float, dnla20: float) -> float:
+    """Calculate the nominal Hubbard 2012 L-I transition power threshold.
+
+    Parameters
+    ----------
+    plasma_current :
+        Plasma current [A].
+    dnla20 :
+        Line averaged electron density in units of [10²⁰m⁻³].
+
+    Returns
+    -------
+    :
+        The Hubbard 2012 L-I transition power threshold [MW].
+
+    References
+    ----------
+    [1] A. E. Hubbard et al., “Threshold conditions for transitions to I-mode and
+    H-mode with unfavourable ion grad B drift direction,”
+    Nuclear Fusion, vol. 52, no. 11, pp. 114009-114009, Oct. 2012,
+    doi: https://doi.org/10.1088/0029-5515/52/11/114009.
+
+    """
     return 2.11 * (plasma_current / 1e6) ** 0.94 * dnla20**0.65
 
 
-def _hubbard2012_upper(plasma_current: float, dnla20: float) -> float:
-    """Calculate the upper Hubbard 2012 L-I transition power threshold."""
+@jax.jit
+def hubbard2012_upper(plasma_current: float, dnla20: float) -> float:
+    """Calculate the upper Hubbard 2012 L-I transition power threshold.
+
+    Parameters
+    ----------
+    plasma_current :
+        Plasma current [A].
+    dnla20 :
+        Line averaged electron density in units of [10²⁰m⁻³].
+
+    Returns
+    -------
+    :
+        The Hubbard 2012 L-I transition power threshold [MW].
+
+    References
+    ----------
+    [1] A. E. Hubbard et al., “Threshold conditions for transitions to I-mode and
+    H-mode with unfavourable ion grad B drift direction,”
+    Nuclear Fusion, vol. 52, no. 11, pp. 114009-114009, Oct. 2012,
+    doi: https://doi.org/10.1088/0029-5515/52/11/114009.
+
+    """
     return 2.11 * (plasma_current / 1e6) ** 1.18 * dnla20**0.83
 
 
-def _hubbard2012_lower(plasma_current: float, dnla20: float) -> float:
-    """Calculate the lower Hubbard 2012 L-I transition power threshold."""
+@jax.jit
+def hubbard2012_lower(plasma_current: float, dnla20: float) -> float:
+    """Calculate the lower Hubbard 2012 L-I transition power threshold.
+
+    Parameters
+    ----------
+    plasma_current :
+        Plasma current [A].
+    dnla20 :
+        Line averaged electron density in units of [10²⁰m⁻³].
+
+    Returns
+    -------
+    :
+        The Hubbard 2012 L-I transition power threshold [MW].
+
+    References
+    ----------
+    [1] A. E. Hubbard et al., “Threshold conditions for transitions to I-mode and
+    H-mode with unfavourable ion grad B drift direction,”
+    Nuclear Fusion, vol. 52, no. 11, pp. 114009-114009, Oct. 2012,
+    doi: https://doi.org/10.1088/0029-5515/52/11/114009.
+
+    """
     return 2.11 * (plasma_current / 1e6) ** 0.7 * dnla20**0.47
 
 
-def _hubbard2017(
+@jax.jit
+def hubbard2017(
     dnla20: float, a_plasma_surface: float, b_plasma_toroidal_on_axis: float
 ) -> float:
-    """Calculate the Hubbard 2017 L-I transition power threshold."""
+    """Calculate the Hubbard 2017 L-I transition power threshold.
+
+    Parameters
+    ----------
+    dnla20 :
+        Line averaged electron density in units of [10²⁰m⁻³].
+    a_plasma_surface :
+        Plasma surface area [m²].
+    b_plasma_toroidal_on_axis :
+        Toroidal magnetic field [T].
+
+    Returns
+    -------
+    :
+        The Hubbard 2017 L-I transition power threshold [MW].
+
+    Notes
+    -----
+    - The scaling is given in the caption of Figure 6 in the reference.
+
+    References
+    ----------
+    [1] A. E. Hubbard et al., “Physics and performance of the I-mode regime over an
+    expanded operating space on Alcator C-Mod,” Nuclear Fusion, vol. 57, no. 12,
+    p. 126039, Oct. 2017, doi: https://doi.org/10.1088/1741-4326/aa8570.
+
+    """
     return 0.162 * dnla20 * a_plasma_surface * b_plasma_toroidal_on_axis**0.26
 
 
-def _martin08_aspect_nominal(
+@jax.jit
+def martin08_aspect_nominal(
     dnla20: float,
     b_plasma_toroidal_on_axis: float,
     a_plasma_surface: float,
     m_ions_total_amu: float,
     aspect: float,
 ) -> float:
-    """Calculate the nominal Martin L-H threshold power with aspect ratio correction."""
-    if aspect <= 2.7:
-        aspect_correction = 0.098 * aspect / (1.0 - (2.0 / (1.0 + aspect)) ** 0.5)
-    else:
-        aspect_correction = 1.0
+    """Calculate the nominal Martin L-H transition power threshold with aspect ratio
+    correction from T Takizuka.
+
+    Parameters
+    ----------
+    dnla20 :
+        Line averaged electron density in units of [10²⁰m⁻³].
+    b_plasma_toroidal_on_axis :
+        Toroidal magnetic field [T].
+    a_plasma_surface :
+        Plasma surface area [m²].
+    m_ions_total_amu :
+        Total ion mass in atomic mass units [amu].
+    aspect :
+        Plasma aspect ratio.
+
+    Returns
+    -------
+    :
+        The Martin L-H transition power threshold [MW].
+
+    Notes
+    -----
+    - This will return an aspect ratio correction of the aspect ratio is less
+    than or equal to 2.7. If not the usual Martin 2008 scaling will be returned.
+
+    - A scaling with the total ion mass is used in this model. Martin 08 shows
+    that P_LH scales with 1/m_i. It is stated; "When this mass dependence is
+    applied to the deuterium-tritium discharges for ITER, the above predicted
+    values of P_LH can be reduced by ~ 20%". We thus apply a (2/m_i) addition
+    so that for a 50/50 D-T mixture (M_i = 2.5 amu), the predicted values is
+    20% lower.
+
+    References
+    ----------
+    [1] Y. R. Martin, T. Takizuka, and the I. C. H-mode. T. D. Group, “Power
+    requirement for accessing the H-mode in ITER,”
+    Journal of Physics: Conference Series, vol. 123, p. 012033, Jul. 2008,
+    doi: https://doi.org/10.1088/1742-6596/123/1/012033.
+
+    [2] T. Takizuka et.al, “Roles of aspect ratio, absolute B and effective Z of
+    the H-mode power threshold in tokamaks of the ITPA database,”
+    Plasma Physics and Controlled Fusion, vol. 46, no. 5A, pp. A227-A233,
+    Apr. 2004, doi: https://doi.org/10.1088/0741-3335/46/5a/024.
+
+    """
+    aspect_correction = lax.cond(
+        aspect <= 2.7,
+        lambda a: 0.098 * a / (1.0 - (2.0 / (1.0 + a)) ** 0.5),
+        lambda _a: 1.0,
+        aspect,
+    )
 
     return (
         0.0488
@@ -246,18 +836,66 @@ def _martin08_aspect_nominal(
     )
 
 
-def _martin08_aspect_upper(
+@jax.jit
+def martin08_aspect_upper(
     dnla20: float,
     b_plasma_toroidal_on_axis: float,
     a_plasma_surface: float,
     m_ions_total_amu: float,
     aspect: float,
 ) -> float:
-    """Calculate the upper Martin L-H threshold power with aspect ratio correction."""
-    if aspect <= 2.7:
-        aspect_correction = 0.098 * aspect / (1.0 - (2.0 / (1.0 + aspect)) ** 0.5)
-    else:
-        aspect_correction = 1.0
+    """Calculate the upper Martin L-H transition power threshold with aspect ratio
+    correction from T Takizuka.
+
+    Parameters
+    ----------
+    dnla20 :
+        Line averaged electron density in units of [10²⁰m⁻³].
+    b_plasma_toroidal_on_axis :
+        Toroidal magnetic field [T].
+    a_plasma_surface :
+        Plasma surface area [m²].
+    m_ions_total_amu :
+        Total ion mass in atomic mass units [amu].
+    aspect :
+        Plasma aspect ratio [-].
+
+    Returns
+    -------
+    :
+        The Martin L-H transition power threshold [MW].
+
+    Notes
+    -----
+    - This will return an aspect ratio correction of the aspect ratio is less
+    than or equal to 2.7. If not the usual Martin 2008 scaling will be returned.
+
+    - A scaling with the total ion mass is used in this model. Martin 08 shows
+    that P_LH scales with 1/m_i. It is stated; "When this mass dependence is
+    applied to the deuterium-tritium discharges for ITER, the above predicted
+    values of P_LH can be reduced by ~ 20%". We thus apply a (2/m_i) addition
+    so that for a 50/50 D-T mixture (M_i = 2.5 amu), the predicted values is
+    20% lower.
+
+    References
+    ----------
+    [1] Y. R. Martin, T. Takizuka, and the I. C. H-mode. T. D. Group, “Power
+    requirement for accessing the H-mode in ITER,”
+    Journal of Physics: Conference Series, vol. 123, p. 012033, Jul. 2008,
+    doi: https://doi.org/10.1088/1742-6596/123/1/012033.
+
+    [2] T. Takizuka et.al, “Roles of aspect ratio, absolute B and effective Z of
+    the H-mode power threshold in tokamaks of the ITPA database,”
+    Plasma Physics and Controlled Fusion, vol. 46, no. 5A, pp. A227-A233,
+    Apr. 2004, doi: https://doi.org/10.1088/0741-3335/46/5a/024.
+
+    """
+    aspect_correction = lax.cond(
+        aspect <= 2.7,
+        lambda a: 0.098 * a / (1.0 - (2.0 / (1.0 + a)) ** 0.5),
+        lambda _a: 1.0,
+        aspect,
+    )
 
     return (
         0.05166240355
@@ -269,18 +907,66 @@ def _martin08_aspect_upper(
     )
 
 
-def _martin08_aspect_lower(
+@jax.jit
+def martin08_aspect_lower(
     dnla20: float,
     b_plasma_toroidal_on_axis: float,
     a_plasma_surface: float,
     m_ions_total_amu: float,
     aspect: float,
 ) -> float:
-    """Calculate the lower Martin L-H threshold power with aspect ratio correction."""
-    if aspect <= 2.7:
-        aspect_correction = 0.098 * aspect / (1.0 - (2.0 / (1.0 + aspect)) ** 0.5)
-    else:
-        aspect_correction = 1.0
+    """Calculate the lower Martin L-H transition power threshold with aspect ratio
+    correction from T Takizuka.
+
+    Parameters
+    ----------
+    dnla20 :
+        Line averaged electron density in units of [10²⁰m⁻³].
+    b_plasma_toroidal_on_axis :
+        Toroidal magnetic field [T].
+    a_plasma_surface :
+        Plasma surface area [m²].
+    m_ions_total_amu :
+        Total ion mass in atomic mass units [amu].
+    aspect :
+        Plasma aspect ratio [-].
+
+    Returns
+    -------
+    :
+        The Martin L-H transition power threshold [MW].
+
+    Notes
+    -----
+    - This will return an aspect ratio correction of the aspect ratio is less
+    than or equal to 2.7. if not the usual Martin 2008 scaling will be returned.
+
+    - A scaling with the total ion mass is used in this model. Martin 08 shows
+    that P_LH scales with 1/m_i. It is stated; "When this mass dependence is
+    applied to the deuterium-tritium discharges for ITER, the above predicted
+    values of P_LH can be reduced by ~ 20%". We thus apply a (2/m_i) addition
+    so that for a 50/50 D-T mixture (M_i = 2.5 amu), the predicted values is
+    20% lower.
+
+    References
+    ----------
+    [1] Y. R. Martin, T. Takizuka, and the I. C. H-mode. T. D. Group, “Power
+    requirement for accessing the H-mode in ITER,”
+    Journal of Physics: Conference Series, vol. 123, p. 012033, Jul. 2008,
+    doi: https://doi.org/10.1088/1742-6596/123/1/012033.
+
+    [2] T. Takizuka et.al, “Roles of aspect ratio, absolute B and effective Z of
+    the H-mode power threshold in tokamaks of the ITPA database,”
+    Plasma Physics and Controlled Fusion, vol. 46, no. 5A, pp. A227-A233,
+    Apr. 2004, doi: https://doi.org/10.1088/0741-3335/46/5a/024.
+
+    """
+    aspect_correction = lax.cond(
+        aspect <= 2.7,
+        lambda a: 0.098 * a / (1.0 - (2.0 / (1.0 + a)) ** 0.5),
+        lambda _a: 1.0,
+        aspect,
+    )
 
     return (
         0.04609619059
@@ -372,7 +1058,7 @@ class PlasmaConfinementTransition(Model):
         # Fit to 1996 H-mode power threshold database: nominal
 
         # i_l_h_threshold = 1
-        iterdd = _iter1996_nominal(
+        iterdd = iter1996_nominal(
             dnla20=dnla20,
             b_plasma_toroidal_on_axis=b_plasma_toroidal_on_axis,
             rmajor=rmajor,
@@ -380,7 +1066,7 @@ class PlasmaConfinementTransition(Model):
 
         # Fit to 1996 H-mode power threshold database: upper bound
         # i_l_h_threshold = 2
-        iterdd_ub = _iter1996_upper(
+        iterdd_ub = iter1996_upper(
             dnla20=dnla20,
             b_plasma_toroidal_on_axis=b_plasma_toroidal_on_axis,
             rmajor=rmajor,
@@ -388,7 +1074,7 @@ class PlasmaConfinementTransition(Model):
 
         # Fit to 1996 H-mode power threshold database: lower bound
         # i_l_h_threshold = 3
-        iterdd_lb = _iter1996_lower(
+        iterdd_lb = iter1996_lower(
             dnla20=dnla20,
             b_plasma_toroidal_on_axis=b_plasma_toroidal_on_axis,
             rmajor=rmajor,
@@ -399,14 +1085,14 @@ class PlasmaConfinementTransition(Model):
         # Snipes 1997 ITER H-mode power threshold
 
         # i_l_h_threshold = 4
-        snipes_1997 = _snipes1997_iter(
+        snipes_1997 = snipes1997_iter(
             dnla20=dnla20,
             b_plasma_toroidal_on_axis=b_plasma_toroidal_on_axis,
             rmajor=rmajor,
         )
 
         # i_l_h_threshold = 5
-        snipes_1997_kappa = _snipes1997_kappa(
+        snipes_1997_kappa = snipes1997_kappa(
             dnla20=dnla20,
             b_plasma_toroidal_on_axis=b_plasma_toroidal_on_axis,
             rmajor=rmajor,
@@ -419,7 +1105,7 @@ class PlasmaConfinementTransition(Model):
         # and 95% confidence limits
 
         # i_l_h_threshold = 6
-        martin_nominal = _martin08_nominal(
+        martin_nominal = martin08_nominal(
             dnla20=dnla20,
             b_plasma_toroidal_on_axis=b_plasma_toroidal_on_axis,
             a_plasma_surface=a_plasma_surface,
@@ -427,7 +1113,7 @@ class PlasmaConfinementTransition(Model):
         )
 
         # i_l_h_threshold = 7
-        martin_ub = _martin08_upper(
+        martin_ub = martin08_upper(
             dnla20=dnla20,
             b_plasma_toroidal_on_axis=b_plasma_toroidal_on_axis,
             a_plasma_surface=a_plasma_surface,
@@ -435,7 +1121,7 @@ class PlasmaConfinementTransition(Model):
         )
 
         # i_l_h_threshold = 8
-        martin_lb = _martin08_lower(
+        martin_lb = martin08_lower(
             dnla20=dnla20,
             b_plasma_toroidal_on_axis=b_plasma_toroidal_on_axis,
             a_plasma_surface=a_plasma_surface,
@@ -448,7 +1134,7 @@ class PlasmaConfinementTransition(Model):
         # Nominal, upper and lower
 
         # i_l_h_threshold = 9
-        snipes_2000 = _snipes2000_nominal(
+        snipes_2000 = snipes2000_nominal(
             dnla20=dnla20,
             b_plasma_toroidal_on_axis=b_plasma_toroidal_on_axis,
             rmajor=rmajor,
@@ -457,7 +1143,7 @@ class PlasmaConfinementTransition(Model):
         )
 
         # i_l_h_threshold = 10
-        snipes_2000_ub = _snipes2000_upper(
+        snipes_2000_ub = snipes2000_upper(
             dnla20=dnla20,
             b_plasma_toroidal_on_axis=b_plasma_toroidal_on_axis,
             rmajor=rmajor,
@@ -466,7 +1152,7 @@ class PlasmaConfinementTransition(Model):
         )
 
         # i_l_h_threshold = 11
-        snipes_2000_lb = _snipes2000_lower(
+        snipes_2000_lb = snipes2000_lower(
             dnla20=dnla20,
             b_plasma_toroidal_on_axis=b_plasma_toroidal_on_axis,
             rmajor=rmajor,
@@ -480,7 +1166,7 @@ class PlasmaConfinementTransition(Model):
         # Nominal, upper and lower
 
         # i_l_h_threshold = 12
-        snipes_2000_cd = _snipes2000_closed_divertor_nominal(
+        snipes_2000_cd = snipes2000_closed_divertor_nominal(
             dnla20=dnla20,
             b_plasma_toroidal_on_axis=b_plasma_toroidal_on_axis,
             rmajor=rmajor,
@@ -488,7 +1174,7 @@ class PlasmaConfinementTransition(Model):
         )
 
         # i_l_h_threshold = 13
-        snipes_2000_cd_ub = _snipes2000_closed_divertor_upper(
+        snipes_2000_cd_ub = snipes2000_closed_divertor_upper(
             dnla20=dnla20,
             b_plasma_toroidal_on_axis=b_plasma_toroidal_on_axis,
             rmajor=rmajor,
@@ -496,7 +1182,7 @@ class PlasmaConfinementTransition(Model):
         )
 
         # i_l_h_threshold = 14
-        snipes_2000_cd_lb = _snipes2000_closed_divertor_lower(
+        snipes_2000_cd_lb = snipes2000_closed_divertor_lower(
             dnla20=dnla20,
             b_plasma_toroidal_on_axis=b_plasma_toroidal_on_axis,
             rmajor=rmajor,
@@ -508,24 +1194,20 @@ class PlasmaConfinementTransition(Model):
         # Hubbard et al. 2012 L-I threshold scaling
 
         # i_l_h_threshold = 15
-        hubbard_2012 = _hubbard2012_nominal(plasma_current=plasma_current, dnla20=dnla20)
+        hubbard_2012 = hubbard2012_nominal(plasma_current=plasma_current, dnla20=dnla20)
 
         # i_l_h_threshold = 16
-        hubbard_2012_lb = _hubbard2012_lower(
-            plasma_current=plasma_current, dnla20=dnla20
-        )
+        hubbard_2012_lb = hubbard2012_lower(plasma_current=plasma_current, dnla20=dnla20)
 
         # i_l_h_threshold = 17
-        hubbard_2012_ub = _hubbard2012_upper(
-            plasma_current=plasma_current, dnla20=dnla20
-        )
+        hubbard_2012_ub = hubbard2012_upper(plasma_current=plasma_current, dnla20=dnla20)
 
         # ========================================================================
 
         # Hubbard et al. 2017 L-I threshold scaling
 
         # i_l_h_threshold = 18
-        hubbard_2017 = _hubbard2017(
+        hubbard_2017 = hubbard2017(
             dnla20=dnla20,
             a_plasma_surface=a_plasma_surface,
             b_plasma_toroidal_on_axis=b_plasma_toroidal_on_axis,
@@ -536,7 +1218,7 @@ class PlasmaConfinementTransition(Model):
         # Aspect ratio corrected Martin et al (2008)
 
         # i_l_h_threshold = 19
-        martin_nominal_aspect = _martin08_aspect_nominal(
+        martin_nominal_aspect = martin08_aspect_nominal(
             dnla20=dnla20,
             b_plasma_toroidal_on_axis=b_plasma_toroidal_on_axis,
             a_plasma_surface=a_plasma_surface,
@@ -545,7 +1227,7 @@ class PlasmaConfinementTransition(Model):
         )
 
         # i_l_h_threshold = 20
-        martin_ub_aspect = _martin08_aspect_upper(
+        martin_ub_aspect = martin08_aspect_upper(
             dnla20=dnla20,
             b_plasma_toroidal_on_axis=b_plasma_toroidal_on_axis,
             a_plasma_surface=a_plasma_surface,
@@ -554,7 +1236,7 @@ class PlasmaConfinementTransition(Model):
         )
 
         # i_l_h_threshold = 21
-        martin_lb_aspect = _martin08_aspect_lower(
+        martin_lb_aspect = martin08_aspect_lower(
             dnla20=dnla20,
             b_plasma_toroidal_on_axis=b_plasma_toroidal_on_axis,
             a_plasma_surface=a_plasma_surface,
@@ -833,866 +1515,3 @@ class PlasmaConfinementTransition(Model):
             po.oblnkl(self.outfile)
             logger.warning("Closed divertor only. Limited data used in Snipes fit")
         po.oblnkl(self.outfile)
-
-    @staticmethod
-    def calculate_iter1996_nominal(
-        dnla20: float, b_plasma_toroidal_on_axis: float, rmajor: float
-    ) -> float:
-        """Calculate the nominal ITER-1996 L-H transition power threshold.
-
-        Parameters
-        ----------
-        dnla20 :
-            Line averaged electron density in units of [10²⁰m⁻³].
-        b_plasma_toroidal_on_axis :
-            Toroidal magnetic field [T].
-        rmajor :
-            Plasma major radius [m].
-
-        Returns
-        -------
-        :
-            The ITER-1996 L-H transition power threshold [MW].
-
-        References
-        ----------
-        [1] T. Takizuka and International Atomic Energy Agency, Vienna (Austria),
-        "Threshold power and energy confinement for ITER". 1996.
-
-        [2] J. C. Wesley, “International Thermonuclear Experimental Reactor: Physics
-        issues, capabilities and physics program plans,”
-        Physics of Plasmas, vol. 4, no. 7, pp. 2642-2652, Jul. 1997,
-        doi: https://doi.org/10.1063/1.872406.
-        """
-        return _iter1996_nominal(dnla20, b_plasma_toroidal_on_axis, rmajor)
-
-    @staticmethod
-    def calculate_iter1996_upper(
-        dnla20: float, b_plasma_toroidal_on_axis: float, rmajor: float
-    ) -> float:
-        """Calculate the upper variant ITER-1996 L-H transition power threshold.
-
-        Parameters
-        ----------
-        dnla20 :
-            Line averaged electron density in units of [10²⁰m⁻³].
-        b_plasma_toroidal_on_axis :
-            Toroidal magnetic field [T].
-        rmajor :
-            Plasma major radius [m].
-
-        Returns
-        -------
-        :
-            The ITER-1996 L-H transition power threshold [MW].
-
-        References
-        ----------
-        [1] T. Takizuka and International Atomic Energy Agency, Vienna (Austria),
-        "Threshold power and energy confinement for ITER". 1996.
-
-        [2] J. C. Wesley, “International Thermonuclear Experimental Reactor: Physics
-        issues, capabilities and physics program plans,”
-        Physics of Plasmas, vol. 4, no. 7, pp. 2642-2652, Jul. 1997,
-        doi: https://doi.org/10.1063/1.872406.
-        """
-        return _iter1996_upper(dnla20, b_plasma_toroidal_on_axis, rmajor)
-
-    @staticmethod
-    def calculate_iter1996_lower(
-        dnla20: float, b_plasma_toroidal_on_axis: float, rmajor: float
-    ) -> float:
-        """Calculate the lower variant ITER-1996 L-H transition power threshold.
-
-        Parameters
-        ----------
-        dnla20 :
-            Line averaged electron density in units of [10²⁰m⁻³].
-        b_plasma_toroidal_on_axis :
-            Toroidal magnetic field [T].
-        rmajor :
-            Plasma major radius [m].
-
-        Returns
-        -------
-        :
-            The ITER-1996 L-H transition power threshold [MW].
-
-        References
-        ----------
-        [1] T. Takizuka and International Atomic Energy Agency, Vienna (Austria),
-        "Threshold power and energy confinement for ITER". 1996.
-
-        [2] J. C. Wesley, “International Thermonuclear Experimental Reactor: Physics
-        issues, capabilities and physics program plans,”
-        Physics of Plasmas, vol. 4, no. 7, pp. 2642-2652, Jul. 1997,
-        doi: https://doi.org/10.1063/1.872406.
-        """
-        return _iter1996_lower(dnla20, b_plasma_toroidal_on_axis, rmajor)
-
-    @staticmethod
-    def calculate_snipes1997_iter(
-        dnla20: float, b_plasma_toroidal_on_axis: float, rmajor: float
-    ) -> float:
-        """Calculate the Snipes 1997 ITER L-H transition power threshold.
-
-        Parameters
-        ----------
-        dnla20 :
-            Line averaged electron density in units of [10²⁰m⁻³].
-        b_plasma_toroidal_on_axis :
-            Toroidal magnetic field [T].
-        rmajor :
-            Plasma major radius [m].
-
-        Returns
-        -------
-        :
-            The Snipes 1997 L-H transition power threshold [MW].
-
-        References
-        ----------
-        [1] J. A. Snipes and the ITER H-mode Threshold Database Working Group,
-        "An Analysis of the H-mode Threshold in ITER,"
-        Controlled Fusion and Plasma Physics, 24th EPS Conference,
-        Berchtesgaden, June 9th-13th 1997, vol.21A, part III, p.961.
-        url:https://library.ipp.mpg.de/EPS_24_Vol3_1997.pdf.
-        *This is a conference poster*
-        """
-        return _snipes1997_iter(dnla20, b_plasma_toroidal_on_axis, rmajor)
-
-    @staticmethod
-    def calculate_snipes1997_kappa(
-        dnla20: float, b_plasma_toroidal_on_axis: float, rmajor: float, kappa: float
-    ) -> float:
-        """Calculate the Snipes 1997 ITER L-H transition power threshold with kappa
-        factor.
-
-        Parameters
-        ----------
-        dnla20 :
-            Line averaged electron density in units of [10²⁰m⁻³].
-        b_plasma_toroidal_on_axis :
-            Toroidal magnetic field [T].
-        rmajor :
-            Plasma major radius [m].
-        kappa :
-            Plasma elongation.
-
-        Returns
-        -------
-        :
-            The Snipes 1997 L-H transition power threshold with kappa factor [MW].
-
-        References
-        ----------
-        [1] J. A. Snipes and the ITER H-mode Threshold Database Working Group,
-        "An Analysis of the H-mode Threshold in ITER,"
-        Controlled Fusion and Plasma Physics, 24th EPS Conference,
-        Berchtesgaden, June 9th-13th 1997, vol.21A, part III, p.961.
-        url:https://library.ipp.mpg.de/EPS_24_Vol3_1997.pdf.
-        *This is a conference poster*
-        """
-        return _snipes1997_kappa(dnla20, b_plasma_toroidal_on_axis, rmajor, kappa)
-
-    @staticmethod
-    def calculate_martin08_nominal(
-        dnla20: float,
-        b_plasma_toroidal_on_axis: float,
-        a_plasma_surface: float,
-        m_ions_total_amu: float,
-    ) -> float:
-        """Calculate the nominal Martin L-H transition power threshold.
-
-        Parameters
-        ----------
-        dnla20 :
-            Line averaged electron density in units of [10²⁰m⁻³].
-        b_plasma_toroidal_on_axis :
-            Toroidal magnetic field [T].
-        a_plasma_surface :
-            Plasma surface area [m²].
-        m_ions_total_amu :
-            Total ion mass in atomic mass units [amu].
-
-        Returns
-        -------
-        :
-            The Martin L-H transition power threshold [MW].
-
-        Notes
-        -----
-        - A scaling with the total ion mass is used in this model. Martin 08 shows
-        that P_LH scales with 1/m_i. It is stated; "When this mass dependence is
-        applied to the deuterium-tritium discharges for ITER, the above predicted
-        values of P_LH can be reduced by ~ 20%". We thus apply a (2/m_i) addition so
-        that for a 50/50 D-T mixture (M_i = 2.5 amu), the predicted values is
-        20% lower.
-
-
-        References
-        ----------
-        [1] Y. R. Martin, T. Takizuka, and the I. C. H-mode. T. D. Group,
-        “Power requirement for accessing the H-mode in ITER,”
-        Journal of Physics: Conference Series, vol. 123, p. 012033, Jul. 2008,
-        doi: https://doi.org/10.1088/1742-6596/123/1/012033.
-        """
-        return _martin08_nominal(
-            dnla20, b_plasma_toroidal_on_axis, a_plasma_surface, m_ions_total_amu
-        )
-
-    @staticmethod
-    def calculate_martin08_upper(
-        dnla20: float,
-        b_plasma_toroidal_on_axis: float,
-        a_plasma_surface: float,
-        m_ions_total_amu: float,
-    ) -> float:
-        """Calculate the upper Martin L-H transition power threshold.
-
-        Parameters
-        ----------
-        dnla20 :
-            Line averaged electron density in units of [10²⁰m⁻³].
-        b_plasma_toroidal_on_axis :
-            Toroidal magnetic field [T].
-        a_plasma_surface :
-            Plasma surface area [m²].
-        m_ions_total_amu :
-            Total ion mass in atomic mass units [amu].
-
-        Returns
-        -------
-        :
-            The Martin L-H transition power threshold [MW].
-
-        Notes
-        -----
-        - A scaling with the total ion mass is used in this model. Martin 08 shows
-        that P_LH scales with 1/m_i. It is stated; "When this mass dependence is
-        applied to the deuterium-tritium discharges for ITER, the above predicted
-        values of P_LH can be reduced by ~ 20%". We thus apply a (2/m_i) addition
-        so that for a 50/50 D-T mixture (M_i = 2.5 amu), the predicted values is
-        20% lower.
-
-        References
-        ----------
-        [1] Y. R. Martin, T. Takizuka, and the I. C. H-mode. T. D. Group, “Power
-        requirement for accessing the H-mode in ITER,”
-        Journal of Physics: Conference Series, vol. 123, p. 012033, Jul. 2008,
-        doi: https://doi.org/10.1088/1742-6596/123/1/012033.
-        """
-        return _martin08_upper(
-            dnla20, b_plasma_toroidal_on_axis, a_plasma_surface, m_ions_total_amu
-        )
-
-    @staticmethod
-    def calculate_martin08_lower(
-        dnla20: float,
-        b_plasma_toroidal_on_axis: float,
-        a_plasma_surface: float,
-        m_ions_total_amu: float,
-    ) -> float:
-        """Calculate the lower Martin L-H transition power threshold.
-
-        Parameters
-        ----------
-        dnla20 :
-            Line averaged electron density in units of [10²⁰m⁻³].
-        b_plasma_toroidal_on_axis :
-            Toroidal magnetic field [T].
-        a_plasma_surface :
-            Plasma surface area [m²].
-        m_ions_total_amu :
-            Total ion mass in atomic mass units [amu].
-
-        Returns
-        -------
-        :
-            The Martin L-H transition power threshold [MW].
-
-        Notes
-        -----
-        - A scaling with the total ion mass is used in this model. Martin 08 shows
-        that P_LH scales with 1/m_i. It is stated; "When this mass dependence is
-        applied to the deuterium-tritium discharges for ITER, the above predicted
-        values of P_LH can be reduced by ~ 20%". We thus apply a (2/m_i) addition
-        so that for a 50/50 D-T mixture (M_i = 2.5 amu), the predicted values is
-        20% lower.
-
-        References
-        ----------
-        [1] Y. R. Martin, T. Takizuka, and the I. C. H-mode. T. D. Group,
-        “Power requirement for accessing the H-mode in ITER,”
-        Journal of Physics: Conference Series, vol. 123, p. 012033, Jul. 2008,
-        doi: https://doi.org/10.1088/1742-6596/123/1/012033.
-        """
-        return _martin08_lower(
-            dnla20, b_plasma_toroidal_on_axis, a_plasma_surface, m_ions_total_amu
-        )
-
-    @staticmethod
-    def calculate_snipes2000_nominal(
-        dnla20: float,
-        b_plasma_toroidal_on_axis: float,
-        rmajor: float,
-        rminor: float,
-        m_ions_total_amu: float,
-    ) -> float:
-        """Calculate the nominal Snipes 2000 L-H transition power threshold.
-
-        Parameters
-        ----------
-        dnla20 :
-            Line averaged electron density in units of [10²⁰m⁻³].
-        b_plasma_toroidal_on_axis :
-            Toroidal magnetic field [T].
-        rmajor :
-            Plasma major radius [m].
-        rminor :
-            Plasma minor radius [m].
-        m_ions_total_amu :
-            Total ion mass in atomic mass units [amu].
-
-        Returns
-        -------
-        :
-            The Snipes 2000 L-H transition power threshold [MW].
-
-        Notes
-        -----
-        - A scaling with the total ion mass is used in this model. Snipes cites
-        that P_LH scales with 1/m_i. It is stated; "This results in a 20% reduction
-        in the threshold power for a 50/50 D-T mixture compared with the pure
-        deuterium results above". We thus apply a (2/m_i) addition so that for a
-        50/50 D-T mixture (M_i = 2.5 amu), the predicted values is 20% lower.
-
-        References
-        ----------
-        [1] J. A. Snipes and the I. H-mode. T. Group, “Latest results on the H-mode
-        threshold using the international H-mode threshold database,”
-        Plasma Physics and Controlled Fusion, vol. 42, no. 5A, pp. A299-A308,
-        May 2000, doi: https://doi.org/10.1088/0741-3335/42/5a/336.
-        """
-        return _snipes2000_nominal(
-            dnla20, b_plasma_toroidal_on_axis, rmajor, rminor, m_ions_total_amu
-        )
-
-    @staticmethod
-    def calculate_snipes2000_upper(
-        dnla20: float,
-        b_plasma_toroidal_on_axis: float,
-        rmajor: float,
-        rminor: float,
-        m_ions_total_amu: float,
-    ) -> float:
-        """Calculate the upper Snipes 2000 L-H transition power threshold.
-
-        Parameters
-        ----------
-        dnla20 :
-            Line averaged electron density in units of [10²⁰m⁻³].
-        b_plasma_toroidal_on_axis :
-            Toroidal magnetic field [T].
-        rmajor :
-            Plasma major radius [m].
-        rminor :
-            Plasma minor radius [m].
-        m_ions_total_amu :
-            Total ion mass in atomic mass units [amu].
-
-        Returns
-        -------
-        :
-            The Snipes 2000 L-H transition power threshold [MW].
-
-        Notes
-        -----
-        - A scaling with the total ion mass is used in this model. Snipes cites
-        that P_LH scales with 1/m_i. It is stated; "This results in a 20% reduction
-        in the threshold power for a 50/50 D-T mixture compared with the pure
-        deuterium results above". We thus apply a (2/m_i) addition so that for a
-        50/50 D-T mixture (M_i = 2.5 amu), the predicted values is 20% lower.
-
-        References
-        ----------
-        [1] J. A. Snipes and the I. H-mode. T. Group, “Latest results on the H-mode
-        threshold using the international H-mode threshold database,”
-        Plasma Physics and Controlled Fusion, vol. 42, no. 5A, pp. A299-A308,
-        May 2000, doi: https://doi.org/10.1088/0741-3335/42/5a/336.
-
-        """
-        return _snipes2000_upper(
-            dnla20, b_plasma_toroidal_on_axis, rmajor, rminor, m_ions_total_amu
-        )
-
-    @staticmethod
-    def calculate_snipes2000_lower(
-        dnla20: float,
-        b_plasma_toroidal_on_axis: float,
-        rmajor: float,
-        rminor: float,
-        m_ions_total_amu: float,
-    ) -> float:
-        """Calculate the lower Snipes 2000 L-H transition power threshold.
-
-        Parameters
-        ----------
-        dnla20 :
-            Line averaged electron density in units of [10²⁰m⁻³].
-        b_plasma_toroidal_on_axis :
-            Toroidal magnetic field [T].
-        rmajor :
-            Plasma major radius [m].
-        rminor :
-            Plasma minor radius [m].
-        m_ions_total_amu :
-            Total ion mass in atomic mass units [amu].
-
-        Returns
-        -------
-        :
-            The Snipes 2000 L-H transition power threshold [MW].
-
-        Notes
-        -----
-        - A scaling with the total ion mass is used in this model. Snipes cites
-        that P_LH scales with 1/m_i. It is stated; "This results in a 20% reduction
-        in the threshold power for a 50/50 D-T mixture compared with the pure
-        deuterium results above". We thus apply a (2/m_i) addition so that for a
-        50/50 D-T mixture (M_i = 2.5 amu), the predicted values is 20% lower.
-
-        References
-        ----------
-        [1] J. A. Snipes and the I. H-mode. T. Group, “Latest results on the H-mode
-        threshold using the international H-mode threshold database,”
-        Plasma Physics and Controlled Fusion, vol. 42, no. 5A, pp. A299-A308,
-        May 2000, doi: https://doi.org/10.1088/0741-3335/42/5a/336.
-
-        """
-        return _snipes2000_lower(
-            dnla20, b_plasma_toroidal_on_axis, rmajor, rminor, m_ions_total_amu
-        )
-
-    @staticmethod
-    def calculate_snipes2000_closed_divertor_nominal(
-        dnla20: float,
-        b_plasma_toroidal_on_axis: float,
-        rmajor: float,
-        m_ions_total_amu: float,
-    ) -> float:
-        """Calculate the nominal Snipes 2000 Closed Divertor L-H transition power
-        threshold with CD factor.
-
-        Parameters
-        ----------
-        dnla20 :
-            Line averaged electron density in units of [10²⁰m⁻³].
-        b_plasma_toroidal_on_axis :
-            Toroidal magnetic field [T].
-        rmajor :
-            Plasma major radius [m].
-        m_ions_total_amu :
-            Total ion mass in atomic mass units [amu].
-
-        Returns
-        -------
-        :
-            The Snipes 2000 L-H transition power threshold with CD factor [MW].
-
-        Notes
-        -----
-        - A scaling with the total ion mass is used in this model. Snipes cites
-        that P_LH scales with 1/m_i. It is stated;m"This results in a 20% reduction
-        in the threshold power for a 50/50 D-T mixture compared with the pure
-        deuterium results above". We thus apply a (2/m_i) addition so that for a
-        50/50 D-T mixture (M_i = 2.5 amu), the predicted values is 20% lower.
-
-        References
-        ----------
-        [1] J. A. Snipes and the I. H-mode. T. Group, “Latest results on the H-mode
-        threshold using the international H-mode threshold database,”
-        Plasma Physics and Controlled Fusion, vol. 42, no. 5A, pp. A299-A308,
-        May 2000, doi: https://doi.org/10.1088/0741-3335/42/5a/336.
-
-        """
-        return _snipes2000_closed_divertor_nominal(
-            dnla20, b_plasma_toroidal_on_axis, rmajor, m_ions_total_amu
-        )
-
-    @staticmethod
-    def calculate_snipes2000_closed_divertor_upper(
-        dnla20: float,
-        b_plasma_toroidal_on_axis: float,
-        rmajor: float,
-        m_ions_total_amu: float,
-    ) -> float:
-        """Calculate the upper Snipes 2000 Closed Divertor L-H transition power
-        threshold with CD factor.
-
-        Parameters
-        ----------
-        dnla20 :
-            Line averaged electron density in units of [10²⁰m⁻³].
-        b_plasma_toroidal_on_axis :
-            Toroidal magnetic field [T].
-        rmajor :
-            Plasma major radius [m].
-        m_ions_total_amu :
-            Total ion mass in atomic mass units [amu].
-
-        Returns
-        -------
-        :
-            The Snipes 2000 L-H transition power threshold with CD factor [MW].
-
-        Notes
-        -----
-        - A scaling with the total ion mass is used in this model. Snipes cites that
-        P_LH scales with 1/m_i. It is stated; "This results in a 20% reduction in
-        the threshold power for a 50/50 D-T mixture compared with the pure deuterium
-        results above". We thus apply a (2/m_i) addition so that for a 50/50 D-T
-        mixture (M_i = 2.5 amu), the predicted values is 20% lower.
-
-        References
-        ----------
-        [1] J. A. Snipes and the I. H-mode. T. Group, “Latest results on the H-mode
-        threshold using the international H-mode threshold database,”
-        Plasma Physics and Controlled Fusion, vol. 42, no. 5A, pp. A299-A308,
-        May 2000, doi: https://doi.org/10.1088/0741-3335/42/5a/336.
-
-        """
-        return _snipes2000_closed_divertor_upper(
-            dnla20, b_plasma_toroidal_on_axis, rmajor, m_ions_total_amu
-        )
-
-    @staticmethod
-    def calculate_snipes2000_closed_divertor_lower(
-        dnla20: float,
-        b_plasma_toroidal_on_axis: float,
-        rmajor: float,
-        m_ions_total_amu: float,
-    ) -> float:
-        """Calculate the lower Snipes 2000 Closed Divertor L-H transition power
-        threshold with CD factor.
-
-        Parameters
-        ----------
-        dnla20 :
-            Line averaged electron density in units of [10²⁰m⁻³].
-        b_plasma_toroidal_on_axis :
-            Toroidal magnetic field [T].
-        rmajor :
-            Plasma major radius [m].
-        m_ions_total_amu :
-            Total ion mass in atomic mass units [amu].
-
-        Returns
-        -------
-        :
-            The Snipes 2000 L-H transition power threshold with CD factor [MW].
-
-        Notes
-        -----
-        - A scaling with the total ion mass is used in this model. Snipes cites that
-        P_LH scales with 1/m_i. It is stated; "This results in a 20% reduction in
-        the threshold power for a 50/50 D-T mixture compared with the pure
-        deuterium results above". We thus apply a (2/m_i) addition so that for a
-        50/50 D-T mixture (M_i = 2.5 amu), the predicted values is 20% lower.
-
-        References
-        ----------
-        [1] J. A. Snipes and the I. H-mode. T. Group, “Latest results on the H-mode
-        threshold using the international H-mode threshold database,”
-        Plasma Physics and Controlled Fusion, vol. 42, no. 5A, pp. A299-A308,
-        May 2000, doi: https://doi.org/10.1088/0741-3335/42/5a/336.
-
-        """
-        return _snipes2000_closed_divertor_lower(
-            dnla20, b_plasma_toroidal_on_axis, rmajor, m_ions_total_amu
-        )
-
-    @staticmethod
-    def calculate_hubbard2012_nominal(plasma_current: float, dnla20: float) -> float:
-        """Calculate the nominal Hubbard 2012 L-I transition power threshold.
-
-        Parameters
-        ----------
-        plasma_current :
-            Plasma current [A].
-        dnla20 :
-            Line averaged electron density in units of [10²⁰m⁻³].
-
-        Returns
-        -------
-        :
-            The Hubbard 2012 L-I transition power threshold [MW].
-
-        References
-        ----------
-        [1] A. E. Hubbard et al., “Threshold conditions for transitions to I-mode and
-        H-mode with unfavourable ion grad B drift direction,”
-        Nuclear Fusion, vol. 52, no. 11, pp. 114009-114009, Oct. 2012,
-        doi: https://doi.org/10.1088/0029-5515/52/11/114009.
-
-        """
-        return _hubbard2012_nominal(plasma_current, dnla20)
-
-    @staticmethod
-    def calculate_hubbard2012_upper(plasma_current: float, dnla20: float) -> float:
-        """Calculate the upper Hubbard 2012 L-I transition power threshold.
-
-        Parameters
-        ----------
-        plasma_current :
-            Plasma current [A].
-        dnla20 :
-            Line averaged electron density in units of [10²⁰m⁻³].
-
-        Returns
-        -------
-        :
-            The Hubbard 2012 L-I transition power threshold [MW].
-
-        References
-        ----------
-        [1] A. E. Hubbard et al., “Threshold conditions for transitions to I-mode and
-        H-mode with unfavourable ion grad B drift direction,”
-        Nuclear Fusion, vol. 52, no. 11, pp. 114009-114009, Oct. 2012,
-        doi: https://doi.org/10.1088/0029-5515/52/11/114009.
-
-        """
-        return _hubbard2012_upper(plasma_current, dnla20)
-
-    @staticmethod
-    def calculate_hubbard2012_lower(plasma_current: float, dnla20: float) -> float:
-        """Calculate the lower Hubbard 2012 L-I transition power threshold.
-
-        Parameters
-        ----------
-        plasma_current :
-            Plasma current [A].
-        dnla20 :
-            Line averaged electron density in units of [10²⁰m⁻³].
-
-        Returns
-        -------
-        :
-            The Hubbard 2012 L-I transition power threshold [MW].
-
-        References
-        ----------
-        [1] A. E. Hubbard et al., “Threshold conditions for transitions to I-mode and
-        H-mode with unfavourable ion grad B drift direction,”
-        Nuclear Fusion, vol. 52, no. 11, pp. 114009-114009, Oct. 2012,
-        doi: https://doi.org/10.1088/0029-5515/52/11/114009.
-
-        """
-        return _hubbard2012_lower(plasma_current, dnla20)
-
-    @staticmethod
-    def calculate_hubbard2017(
-        dnla20: float, a_plasma_surface: float, b_plasma_toroidal_on_axis: float
-    ) -> float:
-        """Calculate the Hubbard 2017 L-I transition power threshold.
-
-        Parameters
-        ----------
-        dnla20 :
-            Line averaged electron density in units of [10²⁰m⁻³].
-        a_plasma_surface :
-            Plasma surface area [m²].
-        b_plasma_toroidal_on_axis :
-            Toroidal magnetic field [T].
-
-        Returns
-        -------
-        :
-            The Hubbard 2017 L-I transition power threshold [MW].
-
-        Notes
-        -----
-        - The scaling is given in the caption of Figure 6 in the reference.
-
-        References
-        ----------
-        [1] A. E. Hubbard et al., “Physics and performance of the I-mode regime over an
-        expanded operating space on Alcator C-Mod,” Nuclear Fusion, vol. 57, no. 12,
-        p. 126039, Oct. 2017, doi: https://doi.org/10.1088/1741-4326/aa8570.
-
-        """
-        return _hubbard2017(dnla20, a_plasma_surface, b_plasma_toroidal_on_axis)
-
-    @staticmethod
-    def calculate_martin08_aspect_nominal(
-        dnla20: float,
-        b_plasma_toroidal_on_axis: float,
-        a_plasma_surface: float,
-        m_ions_total_amu: float,
-        aspect: float,
-    ) -> float:
-        """Calculate the nominal Martin L-H transition power threshold with aspect ratio
-        correction from T Takizuka.
-
-        Parameters
-        ----------
-        dnla20 :
-            Line averaged electron density in units of [10²⁰m⁻³].
-        b_plasma_toroidal_on_axis :
-            Toroidal magnetic field [T].
-        a_plasma_surface :
-            Plasma surface area [m²].
-        m_ions_total_amu :
-            Total ion mass in atomic mass units [amu].
-        aspect :
-            Plasma aspect ratio.
-
-        Returns
-        -------
-        :
-            The Martin L-H transition power threshold [MW].
-
-        Notes
-        -----
-        - This will return an aspect ratio correction of the aspect ratio is less
-        than or equal to 2.7. If not the usual Martin 2008 scaling will be returned.
-
-        - A scaling with the total ion mass is used in this model. Martin 08 shows
-        that P_LH scales with 1/m_i. It is stated; "When this mass dependence is
-        applied to the deuterium-tritium discharges for ITER, the above predicted
-        values of P_LH can be reduced by ~ 20%". We thus apply a (2/m_i) addition
-        so that for a 50/50 D-T mixture (M_i = 2.5 amu), the predicted values is
-        20% lower.
-
-        References
-        ----------
-        [1] Y. R. Martin, T. Takizuka, and the I. C. H-mode. T. D. Group, “Power
-        requirement for accessing the H-mode in ITER,”
-        Journal of Physics: Conference Series, vol. 123, p. 012033, Jul. 2008,
-        doi: https://doi.org/10.1088/1742-6596/123/1/012033.
-
-        [2] T. Takizuka et.al, “Roles of aspect ratio, absolute B and effective Z of
-        the H-mode power threshold in tokamaks of the ITPA database,”
-        Plasma Physics and Controlled Fusion, vol. 46, no. 5A, pp. A227-A233,
-        Apr. 2004, doi: https://doi.org/10.1088/0741-3335/46/5a/024.
-
-        """
-        return _martin08_aspect_nominal(
-            dnla20, b_plasma_toroidal_on_axis, a_plasma_surface, m_ions_total_amu, aspect
-        )
-
-    @staticmethod
-    def calculate_martin08_aspect_upper(
-        dnla20: float,
-        b_plasma_toroidal_on_axis: float,
-        a_plasma_surface: float,
-        m_ions_total_amu: float,
-        aspect: float,
-    ) -> float:
-        """Calculate the upper Martin L-H transition power threshold with aspect ratio
-        correction from T Takizuka.
-
-        Parameters
-        ----------
-        dnla20 :
-            Line averaged electron density in units of [10²⁰m⁻³].
-        b_plasma_toroidal_on_axis :
-            Toroidal magnetic field [T].
-        a_plasma_surface :
-            Plasma surface area [m²].
-        m_ions_total_amu :
-            Total ion mass in atomic mass units [amu].
-        aspect :
-            Plasma aspect ratio [-].
-
-        Returns
-        -------
-        :
-            The Martin L-H transition power threshold [MW].
-
-        Notes
-        -----
-        - This will return an aspect ratio correction of the aspect ratio is less
-        than or equal to 2.7. If not the usual Martin 2008 scaling will be returned.
-
-        - A scaling with the total ion mass is used in this model. Martin 08 shows
-        that P_LH scales with 1/m_i. It is stated; "When this mass dependence is
-        applied to the deuterium-tritium discharges for ITER, the above predicted
-        values of P_LH can be reduced by ~ 20%". We thus apply a (2/m_i) addition
-        so that for a 50/50 D-T mixture (M_i = 2.5 amu), the predicted values is
-        20% lower.
-
-        References
-        ----------
-        [1] Y. R. Martin, T. Takizuka, and the I. C. H-mode. T. D. Group, “Power
-        requirement for accessing the H-mode in ITER,”
-        Journal of Physics: Conference Series, vol. 123, p. 012033, Jul. 2008,
-        doi: https://doi.org/10.1088/1742-6596/123/1/012033.
-
-        [2] T. Takizuka et.al, “Roles of aspect ratio, absolute B and effective Z of
-        the H-mode power threshold in tokamaks of the ITPA database,”
-        Plasma Physics and Controlled Fusion, vol. 46, no. 5A, pp. A227-A233,
-        Apr. 2004, doi: https://doi.org/10.1088/0741-3335/46/5a/024.
-
-        """
-        return _martin08_aspect_upper(
-            dnla20, b_plasma_toroidal_on_axis, a_plasma_surface, m_ions_total_amu, aspect
-        )
-
-    @staticmethod
-    def calculate_martin08_aspect_lower(
-        dnla20: float,
-        b_plasma_toroidal_on_axis: float,
-        a_plasma_surface: float,
-        m_ions_total_amu: float,
-        aspect: float,
-    ) -> float:
-        """Calculate the lower Martin L-H transition power threshold with aspect ratio
-        correction from T Takizuka.
-
-        Parameters
-        ----------
-        dnla20 :
-            Line averaged electron density in units of [10²⁰m⁻³].
-        b_plasma_toroidal_on_axis :
-            Toroidal magnetic field [T].
-        a_plasma_surface :
-            Plasma surface area [m²].
-        m_ions_total_amu :
-            Total ion mass in atomic mass units [amu].
-        aspect :
-            Plasma aspect ratio [-].
-
-        Returns
-        -------
-        :
-            The Martin L-H transition power threshold [MW].
-
-        Notes
-        -----
-        - This will return an aspect ratio correction of the aspect ratio is less
-        than or equal to 2.7. if not the usual Martin 2008 scaling will be returned.
-
-        - A scaling with the total ion mass is used in this model. Martin 08 shows
-        that P_LH scales with 1/m_i. It is stated; "When this mass dependence is
-        applied to the deuterium-tritium discharges for ITER, the above predicted
-        values of P_LH can be reduced by ~ 20%". We thus apply a (2/m_i) addition
-        so that for a 50/50 D-T mixture (M_i = 2.5 amu), the predicted values is
-        20% lower.
-
-        References
-        ----------
-        [1] Y. R. Martin, T. Takizuka, and the I. C. H-mode. T. D. Group, “Power
-        requirement for accessing the H-mode in ITER,”
-        Journal of Physics: Conference Series, vol. 123, p. 012033, Jul. 2008,
-        doi: https://doi.org/10.1088/1742-6596/123/1/012033.
-
-        [2] T. Takizuka et.al, “Roles of aspect ratio, absolute B and effective Z of
-        the H-mode power threshold in tokamaks of the ITPA database,”
-        Plasma Physics and Controlled Fusion, vol. 46, no. 5A, pp. A227-A233,
-        Apr. 2004, doi: https://doi.org/10.1088/0741-3335/46/5a/024.
-
-        """
-        return _martin08_aspect_lower(
-            dnla20, b_plasma_toroidal_on_axis, a_plasma_surface, m_ions_total_amu, aspect
-        )
