@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import logging
-from dataclasses import dataclass
+from dataclasses import dataclass, fields
 from typing import TYPE_CHECKING, Self
 
 import numpy as np
@@ -97,24 +97,11 @@ class FusionYieldDensities:
     fusden_plasma_alpha_vol_avg: float = 0.0
     fusden_plasma_protons_vol_avg: float = 0.0
 
-    def __iadd__(self, other: FusionYieldDensities) -> Self:
-        """In-place addition of fusion rate densities.
-
-        Raises
-        ------
-        TypeError
-            If an attempt is made to add an object that is not an instance of
-            FusionYieldDensities.
-        """
-        if not isinstance(other, type(self)):
-            raise TypeError(f"other must be an instance of {type(self).__name__}")
-        self.pden_plasma_alpha_vol_avg_mw += other.pden_plasma_alpha_vol_avg_mw
-        self.pden_non_alpha_charged_vol_avg_mw += other.pden_non_alpha_charged_vol_avg_mw
-        self.pden_neutron_vol_avg_mw += other.pden_neutron_vol_avg_mw
-        self.fusden_vol_avg += other.fusden_vol_avg
-        self.fusden_plasma_alpha_vol_avg += other.fusden_plasma_alpha_vol_avg
-        self.fusden_plasma_protons_vol_avg += other.fusden_plasma_protons_vol_avg
-        return self
+    def __add__(self, other: FusionYieldDensities) -> Self:
+        """Addition of fusion rate densities."""
+        return type(self)(**{
+            f.name: getattr(self, f.name) + getattr(other, f.name) for f in fields(self)
+        })
 
 
 def _deuterium_branching_trit_ratio(ion_temperature: float) -> float:
@@ -367,29 +354,52 @@ class PlasmaReactions(Model):
         self.plasma_profile = plasma_profile
         self.outfile = constants.NOUT
         self.mfile = constants.MFILE
-        self.fusion_rates = FusionYieldDensities()
 
     def run(self) -> None:
         """Run the plasma reactions calculations."""
         self.data.physics.f_dd_branching_trit = _deuterium_branching_trit_ratio(
             self.data.physics.temp_plasma_ion_vol_avg_kev
         )
-        # Reset cumulative attributes as this instance persists across calls
-        self.fusion_rates = FusionYieldDensities()
 
-        self.dt_reaction()
-        self.dhe3_reaction()
+        dt_fusion_yield_density = self.dt_reaction()
+        dhe3_fusion_yield_density = self.dhe3_reaction()
 
         # TODO: instead of return pden_dd_* set on data structure rather than returning
-        pden_dd_helion_vol_avg_mw = self.dd_helion_reaction()
-        pden_dd_triton_vol_avg_mw = self.dd_triton_reaction()
+        pden_dd_helion_vol_avg_mw, dd_helion_fusion_yield_density = (
+            self.dd_helion_reaction()
+        )
+        pden_dd_triton_vol_avg_mw, dd_triton_fusion_yield_density = (
+            self.dd_triton_reaction()
+        )
 
         # Set cumulative D-D power density
         self.data.physics.pden_dd_total_vol_avg_mw = (
             pden_dd_helion_vol_avg_mw + pden_dd_triton_vol_avg_mw
         )
 
-        self.set_physics_variables()
+        fusion_rates = (
+            dt_fusion_yield_density
+            + dhe3_fusion_yield_density
+            + dd_helion_fusion_yield_density
+            + dd_triton_fusion_yield_density
+        )
+
+        self.data.physics.pden_plasma_alpha_vol_avg_mw = (
+            fusion_rates.pden_plasma_alpha_vol_avg_mw
+        )
+        self.data.physics.pden_non_alpha_charged_mw = (
+            fusion_rates.pden_non_alpha_charged_vol_avg_mw
+        )
+        self.data.physics.pden_plasma_neutron_vol_avg_mw = (
+            fusion_rates.pden_neutron_vol_avg_mw
+        )
+        self.data.physics.fusden_plasma_vol_avg = fusion_rates.fusden_vol_avg
+        self.data.physics.fusden_plasma_alpha_vol_avg = (
+            fusion_rates.fusden_plasma_alpha_vol_avg
+        )
+        self.data.physics.fusden_plasma_protons_vol_avg = (
+            fusion_rates.fusden_plasma_protons_vol_avg
+        )
 
     def dt_reaction(self):
         """D + T --> 4He + n reaction
@@ -443,8 +453,7 @@ class PlasmaReactions(Model):
             pden_neutron_vol_avg_mw,
         ) = _dt_power_densities(fusden_dt_vol_avg)
 
-        # Sum the fusion rates for all particles
-        self.fusion_rates += FusionYieldDensities(
+        return FusionYieldDensities(
             pden_plasma_alpha_vol_avg_mw=pden_alpha_vol_avg_mw,
             pden_neutron_vol_avg_mw=pden_neutron_vol_avg_mw,
             fusden_vol_avg=fusden_dt_vol_avg,
@@ -496,8 +505,7 @@ class PlasmaReactions(Model):
             pden_non_alpha_charged_mw,
         ) = _dhe3_power_densities(fusden_dhe3_vol_avg)
 
-        # Sum the fusion rates for all particles
-        self.fusion_rates += FusionYieldDensities(
+        return FusionYieldDensities(
             pden_plasma_alpha_vol_avg_mw=pden_alpha_vol_avg_mw,
             pden_non_alpha_charged_vol_avg_mw=pden_non_alpha_charged_mw,
             fusden_vol_avg=fusden_dhe3_vol_avg,
@@ -555,14 +563,11 @@ class PlasmaReactions(Model):
             fusden_dd_helion_vol_avg, self.data.physics.f_dd_branching_trit
         )
 
-        # Sum the fusion rates for all particles
-        self.fusion_rates += FusionYieldDensities(
+        return pden_dd_helion_vol_avg_mw, FusionYieldDensities(
             pden_non_alpha_charged_vol_avg_mw=pden_non_alpha_charged_vol_avg_mw,
             pden_neutron_vol_avg_mw=pden_neutron_vol_avg_mw,
             fusden_vol_avg=pden_dd_helion_vol_avg_mw,
         )
-
-        return pden_dd_helion_vol_avg_mw
 
     def dd_triton_reaction(self):
         """D + D --> T + p reaction
@@ -613,39 +618,10 @@ class PlasmaReactions(Model):
         # Proton production rate [particles/m³/s]
         fusden_plasma_protons_vol_avg = fusion_rate_density
 
-        # Sum the fusion rates for all particles
-        self.fusion_rates += FusionYieldDensities(
+        return pden_dd_triton_vol_avg_mw, FusionYieldDensities(
             pden_non_alpha_charged_vol_avg_mw=pden_dd_triton_vol_avg_mw,
             fusden_vol_avg=fusion_rate_density,
             fusden_plasma_protons_vol_avg=fusden_plasma_protons_vol_avg,
-        )
-
-        return pden_dd_triton_vol_avg_mw
-
-    def set_physics_variables(self):
-        """Set the required physics variables in the physics_variables and
-        physics modules.
-
-        This method updates the global physics variables and module variables with the
-        current instance's fusion power densities and reaction rates.
-
-
-        """
-        self.data.physics.pden_plasma_alpha_vol_avg_mw = (
-            self.fusion_rates.pden_plasma_alpha_vol_avg_mw
-        )
-        self.data.physics.pden_non_alpha_charged_mw = (
-            self.fusion_rates.pden_non_alpha_charged_vol_avg_mw
-        )
-        self.data.physics.pden_plasma_neutron_vol_avg_mw = (
-            self.fusion_rates.pden_neutron_vol_avg_mw
-        )
-        self.data.physics.fusden_plasma_vol_avg = self.fusion_rates.fusden_vol_avg
-        self.data.physics.fusden_plasma_alpha_vol_avg = (
-            self.fusion_rates.fusden_plasma_alpha_vol_avg
-        )
-        self.data.physics.fusden_plasma_protons_vol_avg = (
-            self.fusion_rates.fusden_plasma_protons_vol_avg
         )
 
     def output(self):
