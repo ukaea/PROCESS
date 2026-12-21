@@ -2149,8 +2149,8 @@ class PhyauxParam(NamedTuple):
     "phyauxparam",
     [
         PhyauxParam(
-            tauratio=1,
-            burnup_in=0,
+            tauratio=1.0,
+            burnup_in=0.0,
             aspect=3,
             nd_plasma_fuel_ions_vol_avg=5.858890125e19,
             nd_plasma_alphas_thermal_vol_avg=7.5e18,
@@ -2168,8 +2168,8 @@ class PhyauxParam(NamedTuple):
             expected_t_alpha_confinement=37.993985551650177,
         ),
         PhyauxParam(
-            tauratio=1,
-            burnup_in=0,
+            tauratio=1.0,
+            burnup_in=0.0,
             aspect=3,
             nd_plasma_fuel_ions_vol_avg=5.8576156204039725e19,
             nd_plasma_alphas_thermal_vol_avg=7.5e18,
