@@ -54,7 +54,7 @@ test = [
   "pytest>=5.4.1",
   "testbook>=0.4",
   "pytest-cov>=3.0.0",
-  "pytest-xdist>=2.5.0",
+  "pytest-xdist>=3.9.0",
   "platformdirs~=4.11.13",
   "filelock",
   "process[examples]"
