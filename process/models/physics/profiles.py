@@ -14,8 +14,11 @@ from abc import ABC, abstractmethod
 from enum import IntEnum, unique
 from types import DynamicClassAttribute
 
-import numpy as np
-import scipy as sp
+import jax
+import jax.numpy as jnp
+import jax.scipy as jsp
+import quadax
+from jax import lax
 
 from process.core.exceptions import ProcessValueError
 from process.core.model import Model
@@ -64,10 +67,10 @@ class Profile(Model, ABC):
 
     def run(self):
         """Initialise profile_x and profile_y"""
-        self.profile_x = np.arange(
+        self.profile_x = jnp.arange(
             self.data.physics.n_plasma_profile_elements, dtype=float
         )
-        self.profile_y = np.zeros(self.data.physics.n_plasma_profile_elements)
+        self.profile_y = jnp.zeros(self.data.physics.n_plasma_profile_elements)
 
     def output(self):
         """Profile model doesn't have any output"""
@@ -87,7 +90,7 @@ class Profile(Model, ABC):
 
 
         """
-        self.profile_x[...] = normalised_profile_x(self.profile_x)
+        self.profile_x = normalised_profile_x(self.profile_x)
 
     def calculate_profile_dx(self) -> None:
         """Calculates the differential between points in the profile.
@@ -144,7 +147,8 @@ class DensityProfilePedestalType(IntEnum):
         return self._description_
 
 
-def normalised_profile_x(profile_x: np.ndarray) -> np.ndarray:
+@jax.jit
+def normalised_profile_x(profile_x: jnp.ndarray) -> jnp.ndarray:
     """Normalise a profile x-grid by its maximum value.
 
     Parameters
@@ -157,10 +161,11 @@ def normalised_profile_x(profile_x: np.ndarray) -> np.ndarray:
     :
         A new array equal to profile_x / max(profile_x).
     """
-    return profile_x / max(profile_x)
+    return profile_x / jnp.max(profile_x)
 
 
-def profile_spacing(profile_x: np.ndarray, n_profile_elements: int) -> float:
+@jax.jit
+def profile_spacing(profile_x: jnp.ndarray, n_profile_elements: int) -> float:
     """Calculate the uniform spacing between profile points.
 
     Parameters
@@ -175,11 +180,11 @@ def profile_spacing(profile_x: np.ndarray, n_profile_elements: int) -> float:
     :
         The spacing max(profile_x) / (n_profile_elements - 1) [dimensionless].
     """
-    return max(profile_x) / (n_profile_elements - 1)
+    return jnp.max(profile_x) / (n_profile_elements - 1)
 
 
 def profile_integral(
-    profile_y: np.ndarray, profile_x: np.ndarray, profile_dx: float
+    profile_y: jnp.ndarray, profile_x: jnp.ndarray, profile_dx: float
 ) -> float:
     """Integrate a profile using Simpson's rule.
 
@@ -197,12 +202,13 @@ def profile_integral(
     :
         The integral of profile_y over profile_x.
     """
-    return sp.integrate.simpson(profile_y, x=profile_x, dx=profile_dx)
+    return quadax.simpson(profile_y, x=profile_x, dx=profile_dx)
 
 
+@jax.jit
 def density_parabolic_profile_y(
-    rho: np.ndarray, nd_on_axis: float, alphan: float
-) -> np.ndarray:
+    rho: jnp.ndarray, nd_on_axis: float, alphan: float
+) -> jnp.ndarray:
     """Calculate a parabolic electron density profile.
 
     Parameters
@@ -222,14 +228,15 @@ def density_parabolic_profile_y(
     return nd_on_axis * (1 - rho**2) ** alphan
 
 
+@jax.jit
 def density_pedestal_profile_y(
-    rho: np.ndarray,
+    rho: jnp.ndarray,
     radius_plasma_pedestal_density_norm: float,
     nd_on_axis: float,
     nd_pedestal: float,
     nd_separatrix: float,
     alphan: float,
-) -> np.ndarray:
+) -> jnp.ndarray:
     """Calculate a pedestalised electron density profile.
 
     Parameters
@@ -252,20 +259,21 @@ def density_pedestal_profile_y(
     :
         A new array of electron density at each ρ position [m⁻³].
     """  # noqa: RUF002
-    profile_y = np.zeros(rho.shape)
-    rho_index = rho <= radius_plasma_pedestal_density_norm
-    profile_y[rho_index] = (
-        nd_pedestal
-        + (nd_on_axis - nd_pedestal)
-        * (1 - (rho[rho_index] / radius_plasma_pedestal_density_norm) ** 2) ** alphan
+    return jnp.where(
+        rho <= radius_plasma_pedestal_density_norm,
+        (
+            nd_pedestal
+            + (nd_on_axis - nd_pedestal)
+            * (1 - (rho / radius_plasma_pedestal_density_norm) ** 2) ** alphan
+        ),
+        nd_separatrix
+        + (nd_pedestal - nd_separatrix)
+        * (1 - rho)
+        / (1 - radius_plasma_pedestal_density_norm),
     )
-    # Invert the rho_index
-    profile_y[~rho_index] = nd_separatrix + (nd_pedestal - nd_separatrix) * (
-        1 - rho[~rho_index]
-    ) / (1 - radius_plasma_pedestal_density_norm)
-    return profile_y
 
 
+@jax.jit
 def pedestal_density_on_axis(
     radius_plasma_pedestal_density_norm: float,
     nd_pedestal: float,
@@ -314,6 +322,7 @@ def pedestal_density_on_axis(
     )
 
 
+@jax.jit
 def parabolic_density_on_axis(nd_vol_average: float, alphan: float) -> float:
     """Calculate the raw core density (n₀) of a parabolic profile.
 
@@ -332,8 +341,9 @@ def parabolic_density_on_axis(nd_vol_average: float, alphan: float) -> float:
     return nd_vol_average * (1.0 + alphan)
 
 
-def clip_negative_density_on_axis(nd_on_axis: float) -> tuple[float, bool]:
-    """Apply the non-negative fallback to a core density.
+@jax.jit
+def _resolve_density_on_axis(nd_on_axis: float) -> float:
+    """Apply the non-negative fallback to a core density and log when it is used.
 
     Parameters
     ----------
@@ -343,40 +353,22 @@ def clip_negative_density_on_axis(nd_on_axis: float) -> tuple[float, bool]:
     Returns
     -------
     :
-        A tuple (nd_on_axis, clamped). nd_on_axis is 1.0e-6 [m⁻³] when the
-        raw value is negative, otherwise the raw value. clamped is True when
-        the fallback was applied.
-    """
-    if nd_on_axis < 0.0:
-        return 1.0e-6, True
-    return nd_on_axis, False
-
-
-def _resolve_density_on_axis(nd_on_axis_raw: float) -> float:
-    """Apply the non-negative fallback to a core density and log when it is used.
-
-    Parameters
-    ----------
-    nd_on_axis_raw :
-        The raw core density (n₀) [m⁻³].
-
-    Returns
-    -------
-    :
         The core density (n₀) [m⁻³] after the fallback.
     """
-    nd_on_axis, clamped = clip_negative_density_on_axis(nd_on_axis_raw)
-    if clamped:
-        # Allows solver to continue and
-        # warns the user to raise the lower bound on nd_plasma_electrons_vol_avg
-        # if the run did not converge
-        logger.error(
+    return lax.cond(nd_on_axis < 0.0, _negative_n0, lambda n: n, nd_on_axis)
+
+
+def _negative_n0(*_):
+    jax.debug.callback(
+        lambda: logger.error(
             "nd_on_axis is going negative when solving. Please raise the value of "
             "nd_plasma_electrons_vol_avg (⟨nₑ⟩) and/or its lower limit."
         )
-    return nd_on_axis
+    )
+    return 1e-6
 
 
+@jax.jit
 def greenwald_fraction_from_density(nd: float, nd_greenwald_limit: float) -> float:
     """Convert a density to a fraction of the Greenwald density limit.
 
@@ -395,6 +387,7 @@ def greenwald_fraction_from_density(nd: float, nd_greenwald_limit: float) -> flo
     return nd / nd_greenwald_limit
 
 
+@jax.jit
 def density_from_greenwald_fraction(
     greenwald_fraction: float, nd_greenwald_limit: float
 ) -> float:
@@ -415,6 +408,7 @@ def density_from_greenwald_fraction(
     return greenwald_fraction * nd_greenwald_limit
 
 
+@jax.jit
 def ion_density_on_axis(
     nd_ions_total_vol_avg: float, nd_electrons_vol_avg: float, nd_electron_on_axis: float
 ) -> float:
@@ -460,7 +454,7 @@ class ElectronDensityProfile(Profile):
 
     def calculate_profile_y(
         self,
-        rho: np.ndarray,
+        rho: jnp.ndarray,
         radius_plasma_pedestal_density_norm: float,
         nd_on_axis: float,
         nd_pedestal: float,
@@ -500,73 +494,13 @@ class ElectronDensityProfile(Profile):
                 nd_on_axis,
             )
         # Written in place; this overwrites the parabolic values on the parabolic path.
-        self.profile_y[...] = density_pedestal_profile_y(
+        self.profile_y = density_pedestal_profile_y(
             rho,
             radius_plasma_pedestal_density_norm,
             nd_on_axis,
             nd_pedestal,
             nd_separatrix,
             alphan,
-        )
-
-    @staticmethod
-    def calculate_pedestal_profile_on_axis_density(
-        radius_plasma_pedestal_density_norm: float,
-        nd_pedestal: float,
-        nd_separatrix: float,
-        nd_vol_average: float,
-        alphan: float,
-    ) -> float:
-        """Calculates the core density (n₀) of a pedestalised profile.
-
-        Parameters
-        ----------
-        radius_plasma_pedestal_density_norm :
-            Normalised minor radius pedestal position (ρₙ,pedestal).
-        nd_pedestal : float
-            The pedestal density (n_pedestal) [m⁻³].
-        nd_separatrix : float
-            The separatrix density (n_sep) [m⁻³].
-        nd_vol_average : float
-            The volume averaged density (⟨n⟩) [m⁻³].
-        alphan : float
-            The density peaking parameter (αₙ).
-
-        Returns
-        -------
-        :
-            The core on-axis density (n₀) [m⁻³].
-        """
-        return _resolve_density_on_axis(
-            pedestal_density_on_axis(
-                radius_plasma_pedestal_density_norm=radius_plasma_pedestal_density_norm,
-                nd_pedestal=nd_pedestal,
-                nd_separatrix=nd_separatrix,
-                nd_vol_average=nd_vol_average,
-                alphan=alphan,
-            )
-        )
-
-    @staticmethod
-    def calculate_parabolic_profile_on_axis_density(
-        nd_vol_average: float, alphan: float
-    ) -> float:
-        """Calculates the core density (n₀) of a parabolic profile.
-
-        Parameters
-        ----------
-        nd_vol_average : float
-            The volume averaged density (⟨n⟩) [m⁻³].
-        alphan : float
-            The density peaking parameter (αₙ).
-
-        Returns
-        -------
-        :
-            The core on-axis density (n₀) [m⁻³].
-        """
-        return _resolve_density_on_axis(
-            parabolic_density_on_axis(nd_vol_average=nd_vol_average, alphan=alphan)
         )
 
     def set_pedestal_and_separatrix_values(self):
@@ -618,21 +552,24 @@ class ElectronDensityProfile(Profile):
             self.data.physics.i_nd_plasma_pedestal_separatrix
         ):
             case PlasmaProfileShapeType.PARABOLIC_PROFILE:
-                self.data.physics.nd_plasma_electron_on_axis = (
-                    self.calculate_parabolic_profile_on_axis_density(
+                self.data.physics.nd_plasma_electron_on_axis = _resolve_density_on_axis(
+                    parabolic_density_on_axis(
                         nd_vol_average=self.data.physics.nd_plasma_electrons_vol_avg,
                         alphan=self.data.physics.alphan,
                     )
                 )
 
             case PlasmaProfileShapeType.PEDESTAL_PROFILE:
-                self.data.physics.nd_plasma_electron_on_axis = self.calculate_pedestal_profile_on_axis_density(  # noqa: E501
-                    radius_plasma_pedestal_density_norm=self.data.physics.radius_plasma_pedestal_density_norm,
-                    nd_pedestal=self.data.physics.nd_plasma_pedestal_electron,
-                    nd_separatrix=self.data.physics.nd_plasma_separatrix_electron,
-                    nd_vol_average=self.data.physics.nd_plasma_electrons_vol_avg,
-                    alphan=self.data.physics.alphan,
+                self.data.physics.nd_plasma_electron_on_axis = _resolve_density_on_axis(
+                    pedestal_density_on_axis(
+                        radius_plasma_pedestal_density_norm=self.data.physics.radius_plasma_pedestal_density_norm,
+                        nd_pedestal=self.data.physics.nd_plasma_pedestal_electron,
+                        nd_separatrix=self.data.physics.nd_plasma_separatrix_electron,
+                        nd_vol_average=self.data.physics.nd_plasma_electrons_vol_avg,
+                        alphan=self.data.physics.alphan,
+                    )
                 )
+
         self.data.physics.nd_plasma_ions_on_axis = ion_density_on_axis(
             nd_ions_total_vol_avg=self.data.physics.nd_plasma_ions_total_vol_avg,
             nd_electrons_vol_avg=self.data.physics.nd_plasma_electrons_vol_avg,
@@ -640,9 +577,10 @@ class ElectronDensityProfile(Profile):
         )
 
 
+@jax.jit
 def temp_parabolic_profile_y(
-    rho: np.ndarray, temp_on_axis_kev: float, alphat: float
-) -> np.ndarray:
+    rho: jnp.ndarray, temp_on_axis_kev: float, alphat: float
+) -> jnp.ndarray:
     """Calculate a parabolic electron temperature profile.
 
     Parameters
@@ -662,18 +600,19 @@ def temp_parabolic_profile_y(
     # profile values of 0 cause divide by 0 errors so ensure the profile value
     # is at least 1e-8
     # which is small enough that it won't make a difference to any calculations
-    return np.maximum(temp_on_axis_kev * (1 - rho**2) ** alphat, 1e-8)
+    return jnp.maximum(temp_on_axis_kev * (1 - rho**2) ** alphat, 1e-8)
 
 
+@jax.jit
 def temp_pedestal_profile_y(
-    rho: np.ndarray,
+    rho: jnp.ndarray,
     radius_plasma_pedestal_temp_norm: float,
     temp_on_axis_kev: float,
     temp_pedestal_kev: float,
     temp_separatrix_kev: float,
     alphat: float,
     tbeta: float,
-) -> np.ndarray:
+) -> jnp.ndarray:
     """Calculate a pedestalised electron temperature profile.
 
     Parameters
@@ -698,19 +637,21 @@ def temp_pedestal_profile_y(
     :
         A new array of electron temperature at each ρ position [keV].
     """  # noqa: RUF002
-    profile_y = np.zeros(rho.shape)
-    rho_index = rho <= radius_plasma_pedestal_temp_norm
-    profile_y[rho_index] = (
-        temp_pedestal_kev
-        + (temp_on_axis_kev - temp_pedestal_kev)
-        * (1 - (rho[rho_index] / radius_plasma_pedestal_temp_norm) ** tbeta) ** alphat
+    return jnp.where(
+        rho <= radius_plasma_pedestal_temp_norm,
+        (
+            temp_pedestal_kev
+            + (temp_on_axis_kev - temp_pedestal_kev)
+            * (1 - (rho / radius_plasma_pedestal_temp_norm) ** tbeta) ** alphat
+        ),
+        temp_separatrix_kev
+        + (temp_pedestal_kev - temp_separatrix_kev)
+        * (1 - rho)
+        / (1 - radius_plasma_pedestal_temp_norm),
     )
-    profile_y[~rho_index] = temp_separatrix_kev + (
-        temp_pedestal_kev - temp_separatrix_kev
-    ) * (1 - rho[~rho_index]) / (1 - radius_plasma_pedestal_temp_norm)
-    return profile_y
 
 
+@jax.jit
 def pedestal_temperature_on_axis(
     radius_plasma_pedestal_temp_norm: float,
     temp_pedestal_kev: float,
@@ -766,11 +707,12 @@ def pedestal_temperature_on_axis(
         / (
             6
             * radius_plasma_pedestal_temp_norm**2
-            * sp.special.beta(1 + alphat, 2 / tbeta)
+            * jsp.special.beta(1 + alphat, 2 / tbeta)
         )
     )
 
 
+@jax.jit
 def parabolic_temperature_on_axis(temp_vol_avg_kev: float, alphat: float) -> float:
     """Calculate the core on-axis temperature (T₀) of a parabolic profile.
 
@@ -816,7 +758,7 @@ class ElectronTemperatureProfile(Profile):
 
     def calculate_profile_y(
         self,
-        rho: np.ndarray,
+        rho: jnp.ndarray,
         radius_plasma_pedestal_temp_norm: float,
         temp_on_axis_kev: float,
         temp_pedestal_kev: float,
@@ -865,7 +807,7 @@ class ElectronTemperatureProfile(Profile):
             )
 
         # Written in place so that the values remain visible before the check below.
-        self.profile_y[...] = temp_pedestal_profile_y(
+        self.profile_y = temp_pedestal_profile_y(
             rho,
             radius_plasma_pedestal_temp_norm,
             temp_on_axis_kev,
@@ -941,8 +883,9 @@ class ElectronTemperatureProfile(Profile):
         self.data.physics.temp_plasma_electron_on_axis_kev = temp_on_axis
 
 
+@jax.jit
 def calculate_vol_avg_of_profile(
-    profile_x: np.ndarray, profile_y: np.ndarray, profile_dx: float | None = None
+    profile_x: jnp.ndarray, profile_y: jnp.ndarray, profile_dx: float | None = None
 ) -> float:
     """Calculate the volume averaged value (⟨profile_y⟩) of a radially normalised
     profile.
@@ -975,25 +918,16 @@ def calculate_vol_avg_of_profile(
 
 
     """
-    if profile_x.ndim != 1:
-        raise ValueError("profile_x must be a 1D array.")
+    _check_profilex(profile_x)
 
-    if profile_x.size < 2:
-        raise ValueError("profile_x must contain at least 2 points.")
-
-    if not np.isclose(profile_x[0], 0.0) or not np.isclose(profile_x[-1], 1.0):
-        raise ValueError("profile_x must span from 0 to 1.")
-
-    if np.any(np.diff(profile_x) <= 0):
-        raise ValueError("profile_x must be strictly increasing.")
-
-    return 2.0 * sp.integrate.simpson(
+    return 2.0 * quadax.simpson(
         profile_y * profile_x,
         x=profile_x,
         dx=profile_dx if profile_dx is not None else profile_x[1] - profile_x[0],
     )
 
 
+@jax.jit
 def scale_ion_temperature(
     f_temp_plasma_ion_electron: float, temp_electron_kev: float
 ) -> float:
@@ -1014,9 +948,10 @@ def scale_ion_temperature(
     return f_temp_plasma_ion_electron * temp_electron_kev
 
 
+@jax.jit
 def ion_temperature_profile_y(
-    electron_profile_y: np.ndarray, f_temp_plasma_ion_electron: float
-) -> np.ndarray:
+    electron_profile_y: jnp.ndarray, f_temp_plasma_ion_electron: float
+) -> jnp.ndarray:
     """Scale an electron temperature profile to the ion temperature profile.
 
     Parameters
@@ -1083,12 +1018,13 @@ class IonTemperatureProfile(Profile):
         )
 
 
+@jax.jit
 def calculate_profile_shell_contributions(
-    profile_x: np.ndarray,
-    profile_y: np.ndarray,
+    profile_x: jnp.ndarray,
+    profile_y: jnp.ndarray,
     vol_plasma: float,
     profile_dx: float | None = None,
-) -> np.ndarray:
+) -> jnp.ndarray:
     """Calculates the local absolute contributions of a per volume density profile given
     in units of [/m³] and in normalised radial units.
 
@@ -1108,7 +1044,7 @@ def calculate_profile_shell_contributions(
 
     Returns
     -------
-    np.ndarray :
+    jnp.ndarray :
         The local absolute contributions of each radial shell to the total quantity
         within the plasma volume.
 
@@ -1124,17 +1060,7 @@ def calculate_profile_shell_contributions(
     radial normalisation of the profile.
 
     """
-    if profile_x.ndim != 1:
-        raise ValueError("profile_x must be a 1D array.")
-
-    if profile_x.size < 2:
-        raise ValueError("profile_x must contain at least 2 points.")
-
-    if not np.isclose(profile_x[0], 0.0) or not np.isclose(profile_x[-1], 1.0):
-        raise ValueError("profile_x must span from 0 to 1.")
-
-    if np.any(np.diff(profile_x) <= 0):
-        raise ValueError("profile_x must be strictly increasing.")
+    _check_profilex(profile_x)
 
     return (
         2.0
@@ -1143,3 +1069,46 @@ def calculate_profile_shell_contributions(
         * profile_x
         * (profile_dx if profile_dx is not None else profile_x[1] - profile_x[0])
     )
+
+
+@jax.jit
+def _check_profilex(profile_x):
+    lax.cond(
+        jnp.ndim(profile_x) != 1,
+        lambda: jax.debug.callback(_raise_profilex_not_1d),
+        lambda: None,
+    )
+
+    lax.cond(
+        profile_x.size < 2,
+        lambda: jax.debug.callback(_raise_profilex_lt_2),
+        lambda: None,
+    )
+
+    lax.cond(
+        ~jnp.isclose(jnp.min(profile_x), 0.0) | ~jnp.isclose(jnp.max(profile_x), 1.0),
+        lambda: jax.debug.callback(_raise_profilex_range),
+        lambda: None,
+    )
+
+    lax.cond(
+        jnp.any(jnp.diff(profile_x) <= 0),
+        lambda: jax.debug.callback(_raise_profilex_increasing),
+        lambda: None,
+    )
+
+
+def _raise_profilex_not_1d():
+    raise ValueError("profile_x must be a 1D array.")
+
+
+def _raise_profilex_lt_2():
+    raise ValueError("profile_x must contain at least 2 points.")
+
+
+def _raise_profilex_range():
+    raise ValueError("profile_x must span from 0 to 1.")
+
+
+def _raise_profilex_increasing():
+    raise ValueError("profile_x must be strictly increasing.")

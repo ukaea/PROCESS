@@ -3,8 +3,8 @@ from typing import Any, NamedTuple
 import numpy as np
 import pytest
 
+from process.models.physics import profiles
 from process.models.physics.plasma_profiles import PlasmaProfile
-from process.models.physics.profiles import calculate_profile_shell_contributions
 
 
 @pytest.fixture
@@ -73,7 +73,7 @@ def test_calculate_pedestal_profile_on_axis_density(
     nsep = 3.4294618459618943e19
     nav = 7.4321e19
     alphan = 1.0
-    assert neprofile.calculate_pedestal_profile_on_axis_density(
+    assert profiles.pedestal_density_on_axis(
         radius_plasma_pedestal_density_norm=radius_plasma_pedestal_density_norm,
         nd_pedestal=nped,
         nd_separatrix=nsep,
@@ -87,7 +87,7 @@ def test_calculate_profile_shell_contributions():
     profile_y = np.full(profile_x.size, 4.0)
     vol_plasma = 10.0
 
-    contributions = calculate_profile_shell_contributions(
+    contributions = profiles.calculate_profile_shell_contributions(
         profile_x=profile_x, profile_y=profile_y, vol_plasma=vol_plasma
     )
 
