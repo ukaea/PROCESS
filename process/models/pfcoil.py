@@ -5503,72 +5503,60 @@ def calculate_b_field_at_point(
     d3 = 0.04069697526
     d4 = 0.00526449639
 
-    n_current_loops = len(r_current_loop)
+    d = (r_test_point + r_current_loop) ** 2 + (z_test_point - z_current_loop) ** 2
+    s = 4.0 * r_test_point * r_current_loop / d
 
-    ind_mutual_array = np.empty((n_current_loops,))
-    b_test_point_radial = 0
-    b_test_point_vertical = 0
-    web_test_point_poloidal = 0
+    # Kludge: avoid s >= 1.0, a goes inf
+    s = np.minimum(s, 0.999999)
 
-    for i in range(n_current_loops):
-        d = (r_test_point + r_current_loop[i]) ** 2 + (
-            z_test_point - z_current_loop[i]
-        ) ** 2
-        s = 4.0 * r_test_point * r_current_loop[i] / d
+    t = 1.0 - s
+    a = np.log(1.0 / t)
 
-        # Kludge: avoid s >= 1.0, a goes inf
-        s = min(s, 0.999999)
+    dz = z_test_point - z_current_loop
+    zs = dz**2
+    dr = r_test_point - r_current_loop
+    sd = np.sqrt(d)
 
-        t = 1.0 - s
-        a = np.log(1.0 / t)
+    dr = np.where(dr == 0.0, 1e-6, dr)  # noqa: RUF069
 
-        dz = z_test_point - z_current_loop[i]
-        zs = dz**2
-        dr = r_test_point - r_current_loop[i]
-        sd = np.sqrt(d)
+    #  Evaluation of elliptic integrals
 
-        if dr == 0.0:  # noqa: RUF069
-            # Kludge to avoid NaNs
-            dr = 1e-6
+    xk = (
+        a0
+        + t * (a1 + t * (a2 + t * (a3 + a4 * t)))
+        + a * (b0 + t * (b1 + t * (b2 + t * (b3 + b4 * t))))
+    )
+    xe = (
+        1.0
+        + t * (c1 + t * (c2 + t * (c3 + c4 * t)))
+        + a * t * (d1 + t * (d2 + t * (d3 + d4 * t)))
+    )
 
-        #  Evaluation of elliptic integrals
+    #  Mutual inductances
 
-        xk = (
-            a0
-            + t * (a1 + t * (a2 + t * (a3 + a4 * t)))
-            + a * (b0 + t * (b1 + t * (b2 + t * (b3 + b4 * t))))
-        )
-        xe = (
-            1.0
-            + t * (c1 + t * (c2 + t * (c3 + c4 * t)))
-            + a * t * (d1 + t * (d2 + t * (d3 + d4 * t)))
-        )
+    ind_mutual_array = 0.5 * constants.RMU0 * sd * ((2.0 - s) * xk - 2.0 * xe)
 
-        #  Mutual inductances
+    #  Radial, vertical fields
 
-        ind_mutual_array[i] = 0.5 * constants.RMU0 * sd * ((2.0 - s) * xk - 2.0 * xe)
+    brx = (
+        constants.RMU0
+        * c_current_loop
+        * dz
+        / (2 * np.pi * r_test_point * sd)
+        * (-xk + (r_current_loop**2 + r_test_point**2 + zs) / (dr**2 + zs) * xe)
+    )
+    bzx = (
+        constants.RMU0
+        * c_current_loop
+        / (2 * np.pi * sd)
+        * (xk + (r_current_loop**2 - r_test_point**2 - zs) / (dr**2 + zs) * xe)
+    )
 
-        #  Radial, vertical fields
+    #  Sum fields, flux
 
-        brx = (
-            constants.RMU0
-            * c_current_loop[i]
-            * dz
-            / (2 * np.pi * r_test_point * sd)
-            * (-xk + (r_current_loop[i] ** 2 + r_test_point**2 + zs) / (dr**2 + zs) * xe)
-        )
-        bzx = (
-            constants.RMU0
-            * c_current_loop[i]
-            / (2 * np.pi * sd)
-            * (xk + (r_current_loop[i] ** 2 - r_test_point**2 - zs) / (dr**2 + zs) * xe)
-        )
-
-        #  Sum fields, flux
-
-        b_test_point_radial += brx
-        b_test_point_vertical += bzx
-        web_test_point_poloidal += ind_mutual_array[i] * c_current_loop[i]
+    b_test_point_radial = np.sum(brx)
+    b_test_point_vertical = np.sum(bzx)
+    web_test_point_poloidal = np.sum(ind_mutual_array * c_current_loop)
 
     return (
         ind_mutual_array,
