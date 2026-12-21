@@ -2,7 +2,6 @@
 
 import logging
 
-import numba
 import numpy as np
 
 from process.core import constants
@@ -14,7 +13,6 @@ logger = logging.getLogger(__name__)
 EPS = np.finfo(1.0).eps
 
 
-@numba.njit(cache=True)
 def _cpost(
     r_tf_inboard_in,
     r_tf_inboard_out,

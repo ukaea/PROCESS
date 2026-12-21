@@ -6,8 +6,11 @@ including electron density and temperature profiles.
 
 import logging
 
-import numpy as np
-import scipy as sp
+import jax
+import jax.numpy as jnp
+import jax.scipy as jsp
+import quadax
+from jax import lax
 
 from process.core import constants
 from process.core.exceptions import ProcessValueError
@@ -407,6 +410,7 @@ class PlasmaProfile(Model):
             )
 
 
+@jax.jit
 def _parabolic_temperature_gradient_extrema(
     alphat: float, temp_plasma_electron_on_axis_kev: float
 ) -> tuple[float, float, float]:
@@ -431,37 +435,34 @@ def _parabolic_temperature_gradient_extrema(
     ProcessValueError
         If alphat is not positive.
     """
-    if alphat > 1.0:
-        # Rho (normalized radius), where temperature derivative is largest
-        rho_te_max = 1.0 / np.sqrt(-1.0 + 2.0 * alphat)
-        dtdrho_max = (
-            -(2.0**alphat)
-            * (-1.0 + alphat) ** (-1.0 + alphat)
-            * alphat
-            * (-1.0 + 2.0 * alphat) ** (0.5 - alphat)
-            * temp_plasma_electron_on_axis_kev
-        )
-        te_max = temp_plasma_electron_on_axis_kev * (1 - rho_te_max**2) ** alphat
+    lax.cond(
+        alphat <= 0.0, lambda a: _negative_error("alphat", a), lambda _: None, alphat
+    )
 
-    elif alphat <= 1.0 and alphat > 0.0:
-        # This makes the profiles very 'boxy'
-        # The gradient diverges here at the edge so define some 'wrong' value of
-        # 0.9 to approximate the gradient
-        rho_te_max = 0.9
-        dtdrho_max = (
-            -2.0
-            * alphat
-            * rho_te_max
-            * (1 - rho_te_max**2) ** (-1.0 + alphat)
-            * temp_plasma_electron_on_axis_kev
-        )
-        te_max = temp_plasma_electron_on_axis_kev * (1 - rho_te_max**2) ** alphat
-    else:
-        raise ProcessValueError(f"alphat is negative: {alphat}")
+    # alphat < 1 makes the profiles very 'boxy'
+    # The gradient diverges here at the edge so define some 'wrong' value of
+    # 0.9 to approximate the gradient
+    # Rho (normalized radius), where temperature derivative is largest
+    rho_te_max = lax.cond(
+        alphat > 1.0, lambda a: 1.0 / jnp.sqrt(-1.0 + 2.0 * a), lambda _: 0.9, alphat
+    )
+    dtdrho_max = lax.cond(
+        alphat > 1.0,
+        lambda a, t, _: (
+            -(2.0**a) * (-1.0 + a) ** (-1.0 + a) * a * (-1.0 + 2.0 * a) ** (0.5 - a) * t
+        ),
+        lambda a, t, r: -2.0 * a * r * (1 - r**2) ** (-1.0 + a) * t,
+        alphat,
+        temp_plasma_electron_on_axis_kev,
+        rho_te_max,
+    )
+
+    te_max = temp_plasma_electron_on_axis_kev * (1 - rho_te_max**2) ** alphat
 
     return rho_te_max, dtdrho_max, te_max
 
 
+@jax.jit
 def _parabolic_density_gradient_extrema(
     alphan: float, nd_plasma_electron_on_axis: float
 ) -> tuple[float, float, float]:
@@ -486,36 +487,34 @@ def _parabolic_density_gradient_extrema(
     ProcessValueError
         If alphan is not positive.
     """
-    if alphan > 1.0:
-        rho_ne_max = 1.0 / np.sqrt(-1.0 + 2.0 * alphan)
-        dndrho_max = (
-            -(2.0**alphan)
-            * (-1.0 + alphan) ** (-1.0 + alphan)
-            * alphan
-            * (-1.0 + 2.0 * alphan) ** (0.5 - alphan)
-            * nd_plasma_electron_on_axis
-        )
-        ne_max = nd_plasma_electron_on_axis * (1 - rho_ne_max**2) ** alphan
-    elif alphan <= 1.0 and alphan > 0.0:
-        # This makes the profiles very 'boxy'
-        # The gradient diverges here at the edge so define some 'wrong' value of
-        # 0.9
-        # to approximate the gradient
-        rho_ne_max = 0.9
-        dndrho_max = (
-            -2.0
-            * alphan
-            * rho_ne_max
-            * (1 - rho_ne_max**2) ** (-1.0 + alphan)
-            * nd_plasma_electron_on_axis
-        )
-        ne_max = nd_plasma_electron_on_axis * (1 - rho_ne_max**2) ** alphan
-    else:
-        raise ProcessValueError(f"alphan is negative: {alphan}")
+    lax.cond(
+        alphan <= 0.0, lambda a: _negative_error("alphan", a), lambda _: None, alphan
+    )
+
+    # alphan <= 1 makes the profiles very 'boxy'
+    # The gradient diverges here at the edge so define some 'wrong' value of
+    # 0.9 to approximate the gradient
+    rho_ne_max = lax.cond(
+        alphan > 1.0, lambda a: 1.0 / jnp.sqrt(-1.0 + 2.0 * a), lambda _: 0.9, alphan
+    )
+
+    dndrho_max = lax.cond(
+        alphan > 1.0,
+        lambda a, n, _: (
+            -(2.0**a) * (-1.0 + a) ** (-1.0 + a) * a * (-1.0 + 2.0 * a) ** (0.5 - a) * n
+        ),
+        lambda a, n, r: -2.0 * a * r * (1 - r**2) ** (-1.0 + a) * n,
+        alphan,
+        nd_plasma_electron_on_axis,
+        rho_ne_max,
+    )
+
+    ne_max = nd_plasma_electron_on_axis * (1 - rho_ne_max**2) ** alphan
 
     return rho_ne_max, dndrho_max, ne_max
 
 
+@jax.jit
 def _normalised_gradient_length(
     dydrho_max: float, rminor: float, rho_max: float, y_max: float
 ) -> float:
@@ -540,8 +539,9 @@ def _normalised_gradient_length(
     return -dydrho_max * rminor * rho_max / y_max
 
 
+@jax.jit
 def _density_weighted_temperature_kev(
-    rho: np.ndarray, dens: np.ndarray, temp: np.ndarray, drho: float
+    rho: jnp.ndarray, dens: jnp.ndarray, temp: jnp.ndarray, drho: float
 ) -> float:
     """Density-weighted electron temperature from integrated profiles.
 
@@ -550,11 +550,11 @@ def _density_weighted_temperature_kev(
 
     Parameters
     ----------
-    rho : np.ndarray
+    rho : jnp.ndarray
         Normalised radius grid [dimensionless].
-    dens : np.ndarray
+    dens : jnp.ndarray
         Electron density profile [m^-3].
-    temp : np.ndarray
+    temp : jnp.ndarray
         Electron temperature profile [keV].
     drho : float
         Grid spacing in normalised radius [dimensionless].
@@ -564,15 +564,13 @@ def _density_weighted_temperature_kev(
     float
         Density-weighted electron temperature [keV].
     """
-    arg1 = rho * dens * temp
-    arg2 = rho * dens
-
-    integ1 = sp.integrate.simpson(arg1, x=rho, dx=drho)
-    integ2 = sp.integrate.simpson(arg2, x=rho, dx=drho)
+    integ1 = quadax.simpson(rho * dens * temp, x=rho, dx=drho)
+    integ2 = quadax.simpson(rho * dens, x=rho, dx=drho)
 
     return integ1 / integ2
 
 
+@jax.jit
 def _density_weighted_ion_temperature_kev(
     temp_plasma_ion_vol_avg_kev: float,
     temp_plasma_electron_vol_avg_kev: float,
@@ -601,6 +599,7 @@ def _density_weighted_ion_temperature_kev(
     )
 
 
+@jax.jit
 def _ion_vol_avg_temperature_kev(
     f_temp_plasma_ion_electron: float,
     temp_plasma_electron_vol_avg_kev: float,
@@ -624,11 +623,17 @@ def _ion_vol_avg_temperature_kev(
     float
         Volume-averaged ion temperature [keV].
     """
-    if f_temp_plasma_ion_electron > 0.0:
-        return f_temp_plasma_ion_electron * temp_plasma_electron_vol_avg_kev
-    return temp_plasma_ion_vol_avg_kev
+    return lax.cond(
+        f_temp_plasma_ion_electron > 0.0,
+        lambda f, te, _: f * te,
+        lambda _f, _te, ti: ti,
+        f_temp_plasma_ion_electron,
+        temp_plasma_electron_vol_avg_kev,
+        temp_plasma_ion_vol_avg_kev,
+    )
 
 
+@jax.jit
 def _temperature_ratio(numerator_kev: float, denominator_kev: float) -> float:
     """Ratio of two temperatures (dimensionless).
 
@@ -647,6 +652,7 @@ def _temperature_ratio(numerator_kev: float, denominator_kev: float) -> float:
     return numerator_kev / denominator_kev
 
 
+@jax.jit
 def _scrape_off_density_ratio(
     nd_plasma_separatrix_electron: float, nd_plasma_electrons_vol_avg: float
 ) -> float:
@@ -664,9 +670,10 @@ def _scrape_off_density_ratio(
     float
         prn1, the floored density ratio [dimensionless].
     """
-    return max(0.01, nd_plasma_separatrix_electron / nd_plasma_electrons_vol_avg)
+    return jnp.maximum(0.01, nd_plasma_separatrix_electron / nd_plasma_electrons_vol_avg)
 
 
+@jax.jit
 def _thermal_pressure_on_axis_pa(
     nd_plasma_electron_on_axis: float,
     temp_plasma_electron_on_axis_kev: float,
@@ -697,48 +704,50 @@ def _thermal_pressure_on_axis_pa(
     ) * constants.KILOELECTRON_VOLT
 
 
+@jax.jit
 def _electron_pressure_profile_pa(
-    ne_profile_y: np.ndarray, te_profile_y: np.ndarray
-) -> np.ndarray:
+    ne_profile_y: jnp.ndarray, te_profile_y: jnp.ndarray
+) -> jnp.ndarray:
     """Electron pressure profile, p_e(rho) = n_e(rho) * T_e(rho).
 
     Parameters
     ----------
-    ne_profile_y : np.ndarray
+    ne_profile_y : jnp.ndarray
         Electron density profile [m^-3].
-    te_profile_y : np.ndarray
+    te_profile_y : jnp.ndarray
         Electron temperature profile [keV].
 
     Returns
     -------
-    np.ndarray
+    jnp.ndarray
         Electron pressure profile [Pa].
     """
     return ne_profile_y * (te_profile_y * constants.KILOELECTRON_VOLT)
 
 
+@jax.jit
 def _ion_pressure_profile_pa(
     nd_ions_vol_avg: float,
-    ne_profile_y: np.ndarray,
+    ne_profile_y: jnp.ndarray,
     nd_plasma_electrons_vol_avg: float,
-    ti_profile_y: np.ndarray,
-) -> np.ndarray:
+    ti_profile_y: jnp.ndarray,
+) -> jnp.ndarray:
     """Ion pressure profile for a given ion species, scaled by the electron profile.
 
     Parameters
     ----------
     nd_ions_vol_avg : float
         Volume-averaged density of the ion species [m^-3].
-    ne_profile_y : np.ndarray
+    ne_profile_y : jnp.ndarray
         Electron density profile [m^-3].
     nd_plasma_electrons_vol_avg : float
         Volume-averaged electron density [m^-3].
-    ti_profile_y : np.ndarray
+    ti_profile_y : jnp.ndarray
         Ion temperature profile [keV].
 
     Returns
     -------
-    np.ndarray
+    jnp.ndarray
         Ion pressure profile of the species [Pa].
     """
     return (nd_ions_vol_avg * (ne_profile_y / nd_plasma_electrons_vol_avg)) * (
@@ -746,29 +755,31 @@ def _ion_pressure_profile_pa(
     )
 
 
+@jax.jit
 def _total_thermal_pressure_profile_pa(
-    pres_electron_profile_pa: np.ndarray, pres_ion_total_profile_pa: np.ndarray
-) -> np.ndarray:
+    pres_electron_profile_pa: jnp.ndarray, pres_ion_total_profile_pa: jnp.ndarray
+) -> jnp.ndarray:
     """Total thermal pressure profile, electron plus total ion.
 
     Parameters
     ----------
-    pres_electron_profile_pa : np.ndarray
+    pres_electron_profile_pa : jnp.ndarray
         Electron pressure profile [Pa].
-    pres_ion_total_profile_pa : np.ndarray
+    pres_ion_total_profile_pa : jnp.ndarray
         Total ion pressure profile [Pa].
 
     Returns
     -------
-    np.ndarray
+    jnp.ndarray
         Total thermal pressure profile [Pa].
     """
     return pres_electron_profile_pa + pres_ion_total_profile_pa
 
 
+@jax.jit
 def _pedestal_and_separatrix_pressures_pa(
-    rho: np.ndarray,
-    pres_thermal_total_profile_pa: np.ndarray,
+    rho: jnp.ndarray,
+    pres_thermal_total_profile_pa: jnp.ndarray,
     radius_plasma_pedestal_temp_norm: float,
     radius_plasma_pedestal_density_norm: float,
 ) -> tuple[float, float]:
@@ -780,9 +791,9 @@ def _pedestal_and_separatrix_pressures_pa(
 
     Parameters
     ----------
-    rho : np.ndarray
+    rho : jnp.ndarray
         Normalised radius grid [dimensionless].
-    pres_thermal_total_profile_pa : np.ndarray
+    pres_thermal_total_profile_pa : jnp.ndarray
         Total thermal pressure profile [Pa].
     radius_plasma_pedestal_temp_norm : float
         Normalised pedestal radius for temperature [dimensionless].
@@ -794,16 +805,17 @@ def _pedestal_and_separatrix_pressures_pa(
     tuple[float, float]
         (pres_plasma_pedestal_thermal, pres_plasma_separatrix_thermal) [Pa].
     """
-    pedestal_rho = min(
+    pedestal_rho = jnp.minimum(
         radius_plasma_pedestal_temp_norm, radius_plasma_pedestal_density_norm
     )
-    closest_idx = np.argmin(np.abs(rho - pedestal_rho))
+    closest_idx = jnp.argmin(jnp.abs(rho - pedestal_rho))
     return (
         pres_thermal_total_profile_pa[closest_idx],
         pres_thermal_total_profile_pa[-1],
     )
 
 
+@jax.jit
 def _pressure_profile_index(alphan: float, alphat: float) -> float:
     """Pressure profile index, alphap = alphan + alphat.
 
@@ -822,6 +834,7 @@ def _pressure_profile_index(alphan: float, alphat: float) -> float:
     return alphan + alphat
 
 
+@jax.jit
 def _thermal_pressure_vol_avg_pa(
     nd_plasma_electrons_vol_avg: float,
     temp_plasma_electron_density_weighted_kev: float,
@@ -852,6 +865,7 @@ def _thermal_pressure_vol_avg_pa(
     ) * constants.KILOELECTRON_VOLT
 
 
+@jax.jit
 def _pressure_ratio(pres_on_axis_pa: float, pres_vol_avg_pa: float) -> float:
     """Ratio of central to volume-averaged thermal pressure (dimensionless).
 
@@ -870,6 +884,7 @@ def _pressure_ratio(pres_on_axis_pa: float, pres_vol_avg_pa: float) -> float:
     return pres_on_axis_pa / pres_vol_avg_pa
 
 
+@jax.jit
 def _current_density_on_axis_am2(
     plasma_current: float, alphaj: float, a_plasma_poloidal: float
 ) -> float:
@@ -889,9 +904,10 @@ def _current_density_on_axis_am2(
     float
         Central plasma current density [A/m^2].
     """
-    return (plasma_current) * 2 / (sp.special.beta(0.5, alphaj + 1) * a_plasma_poloidal)
+    return (plasma_current) * 2 / (jsp.special.beta(0.5, alphaj + 1) * a_plasma_poloidal)
 
 
+@jax.jit
 def _parabolic_density_weighted_temperature_factor(
     alphan: float, alphat: float
 ) -> float:
@@ -913,6 +929,7 @@ def _parabolic_density_weighted_temperature_factor(
     return (1.0 + alphan) * (1.0 + alphat) / (1.0 + alphan + alphat)
 
 
+@jax.jit
 def _parabolic_line_average(vol_avg: float, alpha: float) -> float:
     """Line average of a parabolic profile, integrated over rho from 0 to 1.
 
@@ -931,12 +948,13 @@ def _parabolic_line_average(vol_avg: float, alpha: float) -> float:
     return (
         vol_avg
         * (1.0 + alpha)
-        * (sp.special.gamma(0.5) / 2.0)
-        * sp.special.gamma(alpha + 1.0)
-        / sp.special.gamma(alpha + 1.5)
+        * (jsp.special.gamma(0.5) / 2.0)
+        * jsp.special.gamma(alpha + 1.0)
+        / jsp.special.gamma(alpha + 1.5)
     )
 
 
+@jax.jit
 def _parabolic_density_weighted_temperatures_kev(
     temp_plasma_electron_vol_avg_kev: float,
     temp_plasma_ion_vol_avg_kev: float,
@@ -966,6 +984,7 @@ def _parabolic_density_weighted_temperatures_kev(
     )
 
 
+@jax.jit
 def _parabolic_on_axis_temperatures_kev(
     temp_plasma_electron_vol_avg_kev: float,
     temp_plasma_ion_vol_avg_kev: float,
@@ -993,6 +1012,7 @@ def _parabolic_on_axis_temperatures_kev(
     )
 
 
+@jax.jit
 def _parabolic_on_axis_densities_m3(
     nd_plasma_electrons_vol_avg: float,
     nd_plasma_ions_total_vol_avg: float,
@@ -1018,3 +1038,10 @@ def _parabolic_on_axis_densities_m3(
         nd_plasma_electrons_vol_avg * (1.0 + alphan),
         nd_plasma_ions_total_vol_avg * (1.0 + alphan),
     )
+
+
+def _negative_error(name: str, val: float):
+    def _raise(name: str, val: float):
+        raise ProcessValueError(f"{name} is negative: {val}")
+
+    return jax.debig.callback(_raise, name, val)
