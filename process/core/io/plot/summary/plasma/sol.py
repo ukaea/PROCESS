@@ -11,8 +11,8 @@ from process.core.io.plot.summary.constants import PLASMA_COLOUR
 from process.core.io.plot.summary.plasma.physics import plot_plasma
 from process.data_structure.divertor_variables import DivertorFluxExpansionModel
 from process.data_structure.physics_variables import OutboardSOLPowerDecayLengthModel
+from process.models.physics import scrape_off_layer
 from process.models.physics.exhaust import brunner_divertor_power_splits
-from process.models.physics.scrape_off_layer import ScrapeOffLayer
 
 if TYPE_CHECKING:
     from matplotlib.axes import Axes
@@ -39,16 +39,14 @@ def plot_midplane_near_sol_radial_profile(
         (rmajor + rminor), (rmajor + rminor) + (7 * len_sol_outboard_power_decay), 100
     )
 
-    radial_profile = (
-        ScrapeOffLayer().calculate_outboard_midplane_near_sol_radial_profile(
-            rmajor=rmajor,
-            rminor=rminor,
-            len_plasma_sol_power_decay=len_sol_outboard_power_decay,
-            pflux_plasma_outboard_sol_parallel_mw=mfile.get(
-                "pflux_plasma_outboard_sol_parallel_mw", scan=scan
-            ),
-            r=r,
-        )
+    radial_profile = scrape_off_layer.outboard_midplane_near_sol_radial_profile(
+        rmajor=rmajor,
+        rminor=rminor,
+        len_plasma_sol_power_decay=len_sol_outboard_power_decay,
+        pflux_plasma_outboard_sol_parallel_mw=mfile.get(
+            "pflux_plasma_outboard_sol_parallel_mw", scan=scan
+        ),
+        r=r,
     )
 
     x_ref = rmajor + rminor + len_sol_outboard_power_decay
@@ -99,7 +97,7 @@ def plot_div_lower_outboard_eich_target_profile(axis: Axes, mfile: MFile, scan: 
         200,
     )
 
-    pflux_target_profile = ScrapeOffLayer().calculate_eich_target_heat_flux_profile(
+    pflux_target_profile = scrape_off_layer.eich_target_heat_flux_profile(
         rmajor=rmajor,
         rminor=rminor,
         pflux_plasma_sol_parallel_mw=mfile.get(

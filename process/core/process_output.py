@@ -3,6 +3,7 @@
 from contextlib import suppress
 from pathlib import Path
 
+import jax
 import numpy as np
 
 from process.core import constants
@@ -194,7 +195,7 @@ def ovarre(file, descr: str, varnam: str, value, output_flag: str = ""):
     description = f"{descr:<72}".replace(" ", replacement_character)
     varname = f"{varnam:<30}".replace(" ", replacement_character)
 
-    if isinstance(value, np.ndarray):
+    if isinstance(value, (np.ndarray, jax.Array)):
         value = value.item()
     if isinstance(value, str):
         # try and convert the value to a float

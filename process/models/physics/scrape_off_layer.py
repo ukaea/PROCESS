@@ -263,7 +263,7 @@ def _upstream_sol_outboard_parallel_area(
 
 
 @jax.jit
-def _outboard_midplane_near_sol_radial_profile(
+def outboard_midplane_near_sol_radial_profile(
     rmajor: float,
     rminor: float,
     len_plasma_sol_power_decay: float,
@@ -334,7 +334,7 @@ def _sol_profile_in_plasma_error(r, edge):
 
 
 @jax.jit
-def _eich_target_heat_flux_profile(
+def eich_target_heat_flux_profile(
     rmajor: float,
     rminor: float,
     pflux_plasma_sol_parallel_mw: float,

@@ -23,7 +23,12 @@ from process.data_structure.physics_variables import (
     PlasmaIgnitionModel,
 )
 from process.data_structure.stellarator_variables import StellaratorModel
-from process.models.physics import exhaust, impurity_radiation, plasma_fields
+from process.models.physics import (
+    confinement_time,
+    exhaust,
+    impurity_radiation,
+    plasma_fields,
+)
 from process.models.physics.bootstrap_current import BootstrapCurrentFractionModel
 from process.models.physics.current_drive import (
     CurrentDriveMethodType,
@@ -1891,7 +1896,7 @@ class Physics(Model):
         )
 
         self.data.physics.ntau, self.data.physics.nTtau = (
-            self.confinement.calculate_double_and_triple_product(
+            confinement_time.calculate_double_and_triple_product(
                 nd_plasma_electrons_vol_avg=self.data.physics.nd_plasma_electrons_vol_avg,
                 t_energy_confinement=self.data.physics.t_energy_confinement,
                 temp_plasma_electrons_vol_avg_kev=self.data.physics.temp_plasma_electron_vol_avg_kev,
@@ -6573,7 +6578,7 @@ class DetailedPhysics(Model):
             plasma_coulomb_log_electron_ion=self.data.physics.plasma_coulomb_log_electron_alpha_thermal_vol_avg,
             temp_plasma_electrons_kev=self.data.physics.temp_plasma_electron_vol_avg_kev,
             nd_plasma_electrons=self.data.physics.nd_plasma_electrons_vol_avg,
-            n_charge_ion=2,
+            n_charge_ion=2.0,
         )
 
         self.data.physics.t_plasma_electron_alpha_spitzer_slow_profile = _calculate_spitzer_ion_slowing_down_time(  # noqa: E501
@@ -6581,7 +6586,7 @@ class DetailedPhysics(Model):
             plasma_coulomb_log_electron_ion=self.data.physics.plasma_coulomb_log_electron_alpha_thermal_profile,
             temp_plasma_electrons_kev=self.plasma_profile.teprofile.profile_y,
             nd_plasma_electrons=self.plasma_profile.neprofile.profile_y,
-            n_charge_ion=2,
+            n_charge_ion=2.0,
         )
 
         # ============================

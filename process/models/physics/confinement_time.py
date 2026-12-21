@@ -1197,19 +1197,6 @@ class PlasmaConfinementTime(Model):
             hfact_no_radiation=hfact_no_radiation,
         )
 
-    @staticmethod
-    def calculate_double_and_triple_product(
-        nd_plasma_electrons_vol_avg: float,
-        temp_plasma_electrons_vol_avg_kev: float,
-        t_energy_confinement: float,
-    ) -> tuple[float, float]:
-        """Return the plasma double and triple products."""
-        return calculate_double_and_triple_product(
-            nd_plasma_electrons_vol_avg,
-            temp_plasma_electrons_vol_avg_kev,
-            t_energy_confinement,
-        )
-
     def find_other_h_factors(self, i_confinement_time: int) -> float:
         """Function to find H-factor for the equivalent confinement time in other
         scalings.

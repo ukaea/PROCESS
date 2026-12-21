@@ -16,7 +16,7 @@ from jax import lax
 
 from process.core import constants
 from process.core import process_output as po
-from process.core.exceptions import ProcessValueError
+from process.core.exceptions import ProcessValueError, raise_error_from_jax
 from process.core.model import Model
 
 if TYPE_CHECKING:
@@ -1562,6 +1562,20 @@ class SauterBootstrapCurrentParams:
     "Square root of inverse aspect ratio (√ε) [-]"
 
 
+def _sauter_error(rmajor, rminor, a_plasma_poloidal):
+    def _raise(rmajor, rminor, a_plasma_poloidal):
+        raise ProcessValueError(
+            "Sauter elliptical surfaces require 0 <= r_horizontal < rmajor "
+            "and a finite, positive rmajor",
+            rmajor=rmajor,
+            rminor=rminor,
+            a_plasma_poloidal=a_plasma_poloidal,
+        )
+
+    jax.debug.callback(_raise, rmajor, rminor, a_plasma_poloidal)
+
+
+@jax.jit
 def _sauter_geometry(
     a_plasma_poloidal: float, rminor: float, rmajor: float, roa: jnp.ndarray
 ) -> tuple[float, jnp.ndarray, jnp.ndarray, jnp.ndarray, jnp.ndarray]:
@@ -1572,38 +1586,43 @@ def _sauter_geometry(
     ProcessValueError
         If the plasma geometry cannot describe valid elliptical surfaces.
     """
-    if not jnp.isfinite(a_plasma_poloidal) or a_plasma_poloidal <= 0:
-        raise ProcessValueError(
-            "Sauter elliptical surfaces require a finite, positive plasma area",
-            a_plasma_poloidal=a_plasma_poloidal,
-        )
+    lax.cond(
+        ~jnp.isfinite(a_plasma_poloidal) | (a_plasma_poloidal <= 0),
+        raise_error_from_jax(
+            "Sauter elliptical surfaces require a finite, positive plasma area"
+        ),
+        lambda *_: None,
+        {"a_plasma_poloidal": a_plasma_poloidal},
+    )
+    lax.cond(
+        ~jnp.isfinite(rminor) | (rminor <= 0),
+        raise_error_from_jax(
+            "Sauter elliptical surfaces require a finite, positive minor radius"
+        ),
+        lambda *_: None,
+        {"rminor": rminor},
+    )
 
-    if not jnp.isfinite(rminor) or rminor <= 0:
-        raise ProcessValueError(
-            "Sauter elliptical surfaces require a finite, positive minor radius",
-            rminor=rminor,
-        )
     kappa_effective = a_plasma_poloidal / (jnp.pi * rminor**2)
     r_horizontal = rminor * roa
     # Area-equivalent radius keeps the existing annulus areas and gradients.
     r_area = jnp.sqrt(a_plasma_poloidal / jnp.pi) * roa
 
-    if (
-        not jnp.isfinite(rmajor)
-        or rmajor <= 0
-        or not jnp.isfinite(kappa_effective)
-        or kappa_effective <= 0
-        or not jnp.all(jnp.isfinite(r_horizontal))
-        or jnp.any(r_horizontal < 0)
-        or jnp.any(r_horizontal >= rmajor)
-    ):
-        raise ProcessValueError(
+    lax.cond(
+        ~jnp.isfinite(rmajor)
+        | (rmajor <= 0)
+        | (~jnp.isfinite(kappa_effective))
+        | (kappa_effective <= 0)
+        | (~jnp.all(jnp.isfinite(r_horizontal)))
+        | jnp.any(r_horizontal < 0)
+        | jnp.any(r_horizontal >= rmajor),
+        raise_error_from_jax(
             "Sauter elliptical surfaces require 0 <= r_horizontal < rmajor "
-            "and a finite, positive rmajor",
-            rmajor=rmajor,
-            rminor=rminor,
-            a_plasma_poloidal=a_plasma_poloidal,
-        )
+            "and a finite, positive rmajor"
+        ),
+        lambda *_: None,
+        {"rmajor": rmajor, "rminor": rminor, "a_plasma_poloidal": a_plasma_poloidal},
+    )
 
     # Square root of local aspect ratio
     inverse_aspect = (rminor / rmajor) * roa
@@ -1611,6 +1630,7 @@ def _sauter_geometry(
     return kappa_effective, r_horizontal, r_area, inverse_aspect, sqrt_inverse_aspect
 
 
+@jax.jit
 def _sauter_density_and_charge_profiles(
     nd_plasma_electron_profile: jnp.ndarray,
     temp_plasma_ion_profile_kev: jnp.ndarray,
@@ -1627,7 +1647,7 @@ def _sauter_density_and_charge_profiles(
 
     # Flat effective charge profile assumed
     n_charge_plasma_effective_profile = jnp.full_like(
-        temp_plasma_ion_profile_kev, n_charge_plasma_effective_vol_avg, dtype=float
+        temp_plasma_ion_profile_kev, n_charge_plasma_effective_vol_avg
     )
     return (
         nd_plasma_electron_profile,
@@ -1636,6 +1656,7 @@ def _sauter_density_and_charge_profiles(
     )
 
 
+@jax.jit
 def _sauter_safety_factor(
     roa: jnp.ndarray, q0: float, q95: float, f_plasma_fuel_helium3: float
 ) -> tuple[jnp.ndarray, jnp.ndarray]:
@@ -1647,23 +1668,29 @@ def _sauter_safety_factor(
         If the safety factors or the resulting profile are not positive and finite.
     """
     # Parabolic q profile assumed
-    if not jnp.isfinite(q0) or q0 <= 0 or not jnp.isfinite(q95) or q95 <= 0:
-        raise ProcessValueError(
-            "Sauter safety factors q0 and q95 must be positive and finite",
-            q0=q0,
-            q95=q95,
-        )
+    lax.cond(
+        ~jnp.isfinite(q0) | (q0 <= 0) | ~jnp.isfinite(q95) | (q95 <= 0),
+        raise_error_from_jax(
+            "Sauter safety factors q0 and q95 must be positive and finite"
+        ),
+        lambda *_: None,
+        {"q0": q0, "q95": q95},
+    )
     q_profile = q0 + (q95 - q0) * roa**2
-    if not jnp.all(jnp.isfinite(q_profile)) or jnp.any(q_profile <= 0):
-        raise ProcessValueError(
-            "Sauter safety factor profile must be positive and finite", q0=q0, q95=q95
-        )
+
+    lax.cond(
+        ~jnp.all(jnp.isfinite(q_profile)) | jnp.any(q_profile <= 0),
+        raise_error_from_jax("Sauter safety factor profile must be positive and finite"),
+        lambda *_: None,
+        {"q0": q0, "q95": q95},
+    )
     inverse_q = 1 / q_profile
     # Create new array of average main ion charge
     zmain = jnp.full_like(inverse_q, 1.0 + f_plasma_fuel_helium3)
     return inverse_q, zmain
 
 
+@jax.jit
 def _sauter_annulus_gradients(
     nd_plasma_electron_profile: jnp.ndarray,
     temp_plasma_electron_profile_kev: jnp.ndarray,
@@ -1693,6 +1720,7 @@ def _sauter_annulus_gradients(
     return radial_elements, da, dlogte_dr_area, dlogti_dr_area, dlogne_dr_area
 
 
+@jax.jit
 def _sauter_annulus_pressures(
     radial_elements: jnp.ndarray,
     previous: jnp.ndarray,
@@ -1725,6 +1753,7 @@ def _sauter_annulus_pressures(
     return pressure_electron, pressure_ion, pressure_total
 
 
+@jax.jit
 def _integrate_sauter_current(
     *,
     radial_elements: jnp.ndarray,
@@ -1880,6 +1909,12 @@ def _trapped_particle_sauter_2016(triang: float, eps: jnp.ndarray) -> jnp.ndarra
     )
 
 
+@jax.jit
+def _sauter_input_invalid(inp):
+    return ~jnp.all(jnp.isfinite(inp) & (inp > 0))
+
+
+@jax.jit
 def _electron_collisionality_sauter(
     radial_elements: jnp.ndarray,
     rmajor: float,
@@ -1937,20 +1972,20 @@ def _electron_collisionality_sauter(
     ne_si = nd_plasma_electron_profile[selected]
     temp_plasma_electron_profile_ev = temp_plasma_electron_profile_kev[selected] * 1.0e3
     inverse_q_selected = inverse_q[selected]
-    if not all(
-        jnp.all(jnp.isfinite(value) & (value > 0))
-        for value in (
-            ne_si,
-            temp_plasma_electron_profile_ev,
-            inverse_q_selected,
-            n_charge_plasma_effective[selected],
-            sqrt_inverse_aspect[selected],
-            rmajor,
-        )
-    ):
-        raise ProcessValueError(
+
+    lax.cond(
+        _sauter_input_invalid(ne_si)
+        | _sauter_input_invalid(temp_plasma_electron_profile_ev)
+        | _sauter_input_invalid(inverse_q_selected)
+        | _sauter_input_invalid(rmajor)
+        | _sauter_input_invalid(n_charge_plasma_effective[selected])
+        | _sauter_input_invalid(sqrt_inverse_aspect[selected]),
+        raise_error_from_jax(
             "Sauter electron collisionality inputs must be positive and finite."
-        )
+        ),
+        lambda: None,
+    )
+
     # Electron-electron Coulomb logarithm given by Equation 18d in reference [1]
     log_lambda_e = 31.3 - jnp.log(jnp.sqrt(ne_si) / temp_plasma_electron_profile_ev)
     return (
@@ -1967,6 +2002,7 @@ def _electron_collisionality_sauter(
     )
 
 
+@jax.jit
 def _ion_collisionality_sauter(
     radial_elements: jnp.ndarray,
     rmajor: float,
@@ -2025,20 +2061,18 @@ def _ion_collisionality_sauter(
     temp_plasma_ion_profile_ev = temp_plasma_ion_profile_kev[selected] * 1.0e3
     zion_selected = n_charge_main_ion[selected]
     inverse_q_selected = inverse_q[selected]
-    if not all(
-        jnp.all(jnp.isfinite(value) & (value > 0))
-        for value in (
-            ni_si,
-            temp_plasma_ion_profile_ev,
-            zion_selected,
-            inverse_q_selected,
-            sqrt_inverse_aspect[selected],
-            rmajor,
-        )
-    ):
-        raise ProcessValueError(
+    lax.cond(
+        _sauter_input_invalid(ni_si)
+        | _sauter_input_invalid(temp_plasma_ion_profile_ev)
+        | _sauter_input_invalid(zion_selected)
+        | _sauter_input_invalid(inverse_q_selected)
+        | _sauter_input_invalid(rmajor)
+        | _sauter_input_invalid(sqrt_inverse_aspect[selected]),
+        raise_error_from_jax(
             "Sauter ion collisionality inputs must be positive and finite."
-        )
+        ),
+        lambda: None,
+    )
     # Calculate the ion-ion Coulomb logarithm. Given by Equation 18e in
     # reference [1].
     log_lambda_ii = 30.0 - jnp.log(
@@ -2058,6 +2092,7 @@ def _ion_collisionality_sauter(
     )
 
 
+@jax.jit
 def _calculate_l31_coefficient(
     radial_elements: jnp.ndarray,
     f_trapped_particles: jnp.ndarray,
@@ -2095,6 +2130,7 @@ def _calculate_l31_coefficient(
     return _calculate_f_31_factor(n_charge_plasma_effective=charge_profile, x=f31_teff)
 
 
+@jax.jit
 def _calculate_l32_coefficient(
     radial_elements: jnp.ndarray,
     f_trapped_particles: jnp.ndarray,
@@ -2148,6 +2184,7 @@ def _calculate_l32_coefficient(
     return big_f32ee_teff + big_f32ei_teff
 
 
+@jax.jit
 def _calculate_l34_coefficient(
     radial_elements: jnp.ndarray,
     f_trapped_particles: jnp.ndarray,
@@ -2185,6 +2222,7 @@ def _calculate_l34_coefficient(
     return _calculate_f_31_factor(n_charge_plasma_effective=charge_profile, x=f34_teff)
 
 
+@jax.jit
 def _calculate_f_teff_31_coefficient(
     f_trapped_particles: float | jnp.ndarray,
     normalised_electron_collisionality: float | jnp.ndarray,
@@ -2231,6 +2269,7 @@ def _calculate_f_teff_31_coefficient(
     )
 
 
+@jax.jit
 def _calculate_f_teff_32ee_coefficient(
     f_trapped_particles: float | jnp.ndarray,
     normalised_electron_collisionality: float | jnp.ndarray,
@@ -2281,6 +2320,7 @@ def _calculate_f_teff_32ee_coefficient(
     )
 
 
+@jax.jit
 def _calculate_f_teff_32ei_coefficient(
     f_trapped_particles: float | jnp.ndarray,
     normalised_electron_collisionality: float | jnp.ndarray,
@@ -2331,6 +2371,7 @@ def _calculate_f_teff_32ei_coefficient(
     )
 
 
+@jax.jit
 def _calculate_f_teff_34_coefficient(
     f_trapped_particles: float | jnp.ndarray,
     normalised_electron_collisionality: float | jnp.ndarray,
@@ -2380,6 +2421,7 @@ def _calculate_f_teff_34_coefficient(
     )
 
 
+@jax.jit
 def _calculate_alpha_0_coefficient(
     f_trapped_particles: float | jnp.ndarray,
 ) -> float | jnp.ndarray:
@@ -2413,6 +2455,7 @@ def _calculate_alpha_0_coefficient(
     )
 
 
+@jax.jit
 def _calculate_alpha_coefficient(
     alpha_0: float | jnp.ndarray,
     f_trapped_particles: float | jnp.ndarray,
@@ -2466,6 +2509,7 @@ def _calculate_alpha_coefficient(
     ) / (1.0 + (0.15 * normalised_ion_collisionality**2 * f_trapped_particles**6))
 
 
+@jax.jit
 def _calculate_f_32_ei_factor(
     n_charge_plasma_effective: float | jnp.ndarray, y: float | jnp.ndarray
 ) -> float | jnp.ndarray:
@@ -2512,6 +2556,7 @@ def _calculate_f_32_ei_factor(
     )
 
 
+@jax.jit
 def _calculate_f_32_ee_factor(
     n_charge_plasma_effective: float | jnp.ndarray, x: float | jnp.ndarray
 ) -> float | jnp.ndarray:
@@ -2557,6 +2602,7 @@ def _calculate_f_32_ee_factor(
     )
 
 
+@jax.jit
 def _calculate_f_31_factor(
     n_charge_plasma_effective: float | jnp.ndarray, x: float | jnp.ndarray
 ) -> float | jnp.ndarray:
@@ -2603,7 +2649,7 @@ def _sauter_trapped_fit_operands(
     return sqeps_reduced, sqeps_reduced**2
 
 
-@jax.jit
+@jax.jit(static_argnames=["fit"])
 def _trapped_particle_fraction_sauter(
     radial_elements: jnp.ndarray,
     triang: float,
@@ -2672,6 +2718,7 @@ def _trapped_particle_fraction_sauter(
     raise ProcessValueError(f"fit={fit} is not valid. Must be 0, 1, or 2")
 
 
+@jax.jit
 def bootstrap_fraction_sauter(
     a_plasma_poloidal: float,
     rminor: float,

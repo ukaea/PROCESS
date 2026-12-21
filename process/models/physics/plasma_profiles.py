@@ -1044,4 +1044,4 @@ def _negative_error(name: str, val: float):
     def _raise(name: str, val: float):
         raise ProcessValueError(f"{name} is negative: {val}")
 
-    return jax.debig.callback(_raise, name, val)
+    return jax.debug.callback(_raise, name, val)
