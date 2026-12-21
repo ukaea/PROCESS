@@ -5617,34 +5617,22 @@ def rsid(
         vertical field residue norm (bznrm), sum of squares of elements of
         residual vector (ssq).
     """
-    brnrm = 0.0
-    brssq = 0.0
+    # Radial field
+    svec = np.where(nfix > 0, bfix[:npts], 0.0) + np.sum(
+        gmat[:npts, :n_pf_coil_groups]
+        * cur_pf_group_equilibrium[np.newaxis, :n_pf_coil_groups],
+        axis=1,
+    )
+    brnrm = np.sum(brin[:npts] ** 2)
+    brssq = np.sum((svec - brin[:npts]) ** 2)
 
-    for i in range(npts):
-        svec = 0.0
-        if nfix > 0:
-            svec = bfix[i]
-
-        for j in range(n_pf_coil_groups):
-            svec += gmat[i, j] * cur_pf_group_equilibrium[j]
-
-        rvec = svec - brin[i]
-        brnrm += brin[i] ** 2
-        brssq += rvec**2
-
-    bznrm = 0.0
-    bzssq = 0.0
-
-    for i in range(npts):
-        svec = 0.0
-        if nfix > 0:
-            svec = bfix[i + npts]
-        for j in range(n_pf_coil_groups):
-            svec += gmat[i + npts, j] * cur_pf_group_equilibrium[j]
-
-        rvec = svec - bzin[i]
-        bznrm += bzin[i] ** 2
-        bzssq += rvec**2
+    svec = np.where(nfix > 0, bfix[npts : 2 * npts], 0.0) + np.sum(
+        gmat[npts : 2 * npts, :n_pf_coil_groups]
+        * cur_pf_group_equilibrium[np.newaxis, :n_pf_coil_groups],
+        axis=1,
+    )
+    bznrm = np.sum(bzin[:npts] ** 2)
+    bzssq = np.sum((svec - bzin[:npts]) ** 2)
 
     ssq = brssq / (1.0 + brnrm) + bzssq / (1.0 + bznrm)
 
