@@ -2,8 +2,10 @@
 
 import logging
 
-import numpy as np
-import scipy
+import jax
+import jax.numpy as jnp
+import jax.scipy as jsp
+from jax import lax
 
 from process.core import constants
 from process.core import process_output as po
@@ -13,6 +15,7 @@ from process.data_structure.physics_variables import OutboardSOLPowerDecayLength
 logger = logging.getLogger(__name__)
 
 
+@jax.jit
 def _eich2013_sol_power_decay_length(
     p_plasma_separatrix_mw: float,
     rmajor: float,
@@ -58,6 +61,7 @@ def _eich2013_sol_power_decay_length(
     )
 
 
+@jax.jit
 def _mast2014_sol_power_decay_length_1(
     p_plasma_separatrix_mw: float, b_plasma_surface_poloidal_average: float
 ) -> float:
@@ -93,6 +97,7 @@ def _mast2014_sol_power_decay_length_1(
     )
 
 
+@jax.jit
 def _mast2014_sol_power_decay_length_2(
     p_plasma_separatrix_mw: float, cur_plasma_ma: float
 ) -> float:
@@ -122,6 +127,7 @@ def _mast2014_sol_power_decay_length_2(
     return 4.57e-3 * p_plasma_separatrix_mw**0.22 * cur_plasma_ma**-0.64
 
 
+@jax.jit
 def _eich2011_jet_sol_power_decay_length(
     b_plasma_toroidal_on_axis: float, q_cyl: float, p_plasma_separatrix_mw: float
 ) -> float:
@@ -163,6 +169,7 @@ def _eich2011_jet_sol_power_decay_length(
     )
 
 
+@jax.jit
 def _eich2011_jet_asdex_sol_power_decay_length(
     b_plasma_toroidal_on_axis: float,
     q_cyl: float,
@@ -210,6 +217,7 @@ def _eich2011_jet_asdex_sol_power_decay_length(
     )
 
 
+@jax.jit
 def _upstream_sol_outboard_parallel_area(
     rmajor: float,
     rminor: float,
@@ -248,19 +256,20 @@ def _upstream_sol_outboard_parallel_area(
 
     """
     return (
-        (2 * np.pi * (rmajor + rminor))
+        (2 * jnp.pi * (rmajor + rminor))
         * len_plasma_sol_power_decay
         * (b_plasma_surface_poloidal_average / b_plasma_outboard_total)
     )
 
 
+@jax.jit
 def _outboard_midplane_near_sol_radial_profile(
     rmajor: float,
     rminor: float,
     len_plasma_sol_power_decay: float,
     pflux_plasma_outboard_sol_parallel_mw: float,
-    r: float | np.ndarray,
-) -> float | np.ndarray:
+    r: float | jnp.ndarray,
+) -> float | jnp.ndarray:
     """Outboard midplane near SOL radial profile (qₗₗ(r)) [MW/m²] kernel.
 
     Parameters
@@ -273,12 +282,12 @@ def _outboard_midplane_near_sol_radial_profile(
         Power decay length (λ_q) [m].
     pflux_plasma_outboard_sol_parallel_mw : float
         Parallel power flux at the outboard midplane (qₗₗ,ᵤ) [MW/m²].
-    r : float | np.ndarray
+    r : float | jnp.ndarray
         Radial position(s) at which to calculate the SOL profile [m].
 
     Returns
     -------
-    float|np.ndarray
+    float|jnp.ndarray
         Outboard midplane SOL radial profile (qₗₗ(r)) [MW/m²].
 
     Raises
@@ -306,17 +315,25 @@ def _outboard_midplane_near_sol_radial_profile(
     p. 093031, Aug. 2013, doi: 10.1088/0029-5515/53/9/093031.
 
     """
-    if np.any(r < (rmajor + rminor)):
-        raise ValueError(
-            f"Radial position {r=} must be greater than or equal to the plasma "
-            f"edge {(rmajor + rminor)=}."
-        )
+    edge = rmajor + rminor
+    lax.cond(jnp.any(r < (edge)), _sol_profile_in_plasma_error, lambda *_: None, r, edge)
 
-    return pflux_plasma_outboard_sol_parallel_mw * np.exp(
-        -(r - (rmajor + rminor)) / len_plasma_sol_power_decay
+    return pflux_plasma_outboard_sol_parallel_mw * jnp.exp(
+        -(r - (edge)) / len_plasma_sol_power_decay
     )
 
 
+def _sol_profile_in_plasma_error(r, edge):
+    def _raise(r, edge):
+        raise ValueError(
+            f"Radial position {r=} must be greater than or equal to the plasma "
+            f"edge {(edge)=}."
+        )
+
+    jax.debug.callback(_sol_profile_in_plasma_error, r, edge)
+
+
+@jax.jit
 def _eich_target_heat_flux_profile(
     rmajor: float,
     rminor: float,
@@ -325,8 +342,8 @@ def _eich_target_heat_flux_profile(
     f_b_div_flux_expansion: float,
     len_plasma_sol_power_spreading: float,
     pflux_target_background_heat_flux_mw: float,
-    r: float | np.ndarray,
-) -> float | np.ndarray:
+    r: float | jnp.ndarray,
+) -> float | jnp.ndarray:
     """Eich parallel target heat flux profile (qₗₗ,ₜ(r)) [MW/m²] kernel.
 
     Parameters
@@ -345,12 +362,12 @@ def _eich_target_heat_flux_profile(
         Power spreading length in the divertor (S) [m].
     pflux_target_background_heat_flux_mw : float
         Background heat flux at the divertor target [MW/m²].
-    r : float | np.ndarray
+    r : float | jnp.ndarray
         Radial position(s) at which to calculate the target heat flux profile [m].
 
     Returns
     -------
-    float|np.ndarray
+    float|jnp.ndarray
         Eich parallel target heat flux profile (qₗₗ,ₜ(r)) [MW/m²].
 
     Notes
@@ -373,7 +390,7 @@ def _eich_target_heat_flux_profile(
     p. 093031, Aug. 2013, doi: 10.1088/0029-5515/53/9/093031.
 
     """
-    return (pflux_plasma_sol_parallel_mw / 2) * np.exp(
+    return (pflux_plasma_sol_parallel_mw / 2) * jnp.exp(
         (
             (len_plasma_sol_power_spreading)
             / (2 * len_plasma_sol_power_decay * f_b_div_flux_expansion)
@@ -383,7 +400,7 @@ def _eich_target_heat_flux_profile(
             (r - (rmajor + rminor))
             / (len_plasma_sol_power_decay * f_b_div_flux_expansion)
         )
-    ) * scipy.special.erfc(
+    ) * jsp.special.erfc(
         (
             len_plasma_sol_power_spreading
             / (2 * len_plasma_sol_power_decay * f_b_div_flux_expansion)
@@ -392,6 +409,7 @@ def _eich_target_heat_flux_profile(
     ) + pflux_target_background_heat_flux_mw
 
 
+@jax.jit
 def _scarabosio2015_power_spreading_factor(
     p_plasma_separatrix_mw: float,
     b_plasma_surface_poloidal_average: float,
@@ -684,162 +702,3 @@ class ScrapeOffLayer(Model):
 
     # Compatibility wrappers: public static-method API used by callers and tests.
     # Numerical bodies live in the module-level kernels above.
-
-    @staticmethod
-    def calculate_eich2013_sol_power_decay_length(
-        p_plasma_separatrix_mw: float,
-        rmajor: float,
-        b_plasma_surface_poloidal_average: float,
-        aspect: float,
-    ) -> float:
-        """Calculate the Eich 2013 SOL power decay length (λ_q) [m].
-
-        See _eich2013_sol_power_decay_length for parameters and references.
-        """
-        return _eich2013_sol_power_decay_length(
-            p_plasma_separatrix_mw=p_plasma_separatrix_mw,
-            rmajor=rmajor,
-            b_plasma_surface_poloidal_average=b_plasma_surface_poloidal_average,
-            aspect=aspect,
-        )
-
-    @staticmethod
-    def calculate_mast2014_sol_power_decay_length_1(
-        p_plasma_separatrix_mw: float, b_plasma_surface_poloidal_average: float
-    ) -> float:
-        """Calculate the MAST 2014 SOL power decay length (λ_q) [m].
-
-        See _mast2014_sol_power_decay_length_1 for parameters and references.
-        """
-        return _mast2014_sol_power_decay_length_1(
-            p_plasma_separatrix_mw=p_plasma_separatrix_mw,
-            b_plasma_surface_poloidal_average=b_plasma_surface_poloidal_average,
-        )
-
-    @staticmethod
-    def calculate_mast2014_sol_power_decay_length_2(
-        p_plasma_separatrix_mw: float, cur_plasma_ma: float
-    ) -> float:
-        """Calculate the MAST 2014 SOL power decay length (λ_q) [m].
-
-        See _mast2014_sol_power_decay_length_2 for parameters and references.
-        """
-        return _mast2014_sol_power_decay_length_2(
-            p_plasma_separatrix_mw=p_plasma_separatrix_mw, cur_plasma_ma=cur_plasma_ma
-        )
-
-    @staticmethod
-    def calculate_eich2011_jet_sol_power_decay_length(
-        b_plasma_toroidal_on_axis: float, q_cyl: float, p_plasma_separatrix_mw: float
-    ) -> float:
-        """Calculate the Eich 2011 JET SOL power decay length (λ_q) [m].
-
-        See _eich2011_jet_sol_power_decay_length for parameters and references.
-        """
-        return _eich2011_jet_sol_power_decay_length(
-            b_plasma_toroidal_on_axis=b_plasma_toroidal_on_axis,
-            q_cyl=q_cyl,
-            p_plasma_separatrix_mw=p_plasma_separatrix_mw,
-        )
-
-    @staticmethod
-    def calculate_eich2011_jet_asdex_sol_power_decay_length(
-        b_plasma_toroidal_on_axis: float,
-        q_cyl: float,
-        p_plasma_separatrix_mw: float,
-        rmajor: float,
-    ) -> float:
-        """Calculate the Eich 2011 JET + ASDEX Upgrade SOL power decay length (λ_q) [m].
-
-        See _eich2011_jet_asdex_sol_power_decay_length for parameters and references.
-        """
-        return _eich2011_jet_asdex_sol_power_decay_length(
-            b_plasma_toroidal_on_axis=b_plasma_toroidal_on_axis,
-            q_cyl=q_cyl,
-            p_plasma_separatrix_mw=p_plasma_separatrix_mw,
-            rmajor=rmajor,
-        )
-
-    @staticmethod
-    def calculate_upstream_sol_outboard_parallel_area(
-        rmajor: float,
-        rminor: float,
-        len_plasma_sol_power_decay: float,
-        b_plasma_outboard_total: float,
-        b_plasma_surface_poloidal_average: float,
-    ) -> float:
-        """Calculate the outboard SOL upstream parallel area (Aₗₗ,ᵤ) [m²].
-
-        See _upstream_sol_outboard_parallel_area for parameters and references.
-        """
-        return _upstream_sol_outboard_parallel_area(
-            rmajor=rmajor,
-            rminor=rminor,
-            len_plasma_sol_power_decay=len_plasma_sol_power_decay,
-            b_plasma_outboard_total=b_plasma_outboard_total,
-            b_plasma_surface_poloidal_average=b_plasma_surface_poloidal_average,
-        )
-
-    @staticmethod
-    def calculate_outboard_midplane_near_sol_radial_profile(
-        rmajor: float,
-        rminor: float,
-        len_plasma_sol_power_decay: float,
-        pflux_plasma_outboard_sol_parallel_mw: float,
-        r: float | np.ndarray,
-    ) -> float | np.ndarray:
-        """Calculate the outboard midplane near SOL radial profile (qₗₗ(r)) [MW/m²].
-
-        See _outboard_midplane_near_sol_radial_profile for parameters and references.
-        """
-        return _outboard_midplane_near_sol_radial_profile(
-            rmajor=rmajor,
-            rminor=rminor,
-            len_plasma_sol_power_decay=len_plasma_sol_power_decay,
-            pflux_plasma_outboard_sol_parallel_mw=pflux_plasma_outboard_sol_parallel_mw,
-            r=r,
-        )
-
-    @staticmethod
-    def calculate_eich_target_heat_flux_profile(
-        rmajor: float,
-        rminor: float,
-        pflux_plasma_sol_parallel_mw: float,
-        len_plasma_sol_power_decay: float,
-        f_b_div_flux_expansion: float,
-        len_plasma_sol_power_spreading: float,
-        pflux_target_background_heat_flux_mw: float,
-        r: float | np.ndarray,
-    ) -> float | np.ndarray:
-        """Calculate the Eich parallel target heat flux profile (qₗₗ,ₜ(r)) [MW/m²].
-
-        See _eich_target_heat_flux_profile for parameters and references.
-        """
-        return _eich_target_heat_flux_profile(
-            rmajor=rmajor,
-            rminor=rminor,
-            pflux_plasma_sol_parallel_mw=pflux_plasma_sol_parallel_mw,
-            len_plasma_sol_power_decay=len_plasma_sol_power_decay,
-            f_b_div_flux_expansion=f_b_div_flux_expansion,
-            len_plasma_sol_power_spreading=len_plasma_sol_power_spreading,
-            pflux_target_background_heat_flux_mw=pflux_target_background_heat_flux_mw,
-            r=r,
-        )
-
-    @staticmethod
-    def calculate_scarabosio2015_power_spreading_factor(
-        p_plasma_separatrix_mw: float,
-        b_plasma_surface_poloidal_average: float,
-        nd_plasma_separatrix_electron_19: float,
-        rmajor: float,
-    ) -> float:
-        """Calculate the Scarabosio 2015 H-mode power spreading factor (S) [m].
-
-        See _scarabosio2015_power_spreading_factor for parameters and references.
-        """
-        return _scarabosio2015_power_spreading_factor(
-            p_plasma_separatrix_mw=p_plasma_separatrix_mw,
-            b_plasma_surface_poloidal_average=b_plasma_surface_poloidal_average,
-            nd_plasma_separatrix_electron_19=nd_plasma_separatrix_electron_19,
-            rmajor=rmajor,
-        )
