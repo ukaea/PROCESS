@@ -5,9 +5,12 @@ power densities for plasma systems.
 """
 
 import logging
+import operator
 from dataclasses import dataclass
 
-import numpy as np
+import jax
+import jax.numpy as jnp
+from jax import lax
 
 import process.models.physics.impurity_radiation as impurity
 from process.core import constants
@@ -21,6 +24,7 @@ from process.models.physics.plasma_profiles import PlasmaProfile
 logger = logging.getLogger(__name__)
 
 
+@jax.tree_util.register_dataclass
 @dataclass
 class RadpwrData:
     """DataClass which holds the output of the function radpwr"""
@@ -37,6 +41,7 @@ class RadpwrData:
     "Volume-averaged total radiation power density [MW/m³]"
 
 
+@jax.jit
 def calculate_synchrotron_power_density(
     nd_plasma_electron_on_axis: float,
     rminor: float,
@@ -104,7 +109,7 @@ def calculate_synchrotron_power_density(
 
     p_a0 = 6.04e3 * (rminor * ne0_20) / b_plasma_toroidal_on_axis
 
-    g_function = 0.93 * (1.0 + 0.85 * np.exp(-0.82 * aspect))
+    g_function = 0.93 * (1.0 + 0.85 * jnp.exp(-0.82 * aspect))
 
     k_function = (
         (alphan + 3.87 * alphat + 1.46) ** -0.79
@@ -141,6 +146,7 @@ def calculate_synchrotron_power_density(
     return p_sync_mw / vol_plasma
 
 
+@jax.jit
 def calculate_radiation_power_totals(
     pden_plasma_sync_vol_avg_mw: float,
     pden_impurity_core_rad_reduced_vol_avg_mw: float,
@@ -188,6 +194,7 @@ def calculate_radiation_power_totals(
     )
 
 
+@jax.jit
 def scale_power_density_to_power(pden_mw_per_m3: float, vol_plasma: float) -> float:
     """Scale a volume-averaged power density to a total power.
 
@@ -206,6 +213,7 @@ def scale_power_density_to_power(pden_mw_per_m3: float, vol_plasma: float) -> fl
     return pden_mw_per_m3 * vol_plasma
 
 
+@jax.jit
 def calculate_radiation_fraction(p_part_mw: float, p_plasma_rad_mw: float) -> float:
     """Calculate a fraction of the total plasma radiation power.
 
@@ -221,9 +229,16 @@ def calculate_radiation_fraction(p_part_mw: float, p_plasma_rad_mw: float) -> fl
     float
         p_part_mw / p_plasma_rad_mw if p_plasma_rad_mw > 0, otherwise 0.0.
     """
-    return p_part_mw / p_plasma_rad_mw if p_plasma_rad_mw > 0.0 else 0.0
+    return lax.cond(
+        p_plasma_rad_mw > 0.0,
+        operator.truediv,
+        lambda *_: 0.0,
+        p_part_mw,
+        p_plasma_rad_mw,
+    )
 
 
+@jax.jit
 def calculate_ion_radiation_fraction(f_p_plasma_rad_sync: float) -> float:
     """Calculate the fraction of plasma radiation power due to ions.
 
