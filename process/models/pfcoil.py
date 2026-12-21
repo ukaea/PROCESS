@@ -7,6 +7,8 @@ from dataclasses import dataclass
 from enum import IntEnum, unique
 from typing import TYPE_CHECKING
 
+import jax
+import jax.numpy as jnp
 import numba
 import numpy as np
 from scipy import optimize
@@ -5442,7 +5444,12 @@ def superconpf(
     return jcritwp, j_crit_cable, j_crit_sc, tmarg
 
 
-def calculate_b_field_at_point(
+def calculate_b_field_at_point(*args, **kwargs):
+    return tuple(np.asarray(o) for o in _calculate_b_field_at_point(*args, **kwargs))
+
+
+@jax.jit
+def _calculate_b_field_at_point(
     r_current_loop: np.ndarray,
     z_current_loop: np.ndarray,
     c_current_loop: np.ndarray,
@@ -5507,17 +5514,17 @@ def calculate_b_field_at_point(
     s = 4.0 * r_test_point * r_current_loop / d
 
     # Kludge: avoid s >= 1.0, a goes inf
-    s = np.minimum(s, 0.999999)
+    s = jnp.minimum(s, 0.999999)
 
     t = 1.0 - s
-    a = np.log(1.0 / t)
+    a = jnp.log(1.0 / t)
 
     dz = z_test_point - z_current_loop
     zs = dz**2
     dr = r_test_point - r_current_loop
-    sd = np.sqrt(d)
+    sd = jnp.sqrt(d)
 
-    dr = np.where(dr == 0.0, 1e-6, dr)  # noqa: RUF069
+    dr = jnp.where(dr == 0.0, 1e-6, dr)  # noqa: RUF069
 
     #  Evaluation of elliptic integrals
 
@@ -5542,21 +5549,21 @@ def calculate_b_field_at_point(
         constants.RMU0
         * c_current_loop
         * dz
-        / (2 * np.pi * r_test_point * sd)
+        / (2 * jnp.pi * r_test_point * sd)
         * (-xk + (r_current_loop**2 + r_test_point**2 + zs) / (dr**2 + zs) * xe)
     )
     bzx = (
         constants.RMU0
         * c_current_loop
-        / (2 * np.pi * sd)
+        / (2 * jnp.pi * sd)
         * (xk + (r_current_loop**2 - r_test_point**2 - zs) / (dr**2 + zs) * xe)
     )
 
     #  Sum fields, flux
 
-    b_test_point_radial = np.sum(brx)
-    b_test_point_vertical = np.sum(bzx)
-    web_test_point_poloidal = np.sum(ind_mutual_array * c_current_loop)
+    b_test_point_radial = jnp.sum(brx)
+    b_test_point_vertical = jnp.sum(bzx)
+    web_test_point_poloidal = jnp.sum(ind_mutual_array * c_current_loop)
 
     return (
         ind_mutual_array,
