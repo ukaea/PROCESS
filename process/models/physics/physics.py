@@ -344,7 +344,7 @@ def _calculate_plasma_masses(
     )
 
 
-def _calculate_total_plasma_heating_power(
+def calculate_total_plasma_heating_power(
     f_p_alpha_plasma_deposited: float,
     p_alpha_total_mw: float,
     p_non_alpha_charged_mw: float,
@@ -379,7 +379,7 @@ def _calculate_total_plasma_heating_power(
     )
 
 
-def _calculate_stored_thermal_energy(
+def calculate_stored_thermal_energy(
     vol_plasma: float,
     nd_plasma_vol_avg: float,
     temp_plasma_density_weighted_vol_avg_kev: float,
@@ -1393,7 +1393,7 @@ class Physics(Model):
         (
             self.data.physics.eden_plasma_electrons_thermal_vol_avg,
             self.data.physics.e_plasma_electrons_thermal,
-        ) = _calculate_stored_thermal_energy(
+        ) = calculate_stored_thermal_energy(
             vol_plasma=self.data.physics.vol_plasma,
             nd_plasma_vol_avg=self.data.physics.nd_plasma_electrons_vol_avg,
             temp_plasma_density_weighted_vol_avg_kev=self.data.physics.temp_plasma_electron_density_weighted_kev,
@@ -1402,7 +1402,7 @@ class Physics(Model):
         (
             self.data.physics.eden_plasma_ions_thermal_vol_avg,
             self.data.physics.e_plasma_ions_thermal,
-        ) = _calculate_stored_thermal_energy(
+        ) = calculate_stored_thermal_energy(
             vol_plasma=self.data.physics.vol_plasma,
             nd_plasma_vol_avg=self.data.physics.nd_plasma_ions_total_vol_avg,
             temp_plasma_density_weighted_vol_avg_kev=self.data.physics.temp_plasma_ion_density_weighted_kev,
@@ -1941,7 +1941,7 @@ class Physics(Model):
 
         # Calculate some derived quantities that may not have been defined earlier
         self.data.physics.p_plasma_heating_total_mw = (
-            _calculate_total_plasma_heating_power(
+            calculate_total_plasma_heating_power(
                 f_p_alpha_plasma_deposited=self.data.physics.f_p_alpha_plasma_deposited,
                 p_alpha_total_mw=self.data.physics.p_alpha_total_mw,
                 p_non_alpha_charged_mw=self.data.physics.p_non_alpha_charged_mw,
@@ -3782,55 +3782,6 @@ class Physics(Model):
                 self.data.physics.nd_plasma_separatrix_electron_eich_max,
             )
 
-    @staticmethod
-    def calculate_plasma_masses(
-        m_fuel_amu: float,
-        m_ions_total_amu: float,
-        nd_plasma_ions_total_vol_avg: float,
-        nd_plasma_fuel_ions_vol_avg: float,
-        nd_plasma_alphas_thermal_vol_avg: float,
-        vol_plasma: float,
-        nd_plasma_electrons_vol_avg: float,
-    ) -> tuple[float, float, float, float, float]:
-        """Forward to :func:`_calculate_plasma_masses`."""
-        return _calculate_plasma_masses(
-            m_fuel_amu,
-            m_ions_total_amu,
-            nd_plasma_ions_total_vol_avg,
-            nd_plasma_fuel_ions_vol_avg,
-            nd_plasma_alphas_thermal_vol_avg,
-            vol_plasma,
-            nd_plasma_electrons_vol_avg,
-        )
-
-    @staticmethod
-    def calculate_total_plasma_heating_power(
-        f_p_alpha_plasma_deposited: float,
-        p_alpha_total_mw: float,
-        p_non_alpha_charged_mw: float,
-        p_plasma_ohmic_mw: float,
-        p_hcd_injected_total_mw: float,
-    ) -> float:
-        """Forward to :func:`_calculate_total_plasma_heating_power`."""
-        return _calculate_total_plasma_heating_power(
-            f_p_alpha_plasma_deposited,
-            p_alpha_total_mw,
-            p_non_alpha_charged_mw,
-            p_plasma_ohmic_mw,
-            p_hcd_injected_total_mw,
-        )
-
-    @staticmethod
-    def calaculate_stored_thermal_energy(
-        vol_plasma: float,
-        nd_plasma_vol_avg: float,
-        temp_plasma_density_weighted_vol_avg_kev: float,
-    ) -> tuple[float, float]:
-        """Forward to :func:`_calculate_stored_thermal_energy`."""
-        return _calculate_stored_thermal_energy(
-            vol_plasma, nd_plasma_vol_avg, temp_plasma_density_weighted_vol_avg_kev
-        )
-
     def calculate_stored_thermal_energy_profiles(self) -> None:
         """Calculate the per-point electron thermal energy profile.
 
@@ -3839,7 +3790,7 @@ class Physics(Model):
         the rho-weighted volume integral used for the volume-averaged quantities).
         """
         self.data.physics.eden_plasma_electrons_thermal_profile, _ = (
-            _calculate_stored_thermal_energy(
+            calculate_stored_thermal_energy(
                 vol_plasma=1.0,
                 nd_plasma_vol_avg=self.plasma_profile.neprofile.profile_y,
                 temp_plasma_density_weighted_vol_avg_kev=self.plasma_profile.teprofile.profile_y,
@@ -3847,7 +3798,7 @@ class Physics(Model):
         )
 
         self.data.physics.eden_plasma_ions_thermal_profile, _ = (
-            _calculate_stored_thermal_energy(
+            calculate_stored_thermal_energy(
                 vol_plasma=1.0,
                 nd_plasma_vol_avg=_ion_density_profile(
                     self.plasma_profile.neprofile.profile_y,
@@ -3994,7 +3945,7 @@ class BetaComponentLimits(IntEnum):
         return self._full_name_
 
 
-def _calculate_plasma_beta(
+def calculate_plasma_beta(
     pres_plasma: float | np.ndarray, b_field: float | np.ndarray
 ) -> float | np.ndarray:
     """Calculate the plasma beta (β) for a given pressure and field.
@@ -4605,7 +4556,7 @@ def _toroidal_beta_profile(
 ) -> np.ndarray:
     """Calculate radial beta from local total pressure and toroidal field."""
     return np.array([
-        _calculate_plasma_beta(
+        calculate_plasma_beta(
             pres_plasma=pres_profile_total[i], b_field=b_plasma_toroidal_profile[i]
         )
         for i in range(len(b_plasma_toroidal_profile))
@@ -4662,7 +4613,7 @@ class PlasmaBeta(Model):
 
         """
         # Thermal beta is derived directly from the current plasma state.
-        self.data.physics.beta_thermal_vol_avg = _calculate_plasma_beta(
+        self.data.physics.beta_thermal_vol_avg = calculate_plasma_beta(
             pres_plasma=(
                 _density_weighted_thermal_pressure(
                     self.data.physics.nd_plasma_electrons_vol_avg,
@@ -4841,77 +4792,6 @@ class PlasmaBeta(Model):
             b_field=self.data.physics.b_plasma_total,
             vol_plasma=self.data.physics.vol_plasma,
         )
-
-    @staticmethod
-    def calculate_plasma_beta(
-        pres_plasma: float | np.ndarray, b_field: float | np.ndarray
-    ) -> float | np.ndarray:
-        """Forward to :func:`_calculate_plasma_beta`."""
-        return _calculate_plasma_beta(pres_plasma, b_field)
-
-    @staticmethod
-    def calculate_beta_norm_max_wesson(ind_plasma_internal_norm: float) -> float:
-        """Forward to :func:`_calculate_beta_norm_max_wesson`."""
-        return _calculate_beta_norm_max_wesson(ind_plasma_internal_norm)
-
-    @staticmethod
-    def calculate_beta_norm_max_original(eps: float) -> float:
-        """Forward to :func:`_calculate_beta_norm_max_original`."""
-        return _calculate_beta_norm_max_original(eps)
-
-    @staticmethod
-    def calculate_beta_norm_max_menard(eps: float) -> float:
-        """Forward to :func:`_calculate_beta_norm_max_menard`."""
-        return _calculate_beta_norm_max_menard(eps)
-
-    @staticmethod
-    def calculate_beta_norm_max_tholerus(
-        c_beta: float, pres_plasma_on_axis: float, pres_plasma_vol_avg: float
-    ) -> float:
-        """Forward to :func:`_calculate_beta_norm_max_tholerus`."""
-        return _calculate_beta_norm_max_tholerus(
-            c_beta, pres_plasma_on_axis, pres_plasma_vol_avg
-        )
-
-    @staticmethod
-    def calculate_beta_norm_max_stambaugh(
-        f_c_plasma_bootstrap: float, kappa: float, aspect: float
-    ) -> float:
-        """Forward to :func:`_calculate_beta_norm_max_stambaugh`."""
-        return _calculate_beta_norm_max_stambaugh(f_c_plasma_bootstrap, kappa, aspect)
-
-    @staticmethod
-    def calculate_normalised_beta(
-        beta: float, rminor: float, c_plasma: float, b_field: float
-    ) -> float:
-        """Forward to :func:`_calculate_normalised_beta`."""
-        return _calculate_normalised_beta(beta, rminor, c_plasma, b_field)
-
-    @staticmethod
-    def calculate_plasma_energy_from_beta(
-        beta: float, b_field: float, vol_plasma: float
-    ) -> float:
-        """Forward to :func:`_calculate_plasma_energy_from_beta`."""
-        return _calculate_plasma_energy_from_beta(beta, b_field, vol_plasma)
-
-    @staticmethod
-    def calculate_beta_limit_from_norm(
-        b_plasma_toroidal_on_axis: float,
-        beta_norm_max: float,
-        plasma_current: float,
-        rminor: float,
-    ) -> float:
-        """Forward to :func:`_calculate_beta_limit_from_norm`."""
-        return _calculate_beta_limit_from_norm(
-            b_plasma_toroidal_on_axis, beta_norm_max, plasma_current, rminor
-        )
-
-    @staticmethod
-    def calculate_poloidal_beta(
-        b_plasma_total: float, b_plasma_poloidal_average: float, beta: float
-    ) -> float:
-        """Forward to :func:`_calculate_poloidal_beta`."""
-        return _calculate_poloidal_beta(b_plasma_total, b_plasma_poloidal_average, beta)
 
     @staticmethod
     def fast_alpha_beta(
@@ -5394,57 +5274,6 @@ class PlasmaInductance(Model):
             IndInternalNormModel.MENARD: self.data.physics.ind_plasma_internal_norm_menard,  # noqa: E501
         }
         return model_map[model]
-
-    @staticmethod
-    def calculate_volt_second_requirements(
-        csawth: float,
-        eps: float,
-        f_c_plasma_inductive: float,
-        ejima_coeff: float,
-        kappa: float,
-        rmajor: float,
-        res_plasma: float,
-        plasma_current: float,
-        t_plant_pulse_fusion_ramp: float,
-        t_plant_pulse_burn: float,
-        ind_plasma_internal_norm: float,
-    ) -> tuple[float, float, float, float, float, float]:
-        """Forward to :func:`_calculate_volt_second_requirements`."""
-        return _calculate_volt_second_requirements(
-            csawth,
-            eps,
-            f_c_plasma_inductive,
-            ejima_coeff,
-            kappa,
-            rmajor,
-            res_plasma,
-            plasma_current,
-            t_plant_pulse_fusion_ramp,
-            t_plant_pulse_burn,
-            ind_plasma_internal_norm,
-        )
-
-    @staticmethod
-    def calculate_normalised_internal_inductance_iter_3(
-        b_plasma_poloidal_vol_avg: float,
-        c_plasma: float,
-        vol_plasma: float,
-        rmajor: float,
-    ) -> float:
-        """Forward to :func:`_calculate_normalised_internal_inductance_iter_3`."""
-        return _calculate_normalised_internal_inductance_iter_3(
-            b_plasma_poloidal_vol_avg, c_plasma, vol_plasma, rmajor
-        )
-
-    @staticmethod
-    def calculate_internal_inductance_menard(kappa: float) -> float:
-        """Forward to :func:`_calculate_internal_inductance_menard`."""
-        return _calculate_internal_inductance_menard(kappa)
-
-    @staticmethod
-    def calculate_internal_inductance_wesson(alphaj: float) -> float:
-        """Forward to :func:`_calculate_internal_inductance_wesson`."""
-        return _calculate_internal_inductance_wesson(alphaj)
 
     def output_volt_second_information(self):
         """Output volt-second information to file."""
@@ -6698,78 +6527,6 @@ class DetailedPhysics(Model):
             electron_ion_coulomb_log=self.data.physics.plasma_coulomb_log_electron_deuteron_profile,
             temp_plasma_electron_kev=self.plasma_profile.teprofile.profile_y,
         )
-
-    @staticmethod
-    def calculate_debye_length(
-        temp_plasma_species_kev: float | np.ndarray,
-        nd_plasma_species: float | np.ndarray,
-    ) -> float | np.ndarray:
-        """Forward to :func:`_calculate_debye_length`."""
-        return _calculate_debye_length(temp_plasma_species_kev, nd_plasma_species)
-
-    @staticmethod
-    def calculate_lorentz_factor(velocity: float | np.ndarray) -> float | np.ndarray:
-        """Forward to :func:`_calculate_lorentz_factor`."""
-        return _calculate_lorentz_factor(velocity)
-
-    @staticmethod
-    def calculate_relativistic_particle_speed(
-        e_kinetic: float | np.ndarray, mass: float
-    ) -> float | np.ndarray:
-        """Forward to :func:`_calculate_relativistic_particle_speed`."""
-        return _calculate_relativistic_particle_speed(e_kinetic, mass)
-
-    @staticmethod
-    def calculate_coulomb_log_from_impact(
-        impact_param_max: float, impact_param_min: float
-    ) -> float:
-        """Forward to :func:`_calculate_coulomb_log_from_impact`."""
-        return _calculate_coulomb_log_from_impact(impact_param_max, impact_param_min)
-
-    @staticmethod
-    def calculate_classical_distance_of_closest_approach(
-        charge1: float,
-        charge2: float,
-        m_reduced: float,
-        vel_relative: float | np.ndarray,
-    ) -> float | np.ndarray:
-        """Forward to :func:`_calculate_classical_distance_of_closest_approach`."""
-        return _calculate_classical_distance_of_closest_approach(
-            charge1, charge2, m_reduced, vel_relative
-        )
-
-    @staticmethod
-    def calculate_debroglie_wavelength(
-        mass: float, velocity: float | np.ndarray
-    ) -> float | np.ndarray:
-        """Forward to :func:`_calculate_debroglie_wavelength`."""
-        return _calculate_debroglie_wavelength(mass, velocity)
-
-    @staticmethod
-    def calculate_plasma_frequency(
-        nd_particle: float | np.ndarray, m_particle: float, z_particle: float
-    ) -> float | np.ndarray:
-        """Forward to :func:`_calculate_plasma_frequency`."""
-        return _calculate_plasma_frequency(nd_particle, m_particle, z_particle)
-
-    @staticmethod
-    def calculate_larmor_frequency(
-        b_field: float | np.ndarray, m_particle: float, z_particle: float
-    ) -> float | np.ndarray:
-        """Forward to :func:`_calculate_larmor_frequency`."""
-        return _calculate_larmor_frequency(b_field, m_particle, z_particle)
-
-    @staticmethod
-    def calculate_reduced_mass(mass1: float, mass2: float) -> float:
-        """Forward to :func:`_calculate_reduced_mass`."""
-        return _calculate_reduced_mass(mass1, mass2)
-
-    @staticmethod
-    def calculate_average_relative_velocity(
-        velocity_1: float | np.ndarray, velocity_2: float | np.ndarray
-    ) -> float | np.ndarray:
-        """Forward to :func:`_calculate_average_relative_velocity`."""
-        return _calculate_average_relative_velocity(velocity_1, velocity_2)
 
     def output_detailed_physics(self):
         """Outputs detailed physics variables to file."""

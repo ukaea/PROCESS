@@ -14,13 +14,9 @@ from process.core.exceptions import ProcessError, ProcessValueError
 from process.data_structure.build_variables import TFCSRadialConfiguration
 from process.data_structure.physics_variables import ConfinementRadiationLossModel
 from process.data_structure.stellarator_variables import StellaratorModel
-from process.models.physics import exhaust
+from process.models.physics import exhaust, physics
 from process.models.physics.density_limit import DensityLimitModel
-from process.models.physics.physics import (
-    BetaComponentLimits,
-    PlasmaBeta,
-    PlasmaIgnitionModel,
-)
+from process.models.physics.physics import BetaComponentLimits, PlasmaIgnitionModel
 from process.models.tfcoil.base import TFConductorModel
 from process.models.tfcoil.superconducting import SuperconductingTFTurnType
 
@@ -274,7 +270,7 @@ def constraint_equation_1(constraint_registration, data):
     B_{tot}: total toroidal + poloidal field [T]
     """
     # Density weighted temperature is used here as 〈nT〉 != 〈n〉_V * 〈T〉_V
-    beta_thermal_total_vol_avg = PlasmaBeta.calculate_plasma_beta(
+    beta_thermal_total_vol_avg = physics.calculate_plasma_beta(
         pres_plasma=(
             constants.KILOELECTRON_VOLT
             * (

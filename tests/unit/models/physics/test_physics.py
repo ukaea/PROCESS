@@ -14,12 +14,9 @@ from process.data_structure.physics_variables import (
     PlasmaIgnitionModel,
 )
 from process.models.physics import bootstrap_current, plasma_current
+from process.models.physics import physics as physics_module
 from process.models.physics.impurity_radiation import initialise_imprad
 from process.models.physics.physics import (
-    DetailedPhysics,
-    Physics,
-    PlasmaBeta,
-    PlasmaInductance,
     calculate_cylindrical_safety_factor,
     ps_fraction_scene,
     res_diff_time,
@@ -39,7 +36,7 @@ def physics(process_models):
 
 def test_calculate_poloidal_beta():
     """Test calculate_poloidal_beta()"""
-    beta_poloidal = PlasmaBeta.calculate_poloidal_beta(5.347, 0.852, 0.0307)
+    beta_poloidal = physics_module._calculate_poloidal_beta(5.347, 0.852, 0.0307)
     assert beta_poloidal == pytest.approx(1.209, abs=0.001)
 
 
@@ -74,7 +71,7 @@ def test_ps_fraction_scene():
 
 def test_calculate_total_plasma_heating_power():
     """Test calculate_total_plasma_heating_power()."""
-    p_plasma_heating_total_mw = Physics.calculate_total_plasma_heating_power(
+    p_plasma_heating_total_mw = physics_module.calculate_total_plasma_heating_power(
         f_p_alpha_plasma_deposited=0.25,
         p_alpha_total_mw=40.0,
         p_non_alpha_charged_mw=3.0,
@@ -1553,7 +1550,7 @@ def test_calculate_surface_averaged_poloidal_field(arguments, expected, physics)
 
 
 def test_calculate_beta_limit():
-    assert PlasmaBeta.calculate_beta_limit_from_norm(
+    assert physics_module._calculate_beta_limit_from_norm(
         12, 4.879, 18300000, 2.5
     ) == pytest.approx(0.0297619)
 
@@ -2059,7 +2056,7 @@ def test_vscalc(voltsecondreqparam):
         vs_plasma_res_ramp,
         vs_plasma_total_required,
         v_plasma_loop_burn,
-    ) = PlasmaInductance.calculate_volt_second_requirements(
+    ) = physics_module._calculate_volt_second_requirements(
         csawth=voltsecondreqparam.csawth,
         eps=voltsecondreqparam.eps,
         f_c_plasma_inductive=voltsecondreqparam.f_c_plasma_inductive,
@@ -3549,7 +3546,7 @@ def test_calculate_plasma_masses(physics):
         m_plasma_alpha,
         m_plasma_electron,
         m_plasma,
-    ) = physics.calculate_plasma_masses(
+    ) = physics_module._calculate_plasma_masses(
         m_fuel_amu=m_fuel_amu,
         m_ions_total_amu=m_ions_total_amu,
         nd_plasma_ions_total_vol_avg=nd_plasma_ions_total_vol_avg,
@@ -3566,11 +3563,11 @@ def test_calculate_plasma_masses(physics):
     assert m_plasma == pytest.approx(4.982528145131389e-05, abs=1e-30)
 
 
-def test_calaculate_stored_thermal_energy(physics):
+def test_calaculate_stored_thermal_energy():
     """Test calaculate_stored_thermal_energy()"""
 
     (eden_plasma_electrons_thermal_vol_avg, e_plasma_electrons_thermal) = (
-        physics.calaculate_stored_thermal_energy(
+        physics_module.calculate_stored_thermal_energy(
             vol_plasma=100.0,
             nd_plasma_vol_avg=1e20,
             temp_plasma_density_weighted_vol_avg_kev=13.745148298980761,
@@ -3594,35 +3591,35 @@ def test_calculate_current_profile_index_wesson(physics):
 def test_calculate_internal_inductance_wesson():
     """Test calculate_internal_inductance_wesson()."""
     alphaj = 0.8
-    result = PlasmaInductance.calculate_internal_inductance_wesson(alphaj)
+    result = physics_module._calculate_internal_inductance_wesson(alphaj)
     assert result == pytest.approx(0.8595087177751706, abs=0.0001)
 
 
 def test_calculate_internal_inductance_menard():
     """Test calculate_internal_inductance_menard()."""
     kappa = 2.8
-    result = PlasmaInductance.calculate_internal_inductance_menard(kappa)
+    result = physics_module._calculate_internal_inductance_menard(kappa)
     assert result == pytest.approx(0.6, abs=0.001)
 
 
 def test_calculate_beta_norm_max_wesson():
     """Test calculate_beta_norm_max_wesson()."""
     ind_plasma_internal_norm = 1.5
-    result = PlasmaBeta.calculate_beta_norm_max_wesson(ind_plasma_internal_norm)
+    result = physics_module._calculate_beta_norm_max_wesson(ind_plasma_internal_norm)
     assert result == pytest.approx(6.0, abs=0.001)
 
 
 def test_calculate_beta_norm_max_original():
     """Test calculate_beta_norm_max_original()"""
     eps = 0.5
-    result = PlasmaBeta.calculate_beta_norm_max_original(eps)
+    result = physics_module._calculate_beta_norm_max_original(eps)
     assert result == pytest.approx(3.8932426932522994, abs=0.00001)
 
 
 def test_calculate_beta_norm_max_menard():
     """Test calculate_beta_norm_max_menard()."""
     eps = 0.5
-    result = PlasmaBeta.calculate_beta_norm_max_menard(eps)
+    result = physics_module._calculate_beta_norm_max_menard(eps)
     assert result == pytest.approx(4.197251361676802, abs=0.000001)
 
 
@@ -3631,7 +3628,7 @@ def test_calculate_beta_norm_max_tholerus():
     c_beta = 0.5
     pres_plasma_on_axis = 2.0
     pres_plasma_vol_avg = 1.0
-    result = PlasmaBeta.calculate_beta_norm_max_tholerus(
+    result = physics_module._calculate_beta_norm_max_tholerus(
         c_beta, pres_plasma_on_axis, pres_plasma_vol_avg
     )
     assert result == pytest.approx(5.075, abs=0.00001)
@@ -3642,7 +3639,7 @@ def test_calculate_beta_norm_max_stambaugh():
     f_c_plasma_bootstrap = 0.7
     kappa = 2.0
     aspect = 2.5
-    result = PlasmaBeta.calculate_beta_norm_max_stambaugh(
+    result = physics_module._calculate_beta_norm_max_stambaugh(
         f_c_plasma_bootstrap, kappa, aspect
     )
     assert result == pytest.approx(3.840954484207041, abs=0.00001)
@@ -3650,7 +3647,7 @@ def test_calculate_beta_norm_max_stambaugh():
 
 def test_calculate_internal_inductance_iter_3():
     """Test calculate_normalised_internal_inductance_iter_3."""
-    result = PlasmaInductance.calculate_normalised_internal_inductance_iter_3(
+    result = physics_module._calculate_normalised_internal_inductance_iter_3(
         b_plasma_poloidal_vol_avg=1.0, c_plasma=1.5e7, vol_plasma=1000.0, rmajor=6.2
     )
     assert result == pytest.approx(0.9078959099585583, abs=0.00001)
@@ -3663,7 +3660,7 @@ def test_calculate_normalised_beta():
     c_plasma = 15.0e6
     b_field = 5.0
 
-    result = PlasmaBeta.calculate_normalised_beta(
+    result = physics_module._calculate_normalised_beta(
         beta=beta, rminor=rminor, c_plasma=c_plasma, b_field=b_field
     )
     assert result == pytest.approx(3.3333333333333335, abs=1e-6)
@@ -3674,7 +3671,7 @@ def test_calculate_plasma_energy_from_beta():
     beta = 0.02
     b_field = 5.3
     vol_plasma = 1000.0
-    result = PlasmaBeta.calculate_plasma_energy_from_beta(
+    result = physics_module._calculate_plasma_energy_from_beta(
         beta=beta, b_field=b_field, vol_plasma=vol_plasma
     )
     assert result == pytest.approx(335299676.2083403, rel=0.01)
@@ -3692,7 +3689,7 @@ def test_calculate_plasma_energy_from_beta():
 )
 def test_calculate_larmor_frequency(b_field, m_particle, z_particle, expected):
     """Test calculate_larmor_frequency for various particles and fields."""
-    result = DetailedPhysics.calculate_larmor_frequency(
+    result = physics_module._calculate_larmor_frequency(
         b_field=b_field, m_particle=m_particle, z_particle=z_particle
     )
     assert result == pytest.approx(expected, rel=1e-5)
@@ -3708,9 +3705,9 @@ def test_calculate_larmor_frequency(b_field, m_particle, z_particle, expected):
     ],
 )
 def test_calculate_plasma_frequency(nd_particle, m_particle, z_particle, expected):
-    """Parametrised tests for DetailedPhysics.calculate_plasma_frequency()."""
+    """Parametrised tests for physics_module._calculate_plasma_frequency()."""
 
-    result = DetailedPhysics.calculate_plasma_frequency(
+    result = physics_module._calculate_plasma_frequency(
         nd_particle, m_particle, z_particle
     )
     assert result == pytest.approx(expected, rel=1e-12, abs=1e-12)
@@ -3725,8 +3722,8 @@ def test_calculate_plasma_frequency(nd_particle, m_particle, z_particle, expecte
     ],
 )
 def test_calculate_debroglie_wavelength(mass, velocity, expected):
-    """Test DetailedPhysics.calculate_debroglie_wavelength with several parameters."""
-    result = DetailedPhysics.calculate_debroglie_wavelength(mass, velocity)
+    """Test physics_module._calculate_debroglie_wavelength with several parameters."""
+    result = physics_module._calculate_debroglie_wavelength(mass, velocity)
     assert result == pytest.approx(expected, rel=1e-12)
 
 
@@ -3740,9 +3737,9 @@ def test_calculate_debroglie_wavelength(mass, velocity, expected):
     ],
 )
 def test_calculate_relativistic_particle_speed(e_kev, mass, expected):
-    """Parametrised tests for DetailedPhysics.calculate_relativistic_particle_speed"""
+    """Parametrised tests for physics_module._calculate_relativistic_particle_speed"""
 
-    result = DetailedPhysics.calculate_relativistic_particle_speed(
+    result = physics_module._calculate_relativistic_particle_speed(
         e_kinetic=e_kev, mass=mass
     )
     assert result == pytest.approx(expected, rel=1e-5)
@@ -3757,9 +3754,9 @@ def test_calculate_relativistic_particle_speed(e_kev, mass, expected):
     ],
 )
 def test_calculate_lorentz_factor(velocity, expected_gamma):
-    """Test DetailedPhysics.calculate_lorentz_factor for several velocities."""
+    """Test physics_module._calculate_lorentz_factor for several velocities."""
 
-    result = DetailedPhysics.calculate_lorentz_factor(velocity=velocity)
+    result = physics_module._calculate_lorentz_factor(velocity=velocity)
     assert result == pytest.approx(expected_gamma, rel=1e-12)
 
 
@@ -3772,8 +3769,8 @@ def test_calculate_lorentz_factor(velocity, expected_gamma):
     ],
 )
 def test_calculate_debye_length_parametrized(temp_keV, nd, expected):
-    """Parametrized test for DetailedPhysics.calculate_debye_length."""
-    result = DetailedPhysics.calculate_debye_length(temp_keV, nd)
+    """Parametrized test for physics_module._calculate_debye_length."""
+    result = physics_module._calculate_debye_length(temp_keV, nd)
     assert result == pytest.approx(expected, rel=1e-12)
 
 
@@ -3817,7 +3814,7 @@ def test_detailed_physics_run_computes_profiles(monkeypatch, physics, process_mo
         np.mean(plasma.neprofile.profile_y) * 0.1,
     )
 
-    # Set global physics variables required by DetailedPhysics.run
+    # Set global physics variables required by physics_module._run
     physics.data.physics.temp_plasma_electron_vol_avg_kev = float(
         np.mean(plasma.teprofile.profile_y)
     )
