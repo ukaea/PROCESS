@@ -156,21 +156,27 @@ def _solve_pf_group_currents(
 
     umat, sigma, vmat = svd(gmat)
 
-    for i in range(n_pf_coil_groups):
-        work2[i] = 0.0
-        for j in range(nrws):
-            work2[i] += umat[j, i] * bvec[j]
+    work2 = np.sum(
+        umat[:nrws, :n_pf_coil_groups]
+        * np.repeat(bvec[:nrws, np.newaxis], n_pf_coil_groups, axis=1),
+        axis=0,
+    )
+
+    zvec = np.where(
+        sigma[:n_pf_coil_groups] > 1e-10, work2 / sigma[:n_pf_coil_groups], 0.0
+    )
 
     # Compute currents
-    for i in range(n_pf_coil_groups):
-        zvec = 0.0
-        for j in range(n_pf_coil_groups):
-            if sigma[j] > 1.0e-10:
-                zvec = work2[j] / sigma[j]
+    cur_pf_group_equilibrium = np.sum(
+        vmat[:n_pf_coil_groups, :n_pf_coil_groups]
+        * np.repeat(zvec[:, np.newaxis], n_pf_coil_groups, axis=1),
+        axis=0,
+    )
 
-            cur_pf_group_equilibrium[i] += vmat[j, i] * zvec
-
-    return cur_pf_group_equilibrium
+    return np.concatenate(
+        [cur_pf_group_equilibrium, np.zeros(n_pf_groups_max - n_pf_coil_groups)],
+        axis=None,
+    )
 
 
 def _pf_tf_collision_count(
