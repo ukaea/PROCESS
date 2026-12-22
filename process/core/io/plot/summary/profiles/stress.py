@@ -12,7 +12,11 @@ from process.models.engineering.materials import (
     calculate_tresca_stress,
     calculate_von_mises_stress,
 )
-from process.models.pfcoil import N_CS_STRESS_PROFILE_POINTS, CSCoil
+from process.models.pfcoil import (
+    N_CS_STRESS_PROFILE_POINTS,
+    cs_hoop_stress,
+    cs_radial_stress,
+)
 
 if TYPE_CHECKING:
     from matplotlib.axes import Axes
@@ -41,7 +45,7 @@ def plot_cs_radial_stress_profile(
 
     radii = np.linspace(r_cs_inner, r_cs_outer, num=25)
     stress_values = np.array([
-        CSCoil.calculate_cs_radial_stress(
+        cs_radial_stress(
             r_stress_point=radius,
             r_cs_inner=r_cs_inner,
             r_cs_outer=r_cs_outer,
@@ -95,7 +99,7 @@ def plot_cs_radial_stress_contour_profile(
     for i in range(len(height_grid)):
         for j in range(n_radial):
             stress_data[i, j] = (
-                CSCoil.calculate_cs_radial_stress(
+                cs_radial_stress(
                     r_stress_point=radial_grid[j],
                     r_cs_inner=r_cs_inner,
                     r_cs_outer=r_cs_outer,
@@ -188,7 +192,7 @@ def plot_cs_hoop_stress_profile(
 
     radii = np.linspace(r_cs_inner, r_cs_outer, num=10)
     stress_values = np.array([
-        CSCoil.calculate_cs_hoop_stress(
+        cs_hoop_stress(
             r_stress_point=radius,
             r_cs_inner=r_cs_inner,
             r_cs_outer=r_cs_outer,
@@ -244,7 +248,7 @@ def plot_cs_hoop_stress_contour_profile(
     for i in range(len(height_grid)):
         for j in range(n_radial):
             stress_data[i, j] = (
-                CSCoil.calculate_cs_hoop_stress(
+                cs_hoop_stress(
                     r_stress_point=radial_grid[j],
                     r_cs_inner=r_cs_inner,
                     r_cs_outer=r_cs_outer,
@@ -427,7 +431,7 @@ def plot_cs_tresca_2d_contour(
     tresca_data = np.zeros((len(height_grid), n_radial))
     for i, stress_z in enumerate(stress_z_profile):
         for j, radius in enumerate(radial_grid):
-            stress_hoop = CSCoil.calculate_cs_hoop_stress(
+            stress_hoop = cs_hoop_stress(
                 r_stress_point=radius,
                 r_cs_inner=r_cs_inner,
                 r_cs_outer=r_cs_outer,
@@ -436,7 +440,7 @@ def plot_cs_tresca_2d_contour(
                 f_poisson_cs_structure=constants.POISSON_STEEL,
                 f_a_cs_turn_steel=f_a_cs_turn_steel,
             )
-            stress_radial = CSCoil.calculate_cs_radial_stress(
+            stress_radial = cs_radial_stress(
                 r_stress_point=radius,
                 r_cs_inner=r_cs_inner,
                 r_cs_outer=r_cs_outer,
@@ -526,7 +530,7 @@ def plot_cs_von_mises_2d_contour(
     von_mises_data = np.zeros((len(height_grid), n_radial))
     for i, stress_z in enumerate(stress_z_profile):
         for j, radius in enumerate(radial_grid):
-            stress_hoop = CSCoil.calculate_cs_hoop_stress(
+            stress_hoop = cs_hoop_stress(
                 r_stress_point=radius,
                 r_cs_inner=r_cs_inner,
                 r_cs_outer=r_cs_outer,
@@ -535,7 +539,7 @@ def plot_cs_von_mises_2d_contour(
                 f_poisson_cs_structure=constants.POISSON_STEEL,
                 f_a_cs_turn_steel=f_a_cs_turn_steel,
             )
-            stress_radial = CSCoil.calculate_cs_radial_stress(
+            stress_radial = cs_radial_stress(
                 r_stress_point=radius,
                 r_cs_inner=r_cs_inner,
                 r_cs_outer=r_cs_outer,

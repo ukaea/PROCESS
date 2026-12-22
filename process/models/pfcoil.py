@@ -150,7 +150,31 @@ def _solve_pf_group_currents(
     gmat: np.ndarray,
     bvec: np.ndarray,
 ) -> np.ndarray:
-    """Solve the field constraints by SVD for the group currents (A)."""
+    """Solve the field constraints by SVD for the group currents [A].
+
+    This routine solves the matrix equation for calculating the
+    currents in a group of ring coils.
+
+    Parameters
+    ----------
+    n_pf_groups_max :
+        Maximum number of PF coil groups.
+    n_pf_coil_groups :
+        Number of coil groups, where all coils in a group have the
+        same current, <= n_pf_groups_max.
+    nrws :
+        Actual number of rows to use.
+    gmat :
+        Work array.
+    bvec :
+        Work array.
+
+    Returns
+    -------
+    :
+        Solution vector of coil currents
+        in each group [A] (cur_pf_group_equilibrium), rest are work arrays.
+    """
     cur_pf_group_equilibrium = np.zeros(n_pf_groups_max)
     work2 = np.zeros(n_pf_groups_max)
 
@@ -2047,43 +2071,6 @@ class PFCoil(Model):
                 "One or more collision between TF and PF coils. Check PF placement."
             )
 
-    @staticmethod
-    def solv(
-        n_pf_groups_max: int,
-        n_pf_coil_groups: int,
-        nrws: int,
-        gmat: np.ndarray,
-        bvec: np.ndarray,
-    ):
-        """Solve a matrix using singular value decomposition.
-
-        This routine solves the matrix equation for calculating the
-        currents in a group of ring coils.
-
-        Parameters
-        ----------
-        n_pf_groups_max :
-            Maximum number of PF coil groups.
-        n_pf_coil_groups :
-            Number of coil groups, where all coils in a group have the
-            same current, <= n_pf_groups_max.
-        nrws :
-            Actual number of rows to use.
-        gmat :
-            Work array.
-        bvec :
-            Work array.
-
-        Returns
-        -------
-        :
-            Solution vector of coil currents
-            in each group [A] (cur_pf_group_equilibrium), rest are work arrays.
-        """
-        return _solve_pf_group_currents(
-            n_pf_groups_max, n_pf_coil_groups, nrws, gmat, bvec
-        )
-
     def vsec(self):
         """Calculate the volt-second capability of the PF and CS circuits."""
         pf = self.data.pf_coil
@@ -3261,33 +3248,6 @@ class PFCoil(Model):
                     ),
                 )
 
-    @staticmethod
-    def selfinductance(a: float, b: float, c: float, n: float) -> float:
-        """Calculates the selfinductance using Bunet's formula.
-
-
-        This routine calculates the self inductance in Henries
-        Radiotron Designers Handbook (4th Edition) chapter 10
-
-        Parameters
-        ----------
-        a :
-            Mean radius of coil [m].
-        b :
-            Length of coil [m] (given as l in the reference).
-        c :
-            Radial winding thickness [m].
-        n :
-            Number of turns.
-
-
-        Returns
-        -------
-        :
-            The self inductance in Henries.
-        """
-        return _pf_self_inductance(a, b, c, n)
-
     def waveform(self):
         """Sets up the PF coil waveforms.
 
@@ -3392,7 +3352,24 @@ class CSEUDEMOTurnGeometry:
 def _cs_geometry(
     z_tf_inside_half: float, f_z_cs_tf_internal: float, dr_cs: float, dr_cs_bore: float
 ) -> CSGeometry:
-    """Calculate CS winding dimensions (m) and aspect ratios from the TF bore."""
+    """Calculate CS winding dimensions (m) and aspect ratios from the TF bore.
+
+    Parameters
+    ----------
+    z_tf_inside_half :
+        Half-height of the TF bore [m].
+    f_z_cs_tf_internal :
+        Fractional height of CS relative to TF bore.
+    dr_cs :
+        Thickness of the CS coil [m].
+    dr_cs_bore :
+        Radius of the CS bore [m].
+
+    Returns
+    -------
+    :
+        Data class containing the geometry parameters of the CS coil.
+    """
     # Central Solenoid mean radius
     r_cs_middle = dr_cs_bore + (0.5 * dr_cs)
 
@@ -3791,33 +3768,6 @@ class CSCoil(Model):
         """CSCoil model doesn't need to be run"""
 
     @staticmethod
-    def calculate_cs_geometry(
-        z_tf_inside_half: float,
-        f_z_cs_tf_internal: float,
-        dr_cs: float,
-        dr_cs_bore: float,
-    ) -> CSGeometry:
-        """Calculate the geometry of the Central Solenoid (CS) coil.
-
-        Parameters
-        ----------
-        z_tf_inside_half :
-            Half-height of the TF bore [m].
-        f_z_cs_tf_internal :
-            Fractional height of CS relative to TF bore.
-        dr_cs :
-            Thickness of the CS coil [m].
-        dr_cs_bore :
-            Radius of the CS bore [m].
-
-        Returns
-        -------
-        :
-            Data class containing the geometry parameters of the CS coil.
-        """
-        return _cs_geometry(z_tf_inside_half, f_z_cs_tf_internal, dr_cs, dr_cs_bore)
-
-    @staticmethod
     def calculate_cs_turn_geometry_eu_demo(
         a_cs_turn: float,
         f_dr_dz_cs_turn: float,
@@ -4026,7 +3976,7 @@ class CSCoil(Model):
             # Superconducting coil
 
             # New calculation from M. N. Wilson for hoop stress
-            self.data.pf_coil.stress_hoop_cs_inner = _cs_hoop_stress(
+            self.data.pf_coil.stress_hoop_cs_inner = cs_hoop_stress(
                 r_stress_point=self.data.pf_coil.r_pf_coil_inner[
                     self.data.pf_coil.n_cs_pf_coils - 1
                 ],
@@ -4045,7 +3995,7 @@ class CSCoil(Model):
             (
                 self.data.pf_coil.stress_z_cs_self_peak_midplane,
                 self.data.pf_coil.forc_z_cs_self_peak_midplane,
-            ) = _cs_self_peak_midplane_stress(
+            ) = _cs_self_peak_midplane_axial_stress(
                 r_cs_outer=self.data.pf_coil.r_pf_coil_outer[
                     self.data.pf_coil.n_cs_pf_coils - 1
                 ],
@@ -4071,7 +4021,7 @@ class CSCoil(Model):
                 # The value will always be NaN at the top and bottom of the coil
                 pf.stress_z_cs_self_profile[i] = _cs_profile_stress_value(stress_value)
 
-            self.data.pf_coil.stress_radial_cs_peak = _cs_radial_stress(
+            self.data.pf_coil.stress_radial_cs_peak = cs_radial_stress(
                 r_stress_point=self.data.pf_coil.r_cs_middle,
                 r_cs_inner=self.data.pf_coil.r_cs_inner,
                 r_cs_outer=self.data.pf_coil.r_cs_outer,
@@ -4081,7 +4031,7 @@ class CSCoil(Model):
             )
 
             # In reality this is practially 0
-            self.data.pf_coil.stress_radial_cs_inner = _cs_radial_stress(
+            self.data.pf_coil.stress_radial_cs_inner = cs_radial_stress(
                 r_stress_point=self.data.pf_coil.r_cs_inner,
                 r_cs_inner=self.data.pf_coil.r_cs_inner,
                 r_cs_outer=self.data.pf_coil.r_cs_outer,
@@ -4547,52 +4497,13 @@ class CSCoil(Model):
             self.data.pf_coil.f_a_cs_void,
         )
 
-    @staticmethod
-    def calculate_cs_self_peak_midplane_axial_stress(
-        r_cs_outer: float, dz_cs_half: float, c_cs_peak: float, a_cs_toroidal: float
-    ) -> tuple[float, float]:
-        """Calculate axial stress and axial force for the central solenoid.
-
-        Parameters
-        ----------
-        r_cs_outer :
-            Outer radius of the central solenoid [m].
-        dz_cs_half :
-            Half-height of the central solenoid [m].
-        c_cs_peak :
-            Peak CS coil current [A].
-        a_cs_toroidal :
-            Total top-down toroidal area of the CS [m²].
-
-        Returns
-        -------
-        :
-            A tuple containing the unsmeared axial stress and the axial force.
-                The first element is the unsmeared axial stress in MPa.
-                The second element is the axial force in newtons (N).
-
-        Notes
-        -----
-        The axial force is computed using elliptic-integral based terms and the
-        unsmeared axial stress is obtained by dividing the axial force by
-        the effective steel area associated with the CS turns.
-
-        References
-        ----------
-        [1] Case Studies in Superconducting Magnets. Boston, MA: Springer US, 2009.
-            doi: https://doi.org/10.1007/b112047.
-        """
-        return _cs_self_peak_midplane_stress(
-            r_cs_outer, dz_cs_half, c_cs_peak, a_cs_toroidal
-        )
-
     def calculate_cs_self_midplane_axial_stress_time_profile(self) -> None:
         """
         Calculate profile for axial stress and axial force for the central solenoid.
         """
         for time in range(6):
             (self.data.pf_coil.stress_z_cs_self_midplane_profile[time], _) = (
-                _cs_self_peak_midplane_stress(
+                _cs_self_peak_midplane_axial_stress(
                     r_cs_outer=self.data.pf_coil.r_pf_coil_outer[
                         self.data.pf_coil.n_cs_pf_coils - 1
                     ],
@@ -4608,105 +4519,6 @@ class CSCoil(Model):
                     a_cs_toroidal=self.data.pf_coil.a_cs_toroidal,
                 )
             )
-
-    @staticmethod
-    def calculate_cs_hoop_stress(
-        r_stress_point: float | np.ndarray,
-        r_cs_inner: float,
-        r_cs_outer: float,
-        j_cs: float,
-        b_cs_inner: float,
-        f_poisson_cs_structure: float,
-        f_a_cs_turn_steel: float,
-    ) -> float | np.ndarray:
-        """Calculation of hoop stress of central solenoid.
-
-        This routine calculates the hoop stress of the central solenoid
-        from "Superconducting magnets", M. N. Wilson OUP
-
-        Parameters
-        ----------
-        r_stress_point : np.ndarray
-            Radial location at which to calculate the hoop stress [m].
-        r_cs_inner :
-            Inner radius of the central solenoid [m].
-        r_cs_outer :
-            Outer radius of the central solenoid [m].
-        j_cs :
-            Current density in the central solenoid [A/m^2].
-        b_cs_inner :
-            Magnetic field at the inner radius of the central solenoid [T].
-        f_poisson_cs_structure :
-            Poisson's ratio of the central solenoid structure [dimensionless].
-        f_a_cs_turn_steel :
-            Steel area fraction of the central solenoid turn cross-section
-            [dimensionless].
-
-        Returns
-        -------
-        :
-            Hoop stress at the specified radial location [Pa].
-
-        References
-        ----------
-        - M. N. Wilson, Superconducting Magnets. Oxford University Press, USA, 1983.
-        """
-        return _cs_hoop_stress(
-            r_stress_point,
-            r_cs_inner,
-            r_cs_outer,
-            j_cs,
-            b_cs_inner,
-            f_poisson_cs_structure,
-            f_a_cs_turn_steel,
-        )
-
-    @staticmethod
-    def calculate_cs_radial_stress(
-        r_stress_point: float | np.ndarray,
-        r_cs_inner: float,
-        r_cs_outer: float,
-        j_cs: float,
-        b_cs_inner: float,
-        f_poisson_cs_structure: float,
-    ) -> float | np.ndarray:
-        """Calculation of radial stress of central solenoid.
-
-        This routine calculates the radial stress of the central solenoid
-        from "Superconducting magnets", M. N. Wilson OUP
-
-        Parameters
-        ----------
-        r_stress_point :
-            Radial location at which to calculate the hoop stress [m].
-        r_cs_inner :
-            Inner radius of the central solenoid [m].
-        r_cs_outer :
-            Outer radius of the central solenoid [m].
-        j_cs :
-            Current density in the central solenoid [A/m²].
-        b_cs_inner :
-            Magnetic field at the inner radius of the central solenoid [T].
-        f_poisson_cs_structure :
-            Poisson's ratio of the central solenoid structure [dimensionless].
-
-        Returns
-        -------
-        :
-            Radial stress at the specified radial location [Pa].
-
-        References
-        ----------
-        - M. N. Wilson, Superconducting Magnets. Oxford University Press, USA, 1983.
-        """
-        return _cs_radial_stress(
-            r_stress_point,
-            r_cs_inner,
-            r_cs_outer,
-            j_cs,
-            b_cs_inner,
-            f_poisson_cs_structure,
-        )
 
 
 def _cs_winding_stress_terms(
@@ -4727,7 +4539,7 @@ def _cs_winding_stress_terms(
     return alpha, epsilon, k, m
 
 
-def _cs_hoop_stress(
+def cs_hoop_stress(
     r_stress_point: float | np.ndarray,
     r_cs_inner: float,
     r_cs_outer: float,
@@ -4736,7 +4548,35 @@ def _cs_hoop_stress(
     f_poisson_cs_structure: float,
     f_a_cs_turn_steel: float,
 ) -> float | np.ndarray:
-    """Return turn steel hoop stress (Pa); see Wilson, Superconducting Magnets."""
+    """Return turn steel hoop stress (Pa).
+
+    Parameters
+    ----------
+    r_stress_point : np.ndarray
+        Radial location at which to calculate the hoop stress [m].
+    r_cs_inner :
+        Inner radius of the central solenoid [m].
+    r_cs_outer :
+        Outer radius of the central solenoid [m].
+    j_cs :
+        Current density in the central solenoid [A/m^2].
+    b_cs_inner :
+        Magnetic field at the inner radius of the central solenoid [T].
+    f_poisson_cs_structure :
+        Poisson's ratio of the central solenoid structure [dimensionless].
+    f_a_cs_turn_steel :
+        Steel area fraction of the central solenoid turn cross-section
+        [dimensionless].
+
+    Returns
+    -------
+    :
+        Hoop stress at the specified radial location [Pa].
+
+    References
+    ----------
+    - M. N. Wilson, Superconducting Magnets. Oxford University Press, USA, 1983.
+    """
     alpha, epsilon, k, m = _cs_winding_stress_terms(
         r_stress_point, r_cs_inner, r_cs_outer, j_cs, b_cs_inner
     )
@@ -4764,7 +4604,7 @@ def _cs_hoop_stress(
     return s_hoop_nom / f_a_cs_turn_steel
 
 
-def _cs_radial_stress(
+def cs_radial_stress(
     r_stress_point: float | np.ndarray,
     r_cs_inner: float,
     r_cs_outer: float,
@@ -4772,7 +4612,32 @@ def _cs_radial_stress(
     b_cs_inner: float,
     f_poisson_cs_structure: float,
 ) -> float | np.ndarray:
-    """Return CS radial stress (Pa); see Wilson, Superconducting Magnets."""
+    """Return CS radial stress (Pa); see Wilson, Superconducting Magnets.
+
+    Parameters
+    ----------
+    r_stress_point :
+        Radial location at which to calculate the hoop stress [m].
+    r_cs_inner :
+        Inner radius of the central solenoid [m].
+    r_cs_outer :
+        Outer radius of the central solenoid [m].
+    j_cs :
+        Current density in the central solenoid [A/m²].
+    b_cs_inner :
+        Magnetic field at the inner radius of the central solenoid [T].
+    f_poisson_cs_structure :
+        Poisson's ratio of the central solenoid structure [dimensionless].
+
+    Returns
+    -------
+    :
+        Radial stress at the specified radial location [Pa].
+
+    References
+    ----------
+    - M. N. Wilson, Superconducting Magnets. Oxford University Press, USA, 1983.
+    """
     alpha, epsilon, k, m = _cs_winding_stress_terms(
         r_stress_point, r_cs_inner, r_cs_outer, j_cs, b_cs_inner
     )
@@ -4791,12 +4656,39 @@ def _cs_radial_stress(
     return hp_term_1 * hp_term_2 - hp_term_3 * hp_term_4
 
 
-def _cs_self_peak_midplane_stress(
+def _cs_self_peak_midplane_axial_stress(
     r_cs_outer: float, dz_cs_half: float, c_cs_peak: float, a_cs_toroidal: float
 ) -> tuple[float, float]:
     """Return unsmeared CS midplane axial stress (Pa) and force (N).
 
-    See Case Studies in Superconducting Magnets, doi:10.1007/b112047.
+    Parameters
+    ----------
+    r_cs_outer :
+        Outer radius of the central solenoid [m].
+    dz_cs_half :
+        Half-height of the central solenoid [m].
+    c_cs_peak :
+        Peak CS coil current [A].
+    a_cs_toroidal :
+        Total top-down toroidal area of the CS [m²].
+
+    Returns
+    -------
+    :
+        A tuple containing the unsmeared axial stress and the axial force.
+            The first element is the unsmeared axial stress in MPa.
+            The second element is the axial force in newtons (N).
+
+    Notes
+    -----
+    The axial force is computed using elliptic-integral based terms and the
+    unsmeared axial stress is obtained by dividing the axial force by
+    the effective steel area associated with the CS turns.
+
+    References
+    ----------
+    [1] Case Studies in Superconducting Magnets. Boston, MA: Springer US, 2009.
+        doi: https://doi.org/10.1007/b112047.
     """
     # Elliptic integral parameters for a half winding and the full winding.
     kb2 = (4.0 * r_cs_outer**2) / (4.0 * r_cs_outer**2 + dz_cs_half**2)

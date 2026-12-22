@@ -23,7 +23,12 @@ from process.data_structure.pfcoil_variables import (
 from process.models.pfcoil import (
     CSEUDEMOTurnGeometry,
     CSGeometry,
+    _cs_geometry,
+    _cs_self_peak_midplane_axial_stress,
+    _pf_self_inductance,
+    _solve_pf_group_currents,
     calculate_b_field_at_point,
+    cs_hoop_stress,
     fixb,
     mtrx,
     peak_b_field_at_pf_coil,
@@ -1890,7 +1895,7 @@ def test_hoop_stress(cs_coil):
     f_a_cs_turn_steel = 0.57874999999999999
 
     s_hoop_exp = 6.737108e8
-    s_hoop = cs_coil.calculate_cs_hoop_stress(
+    s_hoop = cs_hoop_stress(
         r_stress_point,
         r_cs_inner,
         r_cs_outer,
@@ -1919,7 +1924,7 @@ def test_selfinductance(pfcoil):
     n = 4348.5468837135222
     selfinductance_exp = 2.501393e1
 
-    selfinductance = pfcoil.selfinductance(a, b, c, n)
+    selfinductance = _pf_self_inductance(a, b, c, n)
     assert pytest.approx(selfinductance) == selfinductance_exp
 
 
@@ -1936,7 +1941,7 @@ def test_brookscoil(pfcoil):
 
     l_self = 0.025491e0 * c * 100.0e0 * n**2 * 1.0e-6
     # Self-inductance of 1m Brooks coil: standard formula
-    l_self_p = pfcoil.selfinductance(a, b, c, n)
+    l_self_p = _pf_self_inductance(a, b, c, n)
     # Self-inductance of 1m Brooks coil: PROCESS formula
 
     assert l_self / l_self_p < 1.05e0
@@ -1991,7 +1996,7 @@ def test_brookscoil(pfcoil):
 def test_calculate_cs_geometry(
     cs_coil, z_tf_inside_half, f_z_cs_tf_internal, dr_cs, dr_cs_bore, expected
 ):
-    result = cs_coil.calculate_cs_geometry(
+    result = _cs_geometry(
         z_tf_inside_half=z_tf_inside_half,
         f_z_cs_tf_internal=f_z_cs_tf_internal,
         dr_cs=dr_cs,
@@ -2235,7 +2240,7 @@ def test_calculate_cs_self_peak_midplane_axial_stress_basic(cs_coil):
     dz_cs_half = 1.0
     c_cs_peak = 1.2e7  # 12 MA
 
-    s_axial, force_axial = cs_coil.calculate_cs_self_peak_midplane_axial_stress(
+    s_axial, force_axial = _cs_self_peak_midplane_axial_stress(
         r_cs_outer, dz_cs_half, c_cs_peak, a_cs_toroidal
     )
 
@@ -2255,7 +2260,7 @@ def test_calculate_cs_self_peak_midplane_axial_stress_zero_current(cs_coil):
     dz_cs_half = 1.0
     c_cs_peak = 0.0
 
-    s_axial, force_axial = cs_coil.calculate_cs_self_peak_midplane_axial_stress(
+    s_axial, force_axial = _cs_self_peak_midplane_axial_stress(
         r_cs_outer, dz_cs_half, c_cs_peak, a_cs_toroidal
     )
 
@@ -2270,7 +2275,7 @@ def test_calculate_cs_self_peak_midplane_axial_stress_extreme_geometry(cs_coil):
     dz_cs_half = 10.0
     c_cs_peak = 1.0e7
 
-    s_axial, force_axial = cs_coil.calculate_cs_self_peak_midplane_axial_stress(
+    s_axial, force_axial = _cs_self_peak_midplane_axial_stress(
         r_cs_outer, dz_cs_half, c_cs_peak, a_cs_toroidal
     )
 
@@ -2289,7 +2294,7 @@ def test_calculate_cs_self_peak_midplane_axial_stress_invalid(cs_coil):
     dz_cs_half = 2.0
     c_cs_peak = 1.2e7
 
-    s_axial, force_axial = cs_coil.calculate_cs_self_peak_midplane_axial_stress(
+    s_axial, force_axial = _cs_self_peak_midplane_axial_stress(
         r_cs_outer, dz_cs_half, c_cs_peak, a_cs_toroidal
     )
 
@@ -3237,7 +3242,7 @@ def test_mtrx(mtrxparam):
     assert_array_almost_equal(bvec, bvec_exp)
 
 
-def test_solv(pfcoil, skip_if_incompatible_system):
+def test_solv(skip_if_incompatible_system):
     """Test solv() with simple arguments.
 
     Running baseline_2019 results in 2D array args with 740 elements: unfeasible
@@ -3252,7 +3257,7 @@ def test_solv(pfcoil, skip_if_incompatible_system):
     gmat = np.full((3, 3), 2.0, order="F")
     bvec = np.full(3, 1.0)
 
-    cur_pf_group_equilibrium = pfcoil.solv(
+    cur_pf_group_equilibrium = _solve_pf_group_currents(
         n_pf_groups_max, n_pf_coil_groups, nrws, gmat, bvec
     )
 
