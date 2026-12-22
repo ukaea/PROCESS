@@ -5762,7 +5762,6 @@ def mtrx(
     ProcessValueError
         If there is not enough space in the bvec array
     """
-    bvec = np.zeros(lrow1)
     gmat = np.zeros((lrow1, lcol1))
     cc = np.ones(n_pf_coils_in_group_max)
 
@@ -5782,16 +5781,23 @@ def mtrx(
         axis=None,
     )
 
+    gmat_row = []
+
     for j in range(n_pf_coil_groups):
         nc = n_pf_coils_in_group[j]
-
-        _, gmat[:npts, j], gmat[npts : 2 * npts, j], _ = calculate_b_field_at_point(
+        _, brw, bzw, _ = calculate_b_field_at_point(
             r_current_loop=r_pf_coil_middle_group_array[j, :nc][:, np.newaxis],
             z_current_loop=z_pf_coil_middle_group_array[j, :nc][:, np.newaxis],
             c_current_loop=cc[:nc, np.newaxis],
             r_test_point=rpts[np.newaxis, :npts],
             z_test_point=zpts[np.newaxis, :npts],
         )
+
+        gmat_row.append(
+            np.concatenate([brw, bzw, np.zeros(lrow1 - 2 * npts)], axis=None)
+        )
+
+    gmat = np.column_stack(gmat_row + [np.zeros(lrow1)] * (lcol1 - n_pf_coil_groups))
 
     np.fill_diagonal(
         gmat[2 * npts : nrws, :n_pf_coil_groups],
