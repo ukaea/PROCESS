@@ -9,10 +9,10 @@ from typing import TYPE_CHECKING
 
 import jax
 import jax.numpy as jnp
-import numba
+import jax.scipy as jsc
 import numpy as np
+from jax import lax
 from scipy import optimize
-from scipy.linalg import svd
 from scipy.special import ellipe, ellipk
 from tabulate import tabulate
 
@@ -69,11 +69,13 @@ class PFLocationTypes(IntEnum):
     """PF coil is generally placed"""
 
 
+@jax.jit
 def _pf_above_cs_radius(r_cs_middle: float, dr_pf_cs_middle_offset: float) -> float:
     """Return the PF radius (m) at the specified offset from the CS centre."""
     return r_cs_middle + dr_pf_cs_middle_offset
 
 
+@jax.jit
 def _pf_above_cs_height(
     z_tf_inside_half: float, dr_tf_inboard: float, z_cs_coil_upper: float, sign: float
 ) -> float:
@@ -85,6 +87,7 @@ def _pf_above_cs_height(
     )
 
 
+@jax.jit
 def _pf_above_tf_radius(
     rmajor: float, rpf2: float, triang: float, rminor: float
 ) -> float:
@@ -92,36 +95,43 @@ def _pf_above_tf_radius(
     return rmajor + rpf2 * triang * rminor
 
 
+@jax.jit
 def _pf_above_tf_height(z_tf_top: float) -> float:
     """Return the PF height (m) above the upper TF leg."""
     return z_tf_top + 0.86
 
 
+@jax.jit
 def _pf_below_tf_height(z_tf_top: float, dz_tf_upper_lower_midplane: float) -> float:
     """Return the PF height (m) below the lower TF leg."""
     return -1.0 * (z_tf_top - dz_tf_upper_lower_midplane + 0.86)
 
 
+@jax.jit
 def _pf_st_height(z_tf_inside_half: float, z_reference: float, sign: float) -> float:
     """Return the signed PF height (m) relative to the TF bore."""
     return (z_tf_inside_half - z_reference) * sign
 
 
+@jax.jit
 def _pf_reference_height(rminor: float, z_reference: float, sign: float) -> float:
     """Return the signed PF height (m) as a multiple of minor radius."""
     return rminor * z_reference * sign
 
 
+@jax.jit
 def _pf_reference_radius(rminor: float, r_reference: float, rmajor: float) -> float:
     """Return the PF radius (m) relative to the plasma centre."""
     return rminor * r_reference + rmajor
 
 
+@jax.jit
 def _pf_tf_curve_radius(r_midplane: float, z_coil: float) -> float:
     """Return the radius (m) of a PF coil following the TF curve."""
-    return np.sqrt(r_midplane**2 - z_coil**2)
+    return jnp.sqrt(r_midplane**2 - z_coil**2)
 
 
+@jax.jit
 def _required_vertical_field(
     plasma_current: float,
     rmajor: float,
@@ -135,7 +145,7 @@ def _required_vertical_field(
         * plasma_current
         / rmajor
         * (
-            np.log(8.0 * aspect)
+            jnp.log(8.0 * aspect)
             + beta_poloidal_vol_avg
             + (ind_plasma_internal_norm / 2.0)
             - 1.5
@@ -143,6 +153,7 @@ def _required_vertical_field(
     )
 
 
+@jax.jit(static_argnames=["n_pf_groups_max", "n_pf_coil_groups", "nrws"])
 def _solve_pf_group_currents(
     n_pf_groups_max: int,
     n_pf_coil_groups: int,
@@ -175,30 +186,27 @@ def _solve_pf_group_currents(
         Solution vector of coil currents
         in each group [A] (cur_pf_group_equilibrium), rest are work arrays.
     """
-    cur_pf_group_equilibrium = np.zeros(n_pf_groups_max)
-    work2 = np.zeros(n_pf_groups_max)
+    umat, sigma, vmat = jsc.linalg.svd(gmat)
 
-    umat, sigma, vmat = svd(gmat)
-
-    work2 = np.sum(
+    work2 = jnp.sum(
         umat[:nrws, :n_pf_coil_groups]
-        * np.repeat(bvec[:nrws, np.newaxis], n_pf_coil_groups, axis=1),
+        * jnp.repeat(bvec[:nrws, jnp.newaxis], n_pf_coil_groups, axis=1),
         axis=0,
     )
 
-    zvec = np.where(
+    zvec = jnp.where(
         sigma[:n_pf_coil_groups] > 1e-10, work2 / sigma[:n_pf_coil_groups], 0.0
     )
 
     # Compute currents
-    cur_pf_group_equilibrium = np.sum(
+    cur_pf_group_equilibrium = jnp.sum(
         vmat[:n_pf_coil_groups, :n_pf_coil_groups]
-        * np.repeat(zvec[:, np.newaxis], n_pf_coil_groups, axis=1),
+        * jnp.repeat(zvec[:, jnp.newaxis], n_pf_coil_groups, axis=1),
         axis=0,
     )
 
-    return np.concatenate(
-        [cur_pf_group_equilibrium, np.zeros(n_pf_groups_max - n_pf_coil_groups)],
+    return jnp.concatenate(
+        [cur_pf_group_equilibrium, jnp.zeros(n_pf_groups_max - n_pf_coil_groups)],
         axis=None,
     )
 
@@ -246,30 +254,35 @@ def _pf_tf_collision_count(
     return count
 
 
+@jax.jit
 def _pf_is_peak_sample(
     current: np.ndarray, first: np.ndarray, second: np.ndarray, coil: int
 ) -> bool:
     """Check a coil's current magnitude against two samples in order."""
-    return abs(current[coil]) >= abs(first[coil]) and abs(current[coil]) >= abs(
-        second[coil]
+    return (jnp.abs(current[coil]) >= jnp.abs(first[coil])) & (
+        jnp.abs(current[coil]) >= jnp.abs(second[coil])
     )
 
 
+@jax.jit
 def _pf_normalized_current(current: float, peak: float) -> float:
     """Return the current sample as a fraction of the signed peak."""
     return current / peak
 
 
+@jax.jit
 def _pf_circuit_flux(inductance: float, current_per_turn: float) -> float:
     """Return the plasma-linked circuit flux (V·s)."""
     return inductance * current_per_turn
 
 
+@jax.jit
 def _pf_flux_swing(final_flux: float, initial_flux: float) -> float:
     """Return the signed volt-second swing between two pulse samples."""
     return final_flux - initial_flux
 
 
+@jax.jit
 def _pf_accumulate_flux_swing(
     total: float, final_flux: float, initial_flux: float
 ) -> float:
@@ -277,42 +290,52 @@ def _pf_accumulate_flux_swing(
     return total + _pf_flux_swing(final_flux, initial_flux)
 
 
+@jax.jit
 def _cs_full_height(z_upper: float) -> float:
     """Return the full length (m) of a symmetric solenoid winding."""
     return 2.0 * z_upper
 
 
+@jax.jit
 def _winding_span(outer_edge: float, inner_edge: float) -> float:
     """Return the signed radial or vertical extent (m) between winding edges."""
     return outer_edge - inner_edge
 
 
+@jax.jit
 def _cs_mutual_segment_count(z_upper: float, r_outer: float, r_inner: float) -> int:
     """Choose pancake-like CS segments no taller than the radial thickness."""
-    return np.ceil(_cs_full_height(z_upper) / _winding_span(r_outer, r_inner)).astype(
+    return jnp.ceil(_cs_full_height(z_upper) / _winding_span(r_outer, r_inner)).astype(
         int
     )
 
 
+@jax.jit(static_argnames=["count"])
 def _cs_inductance_segments(
     radius: float, z_upper: float, count: int
 ) -> tuple[np.ndarray, np.ndarray, float]:
     """Return the centres and height (m) of equal segments of the CS winding."""
-    roh = np.full(count, radius)
-    zoh = np.arange(count)
+    roh = jnp.full(count, radius)
+    zoh = jnp.arange(count)
     delzoh = _cs_full_height(z_upper) / count
     zoh = z_upper - delzoh * (0.5 + zoh)
     return roh, zoh, delzoh
 
 
+@jax.jit
 def _cs_equivalent_filament_offset(radial_thickness: float, delzoh: float) -> float:
     """Return the offset [m] of each equivalent filament from the segment centre."""
-    if radial_thickness >= delzoh:
-        return np.sqrt((radial_thickness**2 - delzoh**2) / 12.0)
     # Small positive fallback keeps the solver running at infeasible designs.
-    return 1.0e-6
+    return lax.cond(
+        radial_thickness >= delzoh,
+        lambda r, d: jnp.sqrt((r**2 - d**2) / 12.0),
+        lambda *_: 1e-6,
+        radial_thickness,
+        delzoh,
+    )
 
 
+@jax.jit(static_argnames=["nplas"])
 def _cs_plasma_mean_inductance(
     roh: np.ndarray,
     zoh: np.ndarray,
@@ -331,39 +354,42 @@ def _cs_plasma_mean_inductance(
     noh = roh.shape[0]
 
     reqv = roh[:noh] * (1.0 + delzoh**2 / (24.0 * roh[:noh] ** 2))
-    xcin, _, _, _ = calculate_b_field_at_point(
-        rc[:, np.newaxis],
-        zc[:, np.newaxis],
-        cc[:, np.newaxis],
+    xcin, _, _, _ = _calculate_b_field_at_point(
+        rc[:, jnp.newaxis],
+        zc[:, jnp.newaxis],
+        cc[:, jnp.newaxis],
         reqv - deltar,
-        zoh[np.newaxis, :noh],
+        zoh[jnp.newaxis, :noh],
     )
-    xcout, _, _, _ = calculate_b_field_at_point(
-        rc[:, np.newaxis],
-        zc[:, np.newaxis],
-        cc[:, np.newaxis],
+    xcout, _, _, _ = _calculate_b_field_at_point(
+        rc[:, jnp.newaxis],
+        zc[:, jnp.newaxis],
+        cc[:, jnp.newaxis],
         reqv + deltar,
-        zoh[np.newaxis, :noh],
+        zoh[jnp.newaxis, :noh],
     )
 
-    xohpl = 0.5 * np.sum(xcin[:nplas, :noh] + xcout[:nplas, :noh])
+    xohpl = 0.5 * jnp.sum(xcin[:nplas, :noh] + xcout[:nplas, :noh])
 
     return xohpl / (nplas * noh)
 
 
+@jax.jit(static_argnames=["count"])
 def _pf_field_inductance_sum(
     rc: np.ndarray, zc: np.ndarray, cc: np.ndarray, rp: float, zp: float, count: int
 ) -> float:
     """Sum the first ``count`` mutual inductances seen at a coil (H)."""
-    xc, _, _, _ = calculate_b_field_at_point(rc, zc, cc, rp, zp)
+    xc, _, _, _ = _calculate_b_field_at_point(rc, zc, cc, rp, zp)
     return xc[:count].sum()
 
 
+@jax.jit
 def _plasma_mutual_inductance(mean_inductance: float, turns: float) -> float:
     """Scale the mean plasma inductance by the coil turn count (H)."""
     return mean_inductance * turns
 
 
+@jax.jit
 def _pf_plasma_mutual_inductance(
     sum_inductance: float, count: int, turns: float
 ) -> float:
@@ -371,6 +397,7 @@ def _pf_plasma_mutual_inductance(
     return _plasma_mutual_inductance(sum_inductance / count, turns)
 
 
+@jax.jit
 def _pf_cs_mutual_inductance(
     sum_inductance: float, pf_turns: float, cs_turns: float, count: int
 ) -> float:
@@ -378,6 +405,7 @@ def _pf_cs_mutual_inductance(
     return sum_inductance * pf_turns * cs_turns / count
 
 
+@jax.jit
 def _pf_winding_mutual_inductance(
     per_turn: float, source_turns: float, target_turns: float
 ) -> float:
@@ -385,34 +413,40 @@ def _pf_winding_mutual_inductance(
     return per_turn * source_turns * target_turns
 
 
+@jax.jit
 def _pf_winding_self_inductance(
     z_upper: float, z_lower: float, radius: float, turns: float
 ) -> float:
     """Return PF self-inductance (H) using the equivalent winding radius."""
-    rl = abs(z_upper - z_lower) / np.sqrt(np.pi)
-    return constants.RMU0 * turns**2 * radius * (np.log(8.0 * radius / rl) - 1.75)
+    rl = jnp.abs(z_upper - z_lower) / jnp.sqrt(np.pi)
+    return constants.RMU0 * turns**2 * radius * (jnp.log(8.0 * radius / rl) - 1.75)
 
 
+@jax.jit
 def _pf_absolute_height(z_upper: float, z_lower: float) -> float:
     """Return the absolute vertical span (m) for reporting a winding."""
-    return abs(z_upper - z_lower)
+    return jnp.abs(z_upper - z_lower)
 
 
+@jax.jit
 def _pf_plasma_height(rminor: float, kappa: float) -> float:
     """Return the full vertical plasma extent (m)."""
     return 2.0 * rminor * kappa
 
 
+@jax.jit
 def _pf_critical_density_ratio(current_density: float, critical_density: float) -> float:
     """Return current density normalized by its critical value."""
     return current_density / critical_density
 
 
+@jax.jit
 def _cs_peak_abs_density(j_pulse_start: float, j_flat_top_end: float) -> float:
     """Return the peak absolute CS current density (A/m²)."""
-    return max(abs(j_pulse_start), abs(j_flat_top_end))
+    return jnp.maximum(jnp.abs(j_pulse_start), jnp.abs(j_flat_top_end))
 
 
+@jax.jit
 def _pf_field_balance_scale(
     flat_top_ratio: float, pulse_start_ratio: float
 ) -> tuple[float, float]:
@@ -420,11 +454,13 @@ def _pf_field_balance_scale(
     return flat_top_ratio / pulse_start_ratio, 1.0 / pulse_start_ratio
 
 
+@jax.jit
 def _pf_winding_current(current_per_turn: float, turns: float) -> float:
     """Return the turn-summed winding current (A)."""
     return current_per_turn * turns
 
 
+@jax.jit
 def _pf_field_balance_waveform(
     current_per_turn: np.ndarray, turns: float, flat_top_scale: float, end_scale: float
 ) -> tuple[float, float, float, float, float, float]:
@@ -439,6 +475,7 @@ def _pf_field_balance_waveform(
     )
 
 
+@jax.jit
 def _pf_equilibrium_flat_top_waveform(
     current_per_turn: np.ndarray, turns: float, flat_top_scale: float, end_scale: float
 ) -> tuple[float, float, float]:
@@ -450,6 +487,7 @@ def _pf_equilibrium_flat_top_waveform(
     )
 
 
+@jax.jit(static_argnames=["count"])
 def _pf_midplane_field_point_radii(
     rmajor: float, rminor: float, count: int
 ) -> np.ndarray:
@@ -459,44 +497,64 @@ def _pf_midplane_field_point_radii(
     return first + np.arange(count) * step
 
 
+@jax.jit
 def _pf_st_divertor_current(aspect_ratio: float, plasma_current: float) -> float:
     """Return the simple ST divertor-coil current scaling (A)."""
     return 0.3 * aspect_ratio**1.6 * plasma_current
 
 
+@jax.jit
 def _pf_st_outboard_current(plasma_current: float) -> float:
     """Return the simple ST outboard PF-coil current scaling (A)."""
     return -0.4 * plasma_current
 
 
+@jax.jit
 def _pf_fixed_divertor_current(
     plasma_current: float, kappa: float, rminor: float, coil_z: float
 ) -> float:
     """Return the conventional divertor current (A) held fixed in the solver."""
-    return plasma_current * 2.0 * (1.0 - (kappa * rminor) / abs(coil_z))
+    return plasma_current * 2.0 * (1.0 - (kappa * rminor) / jnp.abs(coil_z))
 
 
+@jax.jit(static_argnames=["n_groups", "plasma_index", "group_size"])
 def _pf_flux_from_vertical_field(
     equilibrium_current: np.ndarray,
     mutual_inductance: np.ndarray,
     turns: np.ndarray,
     n_groups: int,
-    group_size: np.ndarray,
+    group_size: tuple[int],
     plasma_index: int,
 ) -> float:
     """Return PF vertical-field flux swing (V·s) in legacy coil order."""
-    coil_currents = np.repeat(equilibrium_current[:n_groups], group_size[:n_groups])
-    n_coils = coil_currents.size
-    return np.sum(
-        coil_currents * mutual_inductance[:n_coils, plasma_index] / turns[:n_coils]
-    )
+    coil_current = 0.0
+    group_start = 0
+    for i in range(n_groups):
+        n_coils_in_group = group_size[i]
+        if n_coils_in_group <= 0:
+            continue
+        coil_current += np.sum(
+            (
+                equilibrium_current[i]
+                * mutual_inductance[
+                    group_start : group_start + n_coils_in_group, plasma_index
+                ]
+            )
+            / turns[group_start : group_start + n_coils_in_group]
+        )
+
+        group_start += n_coils_in_group
+
+    return coil_current
 
 
+@jax.jit
 def _cs_required_flux_swing(vs_plasma_ramp_required: float, pfflux: float) -> float:
     """Return the CS flux swing (V·s) after the PF contribution."""
     return -vs_plasma_ramp_required - pfflux
 
 
+@jax.jit
 def _cs_flat_top_current_ratio(
     csflux: float,
     dr_cs_bore: float,
@@ -509,8 +567,8 @@ def _cs_flat_top_current_ratio(
     # The computed mutual inductance to the plasma is around 2000 times ddics.
     ddics = (
         4.0e-7
-        * np.pi
-        * np.pi
+        * jnp.pi
+        * jnp.pi
         * (
             (dr_cs_bore * dr_cs_bore)
             + (dr_cs * dr_cs) / 6.0
@@ -522,6 +580,7 @@ def _cs_flat_top_current_ratio(
     return ((-c_cs_flat_top_end * start_end_pulse_ratio) + dics) / c_cs_flat_top_end
 
 
+@jax.jit
 def _pf_flat_top_start_current_ma(
     c_equilibrium: float,
     c_cancellation: float,
@@ -534,6 +593,7 @@ def _pf_flat_top_start_current_ma(
     )
 
 
+@jax.jit
 def _pf_flat_top_end_current_ma(
     c_equilibrium: float, c_cancellation: float, pulse_start_ratio: float
 ) -> float:
@@ -541,41 +601,49 @@ def _pf_flat_top_end_current_ma(
     return 1.0e-6 * (c_equilibrium - (c_cancellation * (1.0 / pulse_start_ratio)))
 
 
+@jax.jit
 def _cs_pulse_start_current_ma(c_flat_top_end: float, pulse_start_ratio: float) -> float:
     """Return the CS current at pulse start (MA) in the PF waveform convention."""
     return -1.0e-6 * c_flat_top_end * pulse_start_ratio
 
 
+@jax.jit
 def _cs_flat_top_start_current_ma(c_flat_top_end: float, flat_top_ratio: float) -> float:
     """Return the CS current at flat-top start (MA)."""
     return 1.0e-6 * c_flat_top_end * flat_top_ratio
 
 
+@jax.jit
 def _cs_pulse_start_density(j_flat_top_end: float, pulse_start_ratio: float) -> float:
     """Return the CS current density at pulse start (A/m²)."""
     return j_flat_top_end * pulse_start_ratio
 
 
+@jax.jit
 def _cs_flat_top_end_current(poloidal_area: float, j_flat_top_end: float) -> float:
     """Return the total CS current at flat-top end (A)."""
     return -(poloidal_area * j_flat_top_end)
 
 
+@jax.jit
 def _coil_half_extent(full_extent: float) -> float:
     """Convert a full winding dimension (m) to its half extent."""
     return full_extent / 2
 
 
+@jax.jit
 def _pf_outer_edge(centre: float, half_extent: float) -> float:
     """Return the positive-side edge coordinate (m) of a winding."""
     return centre + half_extent
 
 
+@jax.jit
 def _pf_inner_edge(centre: float, half_extent: float) -> float:
     """Return the negative-side edge coordinate (m) of a winding."""
     return centre - half_extent
 
 
+@jax.jit
 def _pf_above_cs_winding_size(
     dr_cs: float,
     z_tf_inside_half: float,
@@ -589,38 +657,45 @@ def _pf_above_cs_winding_size(
     return dx, dz, 4.0 * dx * dz * safety_factor
 
 
+@jax.jit
 def _pf_current_sized_winding_area(
     peak_current_ma: float, winding_density: float, safety_factor: float
 ) -> float:
     """Return PF winding area (m²) at the supplied current density."""
-    return abs(peak_current_ma * 1.0e6 / winding_density) * safety_factor
+    return jnp.abs(peak_current_ma * 1.0e6 / winding_density) * safety_factor
 
 
+@jax.jit
 def _pf_winding_turn_count(peak_current_ma: float, turn_current: float) -> float:
     """Return the number of turns at the specified peak turn current."""
-    return abs((peak_current_ma * 1.0e6) / turn_current)
+    return jnp.abs((peak_current_ma * 1.0e6) / turn_current)
 
 
+@jax.jit
 def _pf_winding_peak_density(peak_current_ma: float, area: float) -> float:
     """Return the absolute peak current density (A/m²) of a PF winding."""
-    return 1.0e6 * abs(peak_current_ma) / area
+    return 1.0e6 * jnp.abs(peak_current_ma) / area
 
 
+@jax.jit
 def _pf_square_winding_half_width(area: float) -> float:
     """Return the half-width (m) of a square PF winding."""
-    return 0.5 * np.sqrt(area)
+    return 0.5 * jnp.sqrt(area)
 
 
+@jax.jit
 def _pf_peak_abs_field(inner_field: float, outer_field: float) -> float:
     """Return the larger field magnitude (T) at the two winding edges."""
-    return max(abs(inner_field), abs(outer_field))
+    return jnp.maximum(jnp.abs(inner_field), jnp.abs(outer_field))
 
 
+@jax.jit
 def _pf_conductor_length(radius: float, turns: float) -> float:
     """Return the conductor length (m) for circular turns."""
     return 2.0 * np.pi * radius * turns
 
 
+@jax.jit
 def _pf_resistive_loss(
     resistivity: float,
     length: float,
@@ -634,11 +709,13 @@ def _pf_resistive_loss(
     return resistance * (MA_TO_A * current_ma / turns) ** 2
 
 
+@jax.jit
 def _pf_winding_volume(turn_area: float, conductor_length: float) -> float:
     """Return the winding volume (m³), including voids."""
     return turn_area * conductor_length
 
 
+@jax.jit
 def _pf_conductor_mass(
     winding_volume: float, density: float, void_fraction: float
 ) -> float:
@@ -646,6 +723,7 @@ def _pf_conductor_mass(
     return winding_volume * density * (1.0 - void_fraction)
 
 
+@jax.jit
 def _pf_electromagnetic_force(
     inner_field: float, outer_field: float, current_ma: float, radius: float
 ) -> float:
@@ -653,6 +731,7 @@ def _pf_electromagnetic_force(
     return 0.5e6 * (inner_field + outer_field) * abs(current_ma) * radius
 
 
+@jax.jit
 def _pf_casing_area(
     stress_factor: float, force: float, allowable_stress_mpa: float
 ) -> float:
@@ -660,21 +739,24 @@ def _pf_casing_area(
     return stress_factor * force / (allowable_stress_mpa * 1.0e6)
 
 
+@jax.jit
 def _pf_casing_thickness(
     r_outer: float, r_inner: float, z_upper: float, z_lower: float, steel_area: float
 ) -> float:
     """Return the uniform casing thickness (m) around a winding (issue #152)."""
     drpdz = _winding_span(r_outer, r_inner) + _pf_absolute_height(z_upper, z_lower)
-    return 0.25 * (-drpdz + np.sqrt(drpdz * drpdz + 4.0 * steel_area))
+    return 0.25 * (-drpdz + jnp.sqrt(drpdz * drpdz + 4.0 * steel_area))
 
 
+@jax.jit
 def _pf_heaviest_mass(
     heaviest: float, conductor_mass: float, structure_mass: float
 ) -> float:
     """Compare a coil's total mass to the heaviest found so far (tonnes)."""
-    return max(heaviest, 1.0e-3 * (conductor_mass + structure_mass))
+    return jnp.maximum(heaviest, 1.0e-3 * (conductor_mass + structure_mass))
 
 
+@jax.jit
 def _pf_costing_current_radius(
     total: float, radius: float, turns: float, turn_current: float
 ) -> float:
@@ -682,6 +764,7 @@ def _pf_costing_current_radius(
     return total + (radius * turns * turn_current)
 
 
+@jax.jit
 def _cs_costing_current_radius(
     total: float,
     bore_radius: float,
@@ -695,26 +778,30 @@ def _cs_costing_current_radius(
     )
 
 
+@jax.jit
 def _pf_plasma_vertical_edges(rminor: float, kappa: float) -> tuple[float, float]:
     """Return the upper and lower vertical extents (m) of the plasma."""
     return rminor * kappa, -rminor * kappa
 
 
+@jax.jit
 def _cs_near_density_limit(
     current_density: float, limit_factor: float, critical_density: float
 ) -> bool:
     """Check the 99% reporting threshold against the scaled CS density limit."""
-    return abs(current_density) > 0.99 * abs(limit_factor * critical_density)
+    return jnp.abs(current_density) > 0.99 * jnp.abs(limit_factor * critical_density)
 
 
+@jax.jit
 def _cs_margin_near_minimum(margin: float, min_margin: float) -> bool:
     """Check the reporting threshold near the minimum CS temperature margin."""
     return margin < 1.01 * min_margin
 
 
+@jax.jit
 def _pf_excessive_rebco_strain(strain: float) -> bool:
     """Check the magnitude against the REBCO fracture strain threshold."""
-    return abs(strain) > 0.7e-2
+    return jnp.abs(strain) > 0.7e-2
 
 
 class PFCoil(Model):
@@ -1273,7 +1360,7 @@ class PFCoil(Model):
             pf.ind_pf_cs_plasma_mutual,
             pf.n_pf_coil_turns,
             pf.n_pf_coil_groups,
-            pf.n_pf_coils_in_group,
+            tuple(pf.n_pf_coils_in_group.tolist()),
             pf.n_pf_cs_plasma_circuits - 1,
         )
         csflux = _cs_required_flux_swing(
@@ -2189,7 +2276,7 @@ class PFCoil(Model):
 
         # TODO In FNSF case, noh = -7! Fortran array allocation with -ve
         # bound previously coerced to 0.
-        noh = max(min(noh, nohmax), 0)
+        noh = int(max(min(noh, nohmax), 0))
 
         if CSUseModel(self.data.build.i_cs_use) != CSUseModel.NO_CENTRAL_SOLENOID:
             roh, zoh, delzoh = _cs_inductance_segments(
@@ -3290,6 +3377,7 @@ class PFCoil(Model):
             pf.f_c_pf_cs_peak_time_array[ic, 5] = 0.0
 
 
+@jax.jit
 def _pf_self_inductance(a: float, b: float, c: float, n: float) -> float:
     """Return the coil self-inductance (H) using Bunet's formula.
 
@@ -3552,7 +3640,6 @@ def _cs_field_fit_outside_range(alpha: float, beta: float) -> bool:
     return not 1.003 <= alpha <= 2.0 or not 1.002 <= beta <= 5.0
 
 
-@numba.njit(cache=True, fastmath=True, inline="always")
 def _cs_peak_to_bore_ratio(alpha: float, beta: float) -> float:
     """
     Calculate the ratio of the peak magnetic field in the central solenoid to the
