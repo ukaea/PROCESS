@@ -963,7 +963,7 @@ class PFCoil(Model):
                 self.data.pf_coil.r_pf_cs_current_filaments,
                 self.data.pf_coil.z_pf_cs_current_filaments,
                 self.data.pf_coil.c_pf_cs_current_filaments,
-            ) = _cs_filaments(
+            ) = _cs_filaments_caller(
                 n_cs_current_filaments=self.data.pf_coil.n_cs_current_filaments,
                 r_cs_middle=self.data.pf_coil.r_cs_middle,
                 z_cs_inside_half=_coil_half_extent(self.data.pf_coil.dz_cs_full),
@@ -2398,7 +2398,7 @@ class PFCoil(Model):
 
             rp = pf_d.r_pf_coil_middle[i]
             zp = pf_d.z_pf_coil_middle[i]
-            xc, _br, _bz, _psi = calculate_b_field_at_point(
+            xc, _br, _bz, _psi = calculate_b_field_at_point_caller(
                 r_current_loop=rc,
                 z_current_loop=zc,
                 c_current_loop=cc,
@@ -3391,6 +3391,7 @@ def _pf_self_inductance(a: float, b: float, c: float, n: float) -> float:
     )
 
 
+@jax.tree_util.register_dataclass
 @dataclass
 class CSGeometry:
     """Data class to hold the geometry parameters of the Central Solenoid (CS) coil."""
@@ -3419,6 +3420,7 @@ class CSGeometry:
     """Ratio of the solenoid half height to its inner radius (β)"""
 
 
+@jax.tree_util.register_dataclass
 @dataclass
 class CSEUDEMOTurnGeometry:
     """Data class to hold the geometry parameters of a CS turn using the
@@ -3437,6 +3439,7 @@ class CSEUDEMOTurnGeometry:
     """Vertical thickness of CS turn conduit (m)"""
 
 
+@jax.jit
 def _cs_geometry(
     z_tf_inside_half: float, f_z_cs_tf_internal: float, dr_cs: float, dr_cs_bore: float
 ) -> CSGeometry:
@@ -3504,6 +3507,7 @@ def _cs_geometry(
     )
 
 
+@jax.jit
 def _cs_turn_dimensions(
     a_cs_turn: float,
     f_dr_dz_cs_turn: float,
@@ -3520,26 +3524,25 @@ def _cs_turn_dimensions(
     dr_cs_turn = f_dr_dz_cs_turn * dz_cs_turn
 
     # Calculate radius of cable space in CS turn
-    radius_cs_turn_cable_space = -((dr_cs_turn - dz_cs_turn) / np.pi) + np.sqrt(
-        (((dr_cs_turn - dz_cs_turn) / np.pi) ** 2)
+    radius_cs_turn_cable_space = -((dr_cs_turn - dz_cs_turn) / jnp.pi) + jnp.sqrt(
+        (((dr_cs_turn - dz_cs_turn) / jnp.pi) ** 2)
         + (
             (
                 (dr_cs_turn * dz_cs_turn)
                 - (4 - np.pi) * (radius_cs_turn_corners**2)
                 - (a_cs_turn * f_a_cs_turn_steel)
             )
-            / np.pi
+            / jnp.pi
         )
     )
 
     # The vertical and radial walls have equal thickness before the radial clamp.
     dz_cs_turn_conduit = (dz_cs_turn / 2) - radius_cs_turn_cable_space
-    if dz_cs_turn_conduit < 1.0e-3:
-        dr_cs_turn_conduit = 1.0e-3
-        clamped = True
-    else:
-        dr_cs_turn_conduit = dz_cs_turn_conduit
-        clamped = False
+
+    clamped = dz_cs_turn_conduit < 1.0e-3
+    dr_cs_turn_conduit = lax.cond(
+        clamped, lambda _: 1e-3, lambda dz: dz, dz_cs_turn_conduit
+    )
 
     return (
         dz_cs_turn,
@@ -3551,6 +3554,11 @@ def _cs_turn_dimensions(
     )
 
 
+def _cs_filaments_caller(*args, **kwargs):
+    return tuple(np.array(o) for o in _cs_filaments(*args, **kwargs))
+
+
+@jax.jit(static_argnames=["n_cs_current_filaments", "n_cs_current_filaments_total"])
 def _cs_filaments(
     n_cs_current_filaments: int,
     r_cs_middle: float,
@@ -3566,32 +3574,30 @@ def _cs_filaments(
     ValueError
         If the mirrored filaments exceed the allocated filament slots.
     """
-    r_pf_cs_current_filaments = np.zeros(NFIXMX)
-    z_pf_cs_current_filaments = np.zeros(NFIXMX)
-    c_pf_cs_current_filaments = np.zeros(NFIXMX)
-
     n = n_cs_current_filaments
     if n > 0:
         if 2 * n > NFIXMX:
             raise ValueError("Too many CS current filaments")
 
-        r_pf_cs_current_filaments[: 2 * n] = r_cs_middle
-        z = (z_cs_inside_half / n) * (np.arange(n) + 0.5)
-        z_pf_cs_current_filaments[:n] = z
-        z_pf_cs_current_filaments[n : 2 * n] = -z
-        c_pf_cs_current_filaments[: 2 * n] = (
+        z = (z_cs_inside_half / n) * (jnp.arange(n) + 0.5)
+        c = (
             -c_cs_flat_top_end
             / n_cs_current_filaments_total
             * f_j_cs_start_pulse_end_flat_top
         )
 
-    return (
-        r_pf_cs_current_filaments,
-        z_pf_cs_current_filaments,
-        c_pf_cs_current_filaments,
-    )
+        return (
+            jnp.concatenate(
+                [jnp.full(2 * n, r_cs_middle), jnp.zeros(NFIXMX - 2 * n)], axis=None
+            ),
+            jnp.concatenate([z, -z, jnp.zeros(NFIXMX - 2 * n)], axis=None),
+            jnp.concatenate([jnp.full(2 * n, c), jnp.zeros(NFIXMX - 2 * n)], axis=None),
+        )
+
+    return np.zeros(NFIXMX), np.zeros(NFIXMX), np.zeros(NFIXMX)
 
 
+@jax.jit
 def _cs_field_ratios(
     r_cs_inner: float, r_cs_outer: float, dz_cs_half: float
 ) -> tuple[float, float]:
@@ -3599,6 +3605,7 @@ def _cs_field_ratios(
     return dz_cs_half / r_cs_inner, r_cs_outer / r_cs_inner
 
 
+@jax.jit
 def _cs_bore_field(
     j_cs: float, r_cs_inner: float, r_cs_outer: float, dz_cs_half: float
 ) -> float:
@@ -3631,15 +3638,19 @@ def _cs_bore_field(
         j_cs
         * constants.RMU0
         * dz_cs_half
-        * np.log((alpha + np.sqrt(alpha**2 + beta**2)) / (1.0 + np.sqrt(1.0 + beta**2)))
+        * jnp.log(
+            (alpha + jnp.sqrt(alpha**2 + beta**2)) / (1.0 + jnp.sqrt(1.0 + beta**2))
+        )
     )
 
 
+@jax.jit
 def _cs_field_fit_outside_range(alpha: float, beta: float) -> bool:
     """Check the empirical peak-to-bore field fit's validity bounds."""
-    return not 1.003 <= alpha <= 2.0 or not 1.002 <= beta <= 5.0
+    return (alpha > 2.0) | (alpha < 1.003) | (beta < 1.002) | (beta > 5.0)
 
 
+@jax.jit
 def _cs_peak_to_bore_ratio(alpha: float, beta: float) -> float:
     """
     Calculate the ratio of the peak magnetic field in the central solenoid to the
@@ -3678,8 +3689,8 @@ def _cs_peak_to_bore_ratio(alpha: float, beta: float) -> float:
 
     Returned values >= 1.0
     """
-    x = np.log(alpha)
-    y = np.log(beta)
+    x = jnp.log(alpha)
+    y = jnp.log(beta)
 
     x2 = x * x
     xy = x * y
@@ -3705,70 +3716,87 @@ def _cs_peak_to_bore_ratio(alpha: float, beta: float) -> float:
 
     fraction = numerator / denominator
 
-    return 1.0 + np.exp(fraction)
+    return 1.0 + jnp.exp(fraction)
 
 
+@jax.jit
 def _cs_peak_field(peak_ratio: float, b_cs_bore_centre: float) -> float:
     """Apply the peak-to-bore amplification to the centre field (T)."""
     return peak_ratio * b_cs_bore_centre
 
 
+@jax.jit
 def _cs_peak_current_ma(
     j_pulse_start: float, j_flat_top_end: float, area: float
 ) -> float:
     """Return the peak CS current in MA-turns using the signed density comparison."""
-    if j_pulse_start > j_flat_top_end:
-        return 1.0 * 1.0e-6 * j_pulse_start * area
-    return -1.0 * 1.0e-6 * j_flat_top_end * area
+    return lax.cond(
+        j_pulse_start > j_flat_top_end,
+        lambda js, _, a: 1.0e-6 * js * a,
+        lambda _, jf, a: -1.0e-6 * jf * a,
+        j_pulse_start,
+        j_flat_top_end,
+        area,
+    )
 
 
+@jax.jit
 def _cs_winding_turn_count(peak_current_ma: float, turn_current: float) -> float:
     """Calculate the CS turn count from the peak current and specified turn current."""
-    return 1.0e6 * abs(peak_current_ma) / turn_current
+    return 1.0e6 * jnp.abs(peak_current_ma) / turn_current
 
 
+@jax.jit
 def _winding_turn_area(winding_area: float, turns: float) -> float:
     """Return the poloidal area (m²) per winding turn."""
     return winding_area / turns
 
 
+@jax.jit
 def _cs_peak_flat_top_field(external_vertical: float, self_field: float) -> float:
     """Return the net inner CS field magnitude at flat-top end (T)."""
-    return abs(external_vertical - self_field)
+    return jnp.abs(external_vertical - self_field)
 
 
+@jax.jit
 def _cs_peak_pulse_start_field(self_field: float, external_vertical: float) -> float:
     """Return the net inner CS field magnitude at pulse start (T)."""
-    return abs(self_field + external_vertical)
+    return jnp.abs(self_field + external_vertical)
 
 
+@jax.jit
 def _cs_stress_profile_positions(half_height: float) -> np.ndarray:
     """Return the vertical sample positions (m) for CS fatigue calculations."""
-    return np.linspace(
+    return jnp.linspace(
         -half_height, half_height, num=N_CS_STRESS_PROFILE_POINTS, endpoint=True
     )
 
 
+@jax.jit
 def _cs_profile_stress_value(stress: float) -> float:
     """Replace the endpoint NaN stresses by zero for the CS fatigue profile."""
-    return 0.0 if np.isnan(stress) else stress
+    return lax.cond(jnp.isnan(stress), lambda _: 0.0, lambda s: s, stress)
 
 
+@jax.jit
 def _cs_steel_cross_section(steel_fraction: float, poloidal_area: float) -> float:
     """Return the CS steel cross section (m²)."""
     return steel_fraction * poloidal_area
 
 
+@jax.jit
 def _cs_equivalent_casing_thickness(steel_area: float, half_height: float) -> float:
     """Return the thickness (m) if the CS reinforcement were in two cylinders."""
     return 0.25 * steel_area / half_height
 
 
+@jax.jit
 def _pf_steel_mass(area: float, radius: float, density: float) -> float:
     """Return winding reinforcement mass (kg)."""
-    return area * 2.0 * np.pi * radius * density
+    return area * 2.0 * jnp.pi * radius * density
 
 
+@jax.jit
 def _cs_cable_space(coil_area: float, steel_area: float) -> float:
     """Return the CS area (m²) not occupied by steel."""
     return coil_area - steel_area
@@ -5064,7 +5092,7 @@ def peak_b_field_at_pf_coil(
         b_pf_inner_radial,
         b_pf_inner_vertical,
         _psi,
-    ) = calculate_b_field_at_point(
+    ) = calculate_b_field_at_point_caller(
         r_current_loop=data.pf_coil.r_pf_cs_current_filaments[:kk],
         z_current_loop=data.pf_coil.z_pf_cs_current_filaments[:kk],
         c_current_loop=data.pf_coil.c_pf_cs_current_filaments[:kk],
@@ -5076,7 +5104,7 @@ def peak_b_field_at_pf_coil(
         b_pf_outer_radial,
         b_pf_outer_vertical,
         _psi,
-    ) = calculate_b_field_at_point(
+    ) = calculate_b_field_at_point_caller(
         r_current_loop=data.pf_coil.r_pf_cs_current_filaments[:kk],
         z_current_loop=data.pf_coil.z_pf_cs_current_filaments[:kk],
         c_current_loop=data.pf_coil.c_pf_cs_current_filaments[:kk],
@@ -5437,7 +5465,7 @@ def superconpf(
     return jcritwp, j_crit_cable, j_crit_sc, tmarg
 
 
-def calculate_b_field_at_point(*args, **kwargs):
+def calculate_b_field_at_point_caller(*args, **kwargs):
     return tuple(np.asarray(o) for o in _calculate_b_field_at_point(*args, **kwargs))
 
 
@@ -5675,7 +5703,7 @@ def fixb(
     if nfix <= 0:
         return np.zeros(lrow1)
 
-    _, brw, bzw, _ = calculate_b_field_at_point(
+    _, brw, bzw, _ = calculate_b_field_at_point_caller(
         r_current_loop=rfix[:nfix, np.newaxis],
         z_current_loop=zfix[:nfix, np.newaxis],
         c_current_loop=cfix[:nfix, np.newaxis],
@@ -5778,7 +5806,7 @@ def mtrx(
 
     for j in range(n_pf_coil_groups):
         nc = n_pf_coils_in_group[j]
-        _, brw, bzw, _ = calculate_b_field_at_point(
+        _, brw, bzw, _ = calculate_b_field_at_point_caller(
             r_current_loop=r_pf_coil_middle_group_array[j, :nc][:, np.newaxis],
             z_current_loop=z_pf_coil_middle_group_array[j, :nc][:, np.newaxis],
             c_current_loop=cc[:nc, np.newaxis],

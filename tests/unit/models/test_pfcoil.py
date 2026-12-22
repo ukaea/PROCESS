@@ -27,7 +27,7 @@ from process.models.pfcoil import (
     _cs_self_peak_midplane_axial_stress,
     _pf_self_inductance,
     _solve_pf_group_currents,
-    calculate_b_field_at_point,
+    calculate_b_field_at_point_caller,
     cs_hoop_stress,
     fixb,
     mtrx,
@@ -1016,7 +1016,7 @@ def test_bfield():
     bz_exp = -0.3537283013510894
     psi_exp = 232.7112153010189
 
-    xc, br, bz, psi = calculate_b_field_at_point(rc, zc, cc, rp, zp)
+    xc, br, bz, psi = calculate_b_field_at_point_caller(rc, zc, cc, rp, zp)
 
     assert_array_almost_equal(xc, xc_exp)
     assert pytest.approx(br) == br_exp
@@ -2172,11 +2172,6 @@ def test_calculate_cs_turn_geometry_eu_demo_basic(cs_coil):
 
     # Check types and positivity
     assert isinstance(result, CSEUDEMOTurnGeometry)
-    assert isinstance(result.dz_cs_turn, float)
-    assert isinstance(result.dr_cs_turn, float)
-    assert isinstance(result.radius_cs_turn_cable_space, float)
-    assert isinstance(result.dr_cs_turn_conduit, float)
-    assert isinstance(result.dz_cs_turn_conduit, float)
     assert result.dz_cs_turn > 0
     assert result.dr_cs_turn > 0
     assert result.radius_cs_turn_cable_space > 0
