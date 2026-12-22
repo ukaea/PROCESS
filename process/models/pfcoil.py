@@ -298,18 +298,26 @@ def _cs_plasma_mean_inductance(
     A segment uses two equivalent filaments. See Rosa and Grover, Scientific
     Papers of the Bureau of Standards No. 169, 3rd ed. (1916), p. 33.
     """
-    xohpl = 0.0
-    xc = np.zeros(nplas)
     noh = roh.shape[0]
-    for i in range(noh):
-        rp = roh[i]
-        zp = zoh[i]
-        reqv = rp * (1.0 + delzoh**2 / (24.0 * rp**2))
-        xcin, _, _, _ = calculate_b_field_at_point(rc, zc, cc, reqv - deltar, zp)
-        xcout, _, _, _ = calculate_b_field_at_point(rc, zc, cc, reqv + deltar, zp)
-        for ii in range(nplas):
-            xc[ii] = 0.5 * (xcin[ii] + xcout[ii])
-            xohpl += xc[ii]
+
+    reqv = roh[:noh] * (1.0 + delzoh**2 / (24.0 * roh[:noh] ** 2))
+    xcin, _, _, _ = calculate_b_field_at_point(
+        rc[:, np.newaxis],
+        zc[:, np.newaxis],
+        cc[:, np.newaxis],
+        reqv - deltar,
+        zoh[np.newaxis, :noh],
+    )
+    xcout, _, _, _ = calculate_b_field_at_point(
+        rc[:, np.newaxis],
+        zc[:, np.newaxis],
+        cc[:, np.newaxis],
+        reqv + deltar,
+        zoh[np.newaxis, :noh],
+    )
+
+    xohpl = 0.5 * np.sum(xcin[:nplas, :noh] + xcout[:nplas, :noh])
+
     return xohpl / (nplas * noh)
 
 
