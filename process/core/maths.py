@@ -1,70 +1,96 @@
 """Implementations of mathematic functions."""
 
-import numpy as np
+import jax
+import jax.numpy as jnp
+from jax import lax
 
-AGM_TOLERANCE = 1e-10
+DEFAULT_AGM_TOLERANCE = 1e-10
 
 
+@jax.jit
 def _r_series_component(a, b, n):
     return 4**n * (a**4 - ((a**2 + b**2) / 2) ** 2)
 
 
-def _agm4(ak, bk):
+@jax.jit
+def _agm4_while_loop_body(a: dict[str, float | int]) -> dict[str, float | int]:
+    n = a["n"] + 1
+    ak1 = (a["ak"] + a["bk"]) / 2
+    gk1 = (a["ak"] - a["bk"]) / 2
+    bk1 = ((ak1**4) - (gk1**4)) ** 0.25
 
-    r = _r_series_component(ak, bk, 0)
-    n = 0
-
-    while np.abs(ak - bk) > AGM_TOLERANCE:
-        n += 1
-        ak1 = (ak + bk) / 2
-        gk1 = (ak - bk) / 2
-        bk1 = np.power((ak1**4) - (gk1**4), 1 / 4)
-
-        ak = ak1
-        bk = bk1
-        r += _r_series_component(ak, bk, n)
-
-    return (ak + bk) / 2, 1 - r
+    return {"ak": ak1, "bk": bk1, "r": a["r"] + _r_series_component(ak1, bk1, n), "n": n}
 
 
+@jax.jit(static_argnames=["tolerance"])
+def _agm4(ak, bk, *, tolerance=DEFAULT_AGM_TOLERANCE):
+    a_init = {"ak": ak, "bk": bk, "r": _r_series_component(ak, bk, 0), "n": 0}
+
+    a = lax.while_loop(
+        lambda a: jnp.abs(a["ak"] - a["bk"]) > tolerance, _agm4_while_loop_body, a_init
+    )
+
+    return (a["ak"] + a["bk"]) / 2, 1 - a["r"]
+
+
+@jax.jit
 def _agm(a, b):
-    result, r = _agm4(np.sqrt(a), np.sqrt(b))
+    result, r = _agm4(jnp.sqrt(a), jnp.sqrt(b))
     return result**2, r
 
 
+@jax.jit
+def _ellipk_scalar_default(m):
+    agm, _ = _agm(1.0, jnp.sqrt(1.0 - m))
+    return jnp.pi / (2.0 * agm)
+
+
+@jax.jit
 def _ellipk_scalar(m):
-    if m == 0.0:  # noqa: RUF069
-        return np.pi / 2.0
-    if m == 1.0:  # noqa: RUF069
-        return np.inf
-    if m > 1.0:
-        return np.nan
+    return lax.cond(
+        m == 0.0,  # noqa: RUF069
+        lambda _: jnp.pi / 2.0,
+        lambda v: lax.cond(
+            v == 1.0,  # noqa: RUF069
+            lambda _: jnp.inf,
+            lambda w: lax.cond(w > 1.0, lambda _: jnp.nan, _ellipk_scalar_default, w),
+            v,
+        ),
+        m,
+    )
 
-    agm, _ = _agm(1.0, np.sqrt(1.0 - m))
-    return np.pi / (2.0 * agm)
+
+@jax.jit
+def _ellipe_scalar_default(m):
+    correction = jnp.sqrt(1.0 - jnp.minimum(m, 0.0))
+    transformed = jnp.where(m < 0.0, m / (m - 1.0), m)
+
+    agm_result, r = _agm(1.0, jnp.sqrt(1.0 - transformed))
+    return (jnp.pi / (2.0 * agm_result)) * r * correction
 
 
+@jax.jit
 def _ellipe_scalar(m):
-    if m == 0.0:  # noqa: RUF069
-        return np.pi / 2.0
-    if m == 1.0:  # noqa: RUF069
-        return 1.0
-    if m > 1.0:
-        return np.nan
-    if m < 0:
-        return _ellipe_scalar(m / (m - 1)) * np.sqrt(1 - m)
+    return lax.cond(
+        m == 0.0,  # noqa: RUF069
+        lambda _: jnp.pi / 2.0,
+        lambda v: lax.cond(
+            v == 1.0,  # noqa: RUF069
+            lambda _: 1.0,
+            lambda w: lax.cond(w > 1.0, lambda _: jnp.nan, _ellipe_scalar_default, w),
+            v,
+        ),
+        m,
+    )
 
-    agm_result, r = _agm(1.0, np.sqrt(1.0 - m))
-    return (np.pi / (2.0 * agm_result)) * r
 
-
-@np.vectorize
+@jnp.vectorize
 def ellipe(m):
     """TODO"""
     return _ellipe_scalar(m)
 
 
-@np.vectorize
+@jnp.vectorize
 def ellipk(m):
     """TODO"""
     return _ellipk_scalar(m)
