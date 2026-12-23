@@ -27,7 +27,7 @@ from process.models.pfcoil import (
     _cs_self_peak_midplane_axial_stress,
     _pf_self_inductance,
     _solve_pf_group_currents,
-    calculate_b_field_at_point_caller,
+    calculate_b_field_at_point,
     cs_hoop_stress,
     fixb,
     mtrx,
@@ -1016,7 +1016,7 @@ def test_bfield():
     bz_exp = -0.3537283013510894
     psi_exp = 232.7112153010189
 
-    xc, br, bz, psi = calculate_b_field_at_point_caller(rc, zc, cc, rp, zp)
+    xc, br, bz, psi = calculate_b_field_at_point(rc, zc, cc, rp, zp)
 
     assert_array_almost_equal(xc, xc_exp)
     assert pytest.approx(br) == br_exp
@@ -3082,7 +3082,7 @@ def test_mtrx(mtrxparam):
         brin,
         bzin,
         mtrxparam.n_pf_coil_groups,
-        mtrxparam.n_pf_coils_in_group,
+        tuple(mtrxparam.n_pf_coils_in_group.tolist()),
         mtrxparam.r_pf_coil_middle_group_array,
         mtrxparam.z_pf_coil_middle_group_array,
         mtrxparam.alfa,

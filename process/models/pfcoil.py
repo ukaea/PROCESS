@@ -354,14 +354,14 @@ def _cs_plasma_mean_inductance(
     noh = roh.shape[0]
 
     reqv = roh[:noh] * (1.0 + delzoh**2 / (24.0 * roh[:noh] ** 2))
-    xcin, _, _, _ = _calculate_b_field_at_point(
+    xcin, _, _, _ = calculate_b_field_at_point(
         rc[:, jnp.newaxis],
         zc[:, jnp.newaxis],
         cc[:, jnp.newaxis],
         reqv - deltar,
         zoh[jnp.newaxis, :noh],
     )
-    xcout, _, _, _ = _calculate_b_field_at_point(
+    xcout, _, _, _ = calculate_b_field_at_point(
         rc[:, jnp.newaxis],
         zc[:, jnp.newaxis],
         cc[:, jnp.newaxis],
@@ -379,7 +379,7 @@ def _pf_field_inductance_sum(
     rc: np.ndarray, zc: np.ndarray, cc: np.ndarray, rp: float, zp: float, count: int
 ) -> float:
     """Sum the first ``count`` mutual inductances seen at a coil (H)."""
-    xc, _, _, _ = _calculate_b_field_at_point(rc, zc, cc, rp, zp)
+    xc, _, _, _ = calculate_b_field_at_point(rc, zc, cc, rp, zp)
     return xc[:count].sum()
 
 
@@ -2098,7 +2098,7 @@ class PFCoil(Model):
             brin,
             bzin,
             int(n_pf_coil_groups),
-            n_pf_coils_in_group,
+            tuple(n_pf_coils_in_group.tolist()),
             r_pf_coil_middle_group_array,
             z_pf_coil_middle_group_array,
             alfa,
@@ -2108,7 +2108,7 @@ class PFCoil(Model):
 
         # Solve matrix equation
         cur_pf_group_equilibrium = _solve_pf_group_currents(
-            N_PF_GROUPS_MAX, n_pf_coil_groups, nrws, gmat, bvec
+            N_PF_GROUPS_MAX, n_pf_coil_groups, int(nrws), gmat, bvec
         )
 
         # Calculate the norm of the residual vectors
@@ -2398,7 +2398,7 @@ class PFCoil(Model):
 
             rp = pf_d.r_pf_coil_middle[i]
             zp = pf_d.z_pf_coil_middle[i]
-            xc, _br, _bz, _psi = calculate_b_field_at_point_caller(
+            xc, _br, _bz, _psi = calculate_b_field_at_point(
                 r_current_loop=rc,
                 z_current_loop=zc,
                 c_current_loop=cc,
@@ -5092,7 +5092,7 @@ def peak_b_field_at_pf_coil(
         b_pf_inner_radial,
         b_pf_inner_vertical,
         _psi,
-    ) = calculate_b_field_at_point_caller(
+    ) = calculate_b_field_at_point(
         r_current_loop=data.pf_coil.r_pf_cs_current_filaments[:kk],
         z_current_loop=data.pf_coil.z_pf_cs_current_filaments[:kk],
         c_current_loop=data.pf_coil.c_pf_cs_current_filaments[:kk],
@@ -5104,7 +5104,7 @@ def peak_b_field_at_pf_coil(
         b_pf_outer_radial,
         b_pf_outer_vertical,
         _psi,
-    ) = calculate_b_field_at_point_caller(
+    ) = calculate_b_field_at_point(
         r_current_loop=data.pf_coil.r_pf_cs_current_filaments[:kk],
         z_current_loop=data.pf_coil.z_pf_cs_current_filaments[:kk],
         c_current_loop=data.pf_coil.c_pf_cs_current_filaments[:kk],
@@ -5465,12 +5465,8 @@ def superconpf(
     return jcritwp, j_crit_cable, j_crit_sc, tmarg
 
 
-def calculate_b_field_at_point_caller(*args, **kwargs):
-    return tuple(np.asarray(o) for o in _calculate_b_field_at_point(*args, **kwargs))
-
-
 @jax.jit
-def _calculate_b_field_at_point(
+def calculate_b_field_at_point(
     r_current_loop: np.ndarray,
     z_current_loop: np.ndarray,
     c_current_loop: np.ndarray,
@@ -5703,7 +5699,7 @@ def fixb(
     if nfix <= 0:
         return np.zeros(lrow1)
 
-    _, brw, bzw, _ = calculate_b_field_at_point_caller(
+    _, brw, bzw, _ = calculate_b_field_at_point(
         r_current_loop=rfix[:nfix, np.newaxis],
         z_current_loop=zfix[:nfix, np.newaxis],
         c_current_loop=cfix[:nfix, np.newaxis],
@@ -5714,6 +5710,16 @@ def fixb(
     return np.concatenate([brw, bzw, np.zeros(lrow1 - 2 * npts)], axis=None)
 
 
+@jax.jit(
+    static_argnames=[
+        "lrow1",
+        "lcol1",
+        "npts",
+        "n_pf_coil_groups",
+        "n_pf_coils_in_group",
+        "n_pf_coils_in_group_max",
+    ]
+)
 def mtrx(
     lrow1: int,
     lcol1: int,
@@ -5723,7 +5729,7 @@ def mtrx(
     brin: np.ndarray,
     bzin: np.ndarray,
     n_pf_coil_groups: int,
-    n_pf_coils_in_group: int,
+    n_pf_coils_in_group: tuple[int],
     r_pf_coil_middle_group_array: np.ndarray,
     z_pf_coil_middle_group_array: np.ndarray,
     alfa: float,
@@ -5783,8 +5789,7 @@ def mtrx(
     ProcessValueError
         If there is not enough space in the bvec array
     """
-    gmat = np.zeros((lrow1, lcol1))
-    cc = np.ones(n_pf_coils_in_group_max)
+    cc = jnp.ones(n_pf_coils_in_group_max)
 
     nrws = 2 * npts + n_pf_coil_groups
 
@@ -5793,7 +5798,7 @@ def mtrx(
             "Not enough space in bvec for constraints", size=lrow1, required=nrws
         )
 
-    bvec = np.concatenate(
+    bvec = jnp.concatenate(
         [
             brin[:npts] - bfix[:npts],
             bzin[:npts] - bfix[npts : 2 * npts],
@@ -5806,23 +5811,26 @@ def mtrx(
 
     for j in range(n_pf_coil_groups):
         nc = n_pf_coils_in_group[j]
-        _, brw, bzw, _ = calculate_b_field_at_point_caller(
-            r_current_loop=r_pf_coil_middle_group_array[j, :nc][:, np.newaxis],
-            z_current_loop=z_pf_coil_middle_group_array[j, :nc][:, np.newaxis],
-            c_current_loop=cc[:nc, np.newaxis],
-            r_test_point=rpts[np.newaxis, :npts],
-            z_test_point=zpts[np.newaxis, :npts],
+        _, brw, bzw, _ = calculate_b_field_at_point(
+            r_current_loop=r_pf_coil_middle_group_array[j, :nc][:, jnp.newaxis],
+            z_current_loop=z_pf_coil_middle_group_array[j, :nc][:, jnp.newaxis],
+            c_current_loop=cc[:nc, jnp.newaxis],
+            r_test_point=rpts[jnp.newaxis, :npts],
+            z_test_point=zpts[jnp.newaxis, :npts],
         )
 
         gmat_row.append(
-            np.concatenate([brw, bzw, np.zeros(lrow1 - 2 * npts)], axis=None)
+            jnp.concatenate([brw, bzw, jnp.zeros(lrow1 - 2 * npts)], axis=None)
         )
 
-    gmat = np.column_stack(gmat_row + [np.zeros(lrow1)] * (lcol1 - n_pf_coil_groups))
+    gmat = jnp.column_stack(gmat_row + [jnp.zeros(lrow1)] * (lcol1 - n_pf_coil_groups))
 
-    np.fill_diagonal(
+    gmat_block = jnp.fill_diagonal(
         gmat[2 * npts : nrws, :n_pf_coil_groups],
-        n_pf_coils_in_group[:n_pf_coil_groups] * alfa,
+        jnp.array(n_pf_coils_in_group[:n_pf_coil_groups]) * alfa,
+        inplace=False,
     )
+
+    gmat = gmat.at[2 * npts : nrws, :n_pf_coil_groups].set(gmat_block)
 
     return nrws, gmat, bvec
