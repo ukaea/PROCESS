@@ -13,12 +13,12 @@ import jax.scipy as jsc
 import numpy as np
 from jax import lax
 from scipy import optimize
-from scipy.special import ellipe, ellipk
 from tabulate import tabulate
 
 from process.core import constants
 from process.core import process_output as op
 from process.core.exceptions import ProcessValueError
+from process.core.maths import ellipe, ellipk
 from process.core.model import Model
 from process.data_structure.pfcoil_variables import (
     N_PF_COILS_IN_GROUP_MAX,
@@ -3802,24 +3802,28 @@ def _cs_cable_space(coil_area: float, steel_area: float) -> float:
     return coil_area - steel_area
 
 
-def _cs_cable_space_correction(cable_space: float) -> float | None:
+@jax.jit
+def _cs_cable_space_correction(cable_space: float) -> float:
     """Return the issue #97 smooth positive-area correction (m²), if needed."""
     da = 0.0001  # 1 cm²
-    if cable_space < da:
-        return da * da / (2.0 * da - cable_space)
-    return None
+    return lax.cond(
+        cable_space < da, lambda c: da * da / (2.0 * da - c), lambda c: c, cable_space
+    )
 
 
+@jax.jit
 def _cs_conductor_area(cable_space: float, void_fraction: float) -> float:
     """Return the CS conductor area excluding voids (m²)."""
     return cable_space * (1.0 - void_fraction)
 
 
+@jax.jit
 def _cs_void_area(cable_space: float, void_fraction: float) -> float:
     """Return the CS cable void area (m²)."""
     return cable_space * void_fraction
 
 
+@jax.jit
 def _cs_conductor_volume(
     cable_space: float, void_fraction: float, radius: float
 ) -> float:
@@ -3827,21 +3831,25 @@ def _cs_conductor_volume(
     return _cs_conductor_area(cable_space, void_fraction) * 2.0 * np.pi * radius
 
 
+@jax.jit
 def _cs_conductor_mass(volume: float, density: float) -> float:
     """Return CS conductor mass (kg)."""
     return volume * density
 
 
+@jax.jit
 def _cs_winding_peak_density(peak_current_ma: float, cable_space: float) -> float:
     """Return the peak CS winding current density (A/m²)."""
     return (abs(peak_current_ma) / cable_space) * 1.0e6
 
 
+@jax.jit
 def _strand_critical_density(j_critical: float, copper_fraction: float) -> float:
     """Return the strand critical current density (A/m²) used in costing."""
     return j_critical * (1 - copper_fraction)
 
 
+@jax.jit
 def _cs_coil_critical_density(
     j_critical: float, cable_space: float, coil_area: float
 ) -> float:
@@ -3849,6 +3857,7 @@ def _cs_coil_critical_density(
     return j_critical * cable_space / coil_area
 
 
+@jax.jit
 def _cs_resistive_power(
     radius: float,
     resistivity: float,
@@ -4212,10 +4221,9 @@ class CSCoil(Model):
         )
 
         # Retain the uncorrected cable-area write before the numerical fallback.
-        pf.a_cs_cable_space = _cs_cable_space(pf.a_cs_poloidal, pf.a_cs_steel_poloidal)
-        corrected_area = _cs_cable_space_correction(pf.a_cs_cable_space)
-        if corrected_area is not None:
-            pf.a_cs_cable_space = corrected_area
+        pf.a_cs_cable_space = _cs_cable_space_correction(
+            _cs_cable_space(pf.a_cs_poloidal, pf.a_cs_steel_poloidal)
+        )
 
         # Weight of conductor in central Solenoid. Resolve the material after
         # calculating the volume, at the same point as the legacy expressions.
@@ -4636,6 +4644,7 @@ class CSCoil(Model):
             )
 
 
+@jax.jit
 def _cs_winding_stress_terms(
     r_stress_point: float | np.ndarray,
     r_cs_inner: float,
@@ -4654,6 +4663,7 @@ def _cs_winding_stress_terms(
     return alpha, epsilon, k, m
 
 
+@jax.jit
 def cs_hoop_stress(
     r_stress_point: float | np.ndarray,
     r_cs_inner: float,
@@ -4719,6 +4729,7 @@ def cs_hoop_stress(
     return s_hoop_nom / f_a_cs_turn_steel
 
 
+@jax.jit
 def cs_radial_stress(
     r_stress_point: float | np.ndarray,
     r_cs_inner: float,
@@ -4760,17 +4771,20 @@ def cs_radial_stress(
     hp_term_2 = (
         alpha**2 + alpha + 1.0 - (alpha**2 / epsilon**2) - epsilon * (alpha + 1.0)
     )
-    if np.isclose(hp_term_2, 0.0):
-        hp_term_2 = 0.0
+    hp_term_2 = lax.cond(
+        jnp.isclose(hp_term_2, 0.0), lambda _: 0.0, lambda h: h, hp_term_2
+    )
 
     hp_term_3 = m * ((3.0 + f_poisson_cs_structure) / (8.0))
     hp_term_4 = alpha**2 + 1.0 - alpha**2 / epsilon**2 - epsilon**2
-    if np.isclose(hp_term_4, 0.0):
-        hp_term_4 = 0.0
+    hp_term_4 = lax.cond(
+        jnp.isclose(hp_term_4, 0.0), lambda _: 0.0, lambda h: h, hp_term_4
+    )
 
     return hp_term_1 * hp_term_2 - hp_term_3 * hp_term_4
 
 
+@jax.jit
 def _cs_self_peak_midplane_axial_stress(
     r_cs_outer: float, dz_cs_half: float, c_cs_peak: float, a_cs_toroidal: float
 ) -> tuple[float, float]:
@@ -4814,7 +4828,7 @@ def _cs_self_peak_midplane_axial_stress(
     axial_term_2 = (
         2.0
         * dz_cs_half
-        * np.sqrt(4.0 * r_cs_outer**2 + dz_cs_half**2)
+        * jnp.sqrt(4.0 * r_cs_outer**2 + dz_cs_half**2)
         * (ekb2_1 - ekb2_2)
     )
     ek2b2_1 = ellipk(k2b2)
@@ -4822,13 +4836,14 @@ def _cs_self_peak_midplane_axial_stress(
     axial_term_3 = (
         2.0
         * dz_cs_half
-        * np.sqrt(4.0 * r_cs_outer**2 + 4.0 * dz_cs_half**2)
+        * jnp.sqrt(4.0 * r_cs_outer**2 + 4.0 * dz_cs_half**2)
         * (ek2b2_1 - ek2b2_2)
     )
     force = axial_term_1 * (axial_term_2 - axial_term_3)
     return force / (0.5 * a_cs_toroidal), force
 
 
+@jax.jit
 def _cs_self_axial_stress(
     z_stress_point: float,
     r_cs_outer: float,
@@ -4882,32 +4897,34 @@ def _cs_self_axial_stress(
     ekb2_2 = ellipe(kb_minus_2)
     axial_term_2 = (
         (dz_cs_half - z_stress_point)
-        * np.sqrt(4.0 * r_cs_outer**2 + (dz_cs_half - z_stress_point) ** 2)
+        * jnp.sqrt(4.0 * r_cs_outer**2 + (dz_cs_half - z_stress_point) ** 2)
         * (ekb2_1 - ekb2_2)
     )
     ek2b2_1 = ellipk(kb_plus_2)
     ek2b2_2 = ellipe(kb_plus_2)
     axial_term_3 = (
         (dz_cs_half + z_stress_point)
-        * np.sqrt(4.0 * r_cs_outer**2 + (dz_cs_half + z_stress_point) ** 2)
+        * jnp.sqrt(4.0 * r_cs_outer**2 + (dz_cs_half + z_stress_point) ** 2)
         * (ek2b2_1 - ek2b2_2)
     )
     ek2b2_1 = ellipk(k2b2)
     ek2b2_2 = ellipe(k2b2)
     axial_term_4 = (
         (2 * dz_cs_half)
-        * np.sqrt(4.0 * r_cs_outer**2 + 4.0 * dz_cs_half**2)
+        * jnp.sqrt(4.0 * r_cs_outer**2 + 4.0 * dz_cs_half**2)
         * (ek2b2_1 - ek2b2_2)
     )
     force = axial_term_1 * (axial_term_2 + axial_term_3 - axial_term_4)
     return force / (0.5 * a_cs_toroidal), force
 
 
+@jax.jit
 def _pf_matches_peak_current(current: float, peak_current: float) -> bool:
     """Check if the sampled and peak currents agree within the legacy tolerance."""
-    return abs(current - peak_current) < 1.0e-12
+    return jnp.abs(current - peak_current) < 1.0e-12
 
 
+@jax.jit
 def _cs_peak_filament_current(
     waveform: float, j_flat_top: float, orientation: float, area: float, count: int
 ) -> float:
@@ -4915,26 +4932,35 @@ def _cs_peak_filament_current(
     return waveform * j_flat_top * orientation * area / count
 
 
+@jax.jit
 def _cs_current_orientation(j_pulse_start: float, j_flat_top_end: float) -> float:
     """Return the sign used for the CS current at peak PF field."""
-    return 1.0 if j_pulse_start > j_flat_top_end else -1.0
+    return lax.cond(j_pulse_start > j_flat_top_end, lambda: 1.0, lambda: -1.0)
 
 
+@jax.jit
 def _pf_lyle_filament_height(z_middle: float, height: float, offset: float) -> float:
     """Position a Lyle filament (m) at a signed fraction of winding height."""
-    if offset < 0:
-        return z_middle - height * -offset
-    return z_middle + height * offset
+    return lax.cond(
+        offset < 0,
+        lambda z, h, o: z - h * -o,
+        lambda z, h, o: z + h * o,
+        z_middle,
+        height,
+        offset,
+    )
 
 
+@jax.jit
 def _pf_filament_current(peak_current_ma: float, waveform: float, scale: float) -> float:
     """Convert a weighted fraction of the coil peak current (MA) to amperes."""
     return peak_current_ma * waveform * scale
 
 
+@jax.jit
 def _pf_transverse_field_magnitude(radial_field: float, vertical_field: float) -> float:
     """Return the radial-vertical magnetic-field magnitude (T)."""
-    return np.sqrt(radial_field**2 + vertical_field**2)
+    return jnp.sqrt(radial_field**2 + vertical_field**2)
 
 
 def peak_b_field_at_pf_coil(
@@ -5138,11 +5164,13 @@ def peak_b_field_at_pf_coil(
     )
 
 
+@jax.jit
 def _pf_strand_current_density(j_pf_wp: float, helium_fraction: float) -> float:
     """Return strand current density (A/m²), excluding the helium area."""
     return j_pf_wp / (1.0 - helium_fraction)
 
 
+@jax.jit
 def _pf_noncopper_current_density(
     current_density: float, copper_fraction: float
 ) -> float:
@@ -5150,6 +5178,7 @@ def _pf_noncopper_current_density(
     return current_density / (1.0 - copper_fraction)
 
 
+@jax.jit
 def _pf_temperature_margin(t_zero_margin: float, temp_pf_peak_field: float) -> float:
     """Return the difference (K) between zero margin and operating temperature."""
     return t_zero_margin - temp_pf_peak_field
@@ -5578,9 +5607,9 @@ def calculate_b_field_at_point(
 
     #  Sum fields, flux
 
-    b_test_point_radial = np.sum(brx, axis=0)
-    b_test_point_vertical = np.sum(bzx, axis=0)
-    web_test_point_poloidal = np.sum(ind_mutual_array * c_current_loop, axis=0)
+    b_test_point_radial = jnp.sum(brx, axis=0)
+    b_test_point_vertical = jnp.sum(bzx, axis=0)
+    web_test_point_poloidal = jnp.sum(ind_mutual_array * c_current_loop, axis=0)
 
     return (
         ind_mutual_array,
@@ -5590,6 +5619,7 @@ def calculate_b_field_at_point(
     )
 
 
+@jax.jit(static_argnames=["npts", "nfix", "n_pf_coil_groups"])
 def rsid(
     npts: int,
     brin: np.ndarray,
@@ -5635,27 +5665,28 @@ def rsid(
         residual vector (ssq).
     """
     # Radial field
-    svec = np.where(nfix > 0, bfix[:npts], 0.0) + np.sum(
+    svec = jnp.where(nfix > 0, bfix[:npts], 0.0) + jnp.sum(
         gmat[:npts, :n_pf_coil_groups]
-        * cur_pf_group_equilibrium[np.newaxis, :n_pf_coil_groups],
+        * cur_pf_group_equilibrium[jnp.newaxis, :n_pf_coil_groups],
         axis=1,
     )
-    brnrm = np.sum(brin[:npts] ** 2)
-    brssq = np.sum((svec - brin[:npts]) ** 2)
+    brnrm = jnp.sum(brin[:npts] ** 2)
+    brssq = jnp.sum((svec - brin[:npts]) ** 2)
 
-    svec = np.where(nfix > 0, bfix[npts : 2 * npts], 0.0) + np.sum(
+    svec = jnp.where(nfix > 0, bfix[npts : 2 * npts], 0.0) + jnp.sum(
         gmat[npts : 2 * npts, :n_pf_coil_groups]
-        * cur_pf_group_equilibrium[np.newaxis, :n_pf_coil_groups],
+        * cur_pf_group_equilibrium[jnp.newaxis, :n_pf_coil_groups],
         axis=1,
     )
-    bznrm = np.sum(bzin[:npts] ** 2)
-    bzssq = np.sum((svec - bzin[:npts]) ** 2)
+    bznrm = jnp.sum(bzin[:npts] ** 2)
+    bzssq = jnp.sum((svec - bzin[:npts]) ** 2)
 
     ssq = brssq / (1.0 + brnrm) + bzssq / (1.0 + bznrm)
 
     return brssq, brnrm, bzssq, bznrm, ssq
 
 
+@jax.jit(static_argnames=["lrow1", "npts", "nfix"])
 def fixb(
     lrow1: int,
     npts: int,
@@ -5697,17 +5728,17 @@ def fixb(
         Fields at data points [T].
     """
     if nfix <= 0:
-        return np.zeros(lrow1)
+        return jnp.zeros(lrow1)
 
     _, brw, bzw, _ = calculate_b_field_at_point(
-        r_current_loop=rfix[:nfix, np.newaxis],
-        z_current_loop=zfix[:nfix, np.newaxis],
-        c_current_loop=cfix[:nfix, np.newaxis],
-        r_test_point=rpts[np.newaxis, :npts],
-        z_test_point=zpts[np.newaxis, :npts],
+        r_current_loop=rfix[:nfix, jnp.newaxis],
+        z_current_loop=zfix[:nfix, jnp.newaxis],
+        c_current_loop=cfix[:nfix, jnp.newaxis],
+        r_test_point=rpts[jnp.newaxis, :npts],
+        z_test_point=zpts[jnp.newaxis, :npts],
     )
 
-    return np.concatenate([brw, bzw, np.zeros(lrow1 - 2 * npts)], axis=None)
+    return jnp.concatenate([brw, bzw, jnp.zeros(lrow1 - 2 * npts)], axis=None)
 
 
 @jax.jit(

@@ -2228,7 +2228,7 @@ def test_calculate_cs_turn_geometry_eu_demo_output_consistency(
     )
 
 
-def test_calculate_cs_self_peak_midplane_axial_stress_basic(cs_coil):
+def test_calculate_cs_self_peak_midplane_axial_stress_basic():
     # Typical values for a CS coil
     r_cs_outer = 2.0
     a_cs_toroidal = 5.497787144
@@ -2244,11 +2244,11 @@ def test_calculate_cs_self_peak_midplane_axial_stress_basic(cs_coil):
     s_axial_exp = -40124020.69015699  # Example expected value, update as needed
     force_axial_exp = -110296662.5535968  # Example expected value, update as needed
 
-    assert pytest.approx(s_axial, rel=1e-4) == s_axial_exp
-    assert pytest.approx(force_axial, rel=1e-4) == force_axial_exp
+    assert pytest.approx(s_axial.item(), rel=1e-4) == s_axial_exp
+    assert pytest.approx(force_axial.item(), rel=1e-4) == force_axial_exp
 
 
-def test_calculate_cs_self_peak_midplane_axial_stress_zero_current(cs_coil):
+def test_calculate_cs_self_peak_midplane_axial_stress_zero_current():
     # Zero current should yield zero force and stress
     r_cs_outer = 2.0
     a_cs_toroidal = 5.497787144
@@ -2263,7 +2263,7 @@ def test_calculate_cs_self_peak_midplane_axial_stress_zero_current(cs_coil):
     assert pytest.approx(force_axial) == 0.0
 
 
-def test_calculate_cs_self_peak_midplane_axial_stress_extreme_geometry(cs_coil):
+def test_calculate_cs_self_peak_midplane_axial_stress_extreme_geometry():
     # Very thin coil, large dz_cs_half
     r_cs_outer = 1.01
     a_cs_toroidal = 0.06314601234
@@ -2278,11 +2278,11 @@ def test_calculate_cs_self_peak_midplane_axial_stress_extreme_geometry(cs_coil):
     s_axial_exp = -15804019.29465635  # Example expected value, update as needed
     force_axial_exp = -498980.39867850166  # Example expected value, update as needed
 
-    assert pytest.approx(s_axial, rel=1e-4) == s_axial_exp
-    assert pytest.approx(force_axial, rel=1e-4) == force_axial_exp
+    assert pytest.approx(s_axial.item(), rel=1e-4) == s_axial_exp
+    assert pytest.approx(force_axial.item(), rel=1e-4) == force_axial_exp
 
 
-def test_calculate_cs_self_peak_midplane_axial_stress_invalid(cs_coil):
+def test_calculate_cs_self_peak_midplane_axial_stress_invalid():
     # Negative dz_cs_half should still return floats, but may be positive force
     r_cs_outer = 2.0
     a_cs_toroidal = 5.497787144
@@ -2297,8 +2297,8 @@ def test_calculate_cs_self_peak_midplane_axial_stress_invalid(cs_coil):
     s_axial_exp = -16262350.341736654  # Example expected value, update as needed
     force_axial_exp = -44703470.31824042  # Example expected value, update as needed
 
-    assert pytest.approx(s_axial, rel=1e-4) == s_axial_exp
-    assert pytest.approx(force_axial, rel=1e-4) == force_axial_exp
+    assert pytest.approx(s_axial.item(), rel=1e-4) == s_axial_exp
+    assert pytest.approx(force_axial.item(), rel=1e-4) == force_axial_exp
 
 
 class PFCoilParam(NamedTuple):
