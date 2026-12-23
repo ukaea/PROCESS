@@ -10,7 +10,6 @@ from typing import TYPE_CHECKING
 import jax
 import jax.numpy as jnp
 import jax.scipy as jsc
-import numpy as np
 from jax import lax
 from scipy import optimize
 from tabulate import tabulate
@@ -158,9 +157,9 @@ def _solve_pf_group_currents(
     n_pf_groups_max: int,
     n_pf_coil_groups: int,
     nrws: int,
-    gmat: np.ndarray,
-    bvec: np.ndarray,
-) -> np.ndarray:
+    gmat: jnp.ndarray,
+    bvec: jnp.ndarray,
+) -> jnp.ndarray:
     """Solve the field constraints by SVD for the group currents [A].
 
     This routine solves the matrix equation for calculating the
@@ -213,10 +212,10 @@ def _solve_pf_group_currents(
 
 def _pf_tf_collision_count(
     n_pf_coil_groups: int,
-    n_pf_coils_in_group: np.ndarray,
-    r_group: np.ndarray,
-    z_group: np.ndarray,
-    r_coil: np.ndarray,
+    n_pf_coils_in_group: jnp.ndarray,
+    r_group: jnp.ndarray,
+    z_group: jnp.ndarray,
+    r_coil: jnp.ndarray,
     r_outside: float,
     dr_offset: float,
     r_tf_mid: float,
@@ -256,7 +255,7 @@ def _pf_tf_collision_count(
 
 @jax.jit
 def _pf_is_peak_sample(
-    current: np.ndarray, first: np.ndarray, second: np.ndarray, coil: int
+    current: jnp.ndarray, first: jnp.ndarray, second: jnp.ndarray, coil: int
 ) -> bool:
     """Check a coil's current magnitude against two samples in order."""
     return (jnp.abs(current[coil]) >= jnp.abs(first[coil])) & (
@@ -313,7 +312,7 @@ def _cs_mutual_segment_count(z_upper: float, r_outer: float, r_inner: float) -> 
 @jax.jit(static_argnames=["count"])
 def _cs_inductance_segments(
     radius: float, z_upper: float, count: int
-) -> tuple[np.ndarray, np.ndarray, float]:
+) -> tuple[jnp.ndarray, jnp.ndarray, float]:
     """Return the centres and height (m) of equal segments of the CS winding."""
     roh = jnp.full(count, radius)
     zoh = jnp.arange(count)
@@ -337,13 +336,13 @@ def _cs_equivalent_filament_offset(radial_thickness: float, delzoh: float) -> fl
 
 @jax.jit(static_argnames=["nplas"])
 def _cs_plasma_mean_inductance(
-    roh: np.ndarray,
-    zoh: np.ndarray,
+    roh: jnp.ndarray,
+    zoh: jnp.ndarray,
     delzoh: float,
     deltar: float,
-    rc: np.ndarray,
-    zc: np.ndarray,
-    cc: np.ndarray,
+    rc: jnp.ndarray,
+    zc: jnp.ndarray,
+    cc: jnp.ndarray,
     nplas: int,
 ) -> float:
     """Return the CS/plasma mutual inductance (H) per turn.
@@ -376,7 +375,7 @@ def _cs_plasma_mean_inductance(
 
 @jax.jit(static_argnames=["count"])
 def _pf_field_inductance_sum(
-    rc: np.ndarray, zc: np.ndarray, cc: np.ndarray, rp: float, zp: float, count: int
+    rc: jnp.ndarray, zc: jnp.ndarray, cc: jnp.ndarray, rp: float, zp: float, count: int
 ) -> float:
     """Sum the first ``count`` mutual inductances seen at a coil (H)."""
     xc, _, _, _ = calculate_b_field_at_point(rc, zc, cc, rp, zp)
@@ -418,7 +417,7 @@ def _pf_winding_self_inductance(
     z_upper: float, z_lower: float, radius: float, turns: float
 ) -> float:
     """Return PF self-inductance (H) using the equivalent winding radius."""
-    rl = jnp.abs(z_upper - z_lower) / jnp.sqrt(np.pi)
+    rl = jnp.abs(z_upper - z_lower) / jnp.sqrt(jnp.pi)
     return constants.RMU0 * turns**2 * radius * (jnp.log(8.0 * radius / rl) - 1.75)
 
 
@@ -462,7 +461,7 @@ def _pf_winding_current(current_per_turn: float, turns: float) -> float:
 
 @jax.jit
 def _pf_field_balance_waveform(
-    current_per_turn: np.ndarray, turns: float, flat_top_scale: float, end_scale: float
+    current_per_turn: jnp.ndarray, turns: float, flat_top_scale: float, end_scale: float
 ) -> tuple[float, float, float, float, float, float]:
     """Return the six CS field-balancing current samples (A) of a PF circuit."""
     return (
@@ -477,7 +476,7 @@ def _pf_field_balance_waveform(
 
 @jax.jit
 def _pf_equilibrium_flat_top_waveform(
-    current_per_turn: np.ndarray, turns: float, flat_top_scale: float, end_scale: float
+    current_per_turn: jnp.ndarray, turns: float, flat_top_scale: float, end_scale: float
 ) -> tuple[float, float, float]:
     """Return the three flat-top current samples (A) sustaining equilibrium."""
     return (
@@ -490,11 +489,11 @@ def _pf_equilibrium_flat_top_waveform(
 @jax.jit(static_argnames=["count"])
 def _pf_midplane_field_point_radii(
     rmajor: float, rminor: float, count: int
-) -> np.ndarray:
+) -> jnp.ndarray:
     """Return radial samples (m) across the plasma midplane."""
     step = 2.0 * rminor / (count - 1)
     first = rmajor - rminor
-    return first + np.arange(count) * step
+    return first + jnp.arange(count) * step
 
 
 @jax.jit
@@ -519,9 +518,9 @@ def _pf_fixed_divertor_current(
 
 @jax.jit(static_argnames=["n_groups", "plasma_index", "group_size"])
 def _pf_flux_from_vertical_field(
-    equilibrium_current: np.ndarray,
-    mutual_inductance: np.ndarray,
-    turns: np.ndarray,
+    equilibrium_current: jnp.ndarray,
+    mutual_inductance: jnp.ndarray,
+    turns: jnp.ndarray,
     n_groups: int,
     group_size: tuple[int],
     plasma_index: int,
@@ -533,7 +532,7 @@ def _pf_flux_from_vertical_field(
         n_coils_in_group = group_size[i]
         if n_coils_in_group <= 0:
             continue
-        coil_current += np.sum(
+        coil_current += jnp.sum(
             (
                 equilibrium_current[i]
                 * mutual_inductance[
@@ -692,7 +691,7 @@ def _pf_peak_abs_field(inner_field: float, outer_field: float) -> float:
 @jax.jit
 def _pf_conductor_length(radius: float, turns: float) -> float:
     """Return the conductor length (m) for circular turns."""
-    return 2.0 * np.pi * radius * turns
+    return 2.0 * jnp.pi * radius * turns
 
 
 @jax.jit
@@ -851,14 +850,14 @@ class PFCoil(Model):
         lrow1 = 2 * N_PF_FIELD_CONSTRAINT_POINTS_MAX + N_PF_GROUPS_MAX
         lcol1 = N_PF_GROUPS_MAX
 
-        pcls0 = np.zeros(N_PF_GROUPS_MAX, dtype=int)
-        ncls0 = np.zeros(N_PF_GROUPS_MAX + 2, dtype=int)
+        pcls0 = jnp.zeros(N_PF_GROUPS_MAX, dtype=int)
+        ncls0 = jnp.zeros(N_PF_GROUPS_MAX + 2, dtype=int)
 
-        rcls0, zcls0 = np.zeros((2, N_PF_GROUPS_MAX, N_PF_COILS_IN_GROUP_MAX), order="F")
-        brin, bzin, rpts, zpts = np.zeros((4, N_PF_FIELD_CONSTRAINT_POINTS_MAX))
-        bfix, bvec = np.zeros((2, lrow1))
-        gmat, _, _ = np.zeros((3, lrow1, lcol1), order="F")
-        aturn = np.zeros(NGC2)
+        rcls0, zcls0 = jnp.zeros((2, N_PF_GROUPS_MAX, N_PF_COILS_IN_GROUP_MAX))
+        brin, bzin, rpts, zpts = jnp.zeros((4, N_PF_FIELD_CONSTRAINT_POINTS_MAX))
+        bfix, bvec = jnp.zeros((2, lrow1))
+        gmat, _, _ = jnp.zeros((3, lrow1, lcol1))
+        aturn = jnp.zeros(NGC2)
 
         # Toggle switch for i_pf_location()=2 coils above/below midplane
         top_bottom = 1
@@ -889,7 +888,11 @@ class PFCoil(Model):
         # Add one if an Central Solenoid is present, and make an extra group
         if CSUseModel(self.data.build.i_cs_use) != CSUseModel.NO_CENTRAL_SOLENOID:
             self.data.pf_coil.n_cs_pf_coils += 1
-            self.data.pf_coil.n_pf_coils_in_group[self.data.pf_coil.n_pf_coil_groups] = 1
+            self.data.pf_coil.n_pf_coils_in_group = (
+                self.data.pf_coil.n_pf_coils_in_group.at[
+                    self.data.pf_coil.n_pf_coil_groups
+                ].set(1)
+            )
 
         # Add one for the plasma
         self.data.pf_coil.n_pf_cs_plasma_circuits = self.data.pf_coil.n_cs_pf_coils + 1
@@ -910,25 +913,36 @@ class PFCoil(Model):
             dr_cs_bore=self.data.build.dr_cs_bore,
         )
 
-        self.data.pf_coil.z_cs_upper = self.data.pf_coil.z_pf_coil_upper[
+        self.data.pf_coil.z_cs_upper = cs_geometry.z_cs_coil_upper
+        self.data.pf_coil.z_pf_coil_upper = self.data.pf_coil.z_pf_coil_upper.at[
             self.data.pf_coil.n_cs_pf_coils - 1
-        ] = cs_geometry.z_cs_coil_upper
-        self.data.pf_coil.z_cs_lower = self.data.pf_coil.z_pf_coil_lower[
+        ].set(cs_geometry.z_cs_coil_upper)
+
+        self.data.pf_coil.z_cs_lower = cs_geometry.z_cs_coil_lower
+        self.data.pf_coil.z_pf_coil_lower = self.data.pf_coil.z_pf_coil_lower.at[
             self.data.pf_coil.n_cs_pf_coils - 1
-        ] = cs_geometry.z_cs_coil_lower
-        self.data.pf_coil.r_pf_coil_middle[self.data.pf_coil.n_cs_pf_coils - 1] = (
-            cs_geometry.r_cs_coil_middle
-        )
+        ].set(cs_geometry.z_cs_coil_lower)
+
+        self.data.pf_coil.r_pf_coil_middle = self.data.pf_coil.r_pf_coil_middle.at[
+            self.data.pf_coil.n_cs_pf_coils - 1
+        ].set(cs_geometry.r_cs_coil_middle)
         self.data.pf_coil.r_cs_middle = cs_geometry.r_cs_middle
-        self.data.pf_coil.z_cs_middle = self.data.pf_coil.z_pf_coil_middle[
+
+        self.data.pf_coil.z_cs_middle = cs_geometry.z_cs_coil_middle
+
+        self.data.pf_coil.z_pf_coil_middle = self.data.pf_coil.z_pf_coil_middle.at[
             self.data.pf_coil.n_cs_pf_coils - 1
-        ] = cs_geometry.z_cs_coil_middle
-        self.data.pf_coil.r_cs_outer = self.data.pf_coil.r_pf_coil_outer[
+        ].set(cs_geometry.z_cs_coil_middle)
+
+        self.data.pf_coil.r_cs_outer = cs_geometry.r_cs_coil_outer
+        self.data.pf_coil.r_pf_coil_outer = self.data.pf_coil.r_pf_coil_outer.at[
             self.data.pf_coil.n_cs_pf_coils - 1
-        ] = cs_geometry.r_cs_coil_outer
-        self.data.pf_coil.r_cs_inner = self.data.pf_coil.r_pf_coil_inner[
+        ].set(cs_geometry.r_cs_coil_outer)
+
+        self.data.pf_coil.r_cs_inner = cs_geometry.r_cs_coil_inner
+        self.data.pf_coil.r_pf_coil_inner = self.data.pf_coil.r_pf_coil_inner.at[
             self.data.pf_coil.n_cs_pf_coils - 1
-        ] = cs_geometry.r_cs_coil_inner
+        ].set(cs_geometry.r_cs_coil_inner)
         self.data.pf_coil.dz_cs_full = cs_geometry.dz_cs_full
         self.data.pf_coil.dr_cs_full = cs_geometry.dr_cs_full
 
@@ -963,7 +977,7 @@ class PFCoil(Model):
                 self.data.pf_coil.r_pf_cs_current_filaments,
                 self.data.pf_coil.z_pf_cs_current_filaments,
                 self.data.pf_coil.c_pf_cs_current_filaments,
-            ) = _cs_filaments_caller(
+            ) = _cs_filaments(
                 n_cs_current_filaments=self.data.pf_coil.n_cs_current_filaments,
                 r_cs_middle=self.data.pf_coil.r_cs_middle,
                 z_cs_inside_half=_coil_half_extent(self.data.pf_coil.dz_cs_full),
@@ -1002,11 +1016,15 @@ class PFCoil(Model):
                         )
                     )
                     for coil in range(self.data.pf_coil.n_pf_coils_in_group[group]):
-                        self.data.pf_coil.r_pf_coil_middle_group_array[group, coil] = (
-                            r_pf_coil_middle_group_array[group, coil]
+                        self.data.pf_coil.r_pf_coil_middle_group_array = (
+                            self.data.pf_coil.r_pf_coil_middle_group_array.at[
+                                group, coil
+                            ].set(r_pf_coil_middle_group_array[group, coil])
                         )
-                        self.data.pf_coil.z_pf_coil_middle_group_array[group, coil] = (
-                            z_pf_coil_middle_group_array[group, coil]
+                        self.data.pf_coil.z_pf_coil_middle_group_array = (
+                            self.data.pf_coil.z_pf_coil_middle_group_array.at[
+                                group, coil
+                            ].set(z_pf_coil_middle_group_array[group, coil])
                         )
 
                 case PFLocationTypes.ABOVE_TF:
@@ -1032,11 +1050,15 @@ class PFCoil(Model):
                     )
 
                     for coil in range(self.data.pf_coil.n_pf_coils_in_group[group]):
-                        self.data.pf_coil.r_pf_coil_middle_group_array[group, coil] = (
-                            r_pf_coil_middle_group_array[group, coil]
+                        self.data.pf_coil.r_pf_coil_middle_group_array = (
+                            self.data.pf_coil.r_pf_coil_middle_group_array.at[
+                                group, coil
+                            ].set(r_pf_coil_middle_group_array[group, coil])
                         )
-                        self.data.pf_coil.z_pf_coil_middle_group_array[group, coil] = (
-                            z_pf_coil_middle_group_array[group, coil]
+                        self.data.pf_coil.z_pf_coil_middle_group_array = (
+                            self.data.pf_coil.z_pf_coil_middle_group_array.at[
+                                group, coil
+                            ].set(z_pf_coil_middle_group_array[group, coil])
                         )
 
                 case PFLocationTypes.OUTSIDE_TF:
@@ -1054,11 +1076,15 @@ class PFCoil(Model):
                     )
 
                     for coil in range(self.data.pf_coil.n_pf_coils_in_group[group]):
-                        self.data.pf_coil.r_pf_coil_middle_group_array[group, coil] = (
-                            r_pf_coil_middle_group_array[group, coil]
+                        self.data.pf_coil.r_pf_coil_middle_group_array = (
+                            self.data.pf_coil.r_pf_coil_middle_group_array.at[
+                                group, coil
+                            ].set(r_pf_coil_middle_group_array[group, coil])
                         )
-                        self.data.pf_coil.z_pf_coil_middle_group_array[group, coil] = (
-                            z_pf_coil_middle_group_array[group, coil]
+                        self.data.pf_coil.z_pf_coil_middle_group_array = (
+                            self.data.pf_coil.z_pf_coil_middle_group_array.at[
+                                group, coil
+                            ].set(z_pf_coil_middle_group_array[group, coil])
                         )
 
                 case PFLocationTypes.GENERALLY_PLACED:
@@ -1074,11 +1100,15 @@ class PFCoil(Model):
                     )
 
                     for coil in range(self.data.pf_coil.n_pf_coils_in_group[group]):
-                        self.data.pf_coil.r_pf_coil_middle_group_array[group, coil] = (
-                            r_pf_coil_middle_group_array[group, coil]
+                        self.data.pf_coil.r_pf_coil_middle_group_array = (
+                            self.data.pf_coil.r_pf_coil_middle_group_array.at[
+                                group, coil
+                            ].set(r_pf_coil_middle_group_array[group, coil])
                         )
-                        self.data.pf_coil.z_pf_coil_middle_group_array[group, coil] = (
-                            z_pf_coil_middle_group_array[group, coil]
+                        self.data.pf_coil.z_pf_coil_middle_group_array = (
+                            self.data.pf_coil.z_pf_coil_middle_group_array.at[
+                                group, coil
+                            ].set(z_pf_coil_middle_group_array[group, coil])
                         )
 
                 case _:
@@ -1113,10 +1143,10 @@ class PFCoil(Model):
                 self.data.physics.rmajor, self.data.physics.rminor, npts
             )
             for i in range(npts):
-                rpts[i] = sample_radii[i]
-                zpts[i] = 0.0
-                brin[i] = 0.0
-                bzin[i] = 0.0
+                rpts = rpts.at[i].set(sample_radii[i])
+                zpts = zpts.at[i].set(0.0)
+                brin = brin.at[i].set(0.0)
+                bzin = bzin.at[i].set(0.0)
 
                 # Calculate currents in coils to produce the given field
             (
@@ -1151,29 +1181,39 @@ class PFCoil(Model):
                     match self.data.pf_coil.i_pf_location[i]:
                         case PFLocationTypes.ABOVE_CS:
                             # PF coil is stacked on top of the Central Solenoid
-                            self.data.pf_coil.cur_pf_group_equilibrium[i] = 0.0
+                            self.data.pf_coil.cur_pf_group_equilibrium = (
+                                self.data.pf_coil.cur_pf_group_equilibrium.at[i].set(0.0)
+                            )
                             raise ProcessValueError(
                                 "i_pf_location(i) should not be 1 if itart=1", i=i
                             )
 
                         case PFLocationTypes.ABOVE_TF:
                             # PF coil is on top of the TF coil
-                            self.data.pf_coil.cur_pf_group_equilibrium[i] = (
-                                _pf_st_divertor_current(
-                                    self.data.physics.aspect,
-                                    self.data.physics.plasma_current,
+                            self.data.pf_coil.cur_pf_group_equilibrium = (
+                                self.data.pf_coil.cur_pf_group_equilibrium.at[i].set(
+                                    _pf_st_divertor_current(
+                                        self.data.physics.aspect,
+                                        self.data.physics.plasma_current,
+                                    )
                                 )
                             )
 
                         case PFLocationTypes.OUTSIDE_TF:
                             # PF coil is radially outside the TF coil
-                            self.data.pf_coil.cur_pf_group_equilibrium[i] = (
-                                _pf_st_outboard_current(self.data.physics.plasma_current)
+                            self.data.pf_coil.cur_pf_group_equilibrium = (
+                                self.data.pf_coil.cur_pf_group_equilibrium.at[i].set(
+                                    _pf_st_outboard_current(
+                                        self.data.physics.plasma_current
+                                    )
+                                )
                             )
 
                         case PFLocationTypes.GENERALLY_PLACED:
                             # PF coil is generally placed
-                            self.data.pf_coil.ccls[i] = 0.0
+                            self.data.pf_coil.ccls = self.data.pf_coil.ccls.at[i].set(
+                                0.0
+                            )
                             raise ProcessValueError(
                                 "i_pf_location(i) should not be 4 if itart=1", i=i
                             )
@@ -1213,23 +1253,35 @@ class PFCoil(Model):
                             # PF coil is stacked on top of the Central Solenoid
                             # This coil is to balance Central Solenoid flux and should
                             # not be involved in equilibrium calculation -- RK 07/12
-                            self.data.pf_coil.cur_pf_group_equilibrium[i] = 0.0
+                            self.data.pf_coil.cur_pf_group_equilibrium = (
+                                self.data.pf_coil.cur_pf_group_equilibrium.at[i].set(0.0)
+                            )
                             nfxf0 += self.data.pf_coil.n_pf_coils_in_group[i]
                             for ccount in range(
                                 self.data.pf_coil.n_pf_coils_in_group[i]
                             ):
-                                self.data.pf_coil.r_pf_cs_current_filaments[nocoil] = (
-                                    self.data.pf_coil.r_pf_coil_middle_group_array[
-                                        i, ccount
-                                    ]
+                                self.data.pf_coil.r_pf_cs_current_filaments = (
+                                    self.data.pf_coil.r_pf_cs_current_filaments.at[
+                                        nocoil
+                                    ].set(
+                                        self.data.pf_coil.r_pf_coil_middle_group_array[
+                                            i, ccount
+                                        ]
+                                    )
                                 )
-                                self.data.pf_coil.z_pf_cs_current_filaments[nocoil] = (
-                                    self.data.pf_coil.z_pf_coil_middle_group_array[
-                                        i, ccount
-                                    ]
+                                self.data.pf_coil.z_pf_cs_current_filaments = (
+                                    self.data.pf_coil.z_pf_cs_current_filaments.at[
+                                        nocoil
+                                    ].set(
+                                        self.data.pf_coil.z_pf_coil_middle_group_array[
+                                            i, ccount
+                                        ]
+                                    )
                                 )
-                                self.data.pf_coil.c_pf_cs_current_filaments[nocoil] = (
-                                    self.data.pf_coil.cur_pf_group_equilibrium[i]
+                                self.data.pf_coil.c_pf_cs_current_filaments = (
+                                    self.data.pf_coil.c_pf_cs_current_filaments.at[
+                                        nocoil
+                                    ].set(self.data.pf_coil.cur_pf_group_equilibrium[i])
                                 )
                                 nocoil += 1
 
@@ -1237,30 +1289,44 @@ class PFCoil(Model):
                             # PF coil is on top of the TF coil; divertor coil
                             # This is a fixed current for this calculation -- RK 07/12
 
-                            self.data.pf_coil.cur_pf_group_equilibrium[i] = (
-                                _pf_fixed_divertor_current(
-                                    self.data.physics.plasma_current,
-                                    self.data.physics.kappa,
-                                    self.data.physics.rminor,
-                                    self.data.pf_coil.z_pf_coil_middle_group_array[i, 0],
+                            self.data.pf_coil.cur_pf_group_equilibrium = (
+                                self.data.pf_coil.cur_pf_group_equilibrium.at[i].set(
+                                    _pf_fixed_divertor_current(
+                                        self.data.physics.plasma_current,
+                                        self.data.physics.kappa,
+                                        self.data.physics.rminor,
+                                        self.data.pf_coil.z_pf_coil_middle_group_array[
+                                            i, 0
+                                        ],
+                                    )
                                 )
                             )
                             nfxf0 += self.data.pf_coil.n_pf_coils_in_group[i]
                             for ccount in range(
                                 self.data.pf_coil.n_pf_coils_in_group[i]
                             ):
-                                self.data.pf_coil.r_pf_cs_current_filaments[nocoil] = (
-                                    self.data.pf_coil.r_pf_coil_middle_group_array[
-                                        i, ccount
-                                    ]
+                                self.data.pf_coil.r_pf_cs_current_filaments = (
+                                    self.data.pf_coil.r_pf_cs_current_filaments.at[
+                                        nocoil
+                                    ].set(
+                                        self.data.pf_coil.r_pf_coil_middle_group_array[
+                                            i, ccount
+                                        ]
+                                    )
                                 )
-                                self.data.pf_coil.z_pf_cs_current_filaments[nocoil] = (
-                                    self.data.pf_coil.z_pf_coil_middle_group_array[
-                                        i, ccount
-                                    ]
+                                self.data.pf_coil.z_pf_cs_current_filaments = (
+                                    self.data.pf_coil.z_pf_cs_current_filaments.at[
+                                        nocoil
+                                    ].set(
+                                        self.data.pf_coil.z_pf_coil_middle_group_array[
+                                            i, ccount
+                                        ]
+                                    )
                                 )
-                                self.data.pf_coil.c_pf_cs_current_filaments[nocoil] = (
-                                    self.data.pf_coil.cur_pf_group_equilibrium[i]
+                                self.data.pf_coil.c_pf_cs_current_filaments = (
+                                    self.data.pf_coil.c_pf_cs_current_filaments.at[
+                                        nocoil
+                                    ].set(self.data.pf_coil.cur_pf_group_equilibrium[i])
                                 )
                                 nocoil += 1
 
@@ -1268,7 +1334,7 @@ class PFCoil(Model):
                             # PF coil is radially outside the TF coil
                             # This is an equilibrium coil, current must be solved for
 
-                            pcls0[ngrp0] = i + 1
+                            pcls0 = pcls0.at[ngrp0].set(i + 1)
                             ngrp0 += 1
 
                         case PFLocationTypes.GENERALLY_PLACED:
@@ -1277,7 +1343,7 @@ class PFCoil(Model):
                             # https://git.ccfe.ac.uk/process/process/-/issues/1418
                             # This is an equilibrium coil, current must be solved for
 
-                            pcls0[ngrp0] = i + 1
+                            pcls0 = pcls0.at[ngrp0].set(i + 1)
                             ngrp0 += 1
 
                         case _:
@@ -1288,33 +1354,43 @@ class PFCoil(Model):
                             )
 
                 for ccount in range(ngrp0):
-                    ncls0[ccount] = 2
-                    rcls0[ccount, 0] = self.data.pf_coil.r_pf_coil_middle_group_array[
-                        pcls0[ccount] - 1, 0
-                    ]
-                    rcls0[ccount, 1] = self.data.pf_coil.r_pf_coil_middle_group_array[
-                        pcls0[ccount] - 1, 1
-                    ]
-                    zcls0[ccount, 0] = self.data.pf_coil.z_pf_coil_middle_group_array[
-                        pcls0[ccount] - 1, 0
-                    ]
-                    zcls0[ccount, 1] = self.data.pf_coil.z_pf_coil_middle_group_array[
-                        pcls0[ccount] - 1, 1
-                    ]
+                    ncls0 = ncls0.at[ccount].set(2)
+                    rcls0 = rcls0.at[ccount, 0].set(
+                        self.data.pf_coil.r_pf_coil_middle_group_array[
+                            pcls0[ccount] - 1, 0
+                        ]
+                    )
+                    rcls0 = rcls0.at[ccount, 1].set(
+                        self.data.pf_coil.r_pf_coil_middle_group_array[
+                            pcls0[ccount] - 1, 1
+                        ]
+                    )
+                    zcls0 = zcls0.at[ccount, 0].set(
+                        self.data.pf_coil.z_pf_coil_middle_group_array[
+                            pcls0[ccount] - 1, 0
+                        ]
+                    )
+                    zcls0 = zcls0.at[ccount, 1].set(
+                        self.data.pf_coil.z_pf_coil_middle_group_array[
+                            pcls0[ccount] - 1, 1
+                        ]
+                    )
 
                 npts0 = 1
-                rpts[0] = self.data.physics.rmajor
-                zpts[0] = 0.0
-                brin[0] = 0.0
+                rpts = rpts.at[0].set(self.data.physics.rmajor)
+                zpts = zpts.at[0].set(0.0)
+                brin = brin.at[0].set(0.0)
 
                 # Added physics.ind_plasma_internal_norm term correctly -- RK 07/12
 
-                bzin[0] = _required_vertical_field(
-                    self.data.physics.plasma_current,
-                    self.data.physics.rmajor,
-                    self.data.physics.aspect,
-                    self.data.physics.beta_poloidal_vol_avg,
-                    self.data.physics.ind_plasma_internal_norm,
+                bzin = bzin.at[0].set(
+                    _required_vertical_field(
+                        self.data.physics.plasma_current,
+                        self.data.physics.rmajor,
+                        self.data.physics.aspect,
+                        self.data.physics.beta_poloidal_vol_avg,
+                        self.data.physics.ind_plasma_internal_norm,
+                    )
                 )
 
                 self.data.physics.b_plasma_vertical_required = bzin[0]
@@ -1340,8 +1416,10 @@ class PFCoil(Model):
                 )
 
                 for ccount in range(ngrp0):
-                    self.data.pf_coil.cur_pf_group_equilibrium[pcls0[ccount] - 1] = (
-                        cur_pf_group_equilibrium_solution[ccount]
+                    self.data.pf_coil.cur_pf_group_equilibrium = (
+                        self.data.pf_coil.cur_pf_group_equilibrium.at[
+                            pcls0[ccount] - 1
+                        ].set(cur_pf_group_equilibrium_solution[ccount])
                     )
 
         # Flux swing from vertical field
@@ -1350,8 +1428,12 @@ class PFCoil(Model):
         # ind_pf_cs_plasma_mutual and the turns array have not yet been calculated,
         # so we set them to (very) approximate values to avoid strange behaviour...
         if self.data.pf_coil.first_call:
-            self.data.pf_coil.ind_pf_cs_plasma_mutual[:, :] = 1.0
-            self.data.pf_coil.n_pf_coil_turns[:] = 100.0
+            self.data.pf_coil.ind_pf_cs_plasma_mutual = (
+                self.data.pf_coil.ind_pf_cs_plasma_mutual.at[:, :].set(1.0)
+            )
+            self.data.pf_coil.n_pf_coil_turns = self.data.pf_coil.n_pf_coil_turns.at[
+                :
+            ].set(100.0)
             self.data.pf_coil.first_call = False
 
         pf = self.data.pf_coil
@@ -1361,7 +1443,7 @@ class PFCoil(Model):
             pf.n_pf_coil_turns,
             pf.n_pf_coil_groups,
             tuple(pf.n_pf_coils_in_group.tolist()),
-            pf.n_pf_cs_plasma_circuits - 1,
+            int(pf.n_pf_cs_plasma_circuits - 1),
         )
         csflux = _cs_required_flux_swing(
             self.data.physics.vs_plasma_ramp_required, pfflux
@@ -1376,7 +1458,7 @@ class PFCoil(Model):
                 c_cs_flat_top_end,
                 pf.f_j_cs_start_pulse_end_flat_top,
             )
-            if np.abs(pf.f_j_cs_start_end_flat_top) > 1.0:
+            if jnp.abs(pf.f_j_cs_start_end_flat_top) > 1.0:
                 logger.warning(
                     "Ratio of central solenoid overall current density at "
                     "beginning of flat-top / end of flat-top > 1 "
@@ -1390,11 +1472,15 @@ class PFCoil(Model):
         ncl = 0
         for nng in range(self.data.pf_coil.n_pf_coil_groups):
             for ng2 in range(self.data.pf_coil.n_pf_coils_in_group[nng]):
-                self.data.pf_coil.r_pf_coil_middle[ncl] = (
-                    self.data.pf_coil.r_pf_coil_middle_group_array[nng, ng2]
+                self.data.pf_coil.r_pf_coil_middle = (
+                    self.data.pf_coil.r_pf_coil_middle.at[ncl].set(
+                        self.data.pf_coil.r_pf_coil_middle_group_array[nng, ng2]
+                    )
                 )
-                self.data.pf_coil.z_pf_coil_middle[ncl] = (
-                    self.data.pf_coil.z_pf_coil_middle_group_array[nng, ng2]
+                self.data.pf_coil.z_pf_coil_middle = (
+                    self.data.pf_coil.z_pf_coil_middle.at[ncl].set(
+                        self.data.pf_coil.z_pf_coil_middle_group_array[nng, ng2]
+                    )
                 )
 
                 # Currents at different times:
@@ -1406,61 +1492,75 @@ class PFCoil(Model):
                 # pf_coil.cur_pf_group_flux_swing_cancellation,
                 # pf_coil.cur_pf_group_equilibrium
                 if self.data.pf_coil.i_pf_current != 0:
-                    pf.cur_pf_group_flux_swing_cancellation_ma[nng] = (
-                        A_TO_MA * pf.cur_pf_group_flux_swing_cancellation[nng]
+                    pf.cur_pf_group_flux_swing_cancellation_ma = (
+                        pf.cur_pf_group_flux_swing_cancellation_ma.at[nng].set(
+                            A_TO_MA * pf.cur_pf_group_flux_swing_cancellation[nng]
+                        )
                     )
-                    pf.cur_pf_group_equilibrium_ma[nng] = (
-                        A_TO_MA * pf.cur_pf_group_equilibrium[nng]
-                    )
+                    pf.cur_pf_group_equilibrium_ma = pf.cur_pf_group_equilibrium_ma.at[
+                        nng
+                    ].set(A_TO_MA * pf.cur_pf_group_equilibrium[nng])
                 else:
                     # Otherwise set
                     # self.data.pf_coil.cur_pf_group_flux_swing_cancellation,
                     # self.data.pf_coil.cur_pf_group_equilibrium
                     # via the input cur_pf_group_flux_swing_cancellation_ma
                     # and cur_pf_group_equilibrium_ma
-                    pf.cur_pf_group_flux_swing_cancellation[nng] = (
-                        MA_TO_A * pf.cur_pf_group_flux_swing_cancellation_ma[nng]
+                    pf.cur_pf_group_flux_swing_cancellation = (
+                        pf.cur_pf_group_flux_swing_cancellation.at[nng].set(
+                            MA_TO_A * pf.cur_pf_group_flux_swing_cancellation_ma[nng]
+                        )
                     )
-                    pf.cur_pf_group_equilibrium[nng] = (
-                        MA_TO_A * pf.cur_pf_group_equilibrium_ma[nng]
-                    )
+                    pf.cur_pf_group_equilibrium = pf.cur_pf_group_equilibrium.at[
+                        nng
+                    ].set(MA_TO_A * pf.cur_pf_group_equilibrium_ma[nng])
 
                 # Beginning of pulse: t = self.data.times.t_plant_pulse_coil_precharge
-                pf.c_pf_cs_coil_pulse_start_ma[ncl] = (
-                    A_TO_MA * pf.cur_pf_group_flux_swing_cancellation[nng]
-                )
+                pf.c_pf_cs_coil_pulse_start_ma = pf.c_pf_cs_coil_pulse_start_ma.at[
+                    ncl
+                ].set(A_TO_MA * pf.cur_pf_group_flux_swing_cancellation[nng])
 
                 # Beginning of flat-top:
                 # t = times.t_plant_pulse_coil_precharge
                 #   + times.t_plant_pulse_plasma_current_ramp_up
-                pf.c_pf_cs_coil_flat_top_ma[ncl] = _pf_flat_top_start_current_ma(
-                    pf.cur_pf_group_equilibrium[nng],
-                    pf.cur_pf_group_flux_swing_cancellation[nng],
-                    pf.f_j_cs_start_end_flat_top,
-                    pf.f_j_cs_start_pulse_end_flat_top,
+                pf.c_pf_cs_coil_flat_top_ma = pf.c_pf_cs_coil_flat_top_ma.at[ncl].set(
+                    _pf_flat_top_start_current_ma(
+                        pf.cur_pf_group_equilibrium[nng],
+                        pf.cur_pf_group_flux_swing_cancellation[nng],
+                        pf.f_j_cs_start_end_flat_top,
+                        pf.f_j_cs_start_pulse_end_flat_top,
+                    )
                 )
 
                 # End of flat-top:
                 # t = times.t_plant_pulse_coil_precharge
                 #    +times.t_plant_pulse_plasma_current_ramp_up
                 #    +times.t_plant_pulse_fusion_ramp+times.t_plant_pulse_burn
-                pf.c_pf_cs_coil_pulse_end_ma[ncl] = _pf_flat_top_end_current_ma(
-                    pf.cur_pf_group_equilibrium[nng],
-                    pf.cur_pf_group_flux_swing_cancellation[nng],
-                    pf.f_j_cs_start_pulse_end_flat_top,
+                pf.c_pf_cs_coil_pulse_end_ma = pf.c_pf_cs_coil_pulse_end_ma.at[ncl].set(
+                    _pf_flat_top_end_current_ma(
+                        pf.cur_pf_group_equilibrium[nng],
+                        pf.cur_pf_group_flux_swing_cancellation[nng],
+                        pf.f_j_cs_start_pulse_end_flat_top,
+                    )
                 )
 
                 ncl += 1
 
         # Current in Central Solenoid as a function of time
         # N.B. If the Central Solenoid is not present then c_cs_flat_top_end is zero.
-        pf.c_pf_cs_coil_pulse_start_ma[ncl] = _cs_pulse_start_current_ma(
-            c_cs_flat_top_end, pf.f_j_cs_start_pulse_end_flat_top
+        pf.c_pf_cs_coil_pulse_start_ma = pf.c_pf_cs_coil_pulse_start_ma.at[ncl].set(
+            _cs_pulse_start_current_ma(
+                c_cs_flat_top_end, pf.f_j_cs_start_pulse_end_flat_top
+            )
         )
-        pf.c_pf_cs_coil_flat_top_ma[ncl] = _cs_flat_top_start_current_ma(
-            c_cs_flat_top_end, pf.f_j_cs_start_end_flat_top
+        pf.c_pf_cs_coil_flat_top_ma = pf.c_pf_cs_coil_flat_top_ma.at[ncl].set(
+            _cs_flat_top_start_current_ma(
+                c_cs_flat_top_end, pf.f_j_cs_start_end_flat_top
+            )
         )
-        pf.c_pf_cs_coil_pulse_end_ma[ncl] = A_TO_MA * c_cs_flat_top_end
+        pf.c_pf_cs_coil_pulse_end_ma = pf.c_pf_cs_coil_pulse_end_ma.at[ncl].set(
+            A_TO_MA * c_cs_flat_top_end
+        )
 
         # Set up coil current waveforms, normalised to the peak current in
         # each coil
@@ -1482,12 +1582,16 @@ class PFCoil(Model):
                         self.data.build.dr_tf_inboard,
                         pf.pf_current_safety_factor,
                     )
-                    pf.n_pf_coil_turns[i] = _pf_winding_turn_count(
-                        pf.c_pf_cs_coils_peak_ma[i], pf.c_pf_coil_turn_peak_input[i]
+                    pf.n_pf_coil_turns = pf.n_pf_coil_turns.at[i].set(
+                        _pf_winding_turn_count(
+                            pf.c_pf_cs_coils_peak_ma[i], pf.c_pf_coil_turn_peak_input[i]
+                        )
                     )
-                    aturn[i] = _winding_turn_area(area, pf.n_pf_coil_turns[i])
-                    pf.j_pf_coil_wp_peak[i] = _pf_winding_peak_density(
-                        pf.c_pf_cs_coils_peak_ma[i], area
+                    aturn = aturn.at[i].set(
+                        _winding_turn_area(area, pf.n_pf_coil_turns[i])
+                    )
+                    pf.j_pf_coil_wp_peak = pf.j_pf_coil_wp_peak.at[i].set(
+                        _pf_winding_peak_density(pf.c_pf_cs_coils_peak_ma[i], area)
                     )
                 else:
                     # These coils use a prescribed peak density and square section.
@@ -1496,23 +1600,39 @@ class PFCoil(Model):
                         pf.j_pf_coil_wp_peak[i],
                         pf.pf_current_safety_factor,
                     )
-                    pf.n_pf_coil_turns[i] = _pf_winding_turn_count(
-                        pf.c_pf_cs_coils_peak_ma[i], pf.c_pf_coil_turn_peak_input[i]
+                    pf.n_pf_coil_turns = pf.n_pf_coil_turns.at[i].set(
+                        _pf_winding_turn_count(
+                            pf.c_pf_cs_coils_peak_ma[i], pf.c_pf_coil_turn_peak_input[i]
+                        )
                     )
-                    aturn[i] = _winding_turn_area(area, pf.n_pf_coil_turns[i])
+                    aturn = aturn.at[i].set(
+                        _winding_turn_area(area, pf.n_pf_coil_turns[i])
+                    )
                     dx = dz = _pf_square_winding_half_width(area)
 
-                pf.r_pf_coil_inner[i] = _pf_inner_edge(pf.r_pf_coil_middle[i], dx)
-                pf.r_pf_coil_outer[i] = _pf_outer_edge(pf.r_pf_coil_middle[i], dx)
+                pf.r_pf_coil_inner = pf.r_pf_coil_inner.at[i].set(
+                    _pf_inner_edge(pf.r_pf_coil_middle[i], dx)
+                )
+                pf.r_pf_coil_outer = pf.r_pf_coil_outer.at[i].set(
+                    _pf_outer_edge(pf.r_pf_coil_middle[i], dx)
+                )
 
                 # The 'lower' edge is the one nearer the midplane. Preserve
                 # the legacy repeated writes for coils below the midplane.
-                pf.z_pf_coil_lower[i] = _pf_inner_edge(pf.z_pf_coil_middle[i], dz)
+                pf.z_pf_coil_lower = pf.z_pf_coil_lower.at[i].set(
+                    _pf_inner_edge(pf.z_pf_coil_middle[i], dz)
+                )
                 if pf.z_pf_coil_middle[i] < 0.0:
-                    pf.z_pf_coil_lower[i] = _pf_outer_edge(pf.z_pf_coil_middle[i], dz)
-                pf.z_pf_coil_upper[i] = _pf_outer_edge(pf.z_pf_coil_middle[i], dz)
+                    pf.z_pf_coil_lower = pf.z_pf_coil_lower.at[i].set(
+                        _pf_outer_edge(pf.z_pf_coil_middle[i], dz)
+                    )
+                pf.z_pf_coil_upper = pf.z_pf_coil_upper.at[i].set(
+                    _pf_outer_edge(pf.z_pf_coil_middle[i], dz)
+                )
                 if pf.z_pf_coil_middle[i] < 0.0:
-                    pf.z_pf_coil_upper[i] = _pf_inner_edge(pf.z_pf_coil_middle[i], dz)
+                    pf.z_pf_coil_upper = pf.z_pf_coil_upper.at[i].set(
+                        _pf_inner_edge(pf.z_pf_coil_middle[i], dz)
+                    )
 
                 # Outside radius of largest PF coil (m)
                 pf.r_pf_coil_outer_max = max(
@@ -1550,22 +1670,23 @@ class PFCoil(Model):
                         pf.b_pf_coil_inner_peak[i], pf.b_pf_coil_outer_peak[i]
                     )
 
-                    self.data.pf_coil.j_pf_wp_critical[i], _jstrand, jsc, _tmarg = (
-                        superconpf(
-                            b_pf_peak=bmax,
-                            fhe=self.data.pf_coil.f_a_pf_coil_void[i],
-                            fcu=self.data.pf_coil.fcupfsu,
-                            j_pf_wp=self.data.pf_coil.j_pf_coil_wp_peak[i],
-                            isumat=self.data.pf_coil.i_pf_superconductor,
-                            fhts=self.data.tfcoil.fhts,
-                            strain=self.data.tfcoil.str_pf_con_res,
-                            temp_pf_peak_field=self.data.tfcoil.temp_tf_operating,
-                            bcritsc=self.data.tfcoil.bcritsc,
-                            tcritsc=self.data.tfcoil.tcritsc,
-                            dr_hts_tape=self.data.superconducting_tfcoil.dr_tf_hts_tape,
-                            dx_hts_tape_rebco=self.data.superconducting_tfcoil.dx_tf_hts_tape_rebco,
-                            dx_hts_tape_total=self.data.superconducting_tfcoil.dx_tf_hts_tape_total,
-                        )
+                    j_pf_wp_critical_i, _jstrand, jsc, _tmarg = superconpf(
+                        b_pf_peak=bmax,
+                        fhe=self.data.pf_coil.f_a_pf_coil_void[i],
+                        fcu=self.data.pf_coil.fcupfsu,
+                        j_pf_wp=self.data.pf_coil.j_pf_coil_wp_peak[i],
+                        isumat=self.data.pf_coil.i_pf_superconductor,
+                        fhts=self.data.tfcoil.fhts,
+                        strain=self.data.tfcoil.str_pf_con_res,
+                        temp_pf_peak_field=self.data.tfcoil.temp_tf_operating,
+                        bcritsc=self.data.tfcoil.bcritsc,
+                        tcritsc=self.data.tfcoil.tcritsc,
+                        dr_hts_tape=self.data.superconducting_tfcoil.dr_tf_hts_tape,
+                        dx_hts_tape_rebco=self.data.superconducting_tfcoil.dx_tf_hts_tape_rebco,
+                        dx_hts_tape_total=self.data.superconducting_tfcoil.dx_tf_hts_tape_total,
+                    )
+                    self.data.pf_coil.j_pf_wp_critical = (
+                        self.data.pf_coil.j_pf_wp_critical.at[i].set(j_pf_wp_critical_i)
                     )
 
                     # Strand critical current calculation for costing in $/kAm
@@ -1602,8 +1723,8 @@ class PFCoil(Model):
                     ).material.density
                 else:
                     density = constants.DEN_COPPER
-                pf.m_pf_coil_conductor[i] = _pf_conductor_mass(
-                    volpf, density, pf.f_a_pf_coil_void[i]
+                pf.m_pf_coil_conductor = pf.m_pf_coil_conductor.at[i].set(
+                    _pf_conductor_mass(volpf, density, pf.f_a_pf_coil_void[i])
                 )
 
                 # (J x B) force on coil
@@ -1631,22 +1752,28 @@ class PFCoil(Model):
                     # Assume a case of uniform thickness around coil cross-section
                     # Thickness found via a simple quadratic equation
 
-                    pf.pfcaseth[i] = _pf_casing_thickness(
-                        pf.r_pf_coil_outer[i],
-                        pf.r_pf_coil_inner[i],
-                        pf.z_pf_coil_upper[i],
-                        pf.z_pf_coil_lower[i],
-                        areaspf,
+                    pf.pfcaseth = pf.pfcaseth.at[i].set(
+                        _pf_casing_thickness(
+                            pf.r_pf_coil_outer[i],
+                            pf.r_pf_coil_inner[i],
+                            pf.z_pf_coil_upper[i],
+                            pf.z_pf_coil_lower[i],
+                            areaspf,
+                        )
                     )
 
                 else:
                     areaspf = 0.0  # Resistive coil - no steel needed
-                    self.data.pf_coil.pfcaseth[i] = 0.0
+                    self.data.pf_coil.pfcaseth = self.data.pf_coil.pfcaseth.at[i].set(
+                        0.0
+                    )
 
                 # Weight of steel case
 
-                pf.m_pf_coil_structure[i] = _pf_steel_mass(
-                    areaspf, pf.r_pf_coil_middle[i], self.data.fwbs.den_steel
+                pf.m_pf_coil_structure = pf.m_pf_coil_structure.at[i].set(
+                    _pf_steel_mass(
+                        areaspf, pf.r_pf_coil_middle[i], self.data.fwbs.den_steel
+                    )
                 )
 
                 # Mass of heaviest PF coil (tonnes)
@@ -1684,67 +1811,54 @@ class PFCoil(Model):
 
         # Summation of weights and current
         n_coils = pf.n_cs_pf_coils
-        pf.m_pf_coil_conductor_total = np.sum(pf.m_pf_coil_conductor[:n_coils])
-        pf.m_pf_coil_structure_total = np.sum(pf.m_pf_coil_structure[:n_coils])
-        pf.cur_pf_cs_peak_sum_ma = np.sum(np.abs(pf.c_pf_cs_coils_peak_ma[:n_coils]))
+        pf.m_pf_coil_conductor_total = jnp.sum(pf.m_pf_coil_conductor[:n_coils])
+        pf.m_pf_coil_structure_total = jnp.sum(pf.m_pf_coil_structure[:n_coils])
+        pf.cur_pf_cs_peak_sum_ma = jnp.sum(jnp.abs(pf.c_pf_cs_coils_peak_ma[:n_coils]))
 
         # Plasma size and shape
         z_upper, z_lower = _pf_plasma_vertical_edges(
             self.data.physics.rminor, self.data.physics.kappa
         )
-        pf.z_pf_coil_upper[pf.n_cs_pf_coils] = z_upper
-        pf.z_pf_coil_lower[pf.n_cs_pf_coils] = z_lower
-        pf.r_pf_coil_inner[pf.n_cs_pf_coils] = _pf_inner_edge(
-            self.data.physics.rmajor, self.data.physics.rminor
+        pf.z_pf_coil_upper = pf.z_pf_coil_upper.at[pf.n_cs_pf_coils].set(z_upper)
+        pf.z_pf_coil_lower = pf.z_pf_coil_lower.at[pf.n_cs_pf_coils].set(z_lower)
+        pf.r_pf_coil_inner = pf.r_pf_coil_inner.at[pf.n_cs_pf_coils].set(
+            _pf_inner_edge(self.data.physics.rmajor, self.data.physics.rminor)
         )
-        pf.r_pf_coil_outer[pf.n_cs_pf_coils] = _pf_outer_edge(
-            self.data.physics.rmajor, self.data.physics.rminor
+        pf.r_pf_coil_outer = pf.r_pf_coil_outer.at[pf.n_cs_pf_coils].set(
+            _pf_outer_edge(self.data.physics.rmajor, self.data.physics.rminor)
         )
-        self.data.pf_coil.n_pf_coil_turns[self.data.pf_coil.n_cs_pf_coils] = 1.0
+        self.data.pf_coil.n_pf_coil_turns = self.data.pf_coil.n_pf_coil_turns.at[
+            self.data.pf_coil.n_cs_pf_coils
+        ].set(1.0)
 
         # Generate coil currents as a function of time using
         # user-provided waveforms etc.
         # (c_pf_coil_turn_peak_input, f_j_cs_start_pulse_end_flat_top,
         #  f_j_cs_start_end_flat_top)
         n_windings = pf.n_pf_cs_plasma_circuits - 1
-        signed_peak = np.copysign(
+        signed_peak = jnp.copysign(
             pf.c_pf_coil_turn_peak_input[:n_windings],
             pf.c_pf_cs_coils_peak_ma[:n_windings],
         )
-        pf.c_pf_coil_turn[:n_windings, :6] = (
+        pf.c_pf_coil_turn = pf.c_pf_coil_turn.at[:n_windings, :6].set(
             pf.f_c_pf_cs_peak_time_array[:n_windings, :6] * signed_peak[:, None]
         )
 
         # Plasma wave form
-        self.data.pf_coil.c_pf_coil_turn[
-            self.data.pf_coil.n_pf_cs_plasma_circuits - 1, 0
-        ] = 0.0
-        self.data.pf_coil.c_pf_coil_turn[
-            self.data.pf_coil.n_pf_cs_plasma_circuits - 1, 1
-        ] = 0.0
-        self.data.pf_coil.c_pf_coil_turn[
-            self.data.pf_coil.n_pf_cs_plasma_circuits - 1, 2
-        ] = self.data.physics.plasma_current
-        self.data.pf_coil.c_pf_coil_turn[
-            self.data.pf_coil.n_pf_cs_plasma_circuits - 1, 3
-        ] = self.data.physics.plasma_current
-        self.data.pf_coil.c_pf_coil_turn[
-            self.data.pf_coil.n_pf_cs_plasma_circuits - 1, 4
-        ] = self.data.physics.plasma_current
-        self.data.pf_coil.c_pf_coil_turn[
-            self.data.pf_coil.n_pf_cs_plasma_circuits - 1, 5
-        ] = 0.0
+        self.data.pf_coil.c_pf_coil_turn = self.data.pf_coil.c_pf_coil_turn.at[
+            self.data.pf_coil.n_pf_cs_plasma_circuits - 1, 0:5
+        ].set(0.0)
 
     def place_pf_above_cs(
         self,
-        n_pf_coils_in_group: np.ndarray,
+        n_pf_coils_in_group: jnp.ndarray,
         n_pf_group: int,
         r_cs_middle: float,
         dr_pf_cs_middle_offset: float,
         z_tf_inside_half: float,
         dr_tf_inboard: float,
         z_cs_coil_upper: float,
-    ) -> tuple[np.ndarray, np.ndarray]:
+    ) -> tuple[jnp.ndarray, jnp.ndarray]:
         """Calculate the placement of PF coils stacked above the Central Solenoid.
 
         Parameters
@@ -1771,29 +1885,34 @@ class PFCoil(Model):
             in the group.
         """
         # Initialise as empty arrays; will be resized in the loop
-        r_pf_coil_middle_group_array = np.zeros((
+        r_pf_coil_middle_group_array = jnp.zeros((
             self.data.pf_coil.n_pf_coil_groups,
             N_PF_COILS_IN_GROUP_MAX,
         ))
-        z_pf_coil_middle_group_array = np.zeros((
+        z_pf_coil_middle_group_array = jnp.zeros((
             self.data.pf_coil.n_pf_coil_groups,
             N_PF_COILS_IN_GROUP_MAX,
         ))
 
         for coil in range(n_pf_coils_in_group[n_pf_group]):
             # Position the coil directly above/below the CS with a radial offset.
-            r_pf_coil_middle_group_array[n_pf_group, coil] = _pf_above_cs_radius(
-                r_cs_middle, dr_pf_cs_middle_offset
-            )
+            r_pf_coil_middle_group_array = r_pf_coil_middle_group_array.at[
+                n_pf_group, coil
+            ].set(_pf_above_cs_radius(r_cs_middle, dr_pf_cs_middle_offset))
             sign = 1.0 if coil == 0 else -1.0
-            z_pf_coil_middle_group_array[n_pf_group, coil] = _pf_above_cs_height(
-                z_tf_inside_half, dr_tf_inboard, z_cs_coil_upper, sign
+
+            z_pf_coil_middle_group_array = z_pf_coil_middle_group_array.at[
+                n_pf_group, coil
+            ].set(
+                _pf_above_cs_height(
+                    z_tf_inside_half, dr_tf_inboard, z_cs_coil_upper, sign
+                )
             )
         return r_pf_coil_middle_group_array, z_pf_coil_middle_group_array
 
     def place_pf_above_tf(
         self,
-        n_pf_coils_in_group: np.ndarray,
+        n_pf_coils_in_group: jnp.ndarray,
         n_pf_group: int,
         rmajor: float,
         triang: float,
@@ -1805,8 +1924,8 @@ class PFCoil(Model):
         z_tf_top: float,
         top_bottom: int,
         rpf2: float,
-        zref: np.ndarray,
-    ) -> tuple[np.ndarray, np.ndarray, int]:
+        zref: jnp.ndarray,
+    ) -> tuple[jnp.ndarray, jnp.ndarray, int]:
         """Calculates and places poloidal field (PF) coils above the toroidal field (TF)
         coils for a given group.
 
@@ -1846,49 +1965,49 @@ class PFCoil(Model):
             for the specified group, and the updated top_bottom indicator.
         """
         # Initialise as empty arrays; will be resized in the loop
-        r_pf_coil_middle_group_array = np.zeros((
+        r_pf_coil_middle_group_array = jnp.zeros((
             self.data.pf_coil.n_pf_coil_groups,
             N_PF_COILS_IN_GROUP_MAX,
         ))
-        z_pf_coil_middle_group_array = np.zeros((
+        z_pf_coil_middle_group_array = jnp.zeros((
             self.data.pf_coil.n_pf_coil_groups,
             N_PF_COILS_IN_GROUP_MAX,
         ))
 
         for coil in range(n_pf_coils_in_group[n_pf_group]):
             # Place PF coils at radius determined by rmajor, triang and rminor
-            r_pf_coil_middle_group_array[n_pf_group, coil] = _pf_above_tf_radius(
-                rmajor, rpf2, triang, rminor
-            )
+            r_pf_coil_middle_group_array = r_pf_coil_middle_group_array.at[
+                n_pf_group, coil
+            ].set(_pf_above_tf_radius(rmajor, rpf2, triang, rminor))
 
             if itart == 1 and itartpf == 0:
                 sign = 1.0 if coil == 0 else -1.0
-                z_pf_coil_middle_group_array[n_pf_group, coil] = _pf_st_height(
-                    z_tf_inside_half, zref[n_pf_group], sign
-                )
+                z_pf_coil_middle_group_array = z_pf_coil_middle_group_array.at[
+                    n_pf_group, coil
+                ].set(_pf_st_height(z_tf_inside_half, zref[n_pf_group], sign))
             elif top_bottom == 1:
-                z_pf_coil_middle_group_array[n_pf_group, coil] = _pf_above_tf_height(
-                    z_tf_top
-                )
+                z_pf_coil_middle_group_array = z_pf_coil_middle_group_array.at[
+                    n_pf_group, coil
+                ].set(_pf_above_tf_height(z_tf_top))
                 top_bottom = -1
             else:
-                z_pf_coil_middle_group_array[n_pf_group, coil] = _pf_below_tf_height(
-                    z_tf_top, dz_tf_upper_lower_midplane
-                )
+                z_pf_coil_middle_group_array = z_pf_coil_middle_group_array.at[
+                    n_pf_group, coil
+                ].set(_pf_below_tf_height(z_tf_top, dz_tf_upper_lower_midplane))
                 top_bottom = 1
 
         return r_pf_coil_middle_group_array, z_pf_coil_middle_group_array, top_bottom
 
     def place_pf_outside_tf(
         self,
-        n_pf_coils_in_group: np.ndarray,
+        n_pf_coils_in_group: jnp.ndarray,
         n_pf_group: int,
         rminor: float,
-        zref: np.ndarray,
+        zref: jnp.ndarray,
         i_tf_shape: int,
         i_r_pf_outside_tf_placement: int,
         r_pf_outside_tf_midplane: float,
-    ) -> tuple[np.ndarray, np.ndarray]:
+    ) -> tuple[jnp.ndarray, jnp.ndarray]:
         """Calculates the radial and vertical positions of poloidal field (PF) coils
         placed outside the toroidal field (TF) coil.
 
@@ -1918,11 +2037,11 @@ class PFCoil(Model):
             for the specified group.
         """
         # Initialise as empty arrays; will be resized in the loop
-        r_pf_coil_middle_group_array = np.zeros((
+        r_pf_coil_middle_group_array = jnp.zeros((
             self.data.pf_coil.n_pf_coil_groups,
             N_PF_COILS_IN_GROUP_MAX,
         ))
-        z_pf_coil_middle_group_array = np.zeros((
+        z_pf_coil_middle_group_array = jnp.zeros((
             self.data.pf_coil.n_pf_coil_groups,
             N_PF_COILS_IN_GROUP_MAX,
         ))
@@ -1932,39 +2051,47 @@ class PFCoil(Model):
         for coil in range(n_pf_coils_in_group[n_pf_group]):
             sign = 1.0 if coil == 0 else -1.0
 
-            z_pf_coil_middle_group_array[n_pf_group, coil] = _pf_reference_height(
-                rminor, zref[n_pf_group], sign
-            )
+            z_pf_coil_middle_group_array = z_pf_coil_middle_group_array.at[
+                n_pf_group, coil
+            ].set(_pf_reference_height(rminor, zref[n_pf_group], sign))
             # Coil radius is constant / stacked for picture frame TF or
             # if placement switch is set
             if (
                 i_tf_shape == TFCoilShapeModel.PICTURE_FRAME
                 or i_r_pf_outside_tf_placement == 1
             ):
-                r_pf_coil_middle_group_array[n_pf_group, coil] = r_pf_outside_tf_midplane
+                r_pf_coil_middle_group_array = r_pf_coil_middle_group_array.at[
+                    n_pf_group, coil
+                ].set(r_pf_outside_tf_midplane)
             else:
                 # Coil radius follows TF coil curve for TF (D-shape)
-                r_pf_coil_middle_group_array[n_pf_group, coil] = _pf_tf_curve_radius(
-                    r_pf_outside_tf_midplane,
-                    z_pf_coil_middle_group_array[n_pf_group, coil],
+                r_pf_coil_middle_group_array = r_pf_coil_middle_group_array.at[
+                    n_pf_group, coil
+                ].set(
+                    _pf_tf_curve_radius(
+                        r_pf_outside_tf_midplane,
+                        z_pf_coil_middle_group_array[n_pf_group, coil],
+                    )
                 )
-                if np.isinf(r_pf_coil_middle_group_array[n_pf_group, coil]):
+                if jnp.isinf(r_pf_coil_middle_group_array[n_pf_group, coil]):
                     logger.error(
                         "Element of self.data.pf_coil.r_pf_coil_middle_group_array "
                         "is inf. Kludging to 1e10."
                     )
-                    r_pf_coil_middle_group_array[n_pf_group, coil] = 1e10
+                    r_pf_coil_middle_group_array = r_pf_coil_middle_group_array.at[
+                        n_pf_group, coil
+                    ].set(1e10)
         return (r_pf_coil_middle_group_array, z_pf_coil_middle_group_array)
 
     def place_pf_generally(
         self,
-        n_pf_coils_in_group: np.ndarray,
+        n_pf_coils_in_group: jnp.ndarray,
         n_pf_group: int,
         rminor: float,
         rmajor: float,
-        zref: np.ndarray,
-        rref: np.ndarray,
-    ) -> tuple[np.ndarray, np.ndarray]:
+        zref: jnp.ndarray,
+        rref: jnp.ndarray,
+    ) -> tuple[jnp.ndarray, jnp.ndarray]:
         """Calculates the radial and vertical positions of poloidal field (PF) coils
         placed in a general location.
 
@@ -1989,11 +2116,11 @@ class PFCoil(Model):
             Tuple containing arrays of radial and vertical positions of PF coil centers
             for the specified group.
         """
-        r_pf_coil_middle_group_array: np.ndarray = np.zeros((
+        r_pf_coil_middle_group_array = jnp.zeros((
             self.data.pf_coil.n_pf_coil_groups,
             N_PF_COILS_IN_GROUP_MAX,
         ))
-        z_pf_coil_middle_group_array: np.ndarray = np.zeros((
+        z_pf_coil_middle_group_array = jnp.zeros((
             self.data.pf_coil.n_pf_coil_groups,
             N_PF_COILS_IN_GROUP_MAX,
         ))
@@ -2002,34 +2129,34 @@ class PFCoil(Model):
             sign: float = 1.0 if coil == 0 else -1.0
 
             # Place as mutiples of minor radius from the midplane
-            z_pf_coil_middle_group_array[n_pf_group, coil] = _pf_reference_height(
-                rminor, zref[n_pf_group], sign
-            )
+            z_pf_coil_middle_group_array = z_pf_coil_middle_group_array.at[
+                n_pf_group, coil
+            ].set(_pf_reference_height(rminor, zref[n_pf_group], sign))
             # Place as multiples of minor radius from the plasma centre
-            r_pf_coil_middle_group_array[n_pf_group, coil] = _pf_reference_radius(
-                rminor, rref[n_pf_group], rmajor
-            )
+            r_pf_coil_middle_group_array = r_pf_coil_middle_group_array.at[
+                n_pf_group, coil
+            ].set(_pf_reference_radius(rminor, rref[n_pf_group], rmajor))
         return (r_pf_coil_middle_group_array, z_pf_coil_middle_group_array)
 
     @staticmethod
     def efc(
         npts: int,
-        rpts: np.ndarray,
-        zpts: np.ndarray,
-        brin: np.ndarray,
-        bzin: np.ndarray,
+        rpts: jnp.ndarray,
+        zpts: jnp.ndarray,
+        brin: jnp.ndarray,
+        bzin: jnp.ndarray,
         nfix: int,
-        rfix: np.ndarray,
-        zfix: np.ndarray,
-        cfix: np.ndarray,
+        rfix: jnp.ndarray,
+        zfix: jnp.ndarray,
+        cfix: jnp.ndarray,
         n_pf_coil_groups: int,
         n_pf_coils_in_group: int,
-        r_pf_coil_middle_group_array: np.ndarray,
-        z_pf_coil_middle_group_array: np.ndarray,
+        r_pf_coil_middle_group_array: jnp.ndarray,
+        z_pf_coil_middle_group_array: jnp.ndarray,
         alfa: float,
-        bfix: np.ndarray,
-        gmat: np.ndarray,
-        bvec: np.ndarray,
+        bfix: jnp.ndarray,
+        gmat: jnp.ndarray,
+        bvec: jnp.ndarray,
     ):
         """Calculates field coil currents.
 
@@ -2080,7 +2207,7 @@ class PFCoil(Model):
 
         Returns
         -------
-        tuple[float, np.ndarray]
+        tuple[float, jnp.ndarray]
             Sum of squares of elements of residual vector, solution vector
             of coil currents in each group [A].
         """
@@ -2116,7 +2243,7 @@ class PFCoil(Model):
             npts,
             brin,
             bzin,
-            nfix,
+            int(nfix),
             int(n_pf_coil_groups),
             cur_pf_group_equilibrium,
             bfix,
@@ -2168,11 +2295,15 @@ class PFCoil(Model):
 
         pf.vs_pf_coils_total_ramp = 0.0
         for i in range(n_pf_coil_circuits):
-            pf.vs_pf_cs_circuit[i, 0] = _pf_circuit_flux(
-                pf.ind_pf_cs_plasma_mutual[plasma, i], pf.c_pf_coil_turn[i, 1]
+            pf.vs_pf_cs_circuit = pf.vs_pf_cs_circuit.at[i, 0].set(
+                _pf_circuit_flux(
+                    pf.ind_pf_cs_plasma_mutual[plasma, i], pf.c_pf_coil_turn[i, 1]
+                )
             )
-            pf.vs_pf_cs_circuit[i, 1] = _pf_circuit_flux(
-                pf.ind_pf_cs_plasma_mutual[plasma, i], pf.c_pf_coil_turn[i, 2]
+            pf.vs_pf_cs_circuit = pf.vs_pf_cs_circuit.at[i, 1].set(
+                _pf_circuit_flux(
+                    pf.ind_pf_cs_plasma_mutual[plasma, i], pf.c_pf_coil_turn[i, 2]
+                )
             )
             pf.vs_pf_coils_total_ramp = _pf_accumulate_flux_swing(
                 pf.vs_pf_coils_total_ramp,
@@ -2183,13 +2314,17 @@ class PFCoil(Model):
         if CSUseModel(self.data.build.i_cs_use) != CSUseModel.NO_CENTRAL_SOLENOID:
             cs = pf.n_cs_pf_coils - 1
             before_plasma = pf.n_pf_cs_plasma_circuits - 2
-            pf.vs_pf_cs_circuit[cs, 0] = _pf_circuit_flux(
-                pf.ind_pf_cs_plasma_mutual[plasma, before_plasma],
-                pf.c_pf_coil_turn[before_plasma, 1],
+            pf.vs_pf_cs_circuit = pf.vs_pf_cs_circuit.at[cs, 0].set(
+                _pf_circuit_flux(
+                    pf.ind_pf_cs_plasma_mutual[plasma, before_plasma],
+                    pf.c_pf_coil_turn[before_plasma, 1],
+                )
             )
-            pf.vs_pf_cs_circuit[cs, 1] = _pf_circuit_flux(
-                pf.ind_pf_cs_plasma_mutual[plasma, before_plasma],
-                pf.c_pf_coil_turn[before_plasma, 2],
+            pf.vs_pf_cs_circuit = pf.vs_pf_cs_circuit.at[cs, 1].set(
+                _pf_circuit_flux(
+                    pf.ind_pf_cs_plasma_mutual[plasma, before_plasma],
+                    pf.c_pf_coil_turn[before_plasma, 2],
+                )
             )
             pf.vs_cs_ramp = _pf_flux_swing(
                 pf.vs_pf_cs_circuit[cs, 1], pf.vs_pf_cs_circuit[cs, 0]
@@ -2200,9 +2335,11 @@ class PFCoil(Model):
         if CSUseModel(self.data.build.i_cs_use) != CSUseModel.NO_CENTRAL_SOLENOID:
             cs = pf.n_cs_pf_coils - 1
             before_plasma = pf.n_pf_cs_plasma_circuits - 2
-            pf.vs_pf_cs_circuit[cs, 2] = _pf_circuit_flux(
-                pf.ind_pf_cs_plasma_mutual[plasma, before_plasma],
-                pf.c_pf_coil_turn[before_plasma, 4],
+            pf.vs_pf_cs_circuit = pf.vs_pf_cs_circuit.at[cs, 2].set(
+                _pf_circuit_flux(
+                    pf.ind_pf_cs_plasma_mutual[plasma, before_plasma],
+                    pf.c_pf_coil_turn[before_plasma, 4],
+                )
             )
             pf.vs_cs_burn = _pf_flux_swing(
                 pf.vs_pf_cs_circuit[cs, 2], pf.vs_pf_cs_circuit[cs, 1]
@@ -2210,8 +2347,10 @@ class PFCoil(Model):
 
         pf.vs_pf_coils_total_burn = 0.0
         for i in range(n_pf_coil_circuits):
-            pf.vs_pf_cs_circuit[i, 2] = _pf_circuit_flux(
-                pf.ind_pf_cs_plasma_mutual[plasma, i], pf.c_pf_coil_turn[i, 4]
+            pf.vs_pf_cs_circuit = pf.vs_pf_cs_circuit.at[i, 2].set(
+                _pf_circuit_flux(
+                    pf.ind_pf_cs_plasma_mutual[plasma, i], pf.c_pf_coil_turn[i, 4]
+                )
             )
             pf.vs_pf_coils_total_burn = _pf_accumulate_flux_swing(
                 pf.vs_pf_coils_total_burn,
@@ -2244,16 +2383,16 @@ class PFCoil(Model):
         _br = 0.0
         _bz = 0.0
         _psi = 0.0
-        rc = np.zeros(NGC2 + nohmax)
-        zc = np.zeros(NGC2 + nohmax)
-        xc = np.zeros(NGC2 + nohmax)
-        cc = np.zeros(NGC2 + nohmax)
-        rplasma = np.zeros(nplas)
-        zplasma = np.zeros(nplas)
+        rc = jnp.zeros(NGC2 + nohmax)
+        zc = jnp.zeros(NGC2 + nohmax)
+        xc = jnp.zeros(NGC2 + nohmax)
+        cc = jnp.zeros(NGC2 + nohmax)
+        rplasma = jnp.zeros(nplas)
+        zplasma = jnp.zeros(nplas)
 
         pf_d = self.data.pf_coil
 
-        pf_d.ind_pf_cs_plasma_mutual[:, :] = 0.0
+        pf_d.ind_pf_cs_plasma_mutual = jnp.zeros_like(pf_d.ind_pf_cs_plasma_mutual)
 
         # Break Central Solenoid into noh segments
         #
@@ -2283,8 +2422,8 @@ class PFCoil(Model):
                 pf_d.r_cs_middle, pf_d.z_pf_coil_upper[pf_d.n_cs_pf_coils - 1], noh
             )
 
-        rplasma[0] = self.data.physics.rmajor  # assumes nplas==1
-        zplasma[0] = 0.0
+        rplasma = rplasma.at[0].set(self.data.physics.rmajor)  # assumes nplas==1
+        zplasma = zplasma.at[0].set(0.0)
 
         # Central Solenoid / plasma mutual inductance
         #
@@ -2298,29 +2437,33 @@ class PFCoil(Model):
         # No. 169, 3rd ed., 1916. page 33
 
         for i in range(nplas):
-            rc[i] = rplasma[i]
-            zc[i] = zplasma[i]
+            rc = rc.at[i].set(rplasma[i])
+            zc = zc.at[i].set(zplasma[i])
 
         if CSUseModel(self.data.build.i_cs_use) != CSUseModel.NO_CENTRAL_SOLENOID:
             deltar = _cs_equivalent_filament_offset(self.data.build.dr_cs, delzoh)
             per_turn = _cs_plasma_mean_inductance(
                 roh, zoh, delzoh, deltar, rc, zc, cc, nplas
             )
-            pf_d.ind_pf_cs_plasma_mutual[
+            pf_d.ind_pf_cs_plasma_mutual = pf_d.ind_pf_cs_plasma_mutual.at[
                 pf_d.n_pf_cs_plasma_circuits - 1, pf_d.n_cs_pf_coils - 1
-            ] = _plasma_mutual_inductance(
-                per_turn, pf_d.n_pf_coil_turns[pf_d.n_cs_pf_coils - 1]
+            ].set(
+                _plasma_mutual_inductance(
+                    per_turn, pf_d.n_pf_coil_turns[pf_d.n_cs_pf_coils - 1]
+                )
             )
-            pf_d.ind_pf_cs_plasma_mutual[
+            pf_d.ind_pf_cs_plasma_mutual = pf_d.ind_pf_cs_plasma_mutual.at[
                 pf_d.n_cs_pf_coils - 1, pf_d.n_pf_cs_plasma_circuits - 1
-            ] = pf_d.ind_pf_cs_plasma_mutual[
-                pf_d.n_pf_cs_plasma_circuits - 1, pf_d.n_cs_pf_coils - 1
-            ]
+            ].set(
+                pf_d.ind_pf_cs_plasma_mutual[
+                    pf_d.n_pf_cs_plasma_circuits - 1, pf_d.n_cs_pf_coils - 1
+                ]
+            )
 
         # Plasma self inductance
-        pf_d.ind_pf_cs_plasma_mutual[
+        pf_d.ind_pf_cs_plasma_mutual = pf_d.ind_pf_cs_plasma_mutual.at[
             pf_d.n_pf_cs_plasma_circuits - 1, pf_d.n_pf_cs_plasma_circuits - 1
-        ] = self.data.physics.ind_plasma
+        ].set(self.data.physics.ind_plasma)
 
         # PF coil / plasma mutual inductances
         ncoils = 0
@@ -2333,16 +2476,20 @@ class PFCoil(Model):
 
             for j in range(pf_d.n_pf_coils_in_group[i]):
                 ncoilj = ncoils + 1 - (j + 1)
-                pf_d.ind_pf_cs_plasma_mutual[
+                pf_d.ind_pf_cs_plasma_mutual = pf_d.ind_pf_cs_plasma_mutual.at[
                     ncoilj - 1, pf_d.n_pf_cs_plasma_circuits - 1
-                ] = _pf_plasma_mutual_inductance(
-                    xpfpl, nplas, pf_d.n_pf_coil_turns[ncoilj - 1]
+                ].set(
+                    _pf_plasma_mutual_inductance(
+                        xpfpl, nplas, pf_d.n_pf_coil_turns[ncoilj - 1]
+                    )
                 )
-                pf_d.ind_pf_cs_plasma_mutual[
+                pf_d.ind_pf_cs_plasma_mutual = pf_d.ind_pf_cs_plasma_mutual.at[
                     pf_d.n_pf_cs_plasma_circuits - 1, ncoilj - 1
-                ] = pf_d.ind_pf_cs_plasma_mutual[
-                    ncoilj - 1, pf_d.n_pf_cs_plasma_circuits - 1
-                ]
+                ].set(
+                    pf_d.ind_pf_cs_plasma_mutual[
+                        ncoilj - 1, pf_d.n_pf_cs_plasma_circuits - 1
+                    ]
+                )
 
         if CSUseModel(self.data.build.i_cs_use) != CSUseModel.NO_CENTRAL_SOLENOID:
             # Central Solenoid self inductance
@@ -2352,16 +2499,18 @@ class PFCoil(Model):
                 pf_d.r_pf_coil_outer[pf_d.n_cs_pf_coils - 1],
                 pf_d.r_pf_coil_inner[pf_d.n_cs_pf_coils - 1],
             )
-            pf_d.ind_pf_cs_plasma_mutual[
+            pf_d.ind_pf_cs_plasma_mutual = pf_d.ind_pf_cs_plasma_mutual.at[
                 pf_d.n_cs_pf_coils - 1, pf_d.n_cs_pf_coils - 1
-            ] = _pf_self_inductance(
-                a, b, c, pf_d.n_pf_coil_turns[pf_d.n_cs_pf_coils - 1]
+            ].set(
+                _pf_self_inductance(
+                    a, b, c, pf_d.n_pf_coil_turns[pf_d.n_cs_pf_coils - 1]
+                )
             )
 
             # Central Solenoid / PF coil mutual inductances
             for i in range(noh):
-                rc[i] = roh[i]
-                zc[i] = zoh[i]
+                rc = rc.at[i].set(roh[i])
+                zc = zc.at[i].set(zoh[i])
 
             ncoils = 0
             for i in range(pf_d.n_pf_coil_groups):
@@ -2372,7 +2521,9 @@ class PFCoil(Model):
 
                 for j in range(pf_d.n_pf_coils_in_group[i]):
                     ncoilj = ncoils + 1 - (j + 1)
-                    pf_d.ind_pf_cs_plasma_mutual[ncoilj - 1, pf_d.n_cs_pf_coils - 1] = (
+                    pf_d.ind_pf_cs_plasma_mutual = pf_d.ind_pf_cs_plasma_mutual.at[
+                        ncoilj - 1, pf_d.n_cs_pf_coils - 1
+                    ].set(
                         _pf_cs_mutual_inductance(
                             xohpf,
                             pf_d.n_pf_coil_turns[ncoilj - 1],
@@ -2380,7 +2531,9 @@ class PFCoil(Model):
                             noh,
                         )
                     )
-                    pf_d.ind_pf_cs_plasma_mutual[pf_d.n_cs_pf_coils - 1, ncoilj - 1] = (
+                    pf_d.ind_pf_cs_plasma_mutual = pf_d.ind_pf_cs_plasma_mutual.at[
+                        pf_d.n_cs_pf_coils - 1, ncoilj - 1
+                    ].set(
                         pf_d.ind_pf_cs_plasma_mutual[ncoilj - 1, pf_d.n_cs_pf_coils - 1]
                     )
 
@@ -2393,8 +2546,8 @@ class PFCoil(Model):
             for j in range(n_pf_coils_excluding_cs - 1):
                 jj = j + 1 + 1 if j >= i else j + 1
 
-                zc[j] = pf_d.z_pf_coil_middle[jj - 1]
-                rc[j] = pf_d.r_pf_coil_middle[jj - 1]
+                zc = zc.at[j].set(pf_d.z_pf_coil_middle[jj - 1])
+                rc = rc.at[j].set(pf_d.r_pf_coil_middle[jj - 1])
 
             rp = pf_d.r_pf_coil_middle[i]
             zp = pf_d.z_pf_coil_middle[i]
@@ -2407,17 +2560,25 @@ class PFCoil(Model):
             )
             for k in range(n_pf_coils_excluding_cs):
                 if k == i:
-                    pf_d.ind_pf_cs_plasma_mutual[k, k] = _pf_winding_self_inductance(
-                        pf_d.z_pf_coil_upper[k],
-                        pf_d.z_pf_coil_lower[k],
-                        pf_d.r_pf_coil_middle[k],
-                        pf_d.n_pf_coil_turns[k],
+                    pf_d.ind_pf_cs_plasma_mutual = pf_d.ind_pf_cs_plasma_mutual.at[
+                        k, k
+                    ].set(
+                        _pf_winding_self_inductance(
+                            pf_d.z_pf_coil_upper[k],
+                            pf_d.z_pf_coil_lower[k],
+                            pf_d.r_pf_coil_middle[k],
+                            pf_d.n_pf_coil_turns[k],
+                        )
                     )
                 else:
-                    pf_d.ind_pf_cs_plasma_mutual[i, k] = _pf_winding_mutual_inductance(
-                        xc[k if k < i else k - 1],
-                        pf_d.n_pf_coil_turns[k],
-                        pf_d.n_pf_coil_turns[i],
+                    pf_d.ind_pf_cs_plasma_mutual = pf_d.ind_pf_cs_plasma_mutual.at[
+                        i, k
+                    ].set(
+                        _pf_winding_mutual_inductance(
+                            xc[k if k < i else k - 1],
+                            pf_d.n_pf_coil_turns[k],
+                            pf_d.n_pf_coil_turns[i],
+                        )
                     )
 
         # Output section
@@ -2427,7 +2588,7 @@ class PFCoil(Model):
         op.oheadr(self.outfile, "PF Coil Inductances")
         op.ocmmnt(self.outfile, "Inductance matrix [H]:")
         op.oblnkl(self.outfile)
-        with np.printoptions(precision=1):
+        with jnp.printoptions(precision=1):
             n_pf_cs = pf_d.n_pf_cs_plasma_circuits
             for ig in range(n_pf_coils_excluding_cs):
                 op.write(
@@ -3346,35 +3507,39 @@ class PFCoil(Model):
         pf = self.data.pf_coil
         nplas = pf.n_cs_pf_coils + 1
         for it in range(6):
-            pf.f_c_pf_cs_peak_time_array[nplas - 1, it] = 1.0
+            pf.f_c_pf_cs_peak_time_array = pf.f_c_pf_cs_peak_time_array.at[
+                nplas - 1, it
+            ].set(1.0)
 
         for ic in range(pf.n_cs_pf_coils):
             pulse_start = pf.c_pf_cs_coil_pulse_start_ma
             flat_top = pf.c_pf_cs_coil_flat_top_ma
             pulse_end = pf.c_pf_cs_coil_pulse_end_ma
             if _pf_is_peak_sample(pulse_start, pulse_end, flat_top, ic):
-                pf.c_pf_cs_coils_peak_ma[ic] = pulse_start[ic]
+                pf.c_pf_cs_coils_peak_ma = pf.c_pf_cs_coils_peak_ma.at[ic].set(
+                    pulse_start[ic]
+                )
             if _pf_is_peak_sample(flat_top, pulse_start, pulse_end, ic):
-                pf.c_pf_cs_coils_peak_ma[ic] = flat_top[ic]
+                pf.c_pf_cs_coils_peak_ma = pf.c_pf_cs_coils_peak_ma.at[ic].set(
+                    flat_top[ic]
+                )
             # Preserve the legacy pulse-end comparison against itself.
             if _pf_is_peak_sample(pulse_end, pulse_end, flat_top, ic):
-                pf.c_pf_cs_coils_peak_ma[ic] = pulse_end[ic]
+                pf.c_pf_cs_coils_peak_ma = pf.c_pf_cs_coils_peak_ma.at[ic].set(
+                    pulse_end[ic]
+                )
 
             # Set normalized current waveforms, with separate writes for tied times.
-            pf.f_c_pf_cs_peak_time_array[ic, 0] = 0.0
-            pf.f_c_pf_cs_peak_time_array[ic, 1] = _pf_normalized_current(
-                pf.c_pf_cs_coil_pulse_start_ma[ic], pf.c_pf_cs_coils_peak_ma[ic]
+            pf.f_c_pf_cs_peak_time_array = pf.f_c_pf_cs_peak_time_array.at[ic, 0].set(
+                0.0
             )
-            pf.f_c_pf_cs_peak_time_array[ic, 2] = _pf_normalized_current(
-                pf.c_pf_cs_coil_flat_top_ma[ic], pf.c_pf_cs_coils_peak_ma[ic]
+            pf.f_c_pf_cs_peak_time_array = pf.f_c_pf_cs_peak_time_array.at[ic, 1:4].set(
+                pf.c_pf_cs_coils_peak_ma[ic]
             )
-            pf.f_c_pf_cs_peak_time_array[ic, 3] = _pf_normalized_current(
-                pf.c_pf_cs_coil_flat_top_ma[ic], pf.c_pf_cs_coils_peak_ma[ic]
+
+            pf.f_c_pf_cs_peak_time_array = pf.f_c_pf_cs_peak_time_array.at[ic, 5].set(
+                0.0
             )
-            pf.f_c_pf_cs_peak_time_array[ic, 4] = _pf_normalized_current(
-                pf.c_pf_cs_coil_pulse_end_ma[ic], pf.c_pf_cs_coils_peak_ma[ic]
-            )
-            pf.f_c_pf_cs_peak_time_array[ic, 5] = 0.0
 
 
 @jax.jit
@@ -3529,7 +3694,7 @@ def _cs_turn_dimensions(
         + (
             (
                 (dr_cs_turn * dz_cs_turn)
-                - (4 - np.pi) * (radius_cs_turn_corners**2)
+                - (4 - jnp.pi) * (radius_cs_turn_corners**2)
                 - (a_cs_turn * f_a_cs_turn_steel)
             )
             / jnp.pi
@@ -3555,7 +3720,7 @@ def _cs_turn_dimensions(
 
 
 def _cs_filaments_caller(*args, **kwargs):
-    return tuple(np.array(o) for o in _cs_filaments(*args, **kwargs))
+    return tuple(jnp.array(o) for o in _cs_filaments(*args, **kwargs))
 
 
 @jax.jit(static_argnames=["n_cs_current_filaments", "n_cs_current_filaments_total"])
@@ -3566,7 +3731,7 @@ def _cs_filaments(
     c_cs_flat_top_end: float,
     f_j_cs_start_pulse_end_flat_top: float,
     n_cs_current_filaments_total: int,
-) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+) -> tuple[jnp.ndarray, jnp.ndarray, jnp.ndarray]:
     """Return symmetric CS filament radii, heights (m) and currents (A).
 
     Raises
@@ -3594,7 +3759,7 @@ def _cs_filaments(
             jnp.concatenate([jnp.full(2 * n, c), jnp.zeros(NFIXMX - 2 * n)], axis=None),
         )
 
-    return np.zeros(NFIXMX), np.zeros(NFIXMX), np.zeros(NFIXMX)
+    return jnp.zeros(NFIXMX), jnp.zeros(NFIXMX), jnp.zeros(NFIXMX)
 
 
 @jax.jit
@@ -3765,7 +3930,7 @@ def _cs_peak_pulse_start_field(self_field: float, external_vertical: float) -> f
 
 
 @jax.jit
-def _cs_stress_profile_positions(half_height: float) -> np.ndarray:
+def _cs_stress_profile_positions(half_height: float) -> jnp.ndarray:
     """Return the vertical sample positions (m) for CS fatigue calculations."""
     return jnp.linspace(
         -half_height, half_height, num=N_CS_STRESS_PROFILE_POINTS, endpoint=True
@@ -3828,7 +3993,7 @@ def _cs_conductor_volume(
     cable_space: float, void_fraction: float, radius: float
 ) -> float:
     """Return the non-void CS conductor volume (m³)."""
-    return _cs_conductor_area(cable_space, void_fraction) * 2.0 * np.pi * radius
+    return _cs_conductor_area(cable_space, void_fraction) * 2.0 * jnp.pi * radius
 
 
 @jax.jit
@@ -3868,7 +4033,7 @@ def _cs_resistive_power(
     """Return the resistive CS winding power at flat top (W)."""
     return (
         2.0
-        * np.pi
+        * jnp.pi
         * radius
         * resistivity
         / (area * (1.0 - void_fraction))
@@ -3961,25 +4126,33 @@ class CSCoil(Model):
             dr_cs_bore=self.data.build.dr_cs_bore,
         )
 
-        self.data.pf_coil.z_cs_upper = self.data.pf_coil.z_pf_coil_upper[
+        self.data.pf_coil.z_cs_upper = cs_geometry.z_cs_coil_upper
+        self.data.pf_coil.z_pf_coil_upper = self.data.pf_coil.z_pf_coil_upper.at[
             self.data.pf_coil.n_cs_pf_coils - 1
-        ] = cs_geometry.z_cs_coil_upper
-        self.data.pf_coil.z_cs_lower = self.data.pf_coil.z_pf_coil_lower[
+        ].set(cs_geometry.z_cs_coil_upper)
+
+        self.data.pf_coil.z_cs_lower = cs_geometry.z_cs_coil_lower
+        self.data.pf_coil.z_pf_coil_lower = self.data.pf_coil.z_pf_coil_lower.at[
             self.data.pf_coil.n_cs_pf_coils - 1
-        ] = cs_geometry.z_cs_coil_lower
-        self.data.pf_coil.r_pf_coil_middle[self.data.pf_coil.n_cs_pf_coils - 1] = (
-            cs_geometry.r_cs_coil_middle
-        )
+        ].set(cs_geometry.z_cs_coil_lower)
+
+        self.data.pf_coil.r_pf_coil_middle = self.data.pf_coil.r_pf_coil_middle.at[
+            self.data.pf_coil.n_cs_pf_coils - 1
+        ].set(cs_geometry.r_cs_coil_middle)
+
         self.data.pf_coil.r_cs_middle = cs_geometry.r_cs_middle
-        self.data.pf_coil.z_cs_middle = self.data.pf_coil.z_pf_coil_middle[
+        self.data.pf_coil.z_cs_middle = cs_geometry.z_cs_coil_middle
+        self.data.pf_coil.z_pf_coil_middle = self.data.pf_coil.z_pf_coil_middle.at[
             self.data.pf_coil.n_cs_pf_coils - 1
-        ] = cs_geometry.z_cs_coil_middle
-        self.data.pf_coil.r_cs_outer = self.data.pf_coil.r_pf_coil_outer[
+        ].set(cs_geometry.z_cs_coil_middle)
+        self.data.pf_coil.r_cs_outer = cs_geometry.r_cs_coil_outer
+        self.data.pf_coil.r_pf_coil_outer = self.data.pf_coil.r_pf_coil_outer.at[
             self.data.pf_coil.n_cs_pf_coils - 1
-        ] = cs_geometry.r_cs_coil_outer
-        self.data.pf_coil.r_cs_inner = self.data.pf_coil.r_pf_coil_inner[
+        ].set(cs_geometry.r_cs_coil_outer)
+        self.data.pf_coil.r_cs_inner = cs_geometry.r_cs_coil_inner
+        self.data.pf_coil.r_pf_coil_inner = self.data.pf_coil.r_pf_coil_inner.at[
             self.data.pf_coil.n_cs_pf_coils - 1
-        ] = cs_geometry.r_cs_coil_inner
+        ].set(cs_geometry.r_cs_coil_inner)
         self.data.pf_coil.dz_cs_full = cs_geometry.dz_cs_full
         self.data.pf_coil.dr_cs_full = cs_geometry.dr_cs_full
         self.data.pf_coil.f_r_cs_outer_inner = cs_geometry.f_r_cs_outer_inner
@@ -3988,11 +4161,15 @@ class CSCoil(Model):
         # Maximum current (MA-turns) in central Solenoid, at either BOP or EOF
         pf = self.data.pf_coil
         cs = pf.n_cs_pf_coils - 1
-        pf.c_pf_cs_coils_peak_ma[cs] = _cs_peak_current_ma(
-            pf.j_cs_pulse_start, pf.j_cs_flat_top_end, pf.a_cs_poloidal
+        pf.c_pf_cs_coils_peak_ma = pf.c_pf_cs_coils_peak_ma.at[cs].set(
+            _cs_peak_current_ma(
+                pf.j_cs_pulse_start, pf.j_cs_flat_top_end, pf.a_cs_poloidal
+            )
         )
-        pf.n_pf_coil_turns[cs] = _cs_winding_turn_count(
-            pf.c_pf_cs_coils_peak_ma[cs], pf.c_pf_coil_turn_peak_input[cs]
+        pf.n_pf_coil_turns = pf.n_pf_coil_turns.at[cs].set(
+            _cs_winding_turn_count(
+                pf.c_pf_cs_coils_peak_ma[cs], pf.c_pf_coil_turn_peak_input[cs]
+            )
         )
         pf.a_cs_turn = _winding_turn_area(pf.a_cs_poloidal, pf.n_pf_coil_turns[cs])
 
@@ -4016,9 +4193,9 @@ class CSCoil(Model):
         )
 
         # Non-steel area void fraction for coolant
-        self.data.pf_coil.f_a_pf_coil_void[self.data.pf_coil.n_cs_pf_coils - 1] = (
-            self.data.pf_coil.f_a_cs_void
-        )
+        self.data.pf_coil.f_a_pf_coil_void = self.data.pf_coil.f_a_pf_coil_void.at[
+            self.data.pf_coil.n_cs_pf_coils - 1
+        ].set(self.data.pf_coil.f_a_cs_void)
 
         # Peak field at the End-Of-Flattop (EOF)
         # Occurs at inner edge of coil; b_cs_self_peak_flat_top_end and
@@ -4088,11 +4265,11 @@ class CSCoil(Model):
         )
 
         # Maximum field values
-        pf.b_pf_coil_inner_peak[pf.n_cs_pf_coils - 1] = _pf_peak_abs_field(
-            pf.b_cs_peak_flat_top_end, pf.b_cs_peak_pulse_start
+        pf.b_pf_coil_inner_peak = pf.b_pf_coil_inner_peak.at[pf.n_cs_pf_coils - 1].set(
+            _pf_peak_abs_field(pf.b_cs_peak_flat_top_end, pf.b_cs_peak_pulse_start)
         )
-        pf.b_pf_coil_outer_peak[pf.n_cs_pf_coils - 1] = _pf_peak_abs_field(
-            b_outer_flat_top, b_pf_outer_vertical
+        pf.b_pf_coil_outer_peak = pf.b_pf_coil_outer_peak.at[pf.n_cs_pf_coils - 1].set(
+            _pf_peak_abs_field(b_outer_flat_top, b_pf_outer_vertical)
         )
 
         # Stress ==> cross-sectional area of supporting steel to use
@@ -4143,7 +4320,9 @@ class CSCoil(Model):
                 # If the stress value is NaN (e.g., due to a division by zero or other
                 # numerical issue), set it to 0.0
                 # The value will always be NaN at the top and bottom of the coil
-                pf.stress_z_cs_self_profile[i] = _cs_profile_stress_value(stress_value)
+                pf.stress_z_cs_self_profile = pf.stress_z_cs_self_profile.at[i].set(
+                    _cs_profile_stress_value(stress_value)
+                )
 
             self.data.pf_coil.stress_radial_cs_peak = cs_radial_stress(
                 r_stress_point=self.data.pf_coil.r_cs_middle,
@@ -4203,21 +4382,27 @@ class CSCoil(Model):
             # Thickness of hypothetical steel cylinders assumed to encase the CS along
             # its inside and outside edges; in reality, the steel is distributed
             # throughout the conductor
-            pf.pfcaseth[pf.n_cs_pf_coils - 1] = _cs_equivalent_casing_thickness(
-                pf.a_cs_steel_poloidal, pf.z_pf_coil_upper[pf.n_cs_pf_coils - 1]
+            pf.pfcaseth = pf.pfcaseth.at[pf.n_cs_pf_coils - 1].set(
+                _cs_equivalent_casing_thickness(
+                    pf.a_cs_steel_poloidal, pf.z_pf_coil_upper[pf.n_cs_pf_coils - 1]
+                )
             )
 
         else:
             self.data.pf_coil.a_cs_steel_poloidal = (
                 0.0  # Resistive Central Solenoid - no steel needed
             )
-            self.data.pf_coil.pfcaseth[self.data.pf_coil.n_cs_pf_coils - 1] = 0.0
+            self.data.pf_coil.pfcaseth = self.data.pf_coil.pfcaseth.at[
+                self.data.pf_coil.n_cs_pf_coils - 1
+            ].set(0.0)
 
         # Weight of steel
-        pf.m_pf_coil_structure[pf.n_cs_pf_coils - 1] = _pf_steel_mass(
-            pf.a_cs_steel_poloidal,
-            pf.r_pf_coil_middle[pf.n_cs_pf_coils - 1],
-            self.data.fwbs.den_steel,
+        pf.m_pf_coil_structure = pf.m_pf_coil_structure.at[pf.n_cs_pf_coils - 1].set(
+            _pf_steel_mass(
+                pf.a_cs_steel_poloidal,
+                pf.r_pf_coil_middle[pf.n_cs_pf_coils - 1],
+                self.data.fwbs.den_steel,
+            )
         )
 
         # Retain the uncorrected cable-area write before the numerical fallback.
@@ -4241,8 +4426,8 @@ class CSCoil(Model):
                 pf.r_pf_coil_middle[pf.n_cs_pf_coils - 1],
             )
             density = constants.DEN_COPPER
-        pf.m_pf_coil_conductor[pf.n_cs_pf_coils - 1] = _cs_conductor_mass(
-            volume, density
+        pf.m_pf_coil_conductor = pf.m_pf_coil_conductor.at[pf.n_cs_pf_coils - 1].set(
+            _cs_conductor_mass(volume, density)
         )
 
         if self.data.pf_coil.i_pf_conductor == PFConductorModel.SUPERCONDUCTING:
@@ -4311,8 +4496,8 @@ class CSCoil(Model):
                 dx_hts_tape_total=self.data.superconducting_tfcoil.dx_tf_hts_tape_total,
             )
 
-            pf.j_pf_wp_critical[pf.n_cs_pf_coils - 1] = _cs_coil_critical_density(
-                jcritwp, pf.a_cs_cable_space, pf.a_cs_poloidal
+            pf.j_pf_wp_critical = pf.j_pf_wp_critical.at[pf.n_cs_pf_coils - 1].set(
+                _cs_coil_critical_density(jcritwp, pf.a_cs_cable_space, pf.a_cs_poloidal)
             )
             self.data.pf_coil.j_cs_critical_pulse_start = (
                 self.data.pf_coil.j_pf_wp_critical[self.data.pf_coil.n_cs_pf_coils - 1]
@@ -4625,33 +4810,35 @@ class CSCoil(Model):
         Calculate profile for axial stress and axial force for the central solenoid.
         """
         for time in range(6):
-            (self.data.pf_coil.stress_z_cs_self_midplane_profile[time], _) = (
-                _cs_self_peak_midplane_axial_stress(
-                    r_cs_outer=self.data.pf_coil.r_pf_coil_outer[
+            (d, _) = _cs_self_peak_midplane_axial_stress(
+                r_cs_outer=self.data.pf_coil.r_pf_coil_outer[
+                    self.data.pf_coil.n_cs_pf_coils - 1
+                ],
+                dz_cs_half=_coil_half_extent(self.data.pf_coil.dz_cs_full),
+                c_cs_peak=_pf_winding_current(
+                    self.data.pf_coil.c_pf_coil_turn[
+                        self.data.pf_coil.n_cs_pf_coils - 1, time
+                    ],
+                    self.data.pf_coil.n_pf_coil_turns[
                         self.data.pf_coil.n_cs_pf_coils - 1
                     ],
-                    dz_cs_half=_coil_half_extent(self.data.pf_coil.dz_cs_full),
-                    c_cs_peak=_pf_winding_current(
-                        self.data.pf_coil.c_pf_coil_turn[
-                            self.data.pf_coil.n_cs_pf_coils - 1, time
-                        ],
-                        self.data.pf_coil.n_pf_coil_turns[
-                            self.data.pf_coil.n_cs_pf_coils - 1
-                        ],
-                    ),
-                    a_cs_toroidal=self.data.pf_coil.a_cs_toroidal,
-                )
+                ),
+                a_cs_toroidal=self.data.pf_coil.a_cs_toroidal,
+            )
+
+            self.data.pf_coil.stress_z_cs_self_midplane_profile = (
+                self.data.pf_coil.stress_z_cs_self_midplane_profile.at[time].set(d)
             )
 
 
 @jax.jit
 def _cs_winding_stress_terms(
-    r_stress_point: float | np.ndarray,
+    r_stress_point: float | jnp.ndarray,
     r_cs_inner: float,
     r_cs_outer: float,
     j_cs: float,
     b_cs_inner: float,
-) -> tuple[float, float | np.ndarray, float, float]:
+) -> tuple[float, float | jnp.ndarray, float, float]:
     """Return winding radius ratios and the K and M stress coefficients."""
     alpha = r_cs_outer / r_cs_inner
     epsilon = r_stress_point / r_cs_inner
@@ -4665,19 +4852,19 @@ def _cs_winding_stress_terms(
 
 @jax.jit
 def cs_hoop_stress(
-    r_stress_point: float | np.ndarray,
+    r_stress_point: float | jnp.ndarray,
     r_cs_inner: float,
     r_cs_outer: float,
     j_cs: float,
     b_cs_inner: float,
     f_poisson_cs_structure: float,
     f_a_cs_turn_steel: float,
-) -> float | np.ndarray:
+) -> float | jnp.ndarray:
     """Return turn steel hoop stress (Pa).
 
     Parameters
     ----------
-    r_stress_point : np.ndarray
+    r_stress_point : jnp.ndarray
         Radial location at which to calculate the hoop stress [m].
     r_cs_inner :
         Inner radius of the central solenoid [m].
@@ -4731,13 +4918,13 @@ def cs_hoop_stress(
 
 @jax.jit
 def cs_radial_stress(
-    r_stress_point: float | np.ndarray,
+    r_stress_point: float | jnp.ndarray,
     r_cs_inner: float,
     r_cs_outer: float,
     j_cs: float,
     b_cs_inner: float,
     f_poisson_cs_structure: float,
-) -> float | np.ndarray:
+) -> float | jnp.ndarray:
     """Return CS radial stress (Pa); see Wilson, Superconducting Magnets.
 
     Parameters
@@ -5045,14 +5232,18 @@ def peak_b_field_at_pf_coil(
 
             # Current in each filament representing part of the Central Solenoid
             for iohc in range(data.pf_coil.n_cs_current_filaments_total):
-                data.pf_coil.c_pf_cs_current_filaments[iohc] = _cs_peak_filament_current(
-                    data.pf_coil.f_c_pf_cs_peak_time_array[
-                        data.pf_coil.n_cs_pf_coils - 1, t_b_field_peak - 1
-                    ],
-                    data.pf_coil.j_cs_flat_top_end,
-                    sgn,
-                    data.pf_coil.a_cs_poloidal,
-                    data.pf_coil.n_cs_current_filaments_total,
+                data.pf_coil.c_pf_cs_current_filaments = (
+                    data.pf_coil.c_pf_cs_current_filaments.at[iohc].set(
+                        _cs_peak_filament_current(
+                            data.pf_coil.f_c_pf_cs_peak_time_array[
+                                data.pf_coil.n_cs_pf_coils - 1, t_b_field_peak - 1
+                            ],
+                            data.pf_coil.j_cs_flat_top_end,
+                            sgn,
+                            data.pf_coil.a_cs_poloidal,
+                            data.pf_coil.n_cs_current_filaments_total,
+                        )
+                    )
                 )
 
             kk = data.pf_coil.n_cs_current_filaments_total
@@ -5071,72 +5262,95 @@ def peak_b_field_at_pf_coil(
                 )
                 for offset in (0.125, 0.375, -0.125, -0.375):
                     kk += 1
-                    data.pf_coil.r_pf_cs_current_filaments[kk - 1] = (
-                        data.pf_coil.r_pf_coil_middle[jj - 1]
-                    )
-                    data.pf_coil.z_pf_cs_current_filaments[kk - 1] = (
-                        _pf_lyle_filament_height(
-                            data.pf_coil.z_pf_coil_middle[jj - 1], dzpf, offset
+                    data.pf_coil.r_pf_cs_current_filaments = (
+                        data.pf_coil.r_pf_cs_current_filaments.at[kk - 1].set(
+                            data.pf_coil.r_pf_coil_middle[jj - 1]
                         )
                     )
-                    data.pf_coil.c_pf_cs_current_filaments[kk - 1] = (
-                        _pf_filament_current(
-                            data.pf_coil.c_pf_cs_coils_peak_ma[jj - 1],
-                            data.pf_coil.f_c_pf_cs_peak_time_array[
-                                jj - 1, t_b_field_peak - 1
-                            ],
-                            0.25e6,
+                    data.pf_coil.z_pf_cs_current_filaments = (
+                        data.pf_coil.z_pf_cs_current_filaments.at[kk - 1].set(
+                            _pf_lyle_filament_height(
+                                data.pf_coil.z_pf_coil_middle[jj - 1], dzpf, offset
+                            )
+                        )
+                    )
+                    data.pf_coil.c_pf_cs_current_filaments = (
+                        data.pf_coil.c_pf_cs_current_filaments.at[kk - 1].set(
+                            _pf_filament_current(
+                                data.pf_coil.c_pf_cs_coils_peak_ma[jj - 1],
+                                data.pf_coil.f_c_pf_cs_peak_time_array[
+                                    jj - 1, t_b_field_peak - 1
+                                ],
+                                0.25e6,
+                            )
                         )
                     )
 
             else:
                 # Field from different coil
                 kk += 1
-                data.pf_coil.r_pf_cs_current_filaments[kk - 1] = (
-                    data.pf_coil.r_pf_coil_middle[jj - 1]
+                data.pf_coil.r_pf_cs_current_filaments = (
+                    data.pf_coil.r_pf_cs_current_filaments.at[kk - 1].set(
+                        data.pf_coil.r_pf_coil_middle[jj - 1]
+                    )
                 )
-                data.pf_coil.z_pf_cs_current_filaments[kk - 1] = (
-                    data.pf_coil.z_pf_coil_middle[jj - 1]
+                data.pf_coil.z_pf_cs_current_filaments = (
+                    data.pf_coil.z_pf_cs_current_filaments.at[kk - 1].set(
+                        data.pf_coil.z_pf_coil_middle[jj - 1]
+                    )
                 )
-                data.pf_coil.c_pf_cs_current_filaments[kk - 1] = _pf_filament_current(
-                    data.pf_coil.c_pf_cs_coils_peak_ma[jj - 1],
-                    data.pf_coil.f_c_pf_cs_peak_time_array[jj - 1, t_b_field_peak - 1],
-                    1.0e6,
+                data.pf_coil.c_pf_cs_current_filaments = (
+                    data.pf_coil.c_pf_cs_current_filaments.at[kk - 1].set(
+                        _pf_filament_current(
+                            data.pf_coil.c_pf_cs_coils_peak_ma[jj - 1],
+                            data.pf_coil.f_c_pf_cs_peak_time_array[
+                                jj - 1, t_b_field_peak - 1
+                            ],
+                            1.0e6,
+                        )
+                    )
                 )
 
     # Plasma contribution
     if t_b_field_peak > 2:
         kk += 1
-        data.pf_coil.r_pf_cs_current_filaments[kk - 1] = data.physics.rmajor
-        data.pf_coil.z_pf_cs_current_filaments[kk - 1] = 0.0
-        data.pf_coil.c_pf_cs_current_filaments[kk - 1] = data.physics.plasma_current
+        data.pf_coil.r_pf_cs_current_filaments = (
+            data.pf_coil.r_pf_cs_current_filaments.at[kk - 1].set(data.physics.rmajor)
+        )
+        data.pf_coil.z_pf_cs_current_filaments = (
+            data.pf_coil.z_pf_cs_current_filaments.at[kk - 1].set(0.0)
+        )
+        data.pf_coil.c_pf_cs_current_filaments = (
+            data.pf_coil.c_pf_cs_current_filaments.at[kk - 1].set(
+                data.physics.plasma_current
+            )
+        )
 
     # Calculate the field at the inner and outer edges
     # of the coil of interest
-    (
-        data.pf_coil.ind_pf_coil_edge_mutual[:kk],
-        b_pf_inner_radial,
-        b_pf_inner_vertical,
-        _psi,
-    ) = calculate_b_field_at_point(
-        r_current_loop=data.pf_coil.r_pf_cs_current_filaments[:kk],
-        z_current_loop=data.pf_coil.z_pf_cs_current_filaments[:kk],
-        c_current_loop=data.pf_coil.c_pf_cs_current_filaments[:kk],
-        r_test_point=data.pf_coil.r_pf_coil_inner[n_coil - 1],
-        z_test_point=data.pf_coil.z_pf_coil_middle[n_coil - 1],
+    # TODO: ind_pf_coil_edge_mutual seems to get overwritten?
+    (ind_pf_coil_edge_mutual, b_pf_inner_radial, b_pf_inner_vertical, _psi) = (
+        calculate_b_field_at_point(
+            r_current_loop=data.pf_coil.r_pf_cs_current_filaments[:kk],
+            z_current_loop=data.pf_coil.z_pf_cs_current_filaments[:kk],
+            c_current_loop=data.pf_coil.c_pf_cs_current_filaments[:kk],
+            r_test_point=data.pf_coil.r_pf_coil_inner[n_coil - 1],
+            z_test_point=data.pf_coil.z_pf_coil_middle[n_coil - 1],
+        )
     )
-    (
-        data.pf_coil.ind_pf_coil_edge_mutual[:kk],
-        b_pf_outer_radial,
-        b_pf_outer_vertical,
-        _psi,
-    ) = calculate_b_field_at_point(
-        r_current_loop=data.pf_coil.r_pf_cs_current_filaments[:kk],
-        z_current_loop=data.pf_coil.z_pf_cs_current_filaments[:kk],
-        c_current_loop=data.pf_coil.c_pf_cs_current_filaments[:kk],
-        r_test_point=data.pf_coil.r_pf_coil_outer[n_coil - 1],
-        z_test_point=data.pf_coil.z_pf_coil_middle[n_coil - 1],
+
+    (ind_pf_coil_edge_mutual, b_pf_outer_radial, b_pf_outer_vertical, _psi) = (
+        calculate_b_field_at_point(
+            r_current_loop=data.pf_coil.r_pf_cs_current_filaments[:kk],
+            z_current_loop=data.pf_coil.z_pf_cs_current_filaments[:kk],
+            c_current_loop=data.pf_coil.c_pf_cs_current_filaments[:kk],
+            r_test_point=data.pf_coil.r_pf_coil_outer[n_coil - 1],
+            z_test_point=data.pf_coil.z_pf_coil_middle[n_coil - 1],
+        )
     )
+    data.pf_coil.ind_pf_coil_edge_mutual = data.pf_coil.ind_pf_coil_edge_mutual.at[
+        :kk
+    ].set(ind_pf_coil_edge_mutual)
 
     # b_pf_coil_inner_peak and b_pf_coil_outer_peak for the Central Solenoid are
     # calculated in ohcalc()
@@ -5153,8 +5367,12 @@ def peak_b_field_at_pf_coil(
     bpfin = _pf_transverse_field_magnitude(b_pf_inner_radial, b_pf_inner_vertical)
     bpfout = _pf_transverse_field_magnitude(b_pf_outer_radial, b_pf_outer_vertical)
     for n in range(data.pf_coil.n_pf_coils_in_group[n_coil_group - 1]):
-        data.pf_coil.b_pf_coil_inner_peak[n_coil - 1 + n] = bpfin
-        data.pf_coil.b_pf_coil_outer_peak[n_coil - 1 + n] = bpfout
+        data.pf_coil.b_pf_coil_inner_peak = data.pf_coil.b_pf_coil_inner_peak.at[
+            n_coil - 1 + n
+        ].set(bpfin)
+        data.pf_coil.b_pf_coil_outer_peak = data.pf_coil.b_pf_coil_outer_peak.at[
+            n_coil - 1 + n
+        ].set(bpfout)
 
     return (
         b_pf_inner_radial,
@@ -5496,12 +5714,12 @@ def superconpf(
 
 @jax.jit
 def calculate_b_field_at_point(
-    r_current_loop: np.ndarray,
-    z_current_loop: np.ndarray,
-    c_current_loop: np.ndarray,
+    r_current_loop: jnp.ndarray,
+    z_current_loop: jnp.ndarray,
+    c_current_loop: jnp.ndarray,
     r_test_point: float,
     z_test_point: float,
-) -> tuple[np.ndarray, float, float, float]:
+) -> tuple[jnp.ndarray, float, float, float]:
     """Calculate the magnetic field and mutual inductance at a point due to currents in
     circular poloidal conductor loops.
 
@@ -5622,13 +5840,13 @@ def calculate_b_field_at_point(
 @jax.jit(static_argnames=["npts", "nfix", "n_pf_coil_groups"])
 def rsid(
     npts: int,
-    brin: np.ndarray,
-    bzin: np.ndarray,
+    brin: jnp.ndarray,
+    bzin: jnp.ndarray,
     nfix: int,
     n_pf_coil_groups: int,
-    cur_pf_group_equilibrium: np.ndarray,
-    bfix: np.ndarray,
-    gmat: np.ndarray,
+    cur_pf_group_equilibrium: jnp.ndarray,
+    bfix: jnp.ndarray,
+    gmat: jnp.ndarray,
 ) -> tuple[float, float, float, float, float]:
     """Computes the norm of the residual vectors.
 
@@ -5690,13 +5908,13 @@ def rsid(
 def fixb(
     lrow1: int,
     npts: int,
-    rpts: np.ndarray,
-    zpts: np.ndarray,
+    rpts: jnp.ndarray,
+    zpts: jnp.ndarray,
     nfix: int,
-    rfix: np.ndarray,
-    zfix: np.ndarray,
-    cfix: np.ndarray,
-) -> np.ndarray:
+    rfix: jnp.ndarray,
+    zfix: jnp.ndarray,
+    cfix: jnp.ndarray,
+) -> jnp.ndarray:
     """Calculates the field from the fixed current loops.
 
     This routine calculates the fields at the points specified by
@@ -5755,16 +5973,16 @@ def mtrx(
     lrow1: int,
     lcol1: int,
     npts: int,
-    rpts: np.ndarray,
-    zpts: np.ndarray,
-    brin: np.ndarray,
-    bzin: np.ndarray,
+    rpts: jnp.ndarray,
+    zpts: jnp.ndarray,
+    brin: jnp.ndarray,
+    bzin: jnp.ndarray,
     n_pf_coil_groups: int,
     n_pf_coils_in_group: tuple[int],
-    r_pf_coil_middle_group_array: np.ndarray,
-    z_pf_coil_middle_group_array: np.ndarray,
+    r_pf_coil_middle_group_array: jnp.ndarray,
+    z_pf_coil_middle_group_array: jnp.ndarray,
     alfa: float,
-    bfix: np.ndarray,
+    bfix: jnp.ndarray,
     n_pf_coils_in_group_max: int,
 ):
     """Calculate the currents in a group of ring coils.
@@ -5833,7 +6051,7 @@ def mtrx(
         [
             brin[:npts] - bfix[:npts],
             bzin[:npts] - bfix[npts : 2 * npts],
-            np.zeros(lrow1 - 2 * npts),
+            jnp.zeros(lrow1 - 2 * npts),
         ],
         axis=None,
     )

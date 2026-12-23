@@ -3,7 +3,7 @@
 from dataclasses import dataclass, field
 from enum import IntEnum, unique
 
-import numpy as np
+import jax.numpy as jnp
 
 
 @unique
@@ -66,12 +66,12 @@ class PFCoilData:
     (when at peak current) [Pa]"""
 
     stress_z_cs_self_midplane_profile: list[float] = field(
-        default_factory=lambda: np.zeros(6)
+        default_factory=lambda: jnp.zeros(6)
     )
     """Axial stress (z) in central solenoid at midplane due to its own field at each
     time point [Pa]"""
 
-    stress_z_cs_self_profile: list[float] = field(default_factory=lambda: np.zeros(20))
+    stress_z_cs_self_profile: list[float] = field(default_factory=lambda: jnp.zeros(20))
     """Vertical profile of axial stress (z) in central solenoid at midplane due to its
     own field at each time point [Pa]"""
 
@@ -80,7 +80,7 @@ class PFCoilData:
     (when at peak current) [Pa]"""
 
     stress_hoop_cs_inner_profile: list[float] = field(
-        default_factory=lambda: np.zeros(6)
+        default_factory=lambda: jnp.zeros(6)
     )
     """Hoop stress in central solenoid at inboard edge due to its own field at each
     time point [Pa]"""
@@ -102,51 +102,51 @@ class PFCoilData:
     (when at peak current) [N]"""
 
     r_pf_cs_current_filaments: list[float] = field(
-        default_factory=lambda: np.zeros(NFIXMX)
+        default_factory=lambda: jnp.zeros(NFIXMX)
     )
     """Array of radial positions of current filaments in central solenoid [m]"""
 
     z_pf_cs_current_filaments: list[float] = field(
-        default_factory=lambda: np.zeros(NFIXMX)
+        default_factory=lambda: jnp.zeros(NFIXMX)
     )
     """Array of vertical positions of current filaments in central solenoid [m]"""
 
     c_pf_cs_current_filaments: list[float] = field(
-        default_factory=lambda: np.zeros(NFIXMX)
+        default_factory=lambda: jnp.zeros(NFIXMX)
     )
     """Array of current in filaments in central solenoid [A]"""
 
     ind_pf_coil_edge_mutual: list[float] = field(
-        default_factory=lambda: np.zeros(NFIXMX)
+        default_factory=lambda: jnp.zeros(NFIXMX)
     )
     """Mutual inductance between each current loop and a PF-coil edge point [H]"""
 
     r_pf_coil_middle_group_array: list[float] = field(
-        default_factory=lambda: np.zeros((N_PF_GROUPS_MAX, N_PF_COILS_IN_GROUP_MAX))
+        default_factory=lambda: jnp.zeros((N_PF_GROUPS_MAX, N_PF_COILS_IN_GROUP_MAX))
     )
     """2D array of PF coil middle radii, indexed by group and coil in group [m]"""
 
     z_pf_coil_middle_group_array: list[float] = field(
-        default_factory=lambda: np.zeros((N_PF_GROUPS_MAX, N_PF_COILS_IN_GROUP_MAX))
+        default_factory=lambda: jnp.zeros((N_PF_GROUPS_MAX, N_PF_COILS_IN_GROUP_MAX))
     )
     """2D array of PF coil middle heights, indexed by group and coil in group [m]"""
 
     cur_pf_group_equilibrium: list[float] = field(
-        default_factory=lambda: np.zeros(N_PF_GROUPS_MAX)
+        default_factory=lambda: jnp.zeros(N_PF_GROUPS_MAX)
     )
     """Equilibrium current in each PF-coil group [A].
     Input when `i_pf_current=0`; calculated otherwise."""
 
     cur_pf_group_flux_swing_cancellation: list[float] = field(
-        default_factory=lambda: np.zeros(N_PF_GROUPS_MAX)
+        default_factory=lambda: jnp.zeros(N_PF_GROUPS_MAX)
     )
     """Flux-swing cancellation current in each PF-coil group [A].
     Calculated to cancel the effect of the CS during a flux swing."""
 
-    b_pf_coil_outer_peak: list[float] = field(default_factory=lambda: np.zeros(NGC2))
+    b_pf_coil_outer_peak: list[float] = field(default_factory=lambda: jnp.zeros(NGC2))
     """Peak field at outer edge of coil i [T]"""
 
-    vs_pf_cs_circuit: list[float] = field(default_factory=lambda: np.zeros((NGC2, 3)))
+    vs_pf_cs_circuit: list[float] = field(default_factory=lambda: jnp.zeros((NGC2, 3)))
     """Volt-second contribution for each PF/CS circuit at BOP, BOF and EOF [Vs]."""
 
     first_call: bool = True
@@ -190,17 +190,17 @@ class PFCoilData:
     b_cs_bore_peak: float = 0.0
     """Peak field in central solenoid bore [T]"""
 
-    b_pf_coil_inner_peak: list[float] = field(default_factory=lambda: np.zeros(NGC2))
+    b_pf_coil_inner_peak: list[float] = field(default_factory=lambda: jnp.zeros(NGC2))
     """Peak field at inner edge of coil i [T]"""
 
     cur_pf_group_flux_swing_cancellation_ma: list[float] = field(
-        default_factory=lambda: np.zeros(N_PF_GROUPS_MAX)
+        default_factory=lambda: jnp.zeros(N_PF_GROUPS_MAX)
     )
     """Flux-swing cancellation current in each PF-coil group [MA]. Calculated to cancel
     the effect of the CS during a flux swing."""
 
     cur_pf_group_equilibrium_ma: list[float] = field(
-        default_factory=lambda: np.zeros(N_PF_GROUPS_MAX)
+        default_factory=lambda: jnp.zeros(N_PF_GROUPS_MAX)
     )
     """Equilibrium current in each PF-coil group [MA]. Input when `i_pf_current=0`;
     calculated otherwise."""
@@ -212,28 +212,30 @@ class PFCoilData:
     """Central solenoid overall current density at end of flat-top [A/m²]
     (`iteration variable 37`) (`sweep variable 62`)"""
 
-    c_pf_coil_turn: list[float] = field(default_factory=lambda: np.zeros((NGC2, 6)))
+    c_pf_coil_turn: list[float] = field(default_factory=lambda: jnp.zeros((NGC2, 6)))
     """Current per turn in coil i at time j [A]"""
 
     c_pf_coil_turn_peak_input: list[float] = field(
-        default_factory=lambda: np.full(NGC2, 4.0e4)
+        default_factory=lambda: jnp.full(NGC2, 4.0e4)
     )
     """Peak current per turn input for PF coil i [A]"""
 
     c_pf_cs_coil_pulse_start_ma: list[float] = field(
-        default_factory=lambda: np.zeros(NGC2)
+        default_factory=lambda: jnp.zeros(NGC2)
     )
     """PF coil current array, at beginning of pulse [MA]
     Indexed by coil number, not group number
     """
 
-    c_pf_cs_coil_flat_top_ma: list[float] = field(default_factory=lambda: np.zeros(NGC2))
+    c_pf_cs_coil_flat_top_ma: list[float] = field(
+        default_factory=lambda: jnp.zeros(NGC2)
+    )
     """PF coil current array, at flat top [MA]
     Indexed by coil number, not group number
     """
 
     c_pf_cs_coil_pulse_end_ma: list[float] = field(
-        default_factory=lambda: np.zeros(NGC2)
+        default_factory=lambda: jnp.zeros(NGC2)
     )
     """PF coil current array, at end of pulse [MA]
     Indexed by coil number, not group number
@@ -259,7 +261,7 @@ class PFCoilData:
     """Copper fraction of cable conductor (PF coils) [-]"""
 
     i_pf_location: list[int] = field(
-        default_factory=lambda: np.array([2, 2, 3, 0, 0, 0, 0, 0, 0, 0])
+        default_factory=lambda: jnp.array([2, 2, 3, 0, 0, 0, 0, 0, 0, 0])
     )
     """Switch for location of PF coil group i:
     - =1 PF coil on top of central solenoid (flux ramp only)
@@ -349,7 +351,7 @@ class PFCoilData:
     """Number of PF circuits (including central solenoid and plasma)"""
 
     n_pf_coils_in_group: list[int] = field(
-        default_factory=lambda: np.array([1, 1, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0])
+        default_factory=lambda: jnp.array([1, 1, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0])
     )
     """Number of PF coils in group j"""
 
@@ -375,7 +377,7 @@ class PFCoilData:
     current density based on short-sample DC measurements
     """
 
-    pfcaseth: list[float] = field(default_factory=lambda: np.zeros(NGC2))
+    pfcaseth: list[float] = field(default_factory=lambda: jnp.zeros(NGC2))
     """Steel case thickness for PF coil i (m)"""
 
     rho_pf_coil: float = 2.5e-8
@@ -401,16 +403,16 @@ class PFCoilData:
     p_pf_coil_resistive_total_flat_top: float = 0.0
     """Total PF coil resistive losses during flattop [W]"""
 
-    r_pf_coil_inner: list[float] = field(default_factory=lambda: np.zeros(NGC2))
+    r_pf_coil_inner: list[float] = field(default_factory=lambda: jnp.zeros(NGC2))
     """Inner radius of coil i [m]"""
 
-    r_pf_coil_outer: list[float] = field(default_factory=lambda: np.zeros(NGC2))
+    r_pf_coil_outer: list[float] = field(default_factory=lambda: jnp.zeros(NGC2))
     """Outer radius of coil i [m]"""
 
-    c_pf_cs_coils_peak_ma: list[float] = field(default_factory=lambda: np.zeros(NGC2))
+    c_pf_cs_coils_peak_ma: list[float] = field(default_factory=lambda: jnp.zeros(NGC2))
     """Peak current in coil i [MA-turns]"""
 
-    j_pf_coil_wp_peak: list[float] = field(default_factory=lambda: np.full(NGC2, 3.0e7))
+    j_pf_coil_wp_peak: list[float] = field(default_factory=lambda: jnp.full(NGC2, 3.0e7))
     """Average winding pack current density of PF coil i [A/m²] at time of peak
     current in that coil (calculated for `i_pf_location=1` coils)
     """
@@ -421,7 +423,7 @@ class PFCoilData:
     j_cs_critical_pulse_start: float = 0.0
     """Allowable central solenoid current density at beginning of pulse [A/m²]"""
 
-    j_pf_wp_critical: list[float] = field(default_factory=lambda: np.zeros(NGC2))
+    j_pf_wp_critical: list[float] = field(default_factory=lambda: jnp.zeros(NGC2))
     """Allowable winding pack current density of PF coil i [A/m²]"""
 
     r_cs_middle: float = 0.0
@@ -454,7 +456,7 @@ class PFCoilData:
     dr_pf_tf_outboard_out_offset: float = 1.5
     """Radial distance [m] from outboard TF coil leg to centre of `i_pf_location=3` PF coils"""
 
-    r_pf_coil_middle: list[float] = field(default_factory=lambda: np.zeros(NGC2))
+    r_pf_coil_middle: list[float] = field(default_factory=lambda: jnp.zeros(NGC2))
     """Radius of PF coil i [m]"""
 
     dr_pf_cs_middle_offset: float = 0.0
@@ -467,7 +469,7 @@ class PFCoilData:
     rmajor [m] (offset = rpf2*triang*rminor)
     """
 
-    rref: list[float] = field(default_factory=lambda: np.full(N_PF_GROUPS_MAX, 7.0))
+    rref: list[float] = field(default_factory=lambda: jnp.full(N_PF_GROUPS_MAX, 7.0))
     """PF coil radial positioning adjuster:
     - for groups j with i_pf_location(j) = 1; rref(j) is ignored
     - for groups j with i_pf_location(j) = 2; rref(j) is ignored
@@ -489,7 +491,7 @@ class PFCoilData:
     """Fraction of JxB hoop force supported by steel case for superconducting PF coils (`i_pf_conductor=0`)"""
 
     ind_pf_cs_plasma_mutual: list[float] = field(
-        default_factory=lambda: np.zeros((NGC2, NGC2))
+        default_factory=lambda: jnp.zeros((NGC2, NGC2))
     )
     """Mutual inductance matrix [H]"""
 
@@ -499,10 +501,10 @@ class PFCoilData:
     temp_cs_superconductor_operating: float = 4.75
     """Central solenoid operating temperature [K]"""
 
-    n_pf_coil_turns: list[float] = field(default_factory=lambda: np.zeros(NGC2))
+    n_pf_coil_turns: list[float] = field(default_factory=lambda: jnp.zeros(NGC2))
     """Number of turns in PF coil i"""
 
-    f_a_pf_coil_void: list[float] = field(default_factory=lambda: np.full(NGC2, 0.3))
+    f_a_pf_coil_void: list[float] = field(default_factory=lambda: jnp.full(NGC2, 0.3))
     """Winding pack void fraction of PF coil i for coolant"""
 
     f_a_cs_void: float = 0.3
@@ -537,7 +539,7 @@ class PFCoilData:
     """Total flux swing for pulse [Wb]"""
 
     f_c_pf_cs_peak_time_array: list[float] = field(
-        default_factory=lambda: np.zeros((NGC2, 6))
+        default_factory=lambda: jnp.zeros((NGC2, 6))
     )
     """PF, CS coil current relative to peak current at time points 1 to 6 [-]"""
 
@@ -547,23 +549,23 @@ class PFCoilData:
     m_pf_coil_structure_total: float = 0.0
     """Total mass of the PF coil structure [kg]"""
 
-    m_pf_coil_conductor: list[float] = field(default_factory=lambda: np.zeros(NGC2))
+    m_pf_coil_conductor: list[float] = field(default_factory=lambda: jnp.zeros(NGC2))
     """Conductor mass for PF coil i [kg]"""
 
-    m_pf_coil_structure: list[float] = field(default_factory=lambda: np.zeros(NGC2))
+    m_pf_coil_structure: list[float] = field(default_factory=lambda: jnp.zeros(NGC2))
     """Structure mass for PF coil i [kg]"""
 
-    z_pf_coil_upper: list[float] = field(default_factory=lambda: np.zeros(NGC2))
+    z_pf_coil_upper: list[float] = field(default_factory=lambda: jnp.zeros(NGC2))
     """Upper point of PF coil i [m]"""
 
-    z_pf_coil_lower: list[float] = field(default_factory=lambda: np.zeros(NGC2))
+    z_pf_coil_lower: list[float] = field(default_factory=lambda: jnp.zeros(NGC2))
     """Lower point of PF coil i [m]"""
 
-    z_pf_coil_middle: list[float] = field(default_factory=lambda: np.zeros(NGC2))
+    z_pf_coil_middle: list[float] = field(default_factory=lambda: jnp.zeros(NGC2))
     """Z (height) location of PF coil i [m]"""
 
     zref: list[float] = field(
-        default_factory=lambda: np.array([
+        default_factory=lambda: jnp.array([
             3.6,
             1.2,
             2.5,
